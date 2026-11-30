@@ -90,8 +90,8 @@ function TimesheetsContent() {
     const emp = allEmployees.find(e => e.id === empId);
     return calcEmployeeTotals(empId, effectiveTimesheets, {
       periodDates: periodDateStrs, applyRegFloorWithoutAbsent: true,
-      moduleOt15ByDate: emp?.employeeId ? buildModuleOt15ByDateForEmployee(emp.employeeId, approvedOvertime) : undefined,
-      earlyMorningOtDates: emp?.employeeId ? buildEarlyMorningOtDatesForEmployee(emp.employeeId, approvedOvertime) : undefined,
+      moduleOt15ByDate: emp ? buildModuleOt15ByDateForEmployee(emp.employeeId, approvedOvertime, emp.id) : undefined,
+      earlyMorningOtDates: emp ? buildEarlyMorningOtDatesForEmployee(emp.employeeId, approvedOvertime, emp.id) : undefined,
     });
   }, [effectiveTimesheets, periodDateStrs, allEmployees, approvedOvertime]);
 

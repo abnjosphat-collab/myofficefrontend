@@ -22,7 +22,7 @@ import { dialogKey, useResetOnOpen } from '@/lib/useResetOnOpen';
 import { ApiError } from '@/lib/apiClient';
 import { UnconfirmedMutationError } from '@/lib/mutationOutcome';
 
-type Shared = Omit<OTForm, 'employee_name' | 'employee_id' | 'position' | 'department' | 'contact_number'>;
+type Shared = Omit<OTForm, 'employee_name' | 'employee_id' | 'employee_db_id' | 'position' | 'department' | 'contact_number'>;
 const sharedOf = (): Shared => {
   const f: Partial<OTForm> = blankForm();
   for (const k of ['employee_name', 'employee_id', 'position', 'department', 'contact_number'] as const) delete f[k];
@@ -30,10 +30,6 @@ const sharedOf = (): Shared => {
 };
 const PLANNING = (Object.keys(PLANNING_LABELS) as PlanningStatus[]).map(value => ({ value, label: PLANNING_LABELS[value] }));
 const PAYOUT = (Object.keys(PAYOUT_LABELS) as PayoutMethod[]).map(value => ({ value, label: PAYOUT_LABELS[value] }));
-
-// The checklist uses a separate key for numberless rows. Overtime saves the
-// same plain register-row ID as the individual entry form in that case.
-const overtimeIdOf = (p: PickedPerson) => p.employee_id.startsWith('row:') ? p.employee_id.slice(4) : p.employee_id;
 
 export function BulkOvertimeForm({ open, initial, records, onOpenChange, onCreated }: {
   open: boolean; initial: PickedPerson[]; records: OTRecord[]; onOpenChange: (open: boolean) => void; onCreated: (saved: OTRecord[], unconfirmed: boolean) => void;
@@ -46,10 +42,10 @@ export function BulkOvertimeForm({ open, initial, records, onOpenChange, onCreat
   useResetOnOpen(dialogKey(open, undefined), () => { setForm(sharedOf()); setUseHours(false); setTouched(false); setPeople(initial); });
   const set = (patch: Partial<Shared>) => setForm(f => ({ ...f, ...patch }));
   const hours = useHours ? parseFloat(form.hours) || 0 : calcHours(form.start_time, form.end_time);
-  const dupes = useMemo(() => (useHours ? 0 : countDuplicates(records, people.map(overtimeIdOf), form.date, form.start_time, form.end_time)), [records, people, form.date, form.start_time, form.end_time, useHours]);
+  const dupes = useMemo(() => (useHours ? 0 : countDuplicates(records, people.map(p => p.employee_id), form.date, form.start_time, form.end_time)), [records, people, form.date, form.start_time, form.end_time, useHours]);
   const metaOf = (p: PickedPerson) => {
     const e = p.employee_id.startsWith('row:')
-      ? employees.find(x => !x.employee_id && String(x.id) === overtimeIdOf(p))
+      ? employees.find(x => !x.employee_id && String(x.id) === p.employee_id.slice(4))
       : employees.find(x => x.employee_id === p.employee_id);
     return { position: normalizeDesignation(e?.designation as string) || (e?.designation as string) || '', department: (e?.department as string) || '', contact_number: primaryContactPhone(e?.phone as string) || '' };
   };
@@ -64,7 +60,16 @@ export function BulkOvertimeForm({ open, initial, records, onOpenChange, onCreat
     let ok = 0;
     const saved: OTRecord[] = [];
     for (const p of people) {
-      try { saved.push(await createOT(buildOvertimePayload({ ...form, employee_name: p.name, employee_id: overtimeIdOf(p), ...metaOf(p) }, useHours))); ok += 1; }
+      try {
+        const numberless = p.employee_id.startsWith('row:');
+        const payload = buildOvertimePayload({
+          ...form, ...metaOf(p), employee_name: p.name,
+          employee_id: numberless ? '' : p.employee_id,
+          employee_db_id: numberless ? Number(p.employee_id.slice(4)) : undefined,
+        }, useHours);
+        saved.push(await createOT(payload));
+        ok += 1;
+      }
       catch (e) {
         // Only a received client-error refusal proves this attempt was not accepted.
         // A timeout, unreadable response or transport/server error may follow a commit.

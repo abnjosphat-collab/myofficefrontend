@@ -1,5 +1,5 @@
 // app/timesheets/calcTotals.ts — NEC normal-hour Actual vs Reg (208 cap) vs overtime buckets.
-import { normalizeTimesheetEmployeeCode, timesheetEmployeeCodesMatch } from './employeeCode';
+import { overtimeMatchesTimesheetEmployee } from './employeeCode';
 import { approvedOvertimeHours, OT_TYPE_TO_BUCKET } from './mergeEffectiveTimesheets';
 import type { ApprovedOvertimeRecord, HourTotals, StatusKey, TimesheetEntry } from './types';
 import { isNightRosterTail } from './nightRosterOvertime';
@@ -84,10 +84,11 @@ export type NightAllowanceCalcOpts = {
 export function buildEarlyMorningOtDatesForEmployee(
   humanEmpId: string,
   approved: ApprovedOvertimeRecord[],
+  dbEmpId?: string,
 ): Set<string> {
   const out = new Set<string>();
   approved.forEach(ot => {
-    if (!timesheetEmployeeCodesMatch(ot.employee_id, humanEmpId)) return;
+    if (!overtimeMatchesTimesheetEmployee(ot, humanEmpId, dbEmpId)) return;
     if (!moduleRecordIncluded(ot.status)) return;
     if (OT_TYPE_TO_BUCKET[ot.overtime_type] !== 'ot15') return;
     if (!isNightRosterTail(ot)) return;
@@ -116,10 +117,11 @@ export function resolveShiftTimesForNight(e: RosterNightAllowanceEntry): { start
 export function buildModuleOt15ByDateForEmployee(
   humanEmpId: string,
   approved: ApprovedOvertimeRecord[],
+  dbEmpId?: string,
 ): Record<string, number> {
   const out: Record<string, number> = {};
   approved.forEach(ot => {
-    if (!timesheetEmployeeCodesMatch(ot.employee_id, humanEmpId) || !moduleRecordIncluded(ot.status)) return;
+    if (!overtimeMatchesTimesheetEmployee(ot, humanEmpId, dbEmpId) || !moduleRecordIncluded(ot.status)) return;
     if (OT_TYPE_TO_BUCKET[ot.overtime_type] !== 'ot15') return;
     const h = approvedOvertimeHours(ot);
     if (h <= 0) return;
@@ -277,7 +279,6 @@ export function moduleOt15FormulaAddends(
   periodDates: string[],
 ): number[] {
   const periodSet = new Set(periodDates);
-  const humanKey = normalizeTimesheetEmployeeCode(humanEmpId);
   const seenOtIds = new Set<number>();
   type Part = { date: string; order: number; hours: number };
   const parts: Part[] = [];
@@ -287,7 +288,7 @@ export function moduleOt15FormulaAddends(
     .filter(ot => {
       if (!moduleRecordIncluded(ot.status)) return false;
       if (!periodSet.has(ot.date)) return false;
-      if (normalizeTimesheetEmployeeCode(ot.employee_id) !== humanKey) return false;
+      if (!overtimeMatchesTimesheetEmployee(ot, humanEmpId, dbEmpId)) return false;
       return OT_TYPE_TO_BUCKET[ot.overtime_type] === 'ot15';
     })
     .sort((a, b) => a.date.localeCompare(b.date) || (a.id ?? 0) - (b.id ?? 0))

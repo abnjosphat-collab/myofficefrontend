@@ -8,7 +8,7 @@
 export type RegisterMatch = 'linked' | 'number-differs' | 'not-on-register';
 
 type Person = { id?: string | number; employee_id?: string | null; first_name?: string | null; last_name?: string | null; full_name?: string | null; name?: string | null };
-type RecordRef = { employee_id?: string | null; employee_name?: string | null };
+export type RecordRef = { employee_db_id?: number | null; employee_id?: string | null; employee_name?: string | null };
 
 const norm = (s?: string | null) => (s ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
 const nameOf = (p: Person) => norm(p.full_name || p.name || `${p.first_name ?? ''} ${p.last_name ?? ''}`);
@@ -27,6 +27,9 @@ export function indexRegister(people: readonly Person[]): RegisterIndex {
 }
 
 export function matchToRegister(record: RecordRef, index: RegisterIndex): RegisterMatch {
+  if (record.employee_db_id != null) {
+    return index.rowIds.has(String(record.employee_db_id)) ? 'linked' : 'not-on-register';
+  }
   const number = norm(record.employee_id);
   if (number && index.numbers.has(number)) return 'linked';
   if ((record.employee_id && index.rowIds.has(String(record.employee_id).trim())) || index.names.has(norm(record.employee_name))) return 'number-differs';

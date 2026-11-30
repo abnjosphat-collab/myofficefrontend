@@ -12,10 +12,12 @@ Update this file at every milestone and before stopping for any reason.
 
 ## 30 Nov 2026 — Bulk overtime for employees without mine numbers
 
-Bulk overtime now includes active register entries without a mine number in its employee checklist. The form sends the same
-internal employee ID used by individual entry, including for the existing overlap warning. Employees with mine numbers still
-use those numbers. Section filtering, server access checks, and overtime approval and calculation rules are unchanged.
-Regression coverage exercises both Tab and checkbox selection and checks the submitted ID and position. No migration is required.
+The initial picker fix listed numberless employees, but sending their Personnel row ID as a mine number caused the database to refuse the save.
+The owner approved the follow-up schema migration, applied 30 November, with the existing overtime and Personnel counts unchanged.
+Single and bulk entries now send a separate Personnel link for an active employee without a mine number. Existing mine numbers continue through
+the same foreign key. Lists, scope, overlapping time checks, weekly summaries and NEC attribution recognize the new link. Converting an approved
+request to leave in lieu still requires a mine number because the Leaves module uses that identity. No payroll formula or approval rule changed.
+Rollback by reverting application changes if necessary, with the additive migration and any linked records retained.
 
 
 ## 1. Goal and decisions

@@ -16,7 +16,7 @@
 // instead of Engineering.
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Tag } from '../primitives/Badge';
 import { Field } from '../primitives/Field';
 import { NameTypeahead } from './NameTypeahead';
@@ -152,12 +152,13 @@ export interface PickedPerson { employee_id: string; name: string }
  * box once one person is chosen (a filter scoped to one person).
  * `department` reads that register (Mining) instead of Engineering.
  */
-export function PeoplePicker({ label, value, onChange, hint, single = false, placeholder, department }: {
+export function PeoplePicker({ label, value, onChange, hint, single = false, placeholder, department, includeWithoutMineNumber = false }: {
   label: string;
   value: PickedPerson[];
   onChange: (people: PickedPerson[]) => void;
   hint?: string;
   single?: boolean;
+  includeWithoutMineNumber?: boolean;
   placeholder?: string;
   /** Read that register (Mining) instead of Engineering. */
   department?: string | null;
@@ -165,15 +166,17 @@ export function PeoplePicker({ label, value, onChange, hint, single = false, pla
   const employees = useEmployees(department);
   const [text, setText] = useState('');
   const [recent, refreshRecent] = useRecentPeople();
+  const keyOf = useCallback((employee: EmployeeLookup) =>
+    employee.employee_id || (includeWithoutMineNumber ? `row:${employee.id}` : ''), [includeWithoutMineNumber]);
   const options = useMemo(() => {
     const chosen = new Set(value.map(p => p.employee_id));
-    return employees.filter(e => e.employee_id && !chosen.has(e.employee_id)).map(e => suggestionOf(e));
-  }, [employees, value]);
+    return employees.filter(e => keyOf(e) && !chosen.has(keyOf(e))).map(e => suggestionOf(e));
+  }, [employees, keyOf, value]);
   const add = (rowId: string) => {
     const emp = employees.find(e => String(e.id) === rowId);
-    if (emp?.employee_id) {
+    if (emp && keyOf(emp)) {
       recordRecentPerson(rowId); refreshRecent();
-      const person = { employee_id: String(emp.employee_id), name: lookupName(emp) };
+      const person = { employee_id: keyOf(emp), name: lookupName(emp) };
       onChange(single ? [person] : [...value, person]);
     }
     setText('');

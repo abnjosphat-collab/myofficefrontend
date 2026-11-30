@@ -130,7 +130,7 @@ export function mergeEffectiveTimesheets(input: MergeEffectiveTimesheetsInput): 
       if (seenOvertimeIds.has(ot.id)) return;
       seenOvertimeIds.add(ot.id);
     }
-    const dbId = resolveDbEmployeeId(ot.employee_id, employeeIdByHuman);
+    const dbId = ot.employee_db_id != null ? String(ot.employee_db_id) : resolveDbEmployeeId(ot.employee_id, employeeIdByHuman);
     if (!dbId || !rosterIdSet.has(dbId) || !dayStrSet.has(ot.date)) return;
     const bucket = OT_TYPE_TO_BUCKET[ot.overtime_type];
     if (!bucket) return;
@@ -243,7 +243,7 @@ export function mergeEffectiveTimesheets(input: MergeEffectiveTimesheetsInput): 
     if (!moduleRecordIncluded(ot.status)) return;
     if (OT_TYPE_TO_BUCKET[ot.overtime_type] !== 'ot15') return;
     if (!isNightRosterTail(ot)) return;
-    const dbId = resolveDbEmployeeId(ot.employee_id, employeeIdByHuman);
+    const dbId = ot.employee_db_id != null ? String(ot.employee_db_id) : resolveDbEmployeeId(ot.employee_id, employeeIdByHuman);
     if (!dbId || !rosterIdSet.has(dbId) || !dayStrSet.has(ot.date)) return;
     if (approvedOvertimeHours(ot) <= 0) return;
     earlyMorningOtKeys.add(`${dbId}:${ot.date}`);

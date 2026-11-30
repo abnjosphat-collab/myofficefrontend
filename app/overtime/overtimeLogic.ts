@@ -11,7 +11,9 @@ import { formatMonth } from '@/lib/format';
 export const recordHours = (r: Pick<OTRecord, 'hours' | 'start_time' | 'end_time'>): number => r.hours ?? calcHours(r.start_time, r.end_time);
 export const timeSpan = (r: Pick<OTRecord, 'start_time' | 'end_time'>): string => (r.start_time && r.end_time ? `${r.start_time} to ${r.end_time}` : 'Hours only');
 const round1 = (n: number) => Math.round(n * 10) / 10;
-const idOf = (r: Pick<OTRecord, 'employee_id' | 'employee_name'>) => r.employee_id || r.employee_name;
+const employeeKey = (r: { employee_id?: string; employee_db_id?: number | null }) =>
+  r.employee_id || (r.employee_db_id != null ? `row:${r.employee_db_id}` : '');
+const idOf = (r: Pick<OTRecord, 'employee_id' | 'employee_db_id' | 'employee_name'>) => employeeKey(r) || r.employee_name;
 
 export interface OTFilters { search: string; status: string; type: string; from: string; to: string; employeeIds: string[] }
 export const NO_FILTERS: OTFilters = { search: '', status: 'all', type: 'all', from: '', to: '', employeeIds: [] };
@@ -26,7 +28,7 @@ export function filterRecords(records: OTRecord[], f: OTFilters, order: 'asc' | 
       if (f.type !== 'all' && r.overtime_type !== f.type) return false;
       if (f.from && r.date < f.from) return false;
       if (f.to && r.date > f.to) return false;
-      if (ids.size > 0 && !ids.has(r.employee_id)) return false;
+      if (ids.size > 0 && !ids.has(employeeKey(r))) return false;
       if (q && ![r.employee_name, r.employee_id, r.reason ?? '', r.position, overtimeCostCentre(r)].some(v => (v || '').toLowerCase().includes(q))) return false;
       return true;
     })
@@ -37,7 +39,7 @@ export function summarise(records: OTRecord[]) {
   const hours = records.reduce((s, r) => s + recordHours(r), 0);
   return {
     total: records.length, pending: records.filter(r => r.status === 'pending').length, approved: records.filter(r => r.status === 'approved').length,
-    hours: round1(hours), employees: new Set(records.map(r => r.employee_id)).size, avgHours: records.length ? round1(hours / records.length) : 0,
+    hours: round1(hours), employees: new Set(records.map(idOf)).size, avgHours: records.length ? round1(hours / records.length) : 0,
   };
 }
 
@@ -102,12 +104,13 @@ function timeWindow(date?: string, start?: string, end?: string): [number, numbe
  * separate shifts on one day (a call-out after a normal shift) do not overlap. The server applies the same rule when saving and is the
  * check that counts; this one tells the person before they submit. Requests with hours only have no window and are never compared.
  */
-export function findDuplicate(records: OTRecord[], slot: { employee_id: string; date: string; start_time: string; end_time?: string }, ignoreId?: number | string): OTRecord | undefined {
-  if (!slot.employee_id) return undefined;
+export function findDuplicate(records: OTRecord[], slot: { employee_id: string; employee_db_id?: number | null; date: string; start_time: string; end_time?: string }, ignoreId?: number | string): OTRecord | undefined {
+  const key = employeeKey(slot);
+  if (!key) return undefined;
   const mine = timeWindow(slot.date, slot.start_time, slot.end_time);
   if (!mine) return undefined;
   return records.find(r => {
-    if (r.id === ignoreId || r.employee_id !== slot.employee_id || r.status === 'rejected' || r.status === 'cancelled') return false;
+    if (r.id === ignoreId || employeeKey(r) !== key || r.status === 'rejected' || r.status === 'cancelled') return false;
     const theirs = timeWindow(r.date, r.start_time, r.end_time);
     return !!theirs && mine[0] < theirs[1] && theirs[0] < mine[1];
   });
@@ -123,7 +126,7 @@ export function normalizeSection(section?: string): string {
 }
 
 export function tally(records: OTRecord[], employees: EmployeeLookup[]) {
-  const empById = new Map(employees.map(e => [e.employee_id, e]));
+  const empById = new Map(employees.map(e => [e.employee_id || `row:${e.id}`, e]));
   const byType = OT_TYPES.map(type => ({ type, count: records.filter(r => r.overtime_type === type).length })).filter(x => x.count > 0);
   const byStatus = STATUSES.map(status => ({ status, count: records.filter(r => r.status === status).length })).filter(x => x.count > 0);
   const sections: Record<string, { hours: number; count: number }> = {};
@@ -132,7 +135,7 @@ export function tally(records: OTRecord[], employees: EmployeeLookup[]) {
   let spareCost = 0;
   for (const r of records) {
     const h = recordHours(r);
-    const sec = normalizeSection(empById.get(r.employee_id)?.section);
+    const sec = normalizeSection(empById.get(employeeKey(r))?.section);
     (sections[sec] ??= { hours: 0, count: 0 }).hours += h; sections[sec].count += 1;
     const a = artisans.get(idOf(r));
     if (a) { a.hours += h; a.count += 1; } else artisans.set(idOf(r), { employee_id: r.employee_id, employee_name: r.employee_name, position: r.position, hours: h, count: 1 });
@@ -146,7 +149,7 @@ export function tally(records: OTRecord[], employees: EmployeeLookup[]) {
     byType, byStatus, byWeekday,
     bySection: Object.entries(sections).map(([section, v]) => ({ section, hours: round1(v.hours), count: v.count })),
     byArtisan: [...artisans.values()].sort((a, b) => b.hours - a.hours).slice(0, 8).map(a => ({ ...a, hours: round1(a.hours) })),
-    stats: { employees: new Set(records.map(r => r.employee_id)).size, totalHours, avgHours: records.length ? round1(totalHours / records.length) : 0, busiestDay: busiest.hours > 0 ? busiest.day : '', spareCost: Math.round(spareCost) },
+    stats: { employees: new Set(records.map(idOf)).size, totalHours, avgHours: records.length ? round1(totalHours / records.length) : 0, busiestDay: busiest.hours > 0 ? busiest.day : '', spareCost: Math.round(spareCost) },
   };
 }
 
@@ -175,7 +178,7 @@ export function weeklyView(records: OTRecord[], employees: EmployeeLookup[], fro
   });
   // Legacy records without a mine number can still match the excluded roster by full name.
   const eligibleRecords = engineering.filter(record => !isExcludedWeeklyMineNumber(record.employee_id)
-    && (!!record.employee_id?.trim() || !excludedNames.has(normalizeWeeklyName(record.employee_name || ''))));
+    && (!!employeeKey(record) || !excludedNames.has(normalizeWeeklyName(record.employee_name || ''))));
   const { rows: byName, days } = buildWeeklyRows(eligibleRecords, from, to, eligibleEmployees);
   const rows = sort === 'total' ? [...byName].sort((a, b) => b.total - a.total) : sort === 'mineNumber' ? [...byName].sort((a, b) => a.employee_id.localeCompare(b.employee_id, undefined, { numeric: true })) : byName;
   const sum = (pick: (r: (typeof rows)[number]) => number) => rows.reduce((s, r) => s + pick(r), 0);
@@ -184,16 +187,16 @@ export function weeklyView(records: OTRecord[], employees: EmployeeLookup[], fro
   const dayTotals = days.map(d => { const ds = toISODate(d); return rows.reduce((s, r) => s + (r.byDate.get(ds) || 0), 0); });
   const week = eligibleRecords.filter(r => r.date >= from && r.date <= to);
   const people = byName.filter(r => r.total > 0).sort((a, b) => b.total - a.total).map(emp => {
-    const instances = week.filter(r => idOf(r) === (emp.employee_id || emp.employee_name)).sort((a, b) => recordHours(b) - recordHours(a));
+    const instances = week.filter(r => idOf(r) === (employeeKey(emp) || emp.employee_name)).sort((a, b) => recordHours(b) - recordHours(a));
     return { ...emp, instances, mainCause: groupSimilarReasons(instances)[0] ?? null };
   });
   return { rows, days, dayTotals, totals, people, excluded: records.length - engineering.length, topShare: totals.all > 0 && people[0] ? Math.round((people[0].total / totals.all) * 100) : 0 };
 }
 
 /** Same person: the personnel number when both records carry one, otherwise the name. Two anonymous records never match. */
-const samePerson = (a: Pick<OTRecord, 'employee_id' | 'employee_name'>, b: Pick<OTRecord, 'employee_id' | 'employee_name'>): boolean =>
-  a.employee_id && b.employee_id ? a.employee_id === b.employee_id : !!a.employee_name && a.employee_name === b.employee_name;
+const samePerson = (a: Pick<OTRecord, 'employee_id' | 'employee_db_id' | 'employee_name'>, b: Pick<OTRecord, 'employee_id' | 'employee_db_id' | 'employee_name'>): boolean =>
+  employeeKey(a) && employeeKey(b) ? employeeKey(a) === employeeKey(b) : !!a.employee_name && a.employee_name === b.employee_name;
 
 /** Requests from the same person on the same day, for "select similar" before a bulk edit. */
-export const similarRecords = (records: OTRecord[], r: Pick<OTRecord, 'employee_id' | 'employee_name' | 'date'>): OTRecord[] =>
+export const similarRecords = (records: OTRecord[], r: Pick<OTRecord, 'employee_id' | 'employee_db_id' | 'employee_name' | 'date'>): OTRecord[] =>
   records.filter(x => x.date === r.date && samePerson(x, r));

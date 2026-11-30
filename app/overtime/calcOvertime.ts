@@ -74,7 +74,7 @@ export function toISODate(d: Date): string { return `${d.getFullYear()}-${String
 export function addDays(d: Date, n: number): Date { const r = new Date(d); r.setDate(r.getDate() + n); return r; }
 
 export interface EmployeeWeekRow {
-  employee_id: string; employee_name: string; position: string; byDate: Map<string, number>; total: number;
+  employee_id: string; employee_db_id?: number | null; employee_name: string; position: string; byDate: Map<string, number>; total: number;
   // Per-individual rate split — the 1.5x/2.0x breakdown belongs to the person whose
   // hours they are, not to the day they fall on (a day can mix both rates across
   // different employees, or even within one employee's own records).
@@ -116,6 +116,7 @@ export function buildWeeklyRows(records: OTRecord[], from: string, to: string, r
   }
 
   const map = new Map<string, EmployeeWeekRow>();
+  const linkedIds = new Set(records.flatMap(r => r.employee_db_id != null && !r.employee_id ? [String(r.employee_db_id)] : []));
 
   // Seed every roster employee first (minus exclusions) so people with zero OT
   // hours this period still get a row of 0s instead of being left off entirely.
@@ -126,15 +127,16 @@ export function buildWeeklyRows(records: OTRecord[], from: string, to: string, r
     // Same key fallback as the records loop below (employee_id, else name) — keeping
     // them identical is what lets a roster-seeded row and that person's actual OT
     // records land on the same row instead of creating a duplicate.
-    const key = emp.employee_id || name;
-    map.set(key, { employee_id: emp.employee_id || '', employee_name: name, position: emp.designation || emp.position || '', byDate: new Map(), total: 0, total15: 0, total20: 0, plannedHours: 0, unplannedHours: 0, unclassifiedHours: 0 });
+    const employee_db_id = linkedIds.has(String(emp.id)) ? Number(emp.id) : undefined;
+    const key = emp.employee_id || (employee_db_id != null ? `row:${employee_db_id}` : name);
+    map.set(key, { employee_id: emp.employee_id || '', employee_db_id, employee_name: name, position: emp.designation || emp.position || '', byDate: new Map(), total: 0, total15: 0, total20: 0, plannedHours: 0, unplannedHours: 0, unclassifiedHours: 0 });
   });
 
   records.forEach(r => {
     if (r.date < from || r.date > to) return;
-    const key = r.employee_id || r.employee_name;
+    const key = r.employee_id || (r.employee_db_id != null ? `row:${r.employee_db_id}` : r.employee_name);
     if (!key) return;
-    if (!map.has(key)) map.set(key, { employee_id: r.employee_id, employee_name: r.employee_name, position: r.position, byDate: new Map(), total: 0, total15: 0, total20: 0, plannedHours: 0, unplannedHours: 0, unclassifiedHours: 0 });
+    if (!map.has(key)) map.set(key, { employee_id: r.employee_id, employee_db_id: r.employee_db_id, employee_name: r.employee_name, position: r.position, byDate: new Map(), total: 0, total15: 0, total20: 0, plannedHours: 0, unplannedHours: 0, unclassifiedHours: 0 });
     const row = map.get(key)!;
     const h = r.hours ?? calcHours(r.start_time, r.end_time);
     row.byDate.set(r.date, (row.byDate.get(r.date) || 0) + h);
