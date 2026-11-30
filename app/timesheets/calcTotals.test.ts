@@ -16,13 +16,19 @@ function entry(over: Partial<TimesheetEntry> = {}): TimesheetEntry {
 it('attributes numbered and numberless overtime to the right employee in the Excel formula', () => {
   const day = '2026-08-10';
   const source: ApprovedOvertimeRecord[] = [
-    { id: 1, employee_id: '', employee_db_id: 303, date: day, overtime_type: 'regular', status: 'approved', hours: 2 },
-    { id: 2, employee_id: '', employee_db_id: 304, date: day, overtime_type: 'regular', status: 'approved', hours: 4 },
-    { id: 3, employee_id: 'C305', date: day, overtime_type: 'regular', status: 'approved', hours: 3 },
+    { id: 1, employee_id: '', employee_db_id: 303, date: day, overtime_type: 'regular', status: 'approved', hours: 0.75 },
+    { id: 2, employee_id: '', employee_db_id: 303, date: day, overtime_type: 'regular', status: 'approved', hours: 1.25 },
+    { id: 3, employee_id: '', employee_db_id: 304, date: day, overtime_type: 'regular', status: 'approved', hours: 4 },
+    { id: 4, employee_id: 'C305', date: day, overtime_type: 'regular', status: 'approved', hours: 3 },
   ];
-  expect(moduleOt15FormulaAddends('303', '', [], source, [day])).toEqual([2]);
-  expect(moduleOt15FormulaAddends('304', '', [], source, [day])).toEqual([4]);
-  expect(moduleOt15FormulaAddends('305', 'C305', [], source, [day])).toEqual([3]);
+  const rows = [
+    entry({ employee_id: 303, date: day, overtime_hours: 2 }),
+    entry({ employee_id: 304, date: day, overtime_hours: 4 }),
+    entry({ employee_id: 305, date: day, overtime_hours: 3 }),
+  ];
+  expect(moduleOt15FormulaAddends('303', '', rows, source, [day])).toEqual([0.75, 1.25]);
+  expect(moduleOt15FormulaAddends('304', '', rows, source, [day])).toEqual([4]);
+  expect(moduleOt15FormulaAddends('305', 'C305', rows, source, [day])).toEqual([3]);
 });
 
 describe('apply208 — the 208-hour monthly cap', () => {
