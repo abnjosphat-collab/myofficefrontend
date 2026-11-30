@@ -54,7 +54,8 @@ export async function fetchOTById(id: number | string): Promise<OTRecord | null>
 }
 
 export function buildOvertimePayload(form: OTForm, useHours: boolean, editing = false) {
-  const { start_time, end_time, hours, ...rest } = form;
+  const { start_time, end_time, hours, employee_db_id, ...fields } = form;
+  const rest = !editing && employee_db_id ? { ...fields, employee_db_id } : fields;
   return useHours
     ? { ...rest, hours: parseFloat(hours) || undefined, ...(editing ? { start_time: null, end_time: null } : {}) }
     : { ...rest, start_time, end_time, ...(editing ? { hours: null } : {}) };

@@ -329,7 +329,7 @@ function OvertimeContent() {
                 <Select aria-label="Filter by month" className="w-44" value={activeMonth ?? ''} onValueChange={chooseMonth} options={monthChoices} />
               </FilterField>
             )}
-            <div className="max-w-md flex-1 basis-64"><EmployeePicks single label="Employee" value={people} onChange={p => { setPeople(p.slice(0, 1)); setPage(1); }} hint="Show only this person's overtime." /></div>
+            <div className="max-w-md flex-1 basis-64"><EmployeePicks single includeWithoutMineNumber label="Employee" value={people} onChange={p => { setPeople(p.slice(0, 1)); setPage(1); }} hint="Show only this person's overtime." /></div>
           </div>
           {personStats && (
             <PersonStatsStrip

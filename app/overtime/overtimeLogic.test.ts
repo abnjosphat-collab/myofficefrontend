@@ -76,6 +76,13 @@ describe('summarisePerson', () => {
 });
 
 describe('duplicate slots', () => {
+  it('matches a numberless employee by Personnel ID, even when someone else has the same name', () => {
+    const existing = rec({ employee_id: '', employee_db_id: 303, start_time: '17:00', end_time: '19:00' });
+    const window = { employee_id: '', date: existing.date, start_time: '18:00', end_time: '20:00' };
+    expect(findDuplicate([existing], { ...window, employee_db_id: 303 })).toBe(existing);
+    expect(findDuplicate([existing], { ...window, employee_db_id: 304 })).toBeUndefined();
+  });
+
   const rows = [rec({ id: 1 }), rec({ id: 2, employee_id: 'C2', status: 'rejected' })];
   const slot = (o: Record<string, string> = {}) => ({ employee_id: 'C1', date: '2026-09-07', start_time: '17:00', end_time: '20:00', ...o });
   it('flags another live request with the same person, date and time, ignoring itself and rejected ones', () => {

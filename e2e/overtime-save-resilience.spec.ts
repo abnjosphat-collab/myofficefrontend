@@ -14,7 +14,7 @@ for (const width of [1440, 390]) {
         employee.employee_id === 'C5' ? { ...employee, employee_id: '' } : employee),
     };
     await page.route('**/api/**', makeHandler(fixtures, calls));
-    const posted: { employee_id: string; position: string; contact_number: string }[] = [];
+    const posted: { employee_id: string; employee_db_id?: number; position: string; contact_number: string }[] = [];
     await page.route('**/api/overtime', async route => {
       if (route.request().method() !== 'POST') return route.fallback();
       const body = route.request().postDataJSON();
@@ -45,7 +45,8 @@ for (const width of [1440, 390]) {
     await expect(dialog.getByRole('button', { name: 'Submit 1 request' })).toBeVisible();
     await expect(dialog.getByRole('button', { name: /Remove Eve Epsilon/ })).toHaveCount(0);
     await expect(dialog.getByRole('button', { name: /Remove Fay Zeta/ })).toBeVisible();
-    expect(posted.map(p => p.employee_id)).toEqual(['15', 'C6']);
+    expect(posted.map(p => p.employee_id)).toEqual(['', 'C6']);
+    expect(posted[0].employee_db_id).toBe(15);
     expect(posted[0].position).toBeTruthy();
     expect(posted[0].contact_number).toBeTruthy();
     await expect.poll(() => calls.filter(c => c.method === 'GET' && c.pathname === '/api/overtime').length).toBeGreaterThan(1);

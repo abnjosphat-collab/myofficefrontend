@@ -71,6 +71,7 @@ export interface OTRecord {
   id: number | string;
   employee_name: string;
   employee_id: string;
+  employee_db_id?: number | null;
   position: string;
   department?: string;
   /** Department whose budget carries this overtime; distinct from the employee's home department. */
@@ -101,6 +102,7 @@ export interface OTRecord {
 export interface OTForm {
   employee_name: string;
   employee_id: string;
+  employee_db_id?: number | null;
   position: string;
   department: string;
   cost_centre: string;

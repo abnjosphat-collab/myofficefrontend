@@ -59,6 +59,7 @@ export const isTransferredLieuLeave = (leave: ApprovedLeaveRecord): boolean => l
  *  approved overtime hours onto the timesheet grid. */
 export interface ApprovedOvertimeRecord {
   id?: number;
+  employee_db_id?: number | null;
   employee_id: string; overtime_type: string; date: string; start_time?: string; end_time?: string; status: string;
   /** Set when the overtime entry was logged via the "pressed for time" hours-only fast path. */
   hours?: number;

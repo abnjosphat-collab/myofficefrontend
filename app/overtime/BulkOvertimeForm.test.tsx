@@ -51,7 +51,8 @@ describe('bulk overtime save outcomes', () => {
     await user.type(screen.getByLabelText(/^Hours/), '3');
     await user.click(screen.getByRole('button', { name: 'Submit 1 request' }));
     expect(createOT).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
-      employee_id: '303',
+      employee_id: '',
+      employee_db_id: 303,
       employee_name: 'Riley Morgan',
       position: 'Rigger Class 1',
       department: 'Engineering',

@@ -5,9 +5,8 @@
 import { useMemo } from 'react';
 import { Button, Notice, StatusBadge } from '@/components/ui-system';
 import { useEmployeeRegister } from '@/hooks/useLookups';
-import { indexRegister, matchToRegister, type RegisterMatch } from '@/lib/registerMatch';
+import { indexRegister, matchToRegister, type RegisterMatch, type RecordRef } from '@/lib/registerMatch';
 
-type RecordRef = { employee_id?: string | null; employee_name?: string | null };
 
 /** `matchOf` is 'linked' for everything until the register has loaded, so nothing is flagged on a guess. */
 export function useRegisterCheck(department?: string | null) {

@@ -34,7 +34,7 @@ export function blankForm(): OTForm {
   return holiday ? { ...base, ...holiday } : base;
 }
 const fromRecord = (r: OTRecord): OTForm => ({
-  employee_name: r.employee_name, employee_id: r.employee_id, position: r.position, department: r.department || '', cost_centre: overtimeCostCentre(r), overtime_type: r.overtime_type,
+  employee_name: r.employee_name, employee_id: r.employee_id, employee_db_id: r.employee_db_id, position: r.position, department: r.department || '', cost_centre: overtimeCostCentre(r), overtime_type: r.overtime_type,
   // An old record with no classification stays unclassified: saving an unrelated edit must not stamp a guessed value on it.
   planning_status: r.planning_status ?? null, payout_method: r.payout_method ?? null, date: r.date,
   start_time: r.start_time || '17:00', end_time: r.end_time || '20:00', hours: r.hours != null ? String(r.hours) : '', reason: r.reason || '', contact_number: r.contact_number || '', notes: r.notes || '',
@@ -65,16 +65,16 @@ export function OvertimeForm({ open, record, records, onOpenChange, onSave }: {
   const holiday = form.date ? zimHolidayName(form.date) : null;
 
   const pickEmployee = (e: EmployeeLookup | null) => {
-    if (!e) return;
+    if (!e) { set({ employee_db_id: undefined }); return; }
     set({
-      employee_name: (e.full_name || e.name || `${e.first_name || ''} ${e.last_name || ''}`).trim(), employee_id: e.employee_id || String(e.id),
+      employee_name: (e.full_name || e.name || `${e.first_name || ''} ${e.last_name || ''}`).trim(), employee_id: e.employee_id || '', employee_db_id: e.employee_id ? undefined : Number(e.id),
       position: normalizeDesignation(e.designation as string) || (e.designation as string) || form.position, department: e.department || form.department,
       contact_number: primaryContactPhone(e.phone as string) || form.contact_number,
     });
   };
   const setDate = (date: string) => setForm(f => ({ ...f, date, ...(overtimeDefaultsForPublicHoliday(date) ?? {}) }));
   const setType = (t: OTType) => setForm(f => ({ ...f, overtime_type: t, ...(t === 'holiday' ? { start_time: '07:00', end_time: '17:00' } : {}) }));
-  const missing = { name: !form.employee_name.trim(), id: !form.employee_id.trim(), position: !form.position.trim(), date: !form.date, hours: useHours ? !(parseFloat(form.hours) > 0) : !(hours > 0) };
+  const missing = { name: !form.employee_name.trim(), id: !form.employee_id.trim() && !form.employee_db_id, position: !form.position.trim(), date: !form.date, hours: useHours ? !(parseFloat(form.hours) > 0) : !(hours > 0) };
   const err = (bad: boolean, msg: string) => (touched && bad ? msg : undefined);
   const typeOptions = [...SELECTABLE_OT_TYPES, ...(SELECTABLE_OT_TYPES.includes(form.overtime_type) ? [] : [form.overtime_type])].map(t => ({ value: t, label: TYPE_LABELS[t] ?? String(t) }));
 
@@ -97,7 +97,7 @@ export function OvertimeForm({ open, record, records, onOpenChange, onSave }: {
             <PersonPicker label="Pick an employee" name="" onPick={pickEmployee} disabled={editing} placeholder="Search the employee list" autoFocusSearch={!editing} />
           </Field>
           <Field label="Employee name" required error={err(missing.name, 'Enter the employee name.')}><Input value={form.employee_name} disabled={editing} onChange={e => set({ employee_name: e.target.value })} autoComplete="off" /></Field>
-          <Field label="Employee ID" required error={err(missing.id, 'Enter the employee ID.')}><Input value={form.employee_id} disabled={editing} onChange={e => set({ employee_id: e.target.value })} placeholder="C1165" autoComplete="off" /></Field>
+          <Field label="Employee ID" required={!form.employee_db_id} error={err(missing.id, 'Pick an employee or enter their mine number.')}><Input value={form.employee_id} disabled={editing} onChange={e => set({ employee_id: e.target.value, employee_db_id: undefined })} placeholder={form.employee_db_id ? "No mine number" : "C1165"} autoComplete="off" /></Field>
           <Field label="Position" required error={err(missing.position, 'Enter the position.')}><Input value={form.position} onChange={e => set({ position: e.target.value })} placeholder="Job title" /></Field>
           <Field label="Contact number" optional><Input value={form.contact_number} onChange={e => set({ contact_number: e.target.value })} placeholder="+263 77 000 0000" /></Field>
         </div>

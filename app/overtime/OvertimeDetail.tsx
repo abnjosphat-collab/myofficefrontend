@@ -28,7 +28,7 @@ export function OvertimeDetail({ record, takenLeave, onClose, onEdit, onDelete, 
         <DetailActions onDelete={() => onDelete(r)} onClose={onClose} onEdit={() => onEdit(r)}>
           {onCancelRequest && (r.status === 'pending' || r.status === 'approved') && <Button onClick={() => onCancelRequest(r)}>Cancel request</Button>}
           {r.status === 'pending' && <><Button icon="close" onClick={() => onReject(r)}>Reject</Button><Button variant="primary" icon="success" onClick={() => onApprove(r)}>Approve</Button></>}
-          {r.status === 'approved' && r.payout_method === 'lieu' && !takenLeave && onTakeAsLeave && <Button variant="primary" icon="clock" onClick={() => onTakeAsLeave(r)}>Mark as leave taken</Button>}
+          {r.status === 'approved' && r.payout_method === 'lieu' && !takenLeave && r.employee_id && onTakeAsLeave && <Button variant="primary" icon="clock" onClick={() => onTakeAsLeave(r)}>Mark as leave taken</Button>}
         </DetailActions>
       )}
     >
@@ -41,6 +41,8 @@ export function OvertimeDetail({ record, takenLeave, onClose, onEdit, onDelete, 
             {payout && !takenLeave && <StatusBadge tone={payout.tone}>{payout.label}</StatusBadge>}
             {r.payout_method === 'lieu' && takenLeave && <StatusBadge tone="success">Leave taken {fmtDate(takenLeave.start_date)}{takenLeave.end_date !== takenLeave.start_date ? ` → ${fmtDate(takenLeave.end_date)}` : ''}</StatusBadge>}
           </div>
+          {r.status === 'approved' && r.payout_method === 'lieu' && !takenLeave && !r.employee_id &&
+            <p className="text-body-sm text-ink-muted">Add the employee’s mine number in Personnel before recording leave in lieu.</p>}
           <FactList>
             <Fact label="Date">{fmtDate(r.date)}</Fact>
             <Fact label="Time">{timeSpan(r)}</Fact>
