@@ -10,6 +10,14 @@ their prompt files, and is the summary of [`CLAUDE_REDESIGN_CHECKPOINT_2026-10-0
 (the checkpoint keeps the long per-route narrative and defects found).
 Update this file at every milestone and before stopping for any reason.
 
+## 30 Nov 2026 — Bulk overtime for employees without mine numbers
+
+Bulk overtime now includes active register entries without a mine number in its employee checklist. The form sends the same
+internal employee ID used by individual entry, including for the existing overlap warning. Employees with mine numbers still
+use those numbers. Section filtering, server access checks, and overtime approval and calculation rules are unchanged.
+Regression coverage exercises both Tab and checkbox selection and checks the submitted ID and position. No migration is required.
+
+
 ## 1. Goal and decisions
 
 Rebuild MyOffice around the real Tools & Equipment (`/tools`) interface as one shared design system.

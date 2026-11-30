@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConfirmProvider } from '@/components/ui-system';
@@ -12,6 +12,7 @@ const saved: OTRecord = { id: 1, employee_id: 'C001', employee_name: 'Ann Alpha'
 vi.mock('@/hooks/useLookups', () => ({ useEmployees: () => [
   { id: 1, employee_id: 'C001', first_name: 'Ann', last_name: 'Alpha', designation: 'Electrician', department: 'Engineering' },
   { id: 2, employee_id: 'C002', first_name: 'Ben', last_name: 'Beta', designation: 'Fitter', department: 'Engineering' },
+  { id: 303, employee_id: '', first_name: 'Riley', last_name: 'Morgan', designation: 'Rigger Class 1', department: 'Engineering', section: 'Mechanical' },
 ] }));
 vi.mock('./useOvertimeData', async original => ({ ...await original<typeof import('./useOvertimeData')>(), createOT: vi.fn() }));
 
@@ -29,6 +30,35 @@ async function mount() {
 }
 
 describe('bulk overtime save outcomes', () => {
+  it.each(['Tab', 'check the box'] as const)('finds an active employee without a mine number and submits their internal ID via %s', async method => {
+    vi.mocked(createOT).mockResolvedValue(saved);
+    const user = userEvent.setup();
+    render(<ConfirmProvider><BulkOvertimeForm open initial={[]} records={[]} onOpenChange={vi.fn()} onCreated={vi.fn()} /></ConfirmProvider>);
+
+    const search = screen.getByRole('combobox', { name: 'Employees' });
+    await user.type(search, 'Morgan');
+    const choice = screen.getByRole('checkbox', { name: /Riley Morgan/ });
+    expect(choice).toBeVisible();
+    expect(within(screen.getByRole('list', { name: 'Employees, choices' })).getByText(/No mine number.*Rigger Class 1/)).toBeVisible();
+    if (method === 'Tab') {
+      await user.tab();
+      expect(search).toHaveFocus();
+    } else {
+      await user.click(choice);
+    }
+    expect(choice).toBeChecked();
+    await user.click(screen.getByRole('checkbox', { name: /Just enter the hours/ }));
+    await user.type(screen.getByLabelText(/^Hours/), '3');
+    await user.click(screen.getByRole('button', { name: 'Submit 1 request' }));
+    expect(createOT).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      employee_id: '303',
+      employee_name: 'Riley Morgan',
+      position: 'Rigger Class 1',
+      department: 'Engineering',
+      hours: 3,
+    }));
+  });
+
   it('refreshes even when no save response was received, without claiming either request is absent', async () => {
     vi.mocked(createOT).mockRejectedValueOnce(new TypeError('Failed to fetch')).mockRejectedValueOnce(new TypeError('Failed to fetch'));
     const { user, onCreated } = await mount();
