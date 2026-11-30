@@ -31,6 +31,10 @@ const sharedOf = (): Shared => {
 const PLANNING = (Object.keys(PLANNING_LABELS) as PlanningStatus[]).map(value => ({ value, label: PLANNING_LABELS[value] }));
 const PAYOUT = (Object.keys(PAYOUT_LABELS) as PayoutMethod[]).map(value => ({ value, label: PAYOUT_LABELS[value] }));
 
+// The checklist uses a separate key for numberless rows. Overtime saves the
+// same plain register-row ID as the individual entry form in that case.
+const overtimeIdOf = (p: PickedPerson) => p.employee_id.startsWith('row:') ? p.employee_id.slice(4) : p.employee_id;
+
 export function BulkOvertimeForm({ open, initial, records, onOpenChange, onCreated }: {
   open: boolean; initial: PickedPerson[]; records: OTRecord[]; onOpenChange: (open: boolean) => void; onCreated: (saved: OTRecord[], unconfirmed: boolean) => void;
 }) {
@@ -42,9 +46,11 @@ export function BulkOvertimeForm({ open, initial, records, onOpenChange, onCreat
   useResetOnOpen(dialogKey(open, undefined), () => { setForm(sharedOf()); setUseHours(false); setTouched(false); setPeople(initial); });
   const set = (patch: Partial<Shared>) => setForm(f => ({ ...f, ...patch }));
   const hours = useHours ? parseFloat(form.hours) || 0 : calcHours(form.start_time, form.end_time);
-  const dupes = useMemo(() => (useHours ? 0 : countDuplicates(records, people.map(p => p.employee_id), form.date, form.start_time, form.end_time)), [records, people, form.date, form.start_time, form.end_time, useHours]);
+  const dupes = useMemo(() => (useHours ? 0 : countDuplicates(records, people.map(overtimeIdOf), form.date, form.start_time, form.end_time)), [records, people, form.date, form.start_time, form.end_time, useHours]);
   const metaOf = (p: PickedPerson) => {
-    const e = employees.find(x => x.employee_id === p.employee_id);
+    const e = p.employee_id.startsWith('row:')
+      ? employees.find(x => !x.employee_id && String(x.id) === overtimeIdOf(p))
+      : employees.find(x => x.employee_id === p.employee_id);
     return { position: normalizeDesignation(e?.designation as string) || (e?.designation as string) || '', department: (e?.department as string) || '', contact_number: primaryContactPhone(e?.phone as string) || '' };
   };
   const noPosition = people.filter(p => !metaOf(p).position);
@@ -58,7 +64,7 @@ export function BulkOvertimeForm({ open, initial, records, onOpenChange, onCreat
     let ok = 0;
     const saved: OTRecord[] = [];
     for (const p of people) {
-      try { saved.push(await createOT(buildOvertimePayload({ ...form, employee_name: p.name, employee_id: p.employee_id, ...metaOf(p) }, useHours))); ok += 1; }
+      try { saved.push(await createOT(buildOvertimePayload({ ...form, employee_name: p.name, employee_id: overtimeIdOf(p), ...metaOf(p) }, useHours))); ok += 1; }
       catch (e) {
         // Only a received client-error refusal proves this attempt was not accepted.
         // A timeout, unreadable response or transport/server error may follow a commit.
@@ -83,7 +89,7 @@ export function BulkOvertimeForm({ open, initial, records, onOpenChange, onCreat
   return (
     <FormDialog open={open} onOpenChange={onOpenChange} size="lg" title="Overtime for several people" description="One request per person, all with these details." zoomId="overtime:new-bulk" submitLabel={people.length > 0 ? `Submit ${people.length} ${people.length === 1 ? 'request' : 'requests'}` : 'Submit'} onSubmit={submit}>
       <div className="flex flex-col gap-5">
-        <PeopleChecklist autocomplete keepFocusOnPick label="Employees" value={people} onChange={setPeople} hint={touched && people.length === 0 ? undefined : 'Type a name and press Tab to add, or tick everyone who worked the same overtime.'} />
+        <PeopleChecklist autocomplete keepFocusOnPick includeWithoutMineNumber label="Employees" value={people} onChange={setPeople} hint={touched && people.length === 0 ? undefined : 'Type a name and press Tab to add, or tick everyone who worked the same overtime.'} />
         {touched && people.length === 0 && <p role="alert" className="-mt-3 font-sans text-caption text-danger">Add at least one employee.</p>}
         {touched && noPosition.length > 0 && <Notice tone="danger" title="No position on record">The server needs a position for every request. Use New request for {noPosition.map(p => p.name).join(', ')}.</Notice>}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

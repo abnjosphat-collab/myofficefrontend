@@ -8,7 +8,12 @@ for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 1000 });
     await signInFixture(page.context());
     const calls: { method: string; pathname: string }[] = [];
-    await page.route('**/api/**', makeHandler(overtime.data, calls));
+    const fixtures = {
+      ...overtime.data,
+      '/api/employees': overtime.data['/api/employees'].map(employee =>
+        employee.employee_id === 'C5' ? { ...employee, employee_id: '' } : employee),
+    };
+    await page.route('**/api/**', makeHandler(fixtures, calls));
     const posted: { employee_id: string; position: string; contact_number: string }[] = [];
     await page.route('**/api/overtime', async route => {
       if (route.request().method() !== 'POST') return route.fallback();
@@ -23,6 +28,7 @@ for (const width of [1440, 390]) {
     const input = dialog.getByRole('combobox', { name: 'Employees' });
     await input.fill('Eve');
     await expect(page.locator('[data-name-completion]')).toContainText('Epsilon');
+    await expect(dialog.getByRole('list', { name: 'Employees, choices' }).getByText(/No mine number/)).toBeVisible();
     await page.keyboard.press('Tab');
     await expect(dialog.getByRole('checkbox', { name: /Eve Epsilon/ })).toBeChecked();
     await expect(input).toBeFocused();
@@ -39,7 +45,7 @@ for (const width of [1440, 390]) {
     await expect(dialog.getByRole('button', { name: 'Submit 1 request' })).toBeVisible();
     await expect(dialog.getByRole('button', { name: /Remove Eve Epsilon/ })).toHaveCount(0);
     await expect(dialog.getByRole('button', { name: /Remove Fay Zeta/ })).toBeVisible();
-    expect(posted.map(p => p.employee_id)).toEqual(['C5', 'C6']);
+    expect(posted.map(p => p.employee_id)).toEqual(['15', 'C6']);
     expect(posted[0].position).toBeTruthy();
     expect(posted[0].contact_number).toBeTruthy();
     await expect.poll(() => calls.filter(c => c.method === 'GET' && c.pathname === '/api/overtime').length).toBeGreaterThan(1);
