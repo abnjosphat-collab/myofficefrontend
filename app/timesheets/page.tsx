@@ -22,10 +22,10 @@ import { NecPersonView } from './NecPersonView';
 import { NecQuickView } from './NecQuickView';
 import { NecScanImportPanel } from './necImport/NecScanImportPanel';
 import { TimesheetGrid } from './TimesheetGrid';
-import { LEAVE_TYPE_TO_STATUS, RETIRED_ROSTER_KEYS, fmtDate, defaultPeriodMonth, fmtPeriod, getDays, getNECPeriod, missingEmploymentType, necRosterIds, notesKeyFor, shouldShowBulkHint, statusMeta } from './timesheetMeta';
+import { LEAVE_TYPE_TO_STATUS, RETIRED_ROSTER_KEYS, fmtDate, defaultPeriodMonth, fmtPeriod, getDays, getNECPeriod, isRosterExcluded, missingEmploymentType, necRosterIds, notesKeyFor, shouldShowBulkHint, statusMeta } from './timesheetMeta';
 import type { EditCell, Employee, Period } from './types';
 import { useTimesheetEditing } from './useTimesheetEditing';
-import { useTimesheetsData } from './useTimesheetsData';
+import { api as timesheetsApi, useTimesheetsData } from './useTimesheetsData';
 
 /** Per-person notes for one period, kept in this browser. Mounted with the period as its key, so a new period starts from its own notes. */
 function PeriodNotes({ storageKey, people }: { storageKey: string; people: Employee[] }) {
@@ -47,8 +47,6 @@ function TimesheetsContent() {
   const days = useMemo(() => getDays(activePeriod), [activePeriod]);
   const periodDateStrs = useMemo(() => days.map(fmtDate), [days]);
 
-  const { allEmployees, timesheets, setTimesheets, approvedLeaves, approvedOvertime, shiftAssignments, loading, refreshing, retrying, loadError, refresh: load } = useTimesheetsData(activePeriod);
-
   const [search, setSearch] = useState('');
   const [sortBy, setSortBy] = useState<'name' | 'dept'>('name');
   const [editCell, setEditCell] = useState<EditCell | null>(null);
@@ -60,7 +58,12 @@ function TimesheetsContent() {
   const [personId, setPersonId] = useState('');
   const [downloadPreset, setDownloadPreset] = useState<{ scope: 'combined' | 'individual'; empId: string } | null>(null);
 
-  // The roster is the register, nothing else: NEC employment, not archived.
+  // An open day editor or bulk dialog holds unsaved input: background
+  // revalidation stays off until it closes, so a tick never swaps rows under it.
+  const hasUnsavedEdits = editCell !== null || bulkOpen !== null;
+  const { allEmployees, timesheets, setTimesheets, approvedLeaves, approvedOvertime, shiftAssignments, loading, refreshing, retrying, loadError, refresh: load } = useTimesheetsData(activePeriod, { hasUnsavedEdits });
+
+  // The roster is the register, nothing else: NEC, not archived, active, not a verified exclusion.
   const rosterIds = useMemo(() => necRosterIds(allEmployees), [allEmployees]);
   // One-time cleanup of the retired per-browser roster exceptions (2026-10-21): anyone who added or hid people by hand
   // had those choices silently dropped, so the keys go too instead of lingering.
@@ -75,6 +78,10 @@ function TimesheetsContent() {
     return allEmployees.filter(e => rosterIds.includes(e.id) && (!q || e.name.toLowerCase().includes(q) || e.position.toLowerCase().includes(q) || e.department.toLowerCase().includes(q)))
       .sort((a, b) => (sortBy === 'dept' ? a.department.localeCompare(b.department) || a.name.localeCompare(b.name) : a.name.localeCompare(b.name)));
   }, [allEmployees, rosterIds, search, sortBy]);
+  /** Entire eligible roster, before the search narrows it: the export's full scope. */
+  const eligibleRoster = useMemo(() => allEmployees.filter(e => rosterIds.includes(e.id)), [allEmployees, rosterIds]);
+  /** People the roster policy withholds from every scope (named in the sheet, history intact). */
+  const withheldCount = useMemo(() => allEmployees.filter(e => isRosterExcluded(e)).length, [allEmployees]);
   const personOptions = useMemo(() => rosterEmployees.map(e => ({ value: e.id, label: e.name, description: [e.employeeId, e.position].filter(Boolean).join(' · ') })), [rosterEmployees]);
   const selectedPerson = rosterEmployees.find(e => e.id === personId);
   const openDownload = (preset: { scope: 'combined' | 'individual'; empId: string } | null) => { setDownloadPreset(preset); setShowDownload(true); };
@@ -226,7 +233,13 @@ function TimesheetsContent() {
       {editCell && (
         <EntryDialog
           key={`${editCell.employee.id}:${fmtDate(editCell.date)}`} employee={editCell.employee} date={editCell.date} entry={editCell.entry}
-          onSave={data => edit.saveEntry(editCell.employee.id, editCell.date, data)} onDelete={editCell.entry?.id ? () => edit.deleteEntry(editCell.entry!.id!) : undefined} onClose={() => setEditCell(null)}
+          onSave={data => edit.saveEntry(editCell.employee.id, editCell.date, data, {
+            reconcileCreate: async () => {
+              const ds = fmtDate(editCell.date);
+              const rows = await timesheetsApi.timesheets(ds, ds);
+              return rows.find(ts => String(ts.employee_id) === String(editCell.employee.id) && ts.date === ds) ?? null;
+            },
+          })} onUseServerVersion={row => edit.acceptServerRow(row)} onDelete={editCell.entry?.id ? () => edit.deleteEntry(editCell.entry!.id!) : undefined} onClose={() => setEditCell(null)}
           onBulk={() => { const emp = editCell.employee; const ds = fmtDate(editCell.date); setEditCell(null); setBulkOpen({ anchor: emp, dates: [ds], ids: [emp.id] }); }}
         />
       )}
@@ -236,7 +249,7 @@ function TimesheetsContent() {
           onSave={entries => edit.bulkSave(entries)} onClear={edit.bulkClear} onClose={() => setBulkOpen(null)}
         />
       )}
-      {showDownload && <DownloadDialog key={downloadPreset ? `preset-${downloadPreset.scope}-${downloadPreset.empId}` : 'default'} employees={rosterEmployees} timesheets={effectiveTimesheets} approvedOvertime={approvedOvertime} getHourTotals={getHourTotals} period={activePeriod} initialScope={downloadPreset?.scope} initialEmpId={downloadPreset?.empId} onClose={() => setShowDownload(false)} />}
+      {showDownload && <DownloadDialog key={downloadPreset ? `preset-${downloadPreset.scope}-${downloadPreset.empId}` : 'default'} eligibleEmployees={eligibleRoster} matchingEmployees={rosterEmployees} timesheets={effectiveTimesheets} baseTimesheets={timesheets} approvedOvertime={approvedOvertime} getHourTotals={getHourTotals} period={activePeriod} initialScope={downloadPreset?.scope === 'individual' ? 'individual' : downloadPreset?.scope === 'combined' ? 'eligible' : undefined} initialEmpId={downloadPreset?.empId} hasUnsavedChanges={hasUnsavedEdits} snapshotStale={loadError != null} withheldCount={withheldCount} onClose={() => setShowDownload(false)} />}
       {showImport && <NecScanImportPanel open period={activePeriod} onClose={() => setShowImport(false)} onApplied={() => { void load(true); setShowImport(false); }} />}
     </div>
   );

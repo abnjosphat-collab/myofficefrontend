@@ -92,4 +92,17 @@ describe('the combined NEC timesheet workbook', () => {
     expect(all.some(t => t.startsWith('Compiled by:'))).toBe(true);
     expect(all.some(t => t.startsWith('Approved by:'))).toBe(true);
   });
+
+  it('withholds the verified exclusions from person rows, keeps C0226, and names the withheld IDs', async () => {
+    const people = [...EMPLOYEES, emp('9', 'C0952', 'Excluded Person'), emp('10', 'C0393', 'Archived Attendant'), emp('11', 'C0226', 'Retained Attendant')];
+    await makeExporters({ employees: people, timesheets: [], approvedOvertime: [], getHourTotals: () => TOTALS, period, scope: 'combined', empId: '' }).downloadExcel();
+    const ws = await readBack();
+    const mineNos: string[] = [];
+    ws.eachRow(r => { const v = r.getCell(1).value; if (typeof v === 'string' && v !== '—' && v !== 'Mine No') mineNos.push(v); });
+    expect(mineNos).toContain('C0226');
+    expect(mineNos).not.toContain('C0952');
+    expect(mineNos).not.toContain('C0393');
+    const title = text(ws.getCell(1, 1).value);
+    expect(title).toContain('C0952');
+  });
 });

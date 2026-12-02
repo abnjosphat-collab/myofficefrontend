@@ -20,6 +20,11 @@ describe('what a day opens with', () => {
     const f = initialForm(entry({ start_time: '07:00', end_time: '15:00', regular_hours: 3, notes: 'x' }), MON, null);
     expect(f).toMatchObject({ regular_hours: 8, notes: 'x', status: 'work' });
   });
+  it('opens a projected (unsaved) row with blank user-owned fields; projection evidence stays read-only', () => {
+    const projected = entry({ id: undefined, status: 'work', overtime_hours: 2, standby_allowance: true, notes: 'OT (regular): Fixture', callout_overtime_hours: 1, callout_count: 1 });
+    const f = initialForm(projected, MON, null);
+    expect(f).toMatchObject({ status: 'work', notes: '', standby_allowance: false, callout_overtime_hours: '0', callout_count: '0' });
+  });
 });
 
 describe('changing the times or the status', () => {

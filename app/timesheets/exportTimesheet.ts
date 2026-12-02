@@ -3,7 +3,7 @@
 // download dialog so the files are the same; the workbook is monochrome with signature lines for Compiled by, both foremen and Approved by.
 import { EXPORT_BRAND_RGB, excelActualSumFormula, excelColumnLetter, excelOt15Formula } from '@/lib/exportUtils';
 import { DOUBLE_TIME_STATUSES, LEAVE_STATUSES, NEC_REG_CAP, ZERO_HOUR_STATUSES, moduleOt15FormulaAddends } from './calcTotals';
-import { STATUS_META, fmtDate, fmtPeriod, getDays } from './timesheetMeta';
+import { STATUS_META, fmtDate, fmtPeriod, getDays, isRosterExcluded, ROSTER_EXCLUSIONS } from './timesheetMeta';
 import type { ApprovedOvertimeRecord, Employee, HourTotals, Period, RowData, StatusKey, TimesheetEntry } from './types';
 import { formatDate, formatWeekday } from '@/lib/format';
 
@@ -40,15 +40,35 @@ function appendTimesheetExcelSignatures(
 }
 
 
+/** Single canonical roster exclusion list — re-exported from the roster owner
+ *  (timesheetMeta, N05). Both export scopes filter these people out of the
+ *  roster/payroll sheets without erasing their history. */
+export { ROSTER_EXCLUSIONS as TIMESHEET_ROSTER_EXCLUSIONS } from './timesheetMeta';
+
+/** True when the employee carries a verified excluded code (id or personnel code). */
+export function isExcludedRosterEmployee(emp: Pick<Employee, 'id' | 'employeeId'>): boolean {
+  return isRosterExcluded(emp);
+}
+
+/** The export population: everyone handed in, minus the frozen roster exclusions. */
+export function eligibleExportEmployees(employees: Employee[]): Employee[] {
+  return employees.filter(e => !isExcludedRosterEmployee(e));
+}
+
 export interface ExportArgs {
   employees: Employee[]; timesheets: TimesheetEntry[]; approvedOvertime: ApprovedOvertimeRecord[]; getHourTotals: (empId: string) => HourTotals;
   period: Period; scope: 'combined' | 'individual'; empId: string;
+  /** Raw saved rows (same period) so a cell can say what was saved vs what the
+   *  leave/overtime sources add. When omitted, no base-vs-source note is written. */
+  baseTimesheets?: TimesheetEntry[];
 }
 
 /** The two downloads for one roster, period and scope. */
-export function makeExporters({ employees, timesheets, approvedOvertime, getHourTotals, period, scope, empId }: ExportArgs) {
+export function makeExporters({ employees, timesheets, approvedOvertime, getHourTotals, period, scope, empId, baseTimesheets }: ExportArgs) {
   const days = getDays(period);
   const tabLabel = 'NEC';
+  /** Excluded roster IDs never reach either sheet, but their saved rows are untouched. */
+  const eligible = eligibleExportEmployees(employees);
 
   const getEntry = (eid: string, d: Date) => timesheets.find(ts => String(ts.employee_id) === String(eid) && ts.date === fmtDate(d));
   const periodDateStrs = days.map(d => fmtDate(d));
@@ -73,6 +93,32 @@ export function makeExporters({ employees, timesheets, approvedOvertime, getHour
     return STATUS_META[e.status as StatusKey]?.label || e.status;
   };
 
+  /** Provisional (pending-approval) source records behind one effective cell. */
+  const provisionalNote = (e: TimesheetEntry | undefined): string | null => {
+    const pending = e?._moduleApproval?.pending ?? 0;
+    if (!e || pending <= 0) return null;
+    const approved = e._moduleApproval?.approved ?? 0;
+    return `Provisional: ${pending} pending source record${pending === 1 ? '' : 's'} included` +
+      (approved > 0 ? `; ${approved} approved` : '') + '.';
+  };
+
+  /** What was saved for this person/day vs what the leave/overtime sources add. */
+  const baseVsSourceNote = (emp: Employee, day: Date, eff: TimesheetEntry | undefined, shown: string | number): string | null => {
+    const pending = eff?._moduleApproval?.pending ?? 0;
+    const derived = (eff?._auto && !eff.id) || pending > 0;
+    if (!eff || (!derived && !eff._moduleApproval)) return null;
+    const ds = fmtDate(day);
+    const base = baseTimesheets?.find(ts => String(ts.employee_id) === String(emp.id) && ts.date === ds);
+    const shownH = typeof shown === 'number' ? shown : null;
+    if (!base) return `Derived from leave/overtime sources (nothing saved for this day)${pending > 0 ? '; provisional' : ''}.`;
+    const baseH = (base.regular_hours || 0) + (base.overtime_hours || 0) + (base.holiday_overtime_hours || 0);
+    if (shownH == null || Math.abs(shownH - baseH) < 0.005) return pending > 0 ? 'Includes provisional (pending) source records.' : null;
+    return `Saved base ${baseH.toFixed(2)}h + leave/overtime sources = ${shownH.toFixed(2)}h${pending > 0 ? ' (provisional)' : ''}.`;
+  };
+
+  const sourceNote = (emp: Employee, day: Date, eff: TimesheetEntry | undefined, shown: string | number): string | null =>
+    provisionalNote(eff) ?? baseVsSourceNote(emp, day, eff, shown);
+
   const buildRows = (emp: Employee): RowData[] => days.map(day => {
     const e = getEntry(emp.id, day);
     return { day: formatWeekday(day), date: fmtDate(day), status: excelStatusLabel(e), start: e?.start_time || '—', end: e?.end_time || '—', reg: e?.regular_hours?.toFixed(2) || '0.00', ot15: e?.overtime_hours?.toFixed(2) || '0.00', ot20: e?.holiday_overtime_hours?.toFixed(2) || '0.00', night: e?.nightshift_hours?.toFixed(2) || '0.00', notes: e?.notes || '' };
@@ -86,7 +132,7 @@ export function makeExporters({ employees, timesheets, approvedOvertime, getHour
     const wb = new ExcelJS.Workbook();
     wb.creator = 'Ozech MyOffice';
     wb.calcProperties.fullCalcOnLoad = true;
-    const targets = scope === 'combined' ? employees : employees.filter(e => String(e.id) === String(empId));
+    const targets = scope === 'combined' ? eligible : eligible.filter(e => String(e.id) === String(empId));
 
     if (scope === 'combined') {
       const ws = wb.addWorksheet('Timesheet Summary');
@@ -109,7 +155,9 @@ export function makeExporters({ employees, timesheets, approvedOvertime, getHour
 
       ws.mergeCells(1, 1, 1, totalCols);
       const titleCell = ws.getCell(1, 1);
-      titleCell.value = `${tabLabel} Timesheet — ${fmtPeriod(period)}`;
+      const withheld = employees.length - eligible.length;
+      titleCell.value = `${tabLabel} Timesheet — ${fmtPeriod(period)}` +
+        (withheld > 0 ? ` · excluded IDs withheld (${[...new Set(employees.filter(e => !eligible.includes(e)).map(e => e.employeeId || e.id))].join(', ')})` : '');
       titleCell.font = { name: FONT, bold: true, size: 14, color: { argb: EXCEL_BW.black } };
       titleCell.alignment = { horizontal: 'center', vertical: 'middle' };
       ws.getRow(1).height = 24;
@@ -297,7 +345,7 @@ export function makeExporters({ employees, timesheets, approvedOvertime, getHour
   const downloadPDF = async () => {
     const { default: jsPDF } = await import('jspdf');
     const { default: autoTable } = await import('jspdf-autotable');
-    const targets = scope === 'combined' ? employees : employees.filter(e => String(e.id) === String(empId));
+    const targets = scope === 'combined' ? eligible : eligible.filter(e => String(e.id) === String(empId));
     const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
     const BRAND = EXPORT_BRAND_RGB;
 

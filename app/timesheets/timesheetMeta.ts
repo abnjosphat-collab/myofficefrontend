@@ -68,9 +68,37 @@ export const normalShiftEnd = (hours: number): string => timeFromHours('07:00', 
 
 /** Keys of the retired per-browser roster exceptions (removed 2026-10-21): read once to clean up, then forgotten. */
 export const RETIRED_ROSTER_KEYS = ['ts_nec_extra_ids', 'ts_nec_hidden_ids'] as const;
-/** The roster is exactly the register: everyone on NEC employment who has not left. No exceptions, no hand-added people. */
-export const necRosterIds = (all: Pick<Employee, 'id' | 'employmentType' | 'archived'>[]): string[] =>
-  all.filter(e => e.employmentType === 'NEC' && e.archived !== true).map(e => e.id);
+/**
+ * Verified roster exclusions (register evidence 2026-11-24): C0952 plus four
+ * archived records. Matched on personnel code or id, never on job titles: a
+ * same-role record that is not listed here (e.g. an active attendant) stays
+ * on the roster. Synthetic fixtures must use codes only, never real names.
+ */
+export const ROSTER_EXCLUSIONS = ['C0952', 'C0393', 'C0537', 'C0717', 'C1096'] as const;
+/** Mine-number comparison matching the backend `normalize_code` for C/PP codes. */
+const normalizeRosterKey = (raw: string): string => {
+  const c = (raw || '').trim().toUpperCase().replace(/\s+/g, '');
+  if (!c) return '';
+  if (c.startsWith('C') && /^\d+$/.test(c.slice(1))) return `C${String(parseInt(c.slice(1), 10)).padStart(4, '0')}`;
+  return c;
+};
+const EXCLUSION_SET = new Set(ROSTER_EXCLUSIONS.map(normalizeRosterKey));
+/** True when the person carries one of the verified excluded codes (id or personnel code). */
+export const isRosterExcluded = (e: Pick<Employee, 'id'> & Partial<Pick<Employee, 'employeeId'>>): boolean =>
+  EXCLUSION_SET.has(normalizeRosterKey(e.id)) || EXCLUSION_SET.has(normalizeRosterKey(e.employeeId ?? ''));
+/**
+ * One eligibility rule shared by the visible roster, lookup, batch scan
+ * targets, sources, totals and both export scopes: NEC employment, not
+ * archived, still active, and not a verified exclusion. Guards (writes, scan
+ * targets) check this, never the other way round: history reads stay intact.
+ */
+export const isRosterEligible = (
+  e: Pick<Employee, 'id' | 'employmentType'> & Partial<Pick<Employee, 'archived' | 'is_active' | 'employeeId'>>,
+): boolean =>
+  e.employmentType === 'NEC' && e.archived !== true && e.is_active !== false && !isRosterExcluded(e);
+/** The roster is exactly the register: everyone eligible (NEC, not archived, active, not excluded). No hand-added people. */
+export const necRosterIds = (all: (Pick<Employee, 'id' | 'employmentType'> & Partial<Pick<Employee, 'archived' | 'is_active' | 'employeeId'>>)[]): string[] =>
+  all.filter(isRosterEligible).map(e => e.id);
 /** Active people with no employment type: on no roster until classified in Personnel. */
 export const missingEmploymentType = (all: Pick<Employee, 'id' | 'name' | 'employmentType' | 'archived'>[]): Pick<Employee, 'id' | 'name'>[] =>
   all.filter(e => e.archived !== true && e.employmentType === '').map(e => ({ id: e.id, name: e.name }));

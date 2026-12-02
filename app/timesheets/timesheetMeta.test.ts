@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RETIRED_ROSTER_KEYS, defaultPeriodMonth, fmtDate, getNECPeriod, missingEmploymentType, necRosterIds, shouldShowBulkHint } from './timesheetMeta';
+import { RETIRED_ROSTER_KEYS, ROSTER_EXCLUSIONS, defaultPeriodMonth, fmtDate, getNECPeriod, isRosterExcluded, isRosterEligible, missingEmploymentType, necRosterIds, shouldShowBulkHint } from './timesheetMeta';
 
 // The page opens on the cycle for defaultPeriodMonth(today): this month's cycle (13th of last month to 12th of this one) up to the 16th,
 // next month's from the 17th. So on 17 October it opens on 13 October to 12 November, not on the 13 September to 12 October cycle that ended.
@@ -53,8 +53,9 @@ describe('roster from the register', () => {
     { id: '3', name: 'Cy', employmentType: 'SALARIED', archived: false },
     { id: '4', name: 'Dee', employmentType: '', archived: false },
     { id: '5', name: 'Eli', employmentType: '', archived: true },
+    { id: '6', name: 'Fay', employmentType: 'NEC', archived: false, is_active: false },
   ] as const;
-  it('necRosterIds keeps NEC and unarchived only', () => {
+  it('necRosterIds keeps active NEC, drops archived, salaried, unclassified and inactive', () => {
     expect(necRosterIds([...all])).toEqual(['1']);
   });
   it('missingEmploymentType names active unclassified people only', () => {
@@ -69,5 +70,29 @@ describe('roster from the register', () => {
     expect(shouldShowBulkHint(47, 93)).toBe(false);
     expect(shouldShowBulkHint(93, 93)).toBe(false);
     expect(shouldShowBulkHint(0, 0)).toBe(false);
+  });
+});
+
+describe('verified roster exclusions (N05)', () => {
+  const attendant = (id: string, code: string, extra: Record<string, unknown> = {}) => ({
+    id, employeeId: code, name: 'Synthetic', employmentType: 'NEC' as const, archived: false, is_active: true, ...extra,
+  });
+  it('lists exactly the five verified codes', () => {
+    expect([...ROSTER_EXCLUSIONS].sort()).toEqual(['C0393', 'C0537', 'C0717', 'C0952', 'C1096']);
+  });
+  it('matches by id or personnel code and never by job title', () => {
+    for (const code of ROSTER_EXCLUSIONS) {
+      expect(isRosterExcluded({ id: code, employeeId: 'OTHER' })).toBe(true);
+      expect(isRosterExcluded({ id: 'OTHER', employeeId: code })).toBe(true);
+      expect(isRosterEligible(attendant(code, 'OTHER'))).toBe(false);
+    }
+    // Same role, not listed: stays eligible — the gate is the ID list, not the title.
+    expect(isRosterEligible(attendant('X1', 'C0226'))).toBe(true);
+    expect(isRosterExcluded({ id: 'X1', employeeId: 'C0226' })).toBe(false);
+    expect(necRosterIds([attendant('X1', 'C0226'), attendant('C0952', 'C0952')])).toEqual(['X1']);
+  });
+  it('keeps the verified exclusions off the roster even when active NEC', () => {
+    expect(isRosterEligible(attendant('C0952', 'C0952'))).toBe(false);
+    expect(isRosterEligible(attendant('C0393', 'C0393', { archived: true }))).toBe(false);
   });
 });

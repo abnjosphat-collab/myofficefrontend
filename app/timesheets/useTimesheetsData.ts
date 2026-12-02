@@ -23,8 +23,9 @@ function requireArray<T>(value: unknown, label: string): T[] {
 }
 
 export const api = {
-  async employees(signal?: AbortSignal): Promise<Employee[]> {
-    const data = requireArray<Record<string, unknown>>(await apiClient.get<unknown>('/api/employees', { signal }), 'Personnel records');
+  async employees(signal?: AbortSignal, employmentType = 'NEC'): Promise<Employee[]> {
+    const p = new URLSearchParams({ employment_type: employmentType });
+    const data = requireArray<Record<string, unknown>>(await apiClient.get<unknown>(`/api/employees?${p}`, { signal }), 'Personnel records');
     return data.map(d => ({
       id: String(d.id || Math.random().toString(36).slice(2)),
       employeeId: String(d.employee_id || '').trim(),
@@ -57,15 +58,15 @@ export const api = {
   },
   /** NEC includes all non-rejected source records without changing their approval state. */
   async moduleLeaves(period: Period, includePending = false, signal?: AbortSignal): Promise<ApprovedLeaveRecord[]> {
-    const all = requireArray<ApprovedLeaveRecord>(includePending || periodUsesUnsignedModuleRecords(period)
-      ? await apiClient.get<unknown>('/api/leaves', { signal })
-      : await apiClient.get<unknown>('/api/leaves?status=approved', { signal }), 'Leave records');
+    const q = new URLSearchParams({ start_date: toLocalISODate(period.start), end_date: toLocalISODate(period.end) });
+    if (!(includePending || periodUsesUnsignedModuleRecords(period))) q.set('status', 'approved');
+    const all = requireArray<ApprovedLeaveRecord>(await apiClient.get<unknown>(`/api/leaves?${q}`, { signal }), 'Leave records');
     return all.filter(l => moduleRecordIncluded(l.status));
   },
   async moduleOvertime(period: Period, includePending = false, signal?: AbortSignal): Promise<ApprovedOvertimeRecord[]> {
-    const all = requireArray<ApprovedOvertimeRecord>(includePending || periodUsesUnsignedModuleRecords(period)
-      ? await apiClient.get<unknown>('/api/overtime', { signal })
-      : await apiClient.get<unknown>('/api/overtime?status=approved', { signal }), 'Overtime records');
+    const q = new URLSearchParams({ start_date: toLocalISODate(period.start), end_date: toLocalISODate(period.end) });
+    if (!(includePending || periodUsesUnsignedModuleRecords(period))) q.set('status', 'approved');
+    const all = requireArray<ApprovedOvertimeRecord>(await apiClient.get<unknown>(`/api/overtime?${q}`, { signal }), 'Overtime records');
     return all.filter(o => moduleRecordIncluded(o.status));
   },
   async shiftAssignments(signal?: AbortSignal): Promise<ShiftAssignment[]> {
@@ -73,7 +74,8 @@ export const api = {
   },
 };
 
-export function useTimesheetsData(activePeriod: Period) {
+export function useTimesheetsData(activePeriod: Period, opts: { hasUnsavedEdits?: boolean } = {}) {
+  const { hasUnsavedEdits = false } = opts;
   const [allEmployees, setAllEmployees] = useState<Employee[]>([]);
   const [timesheets, setTimesheets] = useState<TimesheetEntry[]>([]);
   const [approvedLeaves, setApprovedLeaves] = useState<ApprovedLeaveRecord[]>([]);
@@ -159,11 +161,82 @@ export function useTimesheetsData(activePeriod: Period) {
     return () => { ++activeRequest.current; activeLoad.current?.abort(); };
   }, [load]);
 
-  const backgroundLoad = useCallback(() => { void load(true, true); }, [load]);
-  useAutoRefresh(backgroundLoad, { isLoading: () => busyRef.current });
+  /**
+   * Bounded background freshness: re-reads only the period-scoped, fast-changing
+   * sources (timesheets, leaves, overtime). The register (employees) and standby
+   * assignments change rarely, so they stay on cold open, period change and
+   * explicit retry — the old tick reloaded all five on every pass. Search, week
+   * paging, filtering and download all read the current snapshot and cost zero
+   * repeat reads. Quiet background failure rules apply: the grid stands, the
+   * first failure stays silent, the second surfaces as a stale snapshot.
+   */
+  const backgroundLoad = useCallback(async () => {
+    const currentRequest = ++requestId.current;
+    activeLoad.current?.abort();
+    const controller = new AbortController();
+    activeLoad.current = controller;
+    busyRef.current = true;
+    const read = <T,>(operation: (signal: AbortSignal) => Promise<T>) => retryTimesheetRead(operation, controller.signal, () => {});
+    try {
+      const start = toLocalISODate(activePeriod.start), end = toLocalISODate(activePeriod.end);
+      const [sheets, leaves, ot] = await Promise.all([
+        read(signal => api.timesheets(start, end, signal)),
+        read(signal => api.moduleLeaves(activePeriod, true, signal)),
+        read(signal => api.moduleOvertime(activePeriod, true, signal)),
+      ]);
+      if (currentRequest !== requestId.current || controller.signal.aborted) return;
+      controller.abort();
+      setTimesheets(sheets);
+      setApprovedLeaves(leaves);
+      setApprovedOvertime(ot);
+      quietFails.current = 0;
+      setLoadError(null);
+    } catch (e) {
+      if (currentRequest !== requestId.current || controller.signal.aborted) return;
+      controller.abort();
+      if (++quietFails.current >= 2) setLoadError((e as Error).message || 'Unknown error');
+    }
+    finally { if (currentRequest === requestId.current) busyRef.current = false; }
+  }, [activePeriod]);
+  // No periodic/focus revalidation while the screen holds unsaved edits: the
+  // editor's own save stays authoritative and a tick never swaps rows under it.
+  useAutoRefresh(backgroundLoad, { enabled: !hasUnsavedEdits, isLoading: () => busyRef.current });
+
+  /**
+   * Affected-records-only refresh: re-reads just the timesheets for the period
+   * and replaces that slice, leaving people, sources and standby untouched.
+   * Post-write freshness without a full reload. Never clears the grid: a
+   * failure surfaces the message and keeps the current rows.
+   */
+  const refreshTimesheets = useCallback(async () => {
+    const currentRequest = ++requestId.current;
+    activeLoad.current?.abort();
+    const controller = new AbortController();
+    activeLoad.current = controller;
+    busyRef.current = true;
+    setRefreshing(true);
+    const read = <T,>(operation: (signal: AbortSignal) => Promise<T>) => retryTimesheetRead(operation, controller.signal, () => {
+      if (currentRequest === requestId.current) setRetrying(true);
+    });
+    try {
+      const sheets = await read(signal => api.timesheets(toLocalISODate(activePeriod.start), toLocalISODate(activePeriod.end), signal));
+      if (currentRequest !== requestId.current || controller.signal.aborted) return;
+      controller.abort();
+      setTimesheets(sheets);
+      quietFails.current = 0;
+      setLoadError(null);
+    } catch (e) {
+      if (currentRequest !== requestId.current || controller.signal.aborted) return;
+      controller.abort();
+      const msg = (e as Error).message || 'Unknown error';
+      setLoadError(msg);
+      toast.error('Failed to load: ' + msg);
+    }
+    finally { if (currentRequest === requestId.current) { busyRef.current = false; setRefreshing(false); setRetrying(false); } }
+  }, [activePeriod]);
 
   return {
     allEmployees, timesheets, setTimesheets, approvedLeaves, approvedOvertime, shiftAssignments,
-    loading, refreshing, retrying, loadError, refresh: load,
+    loading, refreshing, retrying, loadError, refresh: load, refreshTimesheets,
   };
 }

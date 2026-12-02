@@ -23,11 +23,11 @@ describe('timesheet data loading', () => {
       { id: 3, status: 'unsigned' }, { id: 4, status: ' Rejected ' },
     ]);
     expect((await api.moduleLeaves(september, true)).map(r => r.id)).toEqual([1, 2, 3]);
-    expect(get).toHaveBeenLastCalledWith('/api/leaves', { signal: undefined });
+    expect(get).toHaveBeenLastCalledWith('/api/leaves?start_date=2026-09-13&end_date=2026-10-12', { signal: undefined });
     expect((await api.moduleOvertime(september, true)).map(r => r.id)).toEqual([1, 2, 3]);
-    expect(get).toHaveBeenLastCalledWith('/api/overtime', { signal: undefined });
+    expect(get).toHaveBeenLastCalledWith('/api/overtime?start_date=2026-09-13&end_date=2026-10-12', { signal: undefined });
     await api.moduleOvertime(september, false);
-    expect(get).toHaveBeenLastCalledWith('/api/overtime?status=approved', { signal: undefined });
+    expect(get).toHaveBeenLastCalledWith('/api/overtime?start_date=2026-09-13&end_date=2026-10-12&status=approved', { signal: undefined });
   });
 
   it('preserves the register temporary mine number for module joins', async () => {
@@ -160,21 +160,25 @@ describe('automatic timesheet recovery', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it('reloads on the background tick without UI flags, silently through a first failure', async () => {
+  it('reloads only affected records on the background tick without UI flags, silently through a first failure', async () => {
     vi.useFakeTimers();
     vi.mocked(toast.error).mockClear();
     mockReads();
     const { result } = renderHook(() => useTimesheetsData(september));
     await act(async () => { await vi.advanceTimersByTimeAsync(0); });
     expect(result.current.loading).toBe(false);
-    const calls = vi.mocked(api.employees).mock.calls.length;
+    const empCalls = vi.mocked(api.employees).mock.calls.length;
+    const sheetCalls = vi.mocked(api.timesheets).mock.calls.length;
     await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
-    expect(vi.mocked(api.employees).mock.calls.length).toBe(calls + 1);
+    // Bounded freshness: the fast-changing slice reloads, the register does not.
+    expect(vi.mocked(api.timesheets).mock.calls.length).toBe(sheetCalls + 1);
+    expect(vi.mocked(api.employees).mock.calls.length).toBe(empCalls);
+    expect(vi.mocked(api.shiftAssignments).mock.calls.length).toBe(1);
     expect(result.current.refreshing).toBe(false);
     expect(result.current.retrying).toBe(false);
     expect(result.current.loadError).toBeNull();
     expect(result.current.allEmployees).toEqual([employee]);
-    vi.mocked(api.employees).mockRejectedValue(new ApiError('Access denied', 403));
+    vi.mocked(api.timesheets).mockRejectedValue(new ApiError('Access denied', 403));
     await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
     expect(result.current.allEmployees).toEqual([employee]); // the grid stands
     expect(result.current.loadError).toBeNull();

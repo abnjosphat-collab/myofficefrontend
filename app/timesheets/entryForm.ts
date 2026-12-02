@@ -26,10 +26,14 @@ export function settle(form: EntryForm): EntryForm {
 export function initialForm(entry: TimesheetEntry | undefined, date: Date, holidayName: string | null | undefined): EntryForm {
   const weekend = date.getDay() === 0 || date.getDay() === 6;
   const status: StatusKey = entry?.status || (holidayName ? 'holiday_paid' : weekend ? 'weekend' : 'work');
+  // User-owned fields (notes, standby, callouts) come from SAVED rows only: a
+  // projected/virtual row carries module-generated text (OT tags, 'Auto: ...'
+  // standby) that must stay read-only evidence, never seed the editable form.
+  const saved = entry?.id != null ? entry : undefined;
   return settle({
     start_time: entry?.start_time ?? DEFAULT_DAY_SHIFT_START, end_time: entry?.end_time ?? DEFAULT_DAY_SHIFT_END, regular_hours: entry?.regular_hours ?? (status === 'holiday_paid' ? 8 : 10),
-    nightshift_hours: entry?.nightshift_hours ?? 0, status, standby_allowance: entry?.standby_allowance ?? false, nightshift_allowance: entry?.nightshift_allowance ?? false, notes: entry?.notes || '',
-    callout_overtime_hours: String(entry?.callout_overtime_hours ?? 0), callout_count: String(entry?.callout_count ?? 0),
+    nightshift_hours: entry?.nightshift_hours ?? 0, status, standby_allowance: saved?.standby_allowance ?? false, nightshift_allowance: entry?.nightshift_allowance ?? false, notes: saved?.notes || '',
+    callout_overtime_hours: String(saved?.callout_overtime_hours ?? 0), callout_count: String(saved?.callout_count ?? 0),
   });
 }
 

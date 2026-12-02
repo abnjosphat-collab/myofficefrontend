@@ -4,7 +4,7 @@
 // stays in the dialog with its reason.
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Button, Checkbox, Fact, FactList, FactSection, Field, FormDialog, Input, Notice, Select, StatusBadge, useConfirm } from '@/components/ui-system';
 import { ShiftTimeRange } from '@/components/shared/ShiftTimeRange';
@@ -14,18 +14,28 @@ import { zimHolidayName } from '@/lib/zimHolidays';
 import { DOUBLE_TIME_STATUSES, LEAVE_STATUSES, ZERO_HOUR_STATUSES } from './calcTotals';
 import { entryProblems, entryTotal, initialForm, toEntry, withStatus, withTimes } from './entryForm';
 import { STATUS_KEYS, fmtDate, statusMeta } from './timesheetMeta';
+import type { SaveOutcome } from './useTimesheetEditing';
 import type { Employee, EntryForm, StatusKey, TimesheetEntry } from './types';
 import { formatFullDate, formatDayMonth } from '@/lib/format';
 
 const OPTIONS = STATUS_KEYS.map(k => ({ value: k as string, label: statusMeta(k).label }));
 
-export function EntryDialog({ employee, date, entry, onSave, onDelete, onClose, onBulk }: {
-  employee: Employee; date: Date; entry?: TimesheetEntry; onSave: (data: Omit<TimesheetEntry, 'id'>) => Promise<void>; onDelete?: () => Promise<void>; onClose: () => void; onBulk?: () => void;
+export function EntryDialog({ employee, date, entry, onSave, onDelete, onClose, onBulk, onUseServerVersion }: {
+  employee: Employee; date: Date; entry?: TimesheetEntry; onSave: (data: Omit<TimesheetEntry, 'id'>) => Promise<SaveOutcome | void>; onDelete?: () => Promise<void>; onClose: () => void; onBulk?: () => void;
+  /** Apply the server's conflicting row to the grid; the dialog reloads its form from the same row. */
+  onUseServerVersion?: (row: TimesheetEntry) => void;
 }) {
   const confirm = useConfirm();
   const holiday = zimHolidayName(fmtDate(date));
   const [form, setForm] = useState<EntryForm>(() => initialForm(entry, date, holiday));
   const [touched, setTouched] = useState(false);
+  const [conflictRow, setConflictRow] = useState<TimesheetEntry | null>(null);
+  const [conflictBare, setConflictBare] = useState(false);
+  const [unknownOutcome, setUnknownOutcome] = useState(false);
+  const clearOutcome = () => { setConflictRow(null); setConflictBare(false); setUnknownOutcome(false); };
+  // Typing again after a conflict/unknown outcome means the input changed: the stale
+  // comparison no longer describes it, so it clears and a fresh save re-evaluates.
+  useEffect(clearOutcome, [form]);
   const set = (patch: Partial<EntryForm>) => setForm(f => ({ ...f, ...patch }));
   const dt = DOUBLE_TIME_STATUSES.has(form.status);
   const problems = entryProblems(form);
@@ -39,8 +49,24 @@ export function EntryDialog({ employee, date, entry, onSave, onDelete, onClose, 
     setTouched(true);
     if (problems.length > 0) return false;
     if (!LEAVE_STATUSES.has(form.status) && !ZERO_HOUR_STATUSES.has(form.status) && form.start_time && form.end_time) recordShiftTimeUsage(form.start_time, form.end_time);
-    await onSave(toEntry(form, parseInt(employee.id), date));
-    toast.success('Entry saved.');
+    clearOutcome();
+    const outcome: SaveOutcome | void = await onSave(toEntry(form, parseInt(employee.id), date));
+    if (!outcome || outcome.status === 'saved') { toast.success('Entry saved.'); return; }
+    if (outcome.status === 'conflict') {
+      setConflictRow(outcome.current ?? null);
+      setConflictBare(!outcome.current);
+      return false;
+    }
+    setUnknownOutcome(true);
+    return false;
+  };
+  const useTheirs = () => {
+    const row = conflictRow;
+    if (!row) return;
+    onUseServerVersion?.(row);
+    setForm(initialForm({ ...row }, date, holiday));
+    clearOutcome();
+    toast.success('Loaded their version — review before saving.');
   };
   const remove = async () => {
     if (!onDelete) return;
@@ -55,6 +81,29 @@ export function EntryDialog({ employee, date, entry, onSave, onDelete, onClose, 
       secondaryAction={onDelete ? <Button variant="danger-quiet" icon="delete" onClick={remove}>Delete entry</Button> : undefined}
     >
       <div className="flex flex-col gap-4">
+        {(conflictRow || conflictBare) && (
+          <Notice tone="warning" title="Someone else changed this day">
+            {conflictRow ? (
+              <span>
+                <span>Your input is kept. Their saved version: {statusMeta(conflictRow.status as StatusKey).label}, {(conflictRow.regular_hours || 0).toFixed(2)}h{(conflictRow.start_time || conflictRow.end_time) ? ` ${conflictRow.start_time || '—'}–${conflictRow.end_time || '—'}` : ''}. Yours: {statusMeta(form.status).label}, {form.regular_hours.toFixed(2)}h{(form.start_time || form.end_time) ? ` ${form.start_time || '—'}–${form.end_time || '—'}` : ''}. </span>
+                <span className="mt-2 flex flex-wrap gap-2">
+                  <Button variant="secondary" onClick={useTheirs}>Use their version</Button>
+                  <Button variant="ghost" onClick={() => { setConflictRow(null); setConflictBare(false); }}>Keep editing mine</Button>
+                </span>
+              </span>
+            ) : (
+              'Your input is kept. Reload the grid to see their version, then save again if yours should win.'
+            )}
+          </Notice>
+        )}
+        {unknownOutcome && (
+          <Notice tone="warning" title="Could not confirm the save">
+            <span>The save may or may not have gone through — nothing was written twice. Your input is kept. Check the grid, then try saving again. </span>
+            <span className="mt-2 flex flex-wrap gap-2">
+              <Button variant="secondary" onClick={() => { void submit(); }}>Try saving again</Button>
+            </span>
+          </Notice>
+        )}
         {holiday && <Notice tone="info" icon="calendar" title={`Zimbabwe public holiday: ${holiday}`}>{form.status === 'holiday_paid' ? 'Not worked, so 8 regular hours are credited. Enter shift times, or choose PPH, if they worked it.' : 'Worked on the holiday: all hours count at 2.0×.'}</Notice>}
         <Field label="Status">
           <Select aria-label="Status" value={form.status} onValueChange={v => setForm(f => withStatus(f, v as StatusKey))} options={OPTIONS} />

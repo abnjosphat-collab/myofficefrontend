@@ -43,6 +43,35 @@ export function estimatedHours(s: BulkSettings, selectedIds: string[], employees
   return perDay(s).hours * selectedIds.length * dayCount;
 }
 
+/** Merge one bulk intent onto a saved row: the intent owns the day's status, shift times
+ *  and base-hour buckets, while genuinely stored values outside the bulk intent are
+ *  preserved — module overtime buckets the intent does not assert, standby (bulk grants
+ *  it but never revokes it), notes, callout and legacy periods. An Off/Absent intent
+ *  zeroes only the base fields and keeps the stored OT/standby/notes/callout/periods.
+ *  With no saved row the intent is written as built. Totals are recomputed from the
+ *  merged buckets so the write never carries a stale sum. */
+export function mergeBulkEntryOntoSaved(
+  saved: TimesheetEntry | null | undefined,
+  intent: Omit<TimesheetEntry, 'id'>,
+): Omit<TimesheetEntry, 'id'> {
+  if (!saved?.id) return { ...intent };
+  const zero = ZERO_HOUR_STATUSES.has(intent.status);
+  const merged: Omit<TimesheetEntry, 'id'> = {
+    ...intent,
+    overtime_hours: zero ? (saved.overtime_hours ?? 0) : (intent.overtime_hours || saved.overtime_hours || 0),
+    holiday_overtime_hours: zero ? (saved.holiday_overtime_hours ?? 0) : (intent.holiday_overtime_hours || saved.holiday_overtime_hours || 0),
+    overtime_periods: saved.overtime_periods ?? intent.overtime_periods ?? [],
+    callout_overtime_hours: saved.callout_overtime_hours ?? intent.callout_overtime_hours ?? 0,
+    callout_count: saved.callout_count ?? intent.callout_count ?? 0,
+    standby_allowance: intent.standby_allowance || saved.standby_allowance || false,
+    notes: intent.notes?.trim() ? intent.notes : (saved.notes ?? ''),
+  };
+  merged.total_hours = (merged.regular_hours || 0) + (merged.overtime_hours || 0)
+    + (merged.holiday_overtime_hours || 0) + (merged.nightshift_hours || 0)
+    + (merged.callout_overtime_hours || 0);
+  return merged;
+}
+
 /** One entry for every person and date chosen. */
 export function buildBulkEntries(args: { employeeIds: string[]; dates: string[]; settings: BulkSettings; employees: Employee[] }): Omit<TimesheetEntry, 'id'>[] {
   const { employeeIds, dates, settings: s, employees } = args;

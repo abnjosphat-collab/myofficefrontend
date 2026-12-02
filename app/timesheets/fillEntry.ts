@@ -107,7 +107,10 @@ export function newRowFromNormalHours(
   };
 }
 
-/** Mark target day OFF (or absent) — 0 hours; does not preserve OT on filled cells. */
+/** Mark target day OFF (or absent) — 0 base hours. Independently owned stored values
+ *  (module overtime, standby, notes, callout, legacy periods) are preserved, never zeroed:
+ *  an Off fill only clears the day's own base fields. Never sent projected overlay values —
+ *  callers must resolve the target to the saved base first (resolveFillTargetEntry). */
 export function applyOffFill(
   status: 'off' | 'absent',
   existing: TimesheetEntry | undefined,
@@ -115,6 +118,10 @@ export function applyOffFill(
   targetDate: string,
 ): Omit<TimesheetEntry, 'id'> {
   const notes = existing?.notes?.startsWith('Auto:') ? '' : (existing?.notes || '');
+  const ot15 = existing?.id ? (existing.overtime_hours || 0) : 0;
+  const ot20 = existing?.id ? (existing.holiday_overtime_hours || 0) : 0;
+  const night = existing?.id ? (existing.nightshift_hours || 0) : 0;
+  const callout = existing?.id ? (existing.callout_overtime_hours || 0) : 0;
   return {
     employee_id: empId,
     date: targetDate,
@@ -122,20 +129,24 @@ export function applyOffFill(
     start_time: '',
     end_time: '',
     regular_hours: 0,
-    overtime_hours: 0,
-    holiday_overtime_hours: 0,
-    nightshift_hours: 0,
-    standby_allowance: false,
-    nightshift_allowance: false,
-    total_hours: 0,
+    overtime_hours: ot15,
+    holiday_overtime_hours: ot20,
+    nightshift_hours: night,
+    standby_allowance: existing?.id ? (existing.standby_allowance ?? false) : false,
+    nightshift_allowance: existing?.id ? (existing.nightshift_allowance ?? false) : false,
+    total_hours: ot15 + ot20 + night + callout,
     notes,
-    overtime_periods: [],
-    callout_overtime_hours: 0,
-    callout_count: 0,
+    overtime_periods: existing?.id ? (existing.overtime_periods ?? []) : [],
+    callout_overtime_hours: callout,
+    callout_count: existing?.id ? (existing.callout_count ?? 0) : 0,
   };
 }
 
-/** Apply normal hours to a target day; keeps existing OT, allowances, and module fields on saved rows. */
+/** Apply normal hours to a target day; keeps stored OT, allowances, and module fields on saved rows.
+ *  Virtual (unsaved projection) targets always build a BASE-ONLY row: projected overtime,
+ *  reasons, source approvals, standby, callout and notes are never copied into a write.
+ *  Low-level: assumes the caller already passed the gates in checkedNormalFill
+ *  (Off→Work consent, leave / worked-holiday / absent blocks). */
 export function applyNormalHoursFill(
   normal: NormalHoursSlice,
   existing: TimesheetEntry | undefined,
@@ -144,41 +155,32 @@ export function applyNormalHoursFill(
   nightAllowanceFromSource?: { hours: number; enabled: true },
 ): Omit<TimesheetEntry, 'id'> {
   if (!existing?.id) {
-    const base = newRowFromNormalHours(normal, empId, targetDate, nightAllowanceFromSource);
-    if (!existing) return base;
-    const ot15 = existing.overtime_hours || 0;
-    const ot20 = existing.holiday_overtime_hours || 0;
-    return {
-      ...base,
-      overtime_hours: ot15,
-      holiday_overtime_hours: ot20,
-      standby_allowance: existing.standby_allowance ?? base.standby_allowance,
-      notes: existing.notes?.trim() ? existing.notes : base.notes,
-      overtime_periods: existing.overtime_periods ?? [],
-      callout_overtime_hours: existing.callout_overtime_hours ?? 0,
-      callout_count: existing.callout_count ?? 0,
-      total_hours: (base.total_hours ?? 0) + ot15 + ot20,
-    };
+    return newRowFromNormalHours(normal, empId, targetDate, nightAllowanceFromSource);
   }
 
   const { id: _id, _auto, _moduleApproval, ...rest } = existing;
   const ot15 = rest.overtime_hours || 0;
   const ot20 = rest.holiday_overtime_hours || 0;
+  const callout = rest.callout_overtime_hours || 0;
   const regular_hours = normal.regular_hours;
   const start_time = normal.start_time ?? rest.start_time;
   const end_time = normal.end_time ?? rest.end_time;
+  // A normal fill writes a worked day: Off/Absent shells flip to Work (consent enforced by
+  // checkedNormalFill — never call this directly on an Off/Absent row without it).
+  const status = rest.status === 'off' || rest.status === 'absent' ? 'work' : rest.status;
   const nh = calcNightHours(start_time ?? '', end_time ?? '');
   const nightFlag = deriveNightshiftAllowanceFlag({
     nightshift_hours: nh,
     start_time,
     end_time,
-    status: rest.status,
+    status,
     regular_hours,
   });
   return {
     ...rest,
     employee_id: empId,
     date: targetDate,
+    status,
     regular_hours,
     start_time,
     end_time,
@@ -187,11 +189,79 @@ export function applyNormalHoursFill(
     nightshift_hours: nh,
     nightshift_allowance: nightFlag,
     overtime_periods: rest.overtime_periods ?? [],
-    callout_overtime_hours: rest.callout_overtime_hours ?? 0,
+    callout_overtime_hours: callout,
     callout_count: rest.callout_count ?? 0,
-    total_hours: regular_hours + ot15 + ot20 + nh,
+    total_hours: regular_hours + ot15 + ot20 + nh + callout,
   };
 }
+
+/** Fill outcome: either the row to write, or the reason the fill is refused. The caller
+ *  owns the preview/consent step — it may show `blocked` and re-call with consent. */
+export type FillOutcome = { entry: Omit<TimesheetEntry, 'id'> } | { blocked: string };
+
+const isBlocked = (o: FillOutcome): o is { blocked: string } => 'blocked' in o;
+
+function storedTotal(e: TimesheetEntry): number {
+  return (e.regular_hours || 0) + (e.overtime_hours || 0) + (e.holiday_overtime_hours || 0)
+    + (e.nightshift_hours || 0) + (e.callout_overtime_hours || 0);
+}
+
+/** Gated normal-hours fill. Saved Off flips to Work only with `allowOffToWork` consent;
+ *  leave (saved or projected), Absent, and saved worked-holiday (2.0×) rows are blocked
+ *  with reasons. Virtual overtime projections are allowed and collapse to a base-only row. */
+export function checkedNormalFill(
+  normal: NormalHoursSlice,
+  existing: TimesheetEntry | undefined,
+  empId: number,
+  targetDate: string,
+  opts?: { allowOffToWork?: boolean; nightAllowanceFromSource?: { hours: number; enabled: true } },
+): FillOutcome {
+  if (existing && isFillProtectedTarget(existing)) {
+    return { blocked: 'Leave day — owned by the Leaves module. Change or remove the leave there, not by filling.' };
+  }
+  if (existing?.id) {
+    if (LEAVE_STATUSES.has(existing.status)) {
+      return { blocked: 'Leave day — owned by the Leaves module. Change or remove the leave there, not by filling.' };
+    }
+    if (existing.status === 'absent') {
+      return { blocked: 'Absent day — change the status in the day editor instead of filling over it.' };
+    }
+    if (DOUBLE_TIME_STATUSES.has(existing.status)) {
+      return { blocked: 'Worked-holiday (2.0×) day — edit it in the day editor so the holiday pay stays correct.' };
+    }
+    if (existing.status === 'off' && !opts?.allowOffToWork) {
+      return { blocked: 'Off day — confirm changing Off to Work before filling normal hours onto it.' };
+    }
+  }
+  return { entry: applyNormalHoursFill(normal, existing, empId, targetDate, opts?.nightAllowanceFromSource) };
+}
+
+/** Gated Off/Absent fill. Leave (saved or projected) and saved worked-holiday (2.0×) rows
+ *  are blocked, as is a saved occupied base (regular hours present — Clear it explicitly
+ *  instead). Allowed Off fills preserve independently owned OT, standby, notes, callout
+ *  and periods via applyOffFill. */
+export function checkedOffFill(
+  status: 'off' | 'absent',
+  existing: TimesheetEntry | undefined,
+  empId: number,
+  targetDate: string,
+): FillOutcome {
+  if ((existing && isFillProtectedTarget(existing)) || (existing?.status && LEAVE_STATUSES.has(existing.status))) {
+    return { blocked: 'Leave day — owned by the Leaves module. Change or remove the leave there, not by filling.' };
+  }
+  if (!existing?.id) {
+    return { entry: applyOffFill(status, existing, empId, targetDate) };
+  }
+  if (DOUBLE_TIME_STATUSES.has(existing.status) && storedTotal(existing) > 0) {
+    return { blocked: 'Worked-holiday (2.0×) day — edit it in the day editor so the holiday pay stays correct.' };
+  }
+  if ((existing.regular_hours || 0) > 0) {
+    return { blocked: 'Day already has saved hours — Clear it explicitly instead of filling Off over it.' };
+  }
+  return { entry: applyOffFill(status, existing, empId, targetDate) };
+}
+
+export { isBlocked as isFillBlocked };
 
 /** Target day is owned by approved leave only — filling would overwrite module leave. */
 export function isFillProtectedTarget(entry?: TimesheetEntry): boolean {

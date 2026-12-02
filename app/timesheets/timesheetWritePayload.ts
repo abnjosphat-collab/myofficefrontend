@@ -20,7 +20,12 @@ export function timesheetWritePayload(
   };
 }
 
-/** Saved row wins for `id`; effective row supplies merged module OT when both exist. */
+/** Fill targets the SAVED base only — never the effective overlay. Projected module
+ *  overtime, reasons, source approvals, standby and callout live in the read projection
+ *  (effective) and must never leak into a write: every write path resolves the target
+ *  here and builds a base-only row from it (newRowFromNormalHours / applyNormalHoursFill /
+ *  applyOffFill). Protection against leave-covered days still reads the effective row —
+ *  see isFillProtectedTarget at the fill call site. */
 export function resolveFillTargetEntry(
   empId: string,
   date: string,
@@ -29,11 +34,9 @@ export function resolveFillTargetEntry(
 ): TimesheetEntry | undefined {
   const sid = String(empId);
   const persisted = saved.find(ts => String(ts.employee_id) === sid && ts.date === date);
+  if (persisted) return persisted;
   const merged = effective.find(ts => String(ts.employee_id) === sid && ts.date === date);
-  if (persisted) {
-    return { ...merged, ...persisted, id: persisted.id };
-  }
-  if (merged?.id != null) return merged;
-  if (merged && merged._auto) return { ...merged, id: undefined };
+  if (!merged) return undefined;
+  if (merged._auto) return { ...merged, id: undefined };
   return merged;
 }

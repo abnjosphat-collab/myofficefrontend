@@ -23,22 +23,26 @@ describe('timesheetWritePayload', () => {
 });
 
 describe('resolveFillTargetEntry', () => {
-  it('prefers persisted id over virtual overlay', () => {
-    const saved: TimesheetEntry[] = [{ id: 5, employee_id: 1, date: '2026-08-10', regular_hours: 8, status: 'work' }];
+  it('returns the saved base only — never the projected overlay values', () => {
+    const saved: TimesheetEntry[] = [{ id: 5, employee_id: 1, date: '2026-08-10', regular_hours: 8, overtime_hours: 1, status: 'work', standby_allowance: true }];
     const effective: TimesheetEntry[] = [{
       id: 5, employee_id: 1, date: '2026-08-10', regular_hours: 8, overtime_hours: 3, status: 'work', _auto: 'overtime',
+      _moduleApproval: { approved: 0, pending: 1 },
     }];
     const r = resolveFillTargetEntry('1', '2026-08-10', saved, effective);
     expect(r?.id).toBe(5);
-    expect(r?.overtime_hours).toBe(3);
+    expect(r?.overtime_hours).toBe(1);
+    expect(r?.standby_allowance).toBe(true);
+    expect(r).not.toHaveProperty('_auto');
+    expect(r).not.toHaveProperty('_moduleApproval');
   });
 
-  it('passes virtual module row without id so fill can persist to Supabase', () => {
+  it('passes the leave overlay through only as protection context, still without an id', () => {
     const effective: TimesheetEntry[] = [{
-      employee_id: 1, date: '2026-08-11', regular_hours: 0, overtime_hours: 4, status: 'work', _auto: 'overtime',
+      employee_id: 1, date: '2026-08-11', regular_hours: 8, status: 'leave', _auto: 'leave',
     }];
     const r = resolveFillTargetEntry('1', '2026-08-11', [], effective);
     expect(r?.id).toBeUndefined();
-    expect(r?.overtime_hours).toBe(4);
+    expect(r?._auto).toBe('leave');
   });
 });
