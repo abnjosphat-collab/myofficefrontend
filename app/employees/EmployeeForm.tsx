@@ -10,9 +10,9 @@ import { TagField } from '@/components/shared/TagField';
 import { FormattedPhoneField } from '@/components/shared/FormattedPhoneField';
 import { isLegacyPhoneValue, verifyPhoneField } from '@/lib/phone';
 import { normalizePersonName } from '@/lib/personName';
-import { normalizeNationalId } from '@/lib/nationalId';
+import { formatNationalIdForInput, normalizeNationalId } from '@/lib/nationalId';
 import {
-  designationSelectOptions, driverLicenseSelectOptions, foremanSelectOptions, isStandardDesignation, normalizeEmployeeRoleFields, resolveDriverLicense, sectionForDesignation,
+  designationSelectOptions, driverLicenseSelectOptions, foremanSelectOptions, isStandardDesignation, normalizeDesignation, normalizeEmployeeRoleFields, resolveDriverLicense, sectionForDesignation,
 } from '@/lib/employeeCatalog';
 import { normalizePhoneField } from '@/lib/phone';
 import { sectionSelectOptions } from '@/lib/sections';
@@ -28,7 +28,7 @@ const EMPTY: EmployeeFormData = {
 function fromEmployee(e: Employee): EmployeeFormData {
   const role = normalizeEmployeeRoleFields(e.designation, e.section, e.first_name, e.last_name);
   return {
-    employee_id: e.employee_id || '', first_name: e.first_name || '', last_name: e.last_name || '', id_number: e.id_number || '', email: e.email || '', phone: normalizePhoneField(e.phone) || '', address: e.address || '',
+    employee_id: e.employee_id || '', first_name: e.first_name || '', last_name: e.last_name || '', id_number: formatNationalIdForInput(e.id_number), email: e.email || '', phone: normalizePhoneField(e.phone) || '', address: e.address || '',
     date_of_engagement: e.date_of_engagement || '', designation: role.designation, employee_class: e.employee_class || '', employment_type: (e.employment_type as EmployeeFormData['employment_type']) || '',
     supervisor: e.supervisor || '', section: role.section, department: e.department || '', grade: e.grade || '', qualifications: e.qualifications || [],
     drivers_license_class: resolveDriverLicense(e.drivers_license_class) || e.drivers_license_class || '', offences: e.offences || [], awards_recognition: e.awards_recognition || [],
@@ -37,6 +37,12 @@ function fromEmployee(e: Employee): EmployeeFormData {
 }
 const ETYPES = [{ value: '', label: 'Not set' }, { value: 'NEC', label: 'NEC' }, { value: 'SALARIED', label: 'Salaried' }];
 const CLASSES = [{ value: '', label: 'None' }, ...CLASS_OPTIONS.map(c => ({ value: c as string, label: c }))];
+const BOILERMAKER_CLASS_2 = 'Boilermaker Class 2';
+const BOILERMAKER_DEFAULTS = {
+  employment_type: 'NEC',
+  employee_class: 'Contract',
+  supervisor: 'Morgen Chibvongodze',
+} as const;
 const distinct = (values: (string | undefined)[]) => [...new Set(values.map(v => (v || '').trim()).filter(Boolean))].sort();
 
 export function EmployeeForm({ open, employee, all, onOpenChange, onSave, department }: {
@@ -82,7 +88,23 @@ export function EmployeeForm({ open, employee, all, onOpenChange, onSave, depart
       setCustomDesignations(prev => (prev.some(p => p.toLowerCase() === v.toLowerCase()) ? prev : [...prev, v]));
     }
     const implied = sectionForDesignation(v);
-    set({ designation: v, ...(implied && !scope ? { section: implied } : {}) });
+    setForm(current => {
+      const next = { ...current, designation: v, ...(implied && !scope ? { section: implied } : {}) };
+      if (editing || department === 'Mining' || (scope && scope !== 'Mechanical')) return next;
+
+      const selected = normalizeDesignation(v) === BOILERMAKER_CLASS_2;
+      const previous = normalizeDesignation(current.designation) === BOILERMAKER_CLASS_2;
+      if (selected && !previous) {
+        next.employment_type ||= BOILERMAKER_DEFAULTS.employment_type;
+        next.employee_class ||= BOILERMAKER_DEFAULTS.employee_class;
+        next.supervisor ||= BOILERMAKER_DEFAULTS.supervisor;
+      } else if (previous && !selected) {
+        if (next.employment_type === BOILERMAKER_DEFAULTS.employment_type) next.employment_type = '';
+        if (next.employee_class === BOILERMAKER_DEFAULTS.employee_class) next.employee_class = '';
+        if (next.supervisor === BOILERMAKER_DEFAULTS.supervisor) next.supervisor = '';
+      }
+      return next;
+    });
   };
 
   const submit = async () => {
@@ -93,10 +115,10 @@ export function EmployeeForm({ open, employee, all, onOpenChange, onSave, depart
       ...form,
       first_name: normalizePersonName(form.first_name),
       last_name: normalizePersonName(form.last_name),
-      id_number: normalizeNationalId(form.id_number),
+      id_number: normalizeNationalId(formatNationalIdForInput(form.id_number)),
     };
     if (Object.keys(allProblems).length > 0 || (phoneError && !legacyPhone)) return false;
-    set(saving);
+    set({ ...saving, id_number: formatNationalIdForInput(saving.id_number) });
     await onSave(saving, employee?.id);
     toast.success(editing ? 'Employee updated.' : 'Employee added.');
   };
@@ -105,7 +127,7 @@ export function EmployeeForm({ open, employee, all, onOpenChange, onSave, depart
     if (next !== form[k]) set({ [k]: next } as Partial<EmployeeFormData>);
   };
   const blurId = () => {
-    const next = normalizeNationalId(form.id_number);
+    const next = formatNationalIdForInput(form.id_number);
     if (next !== form.id_number) set({ id_number: next });
   };
 
@@ -120,7 +142,7 @@ export function EmployeeForm({ open, employee, all, onOpenChange, onSave, depart
             <Field label="First name" required error={err('first_name')}><Input value={form.first_name} onChange={e => set({ first_name: e.target.value })} onBlur={blurName('first_name')} autoComplete="off" /></Field>
             <Field label="Last name" required error={err('last_name')}><Input value={form.last_name} onChange={e => set({ last_name: e.target.value })} onBlur={blurName('last_name')} autoComplete="off" /></Field>
             <Field label="Email" optional error={err('email')}><Input type="email" value={form.email} onChange={e => set({ email: e.target.value })} /></Field>
-            <FormattedPhoneField label="Phone" optional description="Use / between several numbers." value={form.phone} onChange={v => set({ phone: v })} error={err('phone')} />
+            <FormattedPhoneField label="Phone" optional description="Separate phone numbers with a slash (/)." value={form.phone} onChange={v => set({ phone: v })} error={err('phone')} />
             <Field label="Address" optional className="sm:col-span-2"><Textarea rows={2} value={form.address} onChange={e => set({ address: e.target.value })} /></Field>
           </div>
         </section>
