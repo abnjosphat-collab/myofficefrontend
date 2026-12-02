@@ -147,7 +147,7 @@ const spec = {
   },
   create: {
     open: 'Add employee', dialog: 'Add an employee', path: '/api/employees', submit: 'Add employee',
-    requiredText: 'Enter the mine number.',
+    requiredText: 'Enter the first name.',
     async fill(dialog, page) {
       await dialog.getByLabel(/^Mine number/).fill('c77');
       await dialog.getByLabel(/^ID number/).fill('ID-77');

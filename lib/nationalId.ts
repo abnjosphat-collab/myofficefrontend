@@ -14,3 +14,10 @@ export function normalizeNationalId(raw?: string | null): string {
     .replace(/-+/g, '-')
     .replace(/^-+|-+$/g, '');
 }
+
+/** Display a recognised national ID in the register form's spaced format. */
+export function formatNationalIdForInput(raw?: string | null): string {
+  const normalized = normalizeNationalId(raw);
+  const match = /^(\d{2})-?(\d{6,7})-?([A-Z])-?(\d{2})$/.exec(normalized);
+  return match ? `${match[1]} - ${match[2]} ${match[3]}${match[4]}` : normalized;
+}

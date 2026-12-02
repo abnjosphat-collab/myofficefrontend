@@ -27,6 +27,32 @@ const staffer = (o: Partial<EmployeeFormData> = {}): Employee => ({ id: 1, ...pe
 const saving = () => vi.fn(async (_data: EmployeeFormData, _id?: number | null) => {});
 
 describe('EmployeeForm (validation + autoformat)', () => {
+  it('formats a compact ID, retains two typed phone numbers, and fills the Boilermaker Class 2 defaults', async () => {
+    const user = userEvent.setup();
+    const onSave = saving();
+    show(<EmployeeForm open employee={null} all={[staffer()]} onOpenChange={() => {}} onSave={onSave} />);
+    await user.type(screen.getByRole('textbox', { name: 'First name' }), 'Mercy');
+    await user.type(screen.getByRole('textbox', { name: 'Last name' }), 'Mazarire');
+    const id = screen.getByRole('textbox', { name: 'ID number' });
+    await user.type(id, '002021771a00');
+    await user.tab();
+    expect(id).toHaveValue('00 - 2021771 A00');
+    const phone = screen.getByRole('textbox', { name: 'Phone' });
+    await user.type(phone, '0771234567/0712345678');
+    await user.tab();
+    expect(phone).toHaveValue('+263 77 1234 567 / +263 71 2345 678');
+    await user.click(screen.getByRole('combobox', { name: 'Designation' }));
+    await user.click(await screen.findByRole('option', { name: 'Boilermaker Class 2' }));
+    await user.click(screen.getByRole('button', { name: 'Add employee' }));
+    expect(onSave.mock.calls[0]?.[0]).toMatchObject({
+      id_number: '00-2021771-A00',
+      phone: '+263 77 1234 567 / +263 71 2345 678',
+      employment_type: 'NEC',
+      employee_class: 'Contract',
+      supervisor: 'Morgen Chibvongodze',
+    });
+  });
+
   it('canonicalises names and IDs on save', async () => {
     const user = userEvent.setup();
     const onSave = saving();

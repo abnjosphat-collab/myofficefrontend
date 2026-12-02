@@ -179,6 +179,9 @@ export function capPhoneDigits(raw: string): string {
  * never drops what the user typed (the verdict owns rejection).
  */
 export function formatPhoneInput(raw: string, defaultCountry: CountryCode = 'ZW'): string {
+  // Separators start another number. Keep them intact until blur formats
+  // and validates each number independently.
+  if (/[/;,]/.test(raw)) return raw;
   // NB: only the emptiness check trims. Formatting sees the raw text so a
   // just-typed trailing space survives (trimming first would eat it and the
   // field would swallow spaces while typing).
