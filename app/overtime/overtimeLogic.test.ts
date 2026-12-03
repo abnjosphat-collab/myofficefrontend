@@ -99,10 +99,22 @@ describe('duplicate slots', () => {
     expect(findDuplicate(rows, slot({ start_time: '20:00', end_time: '22:00' }))).toBeUndefined();
     expect(findDuplicate(rows, slot({ start_time: '07:00', end_time: '17:00' }))).toBeUndefined();
   });
-  it('counts a night shift against the early hours of the next date', () => {
+  it('counts a night shift against the early hours of the same shift date', () => {
     const night = [rec({ id: 5, date: '2026-09-07', start_time: '22:00', end_time: '06:00' })];
-    expect(findDuplicate(night, slot({ date: '2026-09-08', start_time: '02:00', end_time: '04:00' }))?.id).toBe(5);
-    expect(findDuplicate(night, slot({ date: '2026-09-08', start_time: '06:00', end_time: '08:00' }))).toBeUndefined();
+    expect(findDuplicate(night, slot({ start_time: '02:00', end_time: '04:00' }))?.id).toBe(5);
+    expect(findDuplicate(night, slot({ start_time: '06:00', end_time: '08:00' }))).toBeUndefined();
+  });
+
+  it('allows early-morning overtime assigned to the following shift date', () => {
+    const nextShift = rec({ date: '2026-11-14', start_time: '05:30', end_time: '07:00' });
+    const overnight = slot({ date: '2026-11-13', start_time: '21:00', end_time: '07:00' });
+    expect(findDuplicate([nextShift], overnight)).toBeUndefined();
+    expect(findDuplicate([{ ...nextShift, date: overnight.date }], overnight)).toBeDefined();
+  });
+
+  it('still flags a request that runs into the next shift after 07:00', () => {
+    const previous = rec({ date: '2026-11-13', start_time: '05:30', end_time: '08:00' });
+    expect(findDuplicate([previous], slot({ date: '2026-11-14', start_time: '07:00', end_time: '09:00' }))).toBe(previous);
   });
   it('cannot compare requests that have hours only, or a slot without times', () => {
     expect(findDuplicate([rec({ start_time: undefined, end_time: undefined, hours: 3 })], slot())).toBeUndefined();

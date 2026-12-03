@@ -90,13 +90,17 @@ const dayNumber = (d?: string): number | null => {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d ?? '');
   return m ? Math.floor(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) / 86_400_000) : null;
 };
-/** A request's time on one continuous timeline (minutes), or null with no usable times. A window that ends at or before it starts runs past midnight. */
+const MINUTES_PER_DAY = 24 * 60;
+const SHIFT_START_MINUTES = 7 * 60;
+
+/** Overtime dates label the shift that starts at 07:00. A start before 07:00 occurs the following morning. */
 function timeWindow(date?: string, start?: string, end?: string): [number, number] | null {
   const day = dayNumber(date), from = clockMinutes(start);
-  let to = clockMinutes(end);
+  const to = clockMinutes(end);
   if (day === null || from === null || to === null) return null;
-  if (to <= from) to += 1440;
-  return [day * 1440 + from, day * 1440 + to];
+  const startAt = day * MINUTES_PER_DAY + from + (from < SHIFT_START_MINUTES ? MINUTES_PER_DAY : 0);
+  const duration = to - from + (to <= from ? MINUTES_PER_DAY : 0);
+  return [startAt, startAt + duration];
 }
 
 /**
