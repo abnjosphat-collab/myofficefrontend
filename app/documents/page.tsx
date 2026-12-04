@@ -3,10 +3,11 @@
 // previewed, opened and printed in the page. The state lives here; each piece of the screen is its own component.
 'use client';
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { AppShell, useRouteSidebarCollapsed } from '@/components/app-shell';
 import { Button, Drawer, EmptyState, Notice, PageHeader, VIEW_CARDS_TABLE, ZoomLink, useViewPreference } from '@/components/ui-system';
+import { api } from '@/lib/apiClient';
 import { useAuth } from '@/lib/auth-context';
 import { BulkBar } from './BulkBar';
 import { BulkOutcomeDialog, type BulkOutcome } from './BulkOutcome';
@@ -19,7 +20,8 @@ import { LocationHeader } from './LocationHeader';
 import { SearchBar } from './SearchBar';
 import { SetupBanner } from './SetupBanner';
 import { UploadDialog } from './UploadDialog';
-import { NO_FILTERS, buildTree, flattenTree, isNarrowed, printRoute } from './documentLogic';
+import { NO_FILTERS, buildTree, flattenTree, fromRow, isNarrowed, printRoute, searchPath } from './documentLogic';
+import { buildRegisterBuffer, collectRegisterRows, failedRangeText } from './exportRegister';
 import type { DocFilters, DocFolder, DocumentFile, Place } from './types';
 import { useDocumentSearch, useOverview } from './useDocumentsData';
 import { useFileDrop } from './useFileDrop';
@@ -60,6 +62,49 @@ function DocumentsContent() {
   const [uploading, setUploading] = useState(false);
   const [dropped, setDropped] = useState<File[]>([]);
   const [printingId, setPrintingId] = useState<string | null>(null);
+  // The register export walks every result page (progress here); cancelling stops it and downloads nothing.
+  const [exportProgress, setExportProgress] = useState<{ done: number; total: number } | null>(null);
+  const exportAbort = useRef<AbortController | null>(null);
+
+  // One styled XLSX for the whole search, not just the loaded page: page through the
+  // server with the current filters/sort/scope, then generate the sheet. A failed page
+  // names its row span and stays out of the file — never silently omitted.
+  const startExport = async () => {
+    const total = search.result?.total ?? 0;
+    if (exportProgress) return;
+    if (!total) { toast.info('Nothing to export: no files match.'); return; }
+    const controller = new AbortController();
+    exportAbort.current = controller;
+    setExportProgress({ done: 0, total });
+    try {
+      const collected = await collectRegisterRows(async (offset, limit, signal) => {
+        const raw = await api.get<{ items?: Record<string, unknown>[]; total?: number }>(
+          searchPath(place, filters, new Date(), { limit, offset }), { signal });
+        return { items: Array.isArray(raw.items) ? raw.items.map(fromRow) : [], total: Number(raw.total ?? 0) };
+      }, { signal: controller.signal, onProgress: (done, t) => setExportProgress({ done, total: t }) });
+      if (collected.cancelled || controller.signal.aborted) { toast.info('The register export was cancelled: nothing was downloaded.'); return; }
+      if (collected.rows.length === 0) {
+        toast.error(`The register could not be read (${collected.failedRanges.map(failedRangeText).join(', ')}). Try again.`);
+        return;
+      }
+      const { buffer, filename } = await buildRegisterBuffer(collected.rows);
+      const { saveAs } = await import('file-saver');
+      saveAs(new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), filename);
+      if (collected.failedRanges.length > 0) {
+        toast.error(`Register downloaded with ${collected.rows.length} of ${collected.total} files: ${collected.failedRanges.map(failedRangeText).join(', ')} could not be read and are left out.`);
+      } else if (collected.capped) {
+        toast.info(`Register downloaded with the first ${collected.rows.length} of ${collected.total} files. Narrow the search to cover the rest.`);
+      } else {
+        toast.success(`Register downloaded: ${collected.rows.length} ${collected.rows.length === 1 ? 'file' : 'files'}.`);
+      }
+    } catch (e) {
+      if (controller.signal.aborted) toast.info('The register export was cancelled: nothing was downloaded.');
+      else toast.error(`The register could not be exported: ${e instanceof Error ? e.message : 'something went wrong'}.`);
+    } finally {
+      exportAbort.current = null;
+      setExportProgress(null);
+    }
+  };
 
   const folders = overview.overview?.folders ?? EMPTY_FOLDERS;
   const listCalm = JSON.stringify([filters, place]);
@@ -194,10 +239,24 @@ function DocumentsContent() {
             {search.upgradeNeeded ? null : (
               <section aria-label="Files" className="flex flex-col gap-3">
                 {search.result && (
-                  <p className="font-sans text-caption text-ink-muted" role="status">
-                    {search.result.total} {search.result.total === 1 ? 'file' : 'files'}{filters.q.trim() ? ` for “${filters.q.trim()}”` : ''}
-                    {search.result.truncated ? `. Showing the first ${items.length}; narrow the search to see the rest.` : ''}
-                  </p>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-sans text-caption text-ink-muted" role="status">
+                      {search.result.total} {search.result.total === 1 ? 'file' : 'files'}{filters.q.trim() ? ` for “${filters.q.trim()}”` : ''}
+                      {search.result.truncated ? `. Showing the first ${items.length}; narrow the search to see the rest.` : ''}
+                      {exportProgress && ` Exporting ${exportProgress.done} of ${exportProgress.total}…`}
+                    </p>
+                    {exportProgress ? (
+                      <Button size="sm" variant="ghost" icon="close" onClick={() => exportAbort.current?.abort()}>Cancel export</Button>
+                    ) : (
+                      <Button
+                        size="sm" variant="secondary" icon="download" disabled={!search.result.total || search.pending}
+                        title={search.pending ? 'Wait for the search to finish, then export.' : 'Download every matching file, all pages, as one Excel register.'}
+                        onClick={() => { void startExport(); }}
+                      >
+                        Export register
+                      </Button>
+                    )}
+                  </div>
                 )}
                 <BulkBar
                   count={chosen.length} total={items.length} matchingTotal={search.result?.total} trash={trashView} isManager={isManager}
