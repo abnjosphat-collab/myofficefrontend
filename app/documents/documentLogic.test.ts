@@ -269,3 +269,26 @@ describe('history and the viewer', () => {
     expect(neighbours(list, 'zzz')).toEqual({ previous: null, next: null, position: -1 });
   });
 });
+
+describe('search paging', () => {
+  it('leaves the address byte-identical when no page is asked for', () => {
+    const plain = searchPath({ kind: 'home' }, filters(), NOW);
+    expect(searchPath({ kind: 'home' }, filters(), NOW, {})).toBe(plain);
+    expect(searchPath({ kind: 'home' }, filters(), NOW, { limit: undefined, offset: undefined })).toBe(plain);
+    const foldered = searchPath({ kind: 'folder', id: 'f1' }, filters({ q: 'pump' }), NOW);
+    expect(searchPath({ kind: 'folder', id: 'f1' }, filters({ q: 'pump' }), NOW, {})).toBe(foldered);
+  });
+
+  it('adds the page after every filter, limit then offset', () => {
+    const path = searchPath({ kind: 'home' }, filters(), NOW, { limit: 25, offset: 50 });
+    expect(query(path)).toMatchObject({ sort: 'date', dir: 'desc', limit: '25', offset: '50' });
+    expect(path.endsWith('sort=date&dir=desc&limit=25&offset=50')).toBe(true);
+  });
+
+  it('sends each page value on its own', () => {
+    expect(query(searchPath({ kind: 'home' }, filters(), NOW, { limit: 10 }))).toMatchObject({ limit: '10' });
+    expect(query(searchPath({ kind: 'home' }, filters(), NOW, { limit: 10 })).offset).toBeUndefined();
+    expect(query(searchPath({ kind: 'home' }, filters(), NOW, { offset: 20 }))).toMatchObject({ offset: '20' });
+    expect(query(searchPath({ kind: 'home' }, filters(), NOW, { offset: 20 })).limit).toBeUndefined();
+  });
+});

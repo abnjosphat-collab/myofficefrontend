@@ -235,7 +235,14 @@ export function effectiveSort(f: Pick<DocFilters, 'sort' | 'q'>): SortId {
  * The one request behind every view. Browsing a folder lists what is directly in it (its subfolders are cards above); as soon as
  * something is typed or filtered, the folder and everything below it is searched, unless the person chose "Everywhere".
  */
-export function searchPath(place: Place, f: DocFilters, now = new Date()): string {
+export interface SearchPaging {
+  /** The most files the server returns; sent only when set. */
+  limit?: number;
+  /** Files to skip before the page; sent only when set. */
+  offset?: number;
+}
+
+export function searchPath(place: Place, f: DocFilters, now = new Date(), paging: SearchPaging = {}): string {
   const p = new URLSearchParams();
   const q = f.q.trim();
   if (q) p.set('q', q);
@@ -266,6 +273,9 @@ export function searchPath(place: Place, f: DocFilters, now = new Date()): strin
   const sort = SORTS.find(s => s.value === effectiveSort(f));
   if (sort?.sort) p.set('sort', sort.sort);
   if (sort?.dir) p.set('dir', sort.dir);
+  // A page is an add-on at the end: without one the address is exactly what it always was.
+  if (paging.limit !== undefined) p.set('limit', String(paging.limit));
+  if (paging.offset !== undefined) p.set('offset', String(paging.offset));
   return `/api/documents/search?${p}`;
 }
 
