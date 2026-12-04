@@ -7,7 +7,9 @@ import { api } from '@/lib/apiClient';
 import { useApiList } from '@/lib/useApiList';
 import { useApiResource } from '@/lib/useApiResource';
 import { useDebouncedValue } from '@/lib/useDebouncedValue';
-import { folderFromRow, fromRow, searchPath, type SearchPaging } from './documentLogic';
+import { folderFromRow, fromRow, parseUploadReceipt, searchPath, type SearchPaging, type UploadReceipt } from './documentLogic';
+
+export type { UploadReceipt };
 import type { ActivityEntry, BulkAction, BulkResult, DocFilters, DocFolder, DocumentFile, Overview, Place, SearchResult } from './types';
 
 /** The error the server gives until the one-time upgrade SQL has been run (see supabase_migration_documents_v2.sql). */
@@ -57,9 +59,9 @@ export function useActivity(documentId: string | null) {
 }
 
 // ── Files ────────────────────────────────────────────────────────────────────────────────────────────────────────────
-export async function uploadDocument(form: FormData): Promise<DocumentFile & { alsoIn: { id: string; name: string; folder_path: string }[] }> {
-  const raw = await api.post<Record<string, unknown>>('/api/documents/upload', form);
-  return { ...fromRow(raw), alsoIn: Array.isArray(raw.also_in) ? (raw.also_in as { id: string; name: string; folder_path: string }[]) : [] };
+export async function uploadDocument(form: FormData, options?: { signal?: AbortSignal }): Promise<UploadReceipt> {
+  const raw = await api.post<unknown>('/api/documents/upload', form, options);
+  return parseUploadReceipt(raw);
 }
 
 export interface DocumentPatch { name?: string; description?: string; starred?: boolean; tags?: string[]; folder_id?: string | null; expected_updated_at?: string }

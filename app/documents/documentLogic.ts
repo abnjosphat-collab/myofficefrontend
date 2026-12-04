@@ -338,3 +338,72 @@ export function neighbours<T extends { id: string }>(list: readonly T[], id: str
   const i = list.findIndex(x => x.id === id);
   return { previous: i > 0 ? list[i - 1] : null, next: i >= 0 && i < list.length - 1 ? list[i + 1] : null, position: i };
 }
+
+// ── Uploading ────────────────────────────────────────────────────────────────────────────────────────────────────
+// The upload dialog sends files one by one and keeps the list across failures, so a retry must only re-send the
+// units that are still unfinished: a file the server already acknowledged stays out, and a file the client
+// already refused (wrong kind, too big) stays out too — sending either again could never succeed or would store it twice.
+
+/** The least the retry rule needs to know about one file in the upload list. */
+export interface UploadUnit {
+  /** The server acknowledged this file (a receipt arrived), whatever shape the receipt had. */
+  uploaded?: boolean;
+  /** The client refused this file before it was ever sent (wrong kind, empty, too big). Retrying cannot help. */
+  problem?: string | null;
+}
+
+/** The units a retry may send: everything the server never acknowledged, minus what the client already refused. */
+export function unfinishedUploads<T extends UploadUnit>(units: readonly T[]): T[] {
+  return units.filter(u => !u.uploaded && !u.problem);
+}
+
+/** Where else the same file is already stored, so a retry reports it instead of hiding it. */
+export interface AlsoStored { id: string; name: string; folder_path: string }
+
+/** What one upload gives back: the stored file and where else it already lives. */
+export interface UploadReceipt { doc: DocumentFile; alsoIn: AlsoStored[] }
+
+const asRecord = (v: unknown): Record<string, unknown> | null =>
+  typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
+
+const asAlsoIn = (v: unknown): AlsoStored[] => {
+  if (!Array.isArray(v)) return [];
+  return v.map(e => {
+    const r = asRecord(e) ?? {};
+    return { id: String(r.id ?? ''), name: String(r.name ?? ''), folder_path: String(r.folder_path ?? r.folderPath ?? r.path ?? '') };
+  });
+};
+
+/**
+ * Read an upload receipt in either backend shape: the document row itself (with an optional `also_in` list beside
+ * it), or an envelope holding the row under `document`/`data`/`file` with the duplicates under `also_in`/`alsoIn`/
+ * `duplicates`. Unknown fields are ignored; a row that is not an object throws, so the file is marked failed
+ * instead of silently counted as saved.
+ */
+export function parseUploadReceipt(raw: unknown): UploadReceipt {
+  const top = asRecord(raw);
+  if (!top) throw new Error('The server answered in a shape this page does not read.');
+  const row = asRecord(top.document) ?? asRecord(top.data) ?? asRecord(top.file) ?? top;
+  const alsoIn = asAlsoIn(top.also_in ?? top.alsoIn ?? top.duplicates ?? row.also_in ?? row.alsoIn);
+  return { doc: fromRow(row), alsoIn };
+}
+
+// ── Tag suggestions ──────────────────────────────────────────────────────────────────────────────────────────────
+/** Tags already in use that fit what was typed (best first, chosen ones left out), so typing reuses a tag instead of minting a near-twin. */
+export function filterTagSuggestions(suggestions: readonly string[], chosen: readonly string[], text: string, limit = 8): string[] {
+  const picked = new Set(chosen);
+  const q = cleanTagQuery(text);
+  const pool = suggestions.filter(s => !picked.has(s));
+  if (!q) return pool.slice(0, limit);
+  const starts: string[] = [];
+  const contains: string[] = [];
+  for (const s of pool) {
+    const low = s.toLowerCase();
+    if (low.startsWith(q)) starts.push(s);
+    else if (low.includes(q)) contains.push(s);
+  }
+  return [...starts, ...contains].slice(0, limit);
+}
+
+/** The tag query as TagField stores it: lower case, one space between words, no edge commas. */
+export const cleanTagQuery = (raw: string): string => raw.split(/\s+/).filter(Boolean).join(' ').toLowerCase().replace(/^,+|,+$/g, '');

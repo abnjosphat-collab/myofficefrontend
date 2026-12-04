@@ -166,7 +166,7 @@ async function requestBlob(method: string, path: string, body?: unknown): Promis
  *  Pass a FormData body to post/put for file uploads; use api.blob() for downloads. */
 export const api = {
   get:   <T = unknown>(path: string, options?: { signal?: AbortSignal }) => request<T>('GET', path, undefined, options?.signal),
-  post:  <T = unknown>(path: string, body?: unknown) => request<T>('POST', path, body ?? {}),
+  post:  <T = unknown>(path: string, body?: unknown, options?: { signal?: AbortSignal }) => request<T>('POST', path, body ?? {}, options?.signal),
   put:   <T = unknown>(path: string, body?: unknown) => request<T>('PUT', path, body ?? {}),
   patch: <T = unknown>(path: string, body?: unknown) => request<T>('PATCH', path, body ?? {}),
   delete:<T = unknown>(path: string) => request<T>('DELETE', path),

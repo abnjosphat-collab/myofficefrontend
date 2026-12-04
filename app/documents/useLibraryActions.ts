@@ -1,4 +1,4 @@
-// app/documents/useLibraryActions.ts — everything a person can do to files and folders, with its confirmation, its message, and the
+// app/documents/useLibraryActions.ts â€” everything a person can do to files and folders, with its confirmation, its message, and the
 // refresh afterwards. A batch that partly fails says how many went through and why the others did not; deleting moves files to the
 // trash with an Undo, and only the trash can delete for good.
 'use client';
@@ -9,6 +9,7 @@ import { useConfirm } from '@/components/ui-system';
 import { saveFile } from './viewer/download';
 import {
   bulkInBatches, createFolder, deleteDocumentForGood, deleteFolder, removePrintCopy, setPrintCopy, updateDocument, updateFolder, uploadDocument,
+  type UploadReceipt,
 } from './useDocumentsData';
 import type { BulkResult, DocFolder, DocumentFile } from './types';
 
@@ -123,7 +124,7 @@ export function useLibraryActions(refresh: () => Promise<unknown>, onGone: (ids:
     await refresh();
   }, [confirm, refresh, onGone]);
 
-  // ── folders ────────────────────────────────────────────────────────────────────────────────────────────────────────
+  // â”€â”€ folders â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const makeFolder = useCallback(async (parentId: string | null, name: string, description: string) => {
     const made = await createFolder(parentId, name, description);
     toast.success(`Folder ${name} created.`);
@@ -149,10 +150,10 @@ export function useLibraryActions(refresh: () => Promise<unknown>, onGone: (ids:
     catch (e) { toast.error(reason(e)); return false; }
   }, [confirm, refresh]);
 
-  const upload = useCallback(async (file: File, name: string, folderId: string | null, tags: string[]) => {
+  const upload = useCallback(async (file: File, name: string, folderId: string | null, tags: string[], options?: { signal?: AbortSignal }): Promise<UploadReceipt> => {
     const form = new FormData();
     form.append('file', file); form.append('name', name); form.append('folder_id', folderId ?? ''); form.append('tags', tags.join(','));
-    return uploadDocument(form);
+    return uploadDocument(form, options);
   }, []);
 
   return { star, setStars, download, keepPrintCopy, dropPrintCopy, saveDetails, moveFiles, applyTags, restore, trash, purge, makeFolder, renameFolder, moveFolder, removeFolder, upload };
