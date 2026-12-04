@@ -4,7 +4,7 @@
 import type { IconMeaning, Tone } from '@/components/ui-system';
 import { toLocalISODate } from '@/lib/dates';
 import { formatFileSize } from '@/lib/format';
-import type { ActivityEntry, DatePreset, DocFilters, DocFolder, DocumentFile, FolderNode, Place, SizePreset, SortId } from './types';
+import type { ActivityEntry, BulkResult, DatePreset, DocFilters, DocFolder, DocumentFile, FolderNode, Place, SizePreset, SortId } from './types';
 
 export { formatFileSize as formatSize };
 
@@ -155,6 +155,76 @@ export function descendantIds(folders: readonly DocFolder[], id: string): string
   for (let i = 0; i < out.length; i += 1) for (const f of folders) if (f.parentId === out[i] && !out.includes(f.id)) out.push(f.id);
   return out;
 }
+
+// ── Moves ──────────────────────────────────────────────────────────────────────────────────────────────────────
+/**
+ * Why a folder cannot be moved to `targetId`, or null when the move may go ahead.
+ * A client-side backstop for the server's 409/422: a folder can never go inside
+ * itself or one of its children (that loop would strand the tree), and a scoped
+ * account cannot move its own root folder or lift a folder out to the top level
+ * (that top level is another library, not theirs). Anything else — including a
+ * name already in use or a folder deleted by someone else — is the server's call,
+ * and its message is shown word for word (see FormDialog).
+ */
+export function moveFolderProblem(
+  folders: readonly DocFolder[],
+  folder: Pick<DocFolder, 'id' | 'parentId'>,
+  targetId: string | null,
+  scope?: string | null,
+): string | null {
+  if (targetId === folder.id) return 'A folder cannot be moved into itself.';
+  if (targetId !== null && descendantIds(folders, folder.id).includes(targetId)) return 'A folder cannot be moved into one of its own subfolders.';
+  if (scope && folder.parentId == null) return `The ${scope} folder itself cannot be moved.`;
+  if (scope && targetId === null) return `A folder cannot be moved out of ${scope}.`;
+  if (targetId !== null && !folders.some(f => f.id === targetId)) return 'That folder no longer exists. Refresh and try again.';
+  return null;
+}
+
+/**
+ * Why files cannot be moved to `targetId`, or null when the move may go ahead.
+ * A scoped account has no Unfiled outside its library, so "no folder" is refused
+ * here instead of travelling to the server.
+ */
+export function fileMoveProblem(scope: string | null | undefined, targetId: string | null): string | null {
+  if (scope && targetId === null) return `Files cannot be moved out of ${scope}: pick a folder inside it.`;
+  return null;
+}
+
+// ── Bulk selection scope and outcomes ──────────────────────────────────────────────────────────────────────────
+/**
+ * The selection's scope in plain words. A tick set only ever covers the files
+ * loaded on screen (`pageTotal`); when the server holds more matches
+ * (`matchingTotal`), the text says so, so "Select all" is never mistaken for
+ * the whole result. `matchingTotal` is omitted (or no larger than the page)
+ * when the loaded files are everything the search found.
+ */
+export function bulkScopeText(count: number, pageTotal: number, matchingTotal?: number): string {
+  if (matchingTotal !== undefined && matchingTotal > pageTotal) return `${count} selected · this page (${pageTotal} of ${matchingTotal} matching)`;
+  return `${count} selected · this page`;
+}
+
+export interface BulkOutcomeItem { id: string; name?: string; ok: boolean; error?: string }
+/**
+ * Every file a batch touched, in order: the ones that went through first, then
+ * each failure with the server's own reason attached. Nothing is dropped — the
+ * first-failure toast is a headline, this is the record.
+ */
+export function toBulkOutcomes(
+  result: Pick<BulkResult, 'done' | 'failed'>,
+  nameOf?: (id: string) => string | undefined,
+): BulkOutcomeItem[] {
+  return [
+    ...result.done.map(id => ({ id, name: nameOf?.(id), ok: true as const })),
+    ...result.failed.map(f => ({ id: f.id, name: f.name ?? nameOf?.(f.id), ok: false as const, error: f.error })),
+  ];
+}
+
+/**
+ * A 409 from a write that carries an optimistic lock (`expected_updated_at`):
+ * someone changed the record first. The server's detail names what happened;
+ * it is shown word for word, never rephrased.
+ */
+export const isConflictStatus = (status: number | null): boolean => status === 409;
 
 /** "A › B › C" for a folder, "Unfiled" for none. */
 export const pathLabel = (folders: readonly DocFolder[], id: string | null): string =>

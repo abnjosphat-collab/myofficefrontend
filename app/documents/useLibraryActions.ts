@@ -1,4 +1,4 @@
-// app/documents/useLibraryActions.ts â€” everything a person can do to files and folders, with its confirmation, its message, and the
+// app/documents/useLibraryActions.ts — everything a person can do to files and folders, with its confirmation, its message, and the
 // refresh afterwards. A batch that partly fails says how many went through and why the others did not; deleting moves files to the
 // trash with an Undo, and only the trash can delete for good.
 'use client';
@@ -16,17 +16,21 @@ import type { BulkResult, DocFolder, DocumentFile } from './types';
 const reason = (e: unknown) => (e instanceof Error ? e.message : 'something went wrong');
 const files = (n: number) => `${n} ${n === 1 ? 'file' : 'files'}`;
 
+/** Called with a batch's full result when at least one file did not go through, so the page can show every failure by file. */
+export type OutcomeNotify = (title: string, result: BulkResult) => void;
+
 /** Say what a batch did. Returns true when everything went through. */
-function report(result: BulkResult, done: string, notDone: string): boolean {
+function report(result: BulkResult, done: string, notDone: string, notify?: (result: BulkResult) => void): boolean {
   if (result.done.length) toast.success(`${files(result.done.length)} ${done}.`);
   if (result.failed.length) {
     const first = result.failed[0];
     toast.error(`${files(result.failed.length)} ${notDone}. ${first.name ? `${first.name}: ` : ''}${first.error}`);
+    notify?.(result);
   }
   return result.failed.length === 0;
 }
 
-export function useLibraryActions(refresh: () => Promise<unknown>, onGone: (ids: string[]) => void) {
+export function useLibraryActions(refresh: () => Promise<unknown>, onGone: (ids: string[]) => void, onOutcome?: OutcomeNotify) {
   const confirm = useConfirm();
   const names = (docs: readonly DocumentFile[]) => `${docs.slice(0, 3).map(d => d.name).join(', ')}${docs.length > 3 ? ` and ${docs.length - 3} more` : ''}`;
 
@@ -36,10 +40,10 @@ export function useLibraryActions(refresh: () => Promise<unknown>, onGone: (ids:
   }, [refresh]);
 
   const setStars = useCallback(async (docs: readonly DocumentFile[], action: 'star' | 'unstar') => {
-    try { const r = await bulkInBatches(docs.map(d => d.id), action); report(r, action === 'star' ? 'starred' : 'unstarred', 'could not be changed'); }
+    try { const r = await bulkInBatches(docs.map(d => d.id), action); report(r, action === 'star' ? 'starred' : 'unstarred', 'could not be changed', r => onOutcome?.(action === 'star' ? 'Star files' : 'Unstar files', r)); }
     catch (e) { toast.error(reason(e)); }
     await refresh();
-  }, [refresh]);
+  }, [refresh, onOutcome]);
 
   const download = useCallback(async (docs: readonly DocumentFile[]) => {
     if (docs.length > 10) { toast.error('Download up to 10 files at a time. Open a file to download it on its own.'); return; }
@@ -75,22 +79,22 @@ export function useLibraryActions(refresh: () => Promise<unknown>, onGone: (ids:
   const moveFiles = useCallback(async (ids: string[], folderId: string | null) => {
     const r = await bulkInBatches(ids, 'move', { folder_id: folderId });
     if (r.done.length === 0 && r.failed.length > 0) throw new Error(r.failed[0].error); // nothing moved: say why inside the dialog
-    report(r, 'moved', 'could not be moved');
+    report(r, 'moved', 'could not be moved', r => onOutcome?.('Move files', r));
     await refresh();
-  }, [refresh]);
+  }, [refresh, onOutcome]);
 
   const applyTags = useCallback(async (ids: string[], mode: 'tag_add' | 'tag_remove', tags: string[]) => {
     const r = await bulkInBatches(ids, mode, { tags });
     if (r.done.length === 0 && r.failed.length > 0) throw new Error(r.failed[0].error);
-    report(r, mode === 'tag_add' ? 'tagged' : 'untagged', 'could not be changed');
+    report(r, mode === 'tag_add' ? 'tagged' : 'untagged', 'could not be changed', r => onOutcome?.(mode === 'tag_add' ? 'Add tags' : 'Remove tags', r));
     await refresh();
-  }, [refresh]);
+  }, [refresh, onOutcome]);
 
   const restore = useCallback(async (docs: readonly DocumentFile[]) => {
-    try { report(await bulkInBatches(docs.map(d => d.id), 'restore'), 'restored', 'could not be restored'); }
+    try { report(await bulkInBatches(docs.map(d => d.id), 'restore'), 'restored', 'could not be restored', r => onOutcome?.('Restore files', r)); }
     catch (e) { toast.error(reason(e)); }
     await refresh();
-  }, [refresh]);
+  }, [refresh, onOutcome]);
 
   const trash = useCallback(async (docs: readonly DocumentFile[]) => {
     const ok = await confirm({
@@ -102,13 +106,13 @@ export function useLibraryActions(refresh: () => Promise<unknown>, onGone: (ids:
     try {
       const r = await bulkInBatches(docs.map(d => d.id), 'trash');
       if (r.done.length) {
-        toast.success(`${files(r.done.length)} moved to the trash.`, { action: { label: 'Undo', onClick: () => { void bulkInBatches(r.done, 'restore').then(res => { report(res, 'restored', 'could not be restored'); return refresh(); }); } } });
+        toast.success(`${files(r.done.length)} moved to the trash.`, { action: { label: 'Undo', onClick: () => { void bulkInBatches(r.done, 'restore').then(res => { report(res, 'restored', 'could not be restored', res => onOutcome?.('Undo delete', res)); return refresh(); }); } } });
         onGone(r.done);
       }
       if (r.failed.length) toast.error(`${files(r.failed.length)} could not be deleted. ${r.failed[0].error}`);
     } catch (e) { toast.error(`Nothing was deleted: ${reason(e)}`); }
     await refresh();
-  }, [confirm, refresh, onGone]);
+  }, [confirm, refresh, onGone, onOutcome]);
 
   const purge = useCallback(async (docs: readonly DocumentFile[]) => {
     const ok = await confirm({
@@ -119,12 +123,12 @@ export function useLibraryActions(refresh: () => Promise<unknown>, onGone: (ids:
     try {
       const r = docs.length === 1 ? await deleteDocumentForGood(docs[0].id).then(() => ({ done: [docs[0].id], failed: [] } as BulkResult)) : await bulkInBatches(docs.map(d => d.id), 'purge');
       if (r.done.length) { toast.success(`${files(r.done.length)} deleted for good.`); onGone(r.done); }
-      if (r.failed.length) toast.error(`${files(r.failed.length)} could not be deleted. ${r.failed[0].error}`);
+      if (r.failed.length) { toast.error(`${files(r.failed.length)} could not be deleted. ${r.failed[0].error}`); onOutcome?.('Delete for good', r); }
     } catch (e) { toast.error(`Nothing was deleted: ${reason(e)}`); }
     await refresh();
-  }, [confirm, refresh, onGone]);
+  }, [confirm, refresh, onGone, onOutcome]);
 
-  // â”€â”€ folders â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── folders ────────────────────────────────────────────────────────────────────────────────────────────────────────
   const makeFolder = useCallback(async (parentId: string | null, name: string, description: string) => {
     const made = await createFolder(parentId, name, description);
     toast.success(`Folder ${name} created.`);

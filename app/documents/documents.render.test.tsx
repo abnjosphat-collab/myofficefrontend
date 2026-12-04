@@ -44,11 +44,32 @@ describe('TagField', () => {
   it('offers tags already in use and removes one on request', async () => {
     const onChange = vi.fn();
     render(<TagField value={['a']} onChange={onChange} suggestions={['a', 'safety', 'audit']} />);
-    expect(screen.queryByRole('button', { name: 'a' })).toBeNull(); // already chosen
-    await userEvent.click(screen.getByRole('button', { name: 'safety' }));
+    await userEvent.click(screen.getByRole('textbox', { name: 'Tags' }));
+    expect(screen.queryByRole('option', { name: 'a' })).toBeNull(); // already chosen
+    await userEvent.click(screen.getByRole('option', { name: 'safety' }));
     expect(onChange).toHaveBeenLastCalledWith(['a', 'safety']);
     await userEvent.click(screen.getByRole('button', { name: /Remove a/ }));
     expect(onChange).toHaveBeenLastCalledWith([]);
+  });
+
+  it('narrows the suggestions as you type and takes one with the keyboard', async () => {
+    const onChange = vi.fn();
+    render(<TagField value={[]} onChange={onChange} suggestions={['safety', 'safety inspection', 'audit']} />);
+    const box = screen.getByRole('textbox', { name: 'Tags' });
+    await userEvent.click(box);
+    await userEvent.type(box, 'saf');
+    expect(screen.getByRole('option', { name: 'safety' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'safety inspection' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'audit' })).toBeNull();
+    await userEvent.keyboard('{ArrowDown}{Enter}');
+    expect(onChange).toHaveBeenLastCalledWith(['safety']);
+  });
+
+  it('keeps Enter adding the typed text when no suggestion was arrowed to', async () => {
+    const onChange = vi.fn();
+    render(<TagField value={[]} onChange={onChange} suggestions={['safety']} />);
+    await userEvent.type(screen.getByRole('textbox', { name: 'Tags' }), 'pump house{Enter}');
+    expect(onChange).toHaveBeenLastCalledWith(['pump house']);
   });
 });
 
@@ -80,22 +101,35 @@ describe('FolderPicker', () => {
   it('chooses a folder, or no folder, and keeps a blocked folder out of reach', async () => {
     const onChange = vi.fn();
     render(<FolderPicker flat={FLAT} value="mine" onChange={onChange} noneLabel="Unfiled" disabledIds={['s4']} label="Destination" />);
-    await userEvent.click(screen.getByRole('button', { name: 'Unfiled' }));
+    const pick = async (re: RegExp) => userEvent.click(within(screen.getByRole('option', { name: re })).getByRole('button'));
+    await pick(/Unfiled/);
     expect(onChange).toHaveBeenLastCalledWith(null);
-    expect(screen.getByRole('button', { name: '4. Support' })).toBeDisabled();
-    await userEvent.click(screen.getByRole('button', { name: '4.4 Documented Information' }));
+    expect(screen.getByRole('option', { name: /^4\. Support/ })).toHaveAttribute('aria-disabled', 'true');
+    await pick(/^4\. Support/);
+    expect(onChange).not.toHaveBeenLastCalledWith('s4');
+    await pick(/4\.4 Documented Information/);
     expect(onChange).toHaveBeenLastCalledWith('d44');
   });
 
   it('finds a folder by typing part of its name and shows where it is', async () => {
     render(<FolderPicker flat={FLAT} value={null} onChange={vi.fn()} label="Destination" />);
-    await userEvent.type(screen.getByRole('searchbox'), 'documented');
-    const option = screen.getByRole('option');
-    expect(option).toHaveTextContent('4.4 Documented Information');
+    await userEvent.type(screen.getByPlaceholderText('Find a folder by name'), 'documented');
+    const option = screen.getByRole('option', { name: /4\.4 Documented Information/ });
     expect(option).toHaveTextContent('AMS › 4. Support');
-    await userEvent.clear(screen.getByRole('searchbox'));
-    await userEvent.type(screen.getByRole('searchbox'), 'zzz');
+    await userEvent.clear(screen.getByPlaceholderText('Find a folder by name'));
+    await userEvent.type(screen.getByPlaceholderText('Find a folder by name'), 'zzz');
     expect(screen.getByText('No folder has that name.')).toBeInTheDocument();
+  });
+
+  it('takes the match with the keyboard', async () => {
+    const onChange = vi.fn();
+    render(<FolderPicker flat={FLAT} value={null} onChange={onChange} label="Destination" />);
+    await userEvent.type(screen.getByPlaceholderText('Find a folder by name'), 'documented');
+    await userEvent.tab(); // the search box's own Clear button comes first
+    await userEvent.tab();
+    expect(document.activeElement?.textContent).toMatch(/4\.4 Documented Information/);
+    await userEvent.keyboard('{Enter}');
+    expect(onChange).toHaveBeenLastCalledWith('d44');
   });
 });
 

@@ -9,6 +9,7 @@ import { AppShell, useRouteSidebarCollapsed } from '@/components/app-shell';
 import { Button, Drawer, EmptyState, Notice, PageHeader, VIEW_CARDS_TABLE, ZoomLink, useViewPreference } from '@/components/ui-system';
 import { useAuth } from '@/lib/auth-context';
 import { BulkBar } from './BulkBar';
+import { BulkOutcomeDialog, type BulkOutcome } from './BulkOutcome';
 import { BulkTagsDialog, EditFileDialog, type TagsSubject } from './FileDialogs';
 import { FileList, type FileActions } from './FileList';
 import { FolderFormDialog, MoveDialog, type FolderTarget, type MoveSubject } from './FolderDialogs';
@@ -55,6 +56,7 @@ function DocumentsContent() {
   const [editing, setEditing] = useState<DocumentFile | null>(null);
   const [tagging, setTagging] = useState<TagsSubject | null>(null);
   const [treeOpen, setTreeOpen] = useState(false);
+  const [outcome, setOutcome] = useState<BulkOutcome | null>(null);
   const [uploading, setUploading] = useState(false);
   const [dropped, setDropped] = useState<File[]>([]);
   const [printingId, setPrintingId] = useState<string | null>(null);
@@ -75,7 +77,8 @@ function DocumentsContent() {
 
   const refresh = useCallback(() => Promise.all([search.refetch(), overview.refetch()]), [search, overview]);
   const gone = useCallback((ids: string[]) => { setSelected(s => new Set([...s].filter(id => !ids.includes(id)))); setPreviewId(p => (p && ids.includes(p) ? null : p)); }, []);
-  const act = useLibraryActions(refresh, gone);
+  const act = useLibraryActions(refresh, gone, (title, result) => setOutcome({ title, result }));
+  const nameOf = useMemo(() => Object.fromEntries(items.map(d => [d.id, d.name])), [items]);
 
   const go = (next: Place) => {
     setPlace(next); setSelected(new Set()); setPreviewId(null); setTreeOpen(false);
@@ -167,6 +170,15 @@ function DocumentsContent() {
               onNewSub={f => setFolderTarget({ mode: 'create', parentId: f.id })} onRename={f => setFolderTarget({ mode: 'rename', folder: f })}
               onMove={f => setMoving({ kind: 'folder', folder: f })} onDelete={f => { void deleteFolderThen(f); }}
             />
+            {place.kind === 'home' && !narrowed && (
+              <section aria-label="Quick access" className="flex flex-wrap items-center gap-2">
+                <span className="font-sans text-caption font-medium uppercase tracking-wide text-ink-muted">Quick access</span>
+                <Button size="sm" variant="secondary" icon="starred" onClick={() => go({ kind: 'starred' })}>
+                  Starred{counts.starred > 0 ? ` (${counts.starred})` : ''}
+                </Button>
+                <Button size="sm" variant="secondary" icon="clock" onClick={() => go({ kind: 'recent' })}>Recently added</Button>
+              </section>
+            )}
             <SearchBar place={place} filters={filters} facets={facets} view={view} onViewChange={setView} onChange={change} pending={search.pending} />
 
             {!narrowed && subfolders.length > 0 && (
@@ -188,7 +200,7 @@ function DocumentsContent() {
                   </p>
                 )}
                 <BulkBar
-                  count={chosen.length} total={items.length} trash={trashView} isManager={isManager}
+                  count={chosen.length} total={items.length} matchingTotal={search.result?.total} trash={trashView} isManager={isManager}
                   onSelectAll={() => setSelected(new Set(items.map(d => d.id)))} onClear={() => setSelected(new Set())} onMove={bulkMove} onTags={bulkTags}
                   onStar={() => { void act.setStars(chosen, 'star'); }} onUnstar={() => { void act.setStars(chosen, 'unstar'); }} onDownload={() => { void act.download(chosen); }}
                   onTrash={() => { void act.trash(chosen); }} onRestore={() => { void act.restore(chosen); }} onPurge={() => { void act.purge(chosen); }}
@@ -234,6 +246,7 @@ function DocumentsContent() {
         onMove={async (s, folderId) => { if (s.kind === 'folder') await act.moveFolder(s.folder, folderId); else { await act.moveFiles(s.ids, folderId); setSelected(new Set()); } }}
       />
       <EditFileDialog doc={editing} suggestions={tagNames} onOpenChange={o => { if (!o) setEditing(null); }} onSave={act.saveDetails} />
+      <BulkOutcomeDialog outcome={outcome} names={nameOf} onClose={() => setOutcome(null)} />
       <BulkTagsDialog subject={tagging} suggestions={tagNames} onOpenChange={o => { if (!o) setTagging(null); }} onApply={async (s, mode, tags) => { await act.applyTags(s.ids, mode, tags); setSelected(new Set()); }} />
 
       {dragging && (

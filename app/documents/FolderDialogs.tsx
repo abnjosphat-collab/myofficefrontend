@@ -3,11 +3,11 @@
 'use client';
 
 import { useState } from 'react';
-import { Field, FormDialog, Input, Textarea } from '@/components/ui-system';
+import { Field, FormDialog, Input, Notice, Textarea } from '@/components/ui-system';
 import { useAuth } from '@/lib/auth-context';
 import { dialogKey, useResetOnOpen } from '@/lib/useResetOnOpen';
 import { FolderPicker } from './FolderPicker';
-import { descendantIds, pathLabel } from './documentLogic';
+import { descendantIds, fileMoveProblem, moveFolderProblem, pathLabel } from './documentLogic';
 import type { DocFolder, FolderNode } from './types';
 
 export type FolderTarget =
@@ -83,15 +83,26 @@ export function MoveDialog({ subject, flat, onOpenChange, onMove }: {
   const blocked = subject?.kind === 'folder' ? descendantIds(flat, subject.folder.id) : [];
   const what = subject?.kind === 'folder' ? `“${subject.folder.name}” and everything in it` : subject ? (subject.names.length === 1 ? `“${subject.names[0]}”` : `${subject.names.length} files`) : '';
   const topLabel = subject?.kind === 'folder' ? 'Top level (no parent folder)' : 'Unfiled (not in any folder)';
+  // A loop or a move out of the person's own library never reaches the server:
+  // the picker already disables the loop, and this message (and the throw below)
+  // is the backstop — including for a destination found by typing its name.
+  const problem = !subject ? null
+    : subject.kind === 'folder' ? moveFolderProblem(flat, subject.folder, target, scope)
+    : fileMoveProblem(scope, target);
 
   return (
     <FormDialog
       open={!!subject} onOpenChange={onOpenChange} size="md" title="Move to a folder" description={`Move ${what}`} submitLabel="Move here"
-      onSubmit={async () => { if (subject) await onMove(subject, target); }}
+      onSubmit={async () => {
+        if (!subject) return false;
+        if (problem) throw new Error(problem); // shown inline, choice kept
+        await onMove(subject, target);
+      }}
     >
-      <Field label="Destination">
+      <Field label="Destination" error={problem ?? undefined}>
         <FolderPicker flat={flat} value={target} onChange={setTarget} noneLabel={scope ? undefined : topLabel} disabledIds={blocked} label="Destination folder" />
       </Field>
+      {problem && <Notice tone="warning" title="Cannot move there">{problem}</Notice>}
     </FormDialog>
   );
 }
