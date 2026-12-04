@@ -5,7 +5,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { Button, Dialog, Fact, FactList, IconButton, StatusBadge, Tag } from '@/components/ui-system';
+import { Button, Dialog, Disclosure, Fact, FactList, IconButton, StatusBadge, Tag } from '@/components/ui-system';
 import { fmtDateTime } from '@/components/shared/utils';
 import { activityLabel, formatSize, neighbours, previewKind, printRoute, shortLocation, takesPrintCopy, typeMeta } from '../documentLogic';
 import type { DocumentFile } from '../types';
@@ -13,6 +13,7 @@ import { useActivity } from '../useDocumentsData';
 import { saveFile, openInNewTab } from './download';
 import type { PrintHandle } from './OfficeViewers';
 import { PrintCopyPanel } from './PrintCopyPanel';
+import { RenditionNote } from './RenditionNote';
 import { printWithoutOpening } from './printing';
 import { ViewerBody } from './ViewerBody';
 
@@ -52,6 +53,7 @@ export function DocumentViewer({ doc, list, onNavigate, onClose, actions, isMana
 }) {
   const printRef: PrintHandle = useRef(null);
   const [busy, setBusy] = useState<'print' | 'download' | null>(null);
+  const [detailsOpen, setDetailsOpen] = useState(true);
   const near = doc ? neighbours(list, doc.id) : { previous: null, next: null, position: -1 };
   const kind = doc ? previewKind(doc.ext) : 'none';
   const meta = doc ? typeMeta(doc.type) : null;
@@ -101,15 +103,17 @@ export function DocumentViewer({ doc, list, onNavigate, onClose, actions, isMana
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Button icon="external" disabled={!doc.url} onClick={() => openInNewTab(doc)}>Open</Button>
-            <Button icon="print" disabled={!doc.url || route === 'none' || busy !== null} pending={busy === 'print'} title={route === 'none' ? 'This kind of file cannot be printed from the page. Use Open.' : undefined} onClick={print}>Print</Button>
-            <Button variant="primary" icon="download" disabled={!doc.url || busy !== null} pending={busy === 'download'} onClick={download}>Download</Button>
+            <Button variant="primary" icon="print" disabled={!doc.url || route === 'none' || busy !== null} pending={busy === 'print'} title={route === 'none' ? 'This kind of file cannot be printed from the page. Use Open.' : undefined} onClick={print}>Print</Button>
+            <Button icon="download" disabled={!doc.url || busy !== null} pending={busy === 'download'} onClick={download}>Download</Button>
           </div>
         </div>
       )}
     >
       <div className="grid min-h-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_17rem]">
         <div className="min-w-0"><ViewerBody key={doc.id} doc={doc} kind={kind} printRef={printRef} /></div>
-        <aside className="flex min-w-0 flex-col gap-4" aria-label="Details">
+        <aside className="flex min-w-0 flex-col gap-4" aria-label="File information">
+          <Disclosure open={detailsOpen} onOpenChange={setDetailsOpen} label="Details">
+          <div className="flex min-w-0 flex-col gap-4 pt-2">
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge tone={meta.tone}>{meta.label}</StatusBadge>
             {trashed && <StatusBadge tone="danger">In the trash</StatusBadge>}
@@ -142,10 +146,13 @@ export function DocumentViewer({ doc, list, onNavigate, onClose, actions, isMana
             )}
           </div>
           {!trashed && takesPrintCopy(doc) && <PrintCopyPanel doc={doc} onKeep={actions.onKeepPrintCopy} onDrop={actions.onDropPrintCopy} />}
+          {!trashed && <RenditionNote doc={doc} />}
           <div className="flex flex-col gap-2 rounded-control bg-surface-subtle p-3">
             <p className="font-sans text-label font-medium text-ink">History</p>
             <History id={doc.id} />
           </div>
+          </div>
+          </Disclosure>
         </aside>
       </div>
     </Dialog>
