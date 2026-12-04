@@ -75,6 +75,12 @@ export interface SearchResult {
   truncated: boolean;
   /** The words the server understood, for highlighting. */
   terms: string[];
+  /** Where this page starts in the whole result; only when the server pages. */
+  offset?: number;
+  /** The cursor for the page after this one; only when the server pages. */
+  nextCursor?: string | null;
+  /** Whether a page follows this one; only when the server pages. */
+  hasMore?: boolean;
 }
 
 /** Where in the library the person is. */

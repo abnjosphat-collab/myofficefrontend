@@ -5,19 +5,24 @@
 
 import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { Notice, Segmented, Spinner } from '@/components/ui-system';
+import type { DocumentFile } from '../types';
 import { printHtml, printTable } from './printing';
 import { useFetchedFile } from './useFetchedFile';
 
 export type PrintHandle = MutableRefObject<(() => Promise<void>) | null>;
 
+/** A library that refuses an encrypted file reports it in its own words; recognise those so a locked file never reads as "damaged". */
+const isPasswordError = (e: unknown) => e instanceof Error && /password|encrypt|decrypt/i.test(e.message);
+
 function Loading({ what }: { what: string }) {
   return <div role="status" className="flex items-center justify-center gap-2 p-8 font-sans text-body-sm text-ink-muted"><Spinner /> Opening {what}…</div>;
 }
 
-export function DocxView({ url, name, printRef }: { url: string; name: string; printRef: PrintHandle }) {
-  const file = useFetchedFile(url, 'buffer');
+export function DocxView({ doc, printRef }: { doc: Pick<DocumentFile, 'id' | 'url' | 'name'>; printRef: PrintHandle }) {
+  const { id, url, name } = doc;
+  const file = useFetchedFile({ id, url }, 'buffer');
   const host = useRef<HTMLDivElement>(null);
-  const [problem, setProblem] = useState<{ url: string; message: string } | null>(null);
+  const [problem, setProblem] = useState<{ url: string; message: string; locked: boolean } | null>(null);
   const [drawn, setDrawn] = useState<string | null>(null);
 
   useEffect(() => {
@@ -32,15 +37,17 @@ export function DocxView({ url, name, printRef }: { url: string; name: string; p
         if (cancelled) return;
         setDrawn(url);
         printRef.current = () => printHtml(target.innerHTML, name, '.docx-wrapper{background:white!important;padding:0!important}.docx-wrapper>section.docx{box-shadow:none!important;margin:0!important}');
-      } catch {
-        if (!cancelled) setProblem({ url, message: 'This Word file could not be drawn here. It may be damaged or password protected. Download it to open it in Word.' });
+      } catch (e) {
+        if (cancelled) return;
+        const locked = isPasswordError(e);
+        setProblem({ url, locked, message: locked ? 'This Word file is password protected. Download it and open it in Word with its password.' : 'This Word file could not be drawn here. It may be damaged. Download it to open it in Word.' });
       }
     })();
     return () => { cancelled = true; printRef.current = null; target.innerHTML = ''; };
   }, [file.status, file.data, url, name, printRef]);
 
   if (file.status === 'error') return <Notice tone="warning" title="The file could not be opened">{file.error}</Notice>;
-  if (problem?.url === url) return <Notice tone="warning" title="The file could not be drawn">{problem.message}</Notice>;
+  if (problem?.url === url) return <Notice tone="warning" title={problem.locked ? 'This file is password protected' : 'The file could not be drawn'}>{problem.message}</Notice>;
   return (
     <>
       {drawn !== url && <Loading what="the document" />}
@@ -63,9 +70,10 @@ async function readSheets(buffer: ArrayBuffer): Promise<Sheet[]> {
   });
 }
 
-export function SheetView({ url, name, printRef }: { url: string; name: string; printRef: PrintHandle }) {
-  const file = useFetchedFile(url, 'buffer');
-  const [read, setRead] = useState<{ url: string; sheets?: Sheet[]; error?: string } | null>(null);
+export function SheetView({ doc, printRef }: { doc: Pick<DocumentFile, 'id' | 'url' | 'name'>; printRef: PrintHandle }) {
+  const { id, url, name } = doc;
+  const file = useFetchedFile({ id, url }, 'buffer');
+  const [read, setRead] = useState<{ url: string; sheets?: Sheet[]; error?: string; locked?: boolean } | null>(null);
   const [chosen, setChosen] = useState(0);
 
   useEffect(() => {
@@ -73,7 +81,11 @@ export function SheetView({ url, name, printRef }: { url: string; name: string; 
     let cancelled = false;
     readSheets(file.data)
       .then(sheets => { if (!cancelled) { setRead({ url, sheets }); setChosen(0); } })
-      .catch(() => { if (!cancelled) setRead({ url, error: 'This spreadsheet could not be read here. It may be damaged or password protected. Download it to open it in Excel.' }); });
+      .catch((e: unknown) => {
+        if (cancelled) return;
+        const locked = isPasswordError(e);
+        setRead({ url, locked, error: locked ? 'This spreadsheet is password protected. Download it and open it in Excel with its password.' : 'This spreadsheet could not be read here. It may be damaged. Download it to open it in Excel.' });
+      });
     return () => { cancelled = true; };
   }, [file.status, file.data, url]);
 
@@ -85,7 +97,7 @@ export function SheetView({ url, name, printRef }: { url: string; name: string; 
   }, [sheet, name, printRef]);
 
   if (file.status === 'error') return <Notice tone="warning" title="The file could not be opened">{file.error}</Notice>;
-  if (mine?.error) return <Notice tone="warning" title="The file could not be read">{mine.error}</Notice>;
+  if (mine?.error) return <Notice tone="warning" title={mine.locked ? 'This file is password protected' : 'The file could not be read'}>{mine.error}</Notice>;
   if (!mine?.sheets || !sheet) return <Loading what="the spreadsheet" />;
   const sheets = mine.sheets;
   return (

@@ -24,16 +24,16 @@ function setup(ui: React.ReactNode) {
 describe('documents scoped account', () => {
   afterEach(() => { authState.scope = null; });
 
-  it('move dialog offers no Unfiled destination when scoped', () => {
+  it('move dialog offers no Unfiled destination when scoped', async () => {
     authState.scope = 'Projects';
     setup(<MoveDialog subject={{ kind: 'files', ids: ['d'], names: ['a.txt'], currentFolder: 'r' }} flat={[ROOT, SUB]} onOpenChange={() => {}} onMove={async () => {}} />);
-    expect(screen.queryByRole('button', { name: 'Unfiled (not in any folder)' })).toBeNull();
-    expect(screen.getByRole('button', { name: /Drawings/ })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /Unfiled/ })).toBeNull();
+    expect(screen.getByRole('option', { name: /^Drawings/ })).toBeInTheDocument();
   });
 
-  it('move dialog offers Unfiled when unscoped', () => {
+  it('move dialog offers Unfiled when unscoped', async () => {
     setup(<MoveDialog subject={{ kind: 'files', ids: ['d'], names: ['a.txt'], currentFolder: 'r' }} flat={[ROOT, SUB]} onOpenChange={() => {}} onMove={async () => {}} />);
-    expect(screen.getByRole('button', { name: 'Unfiled (not in any folder)' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /Unfiled \(not in any folder\)/ })).toBeInTheDocument();
   });
 
   it('folder menu hides rename and move on the scope root', () => {
@@ -53,7 +53,7 @@ describe('documents scoped account', () => {
     expect(screen.getByRole('menuitem', { name: 'Move to…' })).toBeInTheDocument();
   });
 
-  it('new-folder dialog gates the top level on the scope root', () => {
+  it('new-folder dialog gates the top level on the scope root', async () => {
     authState.scope = 'Projects';
     // Root exists: no top-level choice.
     const { unmount } = render(
@@ -61,10 +61,10 @@ describe('documents scoped account', () => {
         <FolderFormDialog target={{ mode: 'create', parentId: 'r' }} flat={[ROOT, SUB]} onOpenChange={() => {}} onSave={async () => {}} />
       </ConfirmProvider>,
     );
-    expect(screen.queryByRole('button', { name: /Top level/ })).toBeNull();
+    expect(screen.queryByRole('option', { name: /Top level/ })).toBeNull();
     unmount();
     // No root yet: top level is offered, named for the scope.
     setup(<FolderFormDialog target={{ mode: 'create', parentId: null }} flat={[]} onOpenChange={() => {}} onSave={async () => {}} />);
-    expect(screen.getByRole('button', { name: /name it Projects/ })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /name it Projects/ })).toBeInTheDocument();
   });
 });

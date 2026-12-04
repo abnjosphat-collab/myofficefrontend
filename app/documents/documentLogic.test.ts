@@ -2,9 +2,9 @@
 // the folder tree, and highlighting.
 import { describe, expect, it } from 'vitest';
 import {
-  activityLabel, buildTree, canPrint, dateRange, descendantIds, downloadName, effectiveSort, extOf, filterChips, fileTypeOf, flattenTree,
-  folderFromRow, folderTrail, fromRow, hasFilters, highlightParts, isNarrowed, matchFolders, neighbours, NO_FILTERS, pathLabel, previewKind,
-  printRoute, removeChip, searchPath, shortLocation, takesPrintCopy, toggled, uploadProblem,
+  activityLabel, buildTree, canPrint, dateRange, descendantIds, downloadName, effectiveSort, extOf, filterChips, fileTypeOf, filterTagSuggestions, flattenTree,
+  folderFromRow, folderTrail, fromRow, hasFilters, highlightParts, isNarrowed, matchFolders, neighbours, NO_FILTERS, parseUploadReceipt, pathLabel, previewKind,
+  printRoute, removeChip, searchPath, shortLocation, takesPrintCopy, toggled, unfinishedUploads, uploadProblem,
 } from './documentLogic';
 import type { DocFilters, DocFolder } from './types';
 
@@ -267,5 +267,94 @@ describe('history and the viewer', () => {
     expect(neighbours(list, 'a').previous).toBeNull();
     expect(neighbours(list, 'c').next).toBeNull();
     expect(neighbours(list, 'zzz')).toEqual({ previous: null, next: null, position: -1 });
+  });
+});
+
+describe('search paging', () => {
+  it('leaves the address byte-identical when no page is asked for', () => {
+    const plain = searchPath({ kind: 'home' }, filters(), NOW);
+    expect(searchPath({ kind: 'home' }, filters(), NOW, {})).toBe(plain);
+    expect(searchPath({ kind: 'home' }, filters(), NOW, { limit: undefined, offset: undefined })).toBe(plain);
+    const foldered = searchPath({ kind: 'folder', id: 'f1' }, filters({ q: 'pump' }), NOW);
+    expect(searchPath({ kind: 'folder', id: 'f1' }, filters({ q: 'pump' }), NOW, {})).toBe(foldered);
+  });
+
+  it('adds the page after every filter, limit then offset', () => {
+    const path = searchPath({ kind: 'home' }, filters(), NOW, { limit: 25, offset: 50 });
+    expect(query(path)).toMatchObject({ sort: 'date', dir: 'desc', limit: '25', offset: '50' });
+    expect(path.endsWith('sort=date&dir=desc&limit=25&offset=50')).toBe(true);
+  });
+
+  it('sends each page value on its own', () => {
+    expect(query(searchPath({ kind: 'home' }, filters(), NOW, { limit: 10 }))).toMatchObject({ limit: '10' });
+    expect(query(searchPath({ kind: 'home' }, filters(), NOW, { limit: 10 })).offset).toBeUndefined();
+    expect(query(searchPath({ kind: 'home' }, filters(), NOW, { offset: 20 }))).toMatchObject({ offset: '20' });
+    expect(query(searchPath({ kind: 'home' }, filters(), NOW, { offset: 20 })).limit).toBeUndefined();
+  });
+});
+
+describe('the upload retry set', () => {
+  const unit = (over: object) => ({ uploaded: false, problem: null, ...over });
+
+  it('retries only what the server never acknowledged: saved files stay out', () => {
+    const units = [unit({ uploaded: true }), unit({}), unit({})];
+    expect(unfinishedUploads(units)).toEqual([units[1], units[2]]);
+  });
+
+  it('leaves out what the client already refused: a retry could never send it', () => {
+    const units = [unit({ problem: '.exe files are not accepted here.' }), unit({ problem: 'The file is empty.' }), unit({})];
+    expect(unfinishedUploads(units)).toEqual([units[2]]);
+  });
+
+  it('keeps a failed upload in the set: failing once is not a refusal', () => {
+    const units = [unit({ problem: undefined }), unit({ uploaded: true })];
+    expect(unfinishedUploads(units)).toHaveLength(1);
+  });
+});
+
+describe('upload receipts, old and new', () => {
+  const row = { id: 'd1', name: 'Pump SOP', original_name: 'pump.pdf', file_type: 'pdf', ext: 'pdf', file_size: 9 };
+
+  it('reads the bare document row with no duplicates beside it', () => {
+    const r = parseUploadReceipt(row);
+    expect(r.doc).toMatchObject({ id: 'd1', name: 'Pump SOP' });
+    expect(r.alsoIn).toEqual([]);
+  });
+
+  it('reads the bare row with an also_in list beside it', () => {
+    const r = parseUploadReceipt({ ...row, also_in: [{ id: 'd0', name: 'Pump SOP', folder_path: 'AMS > Old' }] });
+    expect(r.alsoIn).toEqual([{ id: 'd0', name: 'Pump SOP', folder_path: 'AMS > Old' }]);
+  });
+
+  it('reads the envelope shape, whatever the duplicate list is called', () => {
+    for (const receipt of [
+      { document: row, alsoIn: [{ id: 'd0', name: 'Pump SOP', folder_path: 'X' }] },
+      { data: row, duplicates: [{ id: 'd0', name: 'Pump SOP', folderPath: 'X' }] },
+      { file: row, also_in: [{ id: 'd0', name: 'Pump SOP', path: 'X' }] },
+    ]) {
+      const r = parseUploadReceipt(receipt);
+      expect(r.doc).toMatchObject({ id: 'd1' });
+      expect(r.alsoIn).toEqual([{ id: 'd0', name: 'Pump SOP', folder_path: 'X' }]);
+    }
+  });
+
+  it('refuses a receipt that is not an object instead of counting it as saved', () => {
+    for (const bad of [null, undefined, 42, 'ok', []]) expect(() => parseUploadReceipt(bad)).toThrow();
+  });
+});
+
+describe('tag suggestions', () => {
+  const tags = ['safety', 'safety inspection', 'audit', 'pump house'];
+
+  it('offers what fits, starts-with first, chosen ones left out', () => {
+    expect(filterTagSuggestions(tags, [], 'saf')).toEqual(['safety', 'safety inspection']);
+    expect(filterTagSuggestions(tags, [], 'house')).toEqual(['pump house']);
+    expect(filterTagSuggestions(tags, ['safety'], 'saf')).toEqual(['safety inspection']);
+    expect(filterTagSuggestions(tags, [], 'zzz')).toEqual([]);
+  });
+
+  it('offers the first tags when nothing is typed, and never more than the limit', () => {
+    expect(filterTagSuggestions(tags, [], '')).toEqual(tags);
+    expect(filterTagSuggestions([...tags, 'extra'], [], '', 2)).toEqual(['safety', 'safety inspection']);
   });
 });

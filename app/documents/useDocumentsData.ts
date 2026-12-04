@@ -7,7 +7,9 @@ import { api } from '@/lib/apiClient';
 import { useApiList } from '@/lib/useApiList';
 import { useApiResource } from '@/lib/useApiResource';
 import { useDebouncedValue } from '@/lib/useDebouncedValue';
-import { folderFromRow, fromRow, searchPath } from './documentLogic';
+import { folderFromRow, fromRow, parseUploadReceipt, searchPath, type SearchPaging, type UploadReceipt } from './documentLogic';
+
+export type { UploadReceipt };
 import type { ActivityEntry, BulkAction, BulkResult, DocFilters, DocFolder, DocumentFile, Overview, Place, SearchResult } from './types';
 
 /** The error the server gives until the one-time upgrade SQL has been run (see supabase_migration_documents_v2.sql). */
@@ -29,14 +31,23 @@ export function useOverview() {
 }
 
 /** The files for a place and a set of filters. Typing waits for a pause; the files already on screen stay until the new answer arrives. */
-export function useDocumentSearch(place: Place, filters: DocFilters) {
+export function useDocumentSearch(place: Place, filters: DocFilters, paging: SearchPaging = {}) {
   const settled = useDebouncedValue(filters.q, 300);
-  const path = searchPath(place, { ...filters, q: settled });
+  const path = searchPath(place, { ...filters, q: settled }, undefined, paging);
   const state = useApiResource<Record<string, unknown>>(path);
   const result = useMemo<SearchResult | null>(() => {
-    const d = state.data as { items?: Record<string, unknown>[]; total?: number; truncated?: boolean; terms?: string[] } | null;
+    const d = state.data as {
+      items?: Record<string, unknown>[]; total?: number; truncated?: boolean; terms?: string[];
+      offset?: number; next_cursor?: string | null; nextCursor?: string | null; has_more?: boolean; hasMore?: boolean;
+    } | null;
     if (!d || !Array.isArray(d.items)) return null;
-    return { items: d.items.map(fromRow), total: Number(d.total ?? d.items.length), truncated: Boolean(d.truncated), terms: d.terms ?? [] };
+    const out: SearchResult = { items: d.items.map(fromRow), total: Number(d.total ?? d.items.length), truncated: Boolean(d.truncated), terms: d.terms ?? [] };
+    if (d.offset !== undefined) out.offset = Number(d.offset);
+    const cursor = d.next_cursor !== undefined ? d.next_cursor : d.nextCursor;
+    if (cursor !== undefined) out.nextCursor = cursor === null ? null : String(cursor);
+    const more = d.has_more !== undefined ? d.has_more : d.hasMore;
+    if (more !== undefined) out.hasMore = Boolean(more);
+    return out;
   }, [state.data]);
   /** True while the box holds words the list on screen does not yet answer. */
   const pending = filters.q.trim() !== settled.trim();
@@ -48,9 +59,9 @@ export function useActivity(documentId: string | null) {
 }
 
 // ── Files ────────────────────────────────────────────────────────────────────────────────────────────────────────────
-export async function uploadDocument(form: FormData): Promise<DocumentFile & { alsoIn: { id: string; name: string; folder_path: string }[] }> {
-  const raw = await api.post<Record<string, unknown>>('/api/documents/upload', form);
-  return { ...fromRow(raw), alsoIn: Array.isArray(raw.also_in) ? (raw.also_in as { id: string; name: string; folder_path: string }[]) : [] };
+export async function uploadDocument(form: FormData, options?: { signal?: AbortSignal }): Promise<UploadReceipt> {
+  const raw = await api.post<unknown>('/api/documents/upload', form, options);
+  return parseUploadReceipt(raw);
 }
 
 export interface DocumentPatch { name?: string; description?: string; starred?: boolean; tags?: string[]; folder_id?: string | null; expected_updated_at?: string }
