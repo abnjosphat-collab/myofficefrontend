@@ -15,28 +15,30 @@ import type { EmployeeRow, FormState, PPEEvent, PPERecord, PPERequirement } from
 
 export { PPE_MATRIX_DEFAULTS };
 
-export const fetchPPERecords = async (department?: string | null) => {
-  const data = await api.get<unknown>(withDepartment('/api/ppe', department));
+const readPPERecords = async (path: string) => {
+  const data = await api.get<unknown>(path);
   if (!Array.isArray(data)) throw new Error('PPE records returned an invalid response.');
   return (data as PPERecord[]).map(r => ({ ...r, employee_id: r.employee_id ?? '' }));
 };
-export const fetchPPERequirements = async (department?: string | null) => {
-  const data = await api.get<unknown>(withDepartment('/api/ppe/requirements', department));
+export const fetchPPERecords = (department?: string | null) => readPPERecords(withDepartment('/api/ppe', department));
+const readPPERequirements = async (path: string) => {
+  const data = await api.get<unknown>(path);
   if (!Array.isArray(data)) throw new Error('PPE requirements returned an invalid response.');
   return data as PPERequirement[];
 };
+export const fetchPPERequirements = (department?: string | null) => readPPERequirements(withDepartment('/api/ppe/requirements', department));
 
 /** Size requirements with derived fulfilment. Only requested where shown, so Engineering makes no new request on the Mining register. */
 export function usePPERequirements(department?: string | null, enabled = true) {
-  const fetcher = useCallback(() => fetchPPERequirements(department), [department]);
-  return useApiList<PPERequirement>(withDepartment('/api/ppe/requirements', department), undefined, { fetcher, enabled });
+  return useApiList<PPERequirement>(withDepartment('/api/ppe/requirements', department), undefined, { fetcher: readPPERequirements, enabled });
 }
 
-export const fetchPPEEvents = async (department?: string | null) => {
-  const data = await api.get<unknown>(withDepartment('/api/ppe/events', department));
+const readPPEEvents = async (path: string) => {
+  const data = await api.get<unknown>(path);
   if (!Array.isArray(data)) throw new Error('PPE events returned an invalid response.');
   return (data as PPEEvent[]).map(r => ({ ...r, employee_id: r.employee_id ?? '' }));
 };
+export const fetchPPEEvents = (department?: string | null) => readPPEEvents(withDepartment('/api/ppe/events', department));
 /** One Mining issue as the single atomic server write: the event projects the register row, so cards, the log and
  * summaries all update from the same write and a retried tap returns the stored result instead of a second row. */
 export const toEventBody = (form: Pick<FormState, 'employee_id' | 'employee_db_id' | 'ppe_type' | 'issue_date'> & { quantity?: number; size?: string }) => ({
@@ -53,12 +55,11 @@ export const postPPEEvent = async (body: ReturnType<typeof toEventBody>, departm
   api.post(withDepartment('/api/ppe/events', department), body);
 
 export function usePPEEvents(department?: string | null, enabled = true) {
-  const fetcher = useCallback(() => fetchPPEEvents(department), [department]);
-  return useApiList<PPEEvent>(withDepartment('/api/ppe/events', department), undefined, { fetcher, enabled });
+  return useApiList<PPEEvent>(withDepartment('/api/ppe/events', department), undefined, { fetcher: readPPEEvents, enabled });
 }
 
-export const fetchAllEmployees = async (department?: string | null): Promise<EmployeeRow[]> => {
-  const data = await api.get<unknown>(withDepartment('/api/employees/', department));
+const readPPEEmployees = async (path: string): Promise<EmployeeRow[]> => {
+  const data = await api.get<unknown>(path);
   if (!Array.isArray(data)) throw new Error('Personnel returned an invalid response.');
   return data.map((value: unknown) => {
     const e = value && typeof value === 'object' ? value as Record<string, unknown> : {};
@@ -74,14 +75,13 @@ export const fetchAllEmployees = async (department?: string | null): Promise<Emp
     };
   });
 };
+export const fetchAllEmployees = (department?: string | null) => readPPEEmployees(withDepartment('/api/employees/', department));
 
 export function usePPERecords(department?: string | null) {
-  const fetcher = useCallback(() => fetchPPERecords(department), [department]);
-  return useApiList<PPERecord>(withDepartment('/api/ppe', department), undefined, { fetcher });
+  return useApiList<PPERecord>(withDepartment('/api/ppe', department), undefined, { fetcher: readPPERecords });
 }
 export function useRosterRows(department?: string | null) {
-  const fetcher = useCallback(() => fetchAllEmployees(department), [department]);
-  return useApiList<EmployeeRow>(withDepartment('/api/employees/', department), undefined, { fetcher });
+  return useApiList<EmployeeRow>(withDepartment('/api/employees/', department), undefined, { fetcher: readPPEEmployees });
 }
 
 export const createPPERecord = async (data: Partial<FormState>) => {

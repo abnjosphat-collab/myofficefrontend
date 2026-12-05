@@ -1,8 +1,32 @@
 import { describe, expect, it, vi } from 'vitest';
 import { toolsApi, ToolsApiError } from './toolsApi';
 import { loadToolsWorkspace } from './workspaceLoad';
+import { invalidateApiLists } from '@/lib/apiListCache';
 
 describe('loadToolsWorkspace',()=>{
+  it('reuses verified account registers on reopen and still checks live operational sources', async () => {
+    invalidateApiLists();
+    const paths: string[] = [];
+    const get = async <T>(path: string): Promise<T> => {
+      paths.push(path);
+      if (path === '/notifications') return { alerts: [], unread_count: 0 } as T;
+      if (path === '/compliance') return { competencies: [], inspections: [], incidents: [], gate_passes: [], inspection_plan: [] } as T;
+      return [] as T;
+    };
+    const load = (scope: string, reuse = true) => loadToolsWorkspace('token', 'viewer', get, undefined, undefined, { scope, reuse });
+    await load('tools-viewer-a');
+    expect(paths).toContain('/tools');
+    paths.length = 0;
+    await load('tools-viewer-a');
+    expect(paths).not.toContain('/tools');
+    expect(paths).toContain('/notifications');
+    await load('tools-viewer-a', false);
+    expect(paths).toContain('/tools');
+    paths.length = 0;
+    await load('tools-viewer-b');
+    expect(paths).toContain('/tools');
+  });
+
   it('keeps successful sources when another source is unavailable',async()=>{
     const get=async<T>(path:string)=>{
       if(path==='/history') throw new ToolsApiError('History is waking up.',503);

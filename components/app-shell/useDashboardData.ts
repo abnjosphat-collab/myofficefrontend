@@ -13,10 +13,13 @@
 // same so call sites don't need to change.
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { API_BASE } from '@/lib/config';
 import { useAutoRefresh } from '@/lib/useAutoRefresh';
 import { fetchOrNull } from './fetchOrNull';
+import { readShellData } from './readShellData';
+import { PAGE_CACHE_MAX_AGE_MS } from '@/lib/apiListCache';
+import { ApiListScope } from '@/lib/apiListScope';
 import {
   ClipboardPlus, AlertTriangle, type LucideIcon,
 } from '@/components/ui-system';
@@ -84,21 +87,7 @@ interface BreakdownRow { id: number | string; machine_name?: string | null; mach
 
 interface DashboardLoadResult { stats: DashboardStats; activity: ActivityItem[]; activityFailed: boolean }
 
-// This hook has 5 independent call sites (app/page.tsx twice, BottomBar,
-// SidebarNavigation, useNotifications) — the last three all live inside AppShell,
-// which wraps every page, so EVERY page load used to fire this same 6-endpoint
-// Promise.all batch 3 times over, simultaneously, tripling load on those endpoints
-// on every navigation (confirmed live via network logging on /equipment: the same 6
-// URLs firing 3x). `_inflight` dedupes any calls that overlap in time — same fix
-// shape as hooks/useLookups.ts's in-flight-promise sharing — so 3 components
-// mounting together in the same AppShell render share one fetch instead of firing
-// their own. Deliberately NOT a persistent result cache like useLookups.ts's
-// employee/equipment lists: dashboard KPIs (open breakdowns, active work orders)
-// are time-sensitive, so `_inflight` clears the moment it settles and the next
-// separate page visit fetches fresh data again — this only kills duplicate
-// simultaneous requests, not staleness.
-let _inflight: Promise<{ raw: DashRaw; result: DashboardLoadResult }> | null = null;
-
+// The dashboard and notification shell can mount together or on separate routes.
 const DASH_URLS = {
   employees: `${API_BASE}/api/employees?view=lookup`,
   woStats: `${API_BASE}/api/maintenance/work-orders/stats/summary`,
@@ -129,13 +118,19 @@ const DASH_FETCH = {
   breakdowns: () => fetchOrNull<BreakdownRow[] | { data?: BreakdownRow[] }>(DASH_URLS.breakdowns),
 };
 
-async function loadDashboardData(): Promise<{ raw: DashRaw; result: DashboardLoadResult }> {
+const DASHBOARD_REFRESH_MS = 120_000;
+
+function readDashboardSource(scope: string | null, source: keyof DashRaw, maxAge: number): Promise<unknown> {
+  return readShellData<unknown>(scope, DASH_URLS[source], maxAge, DASH_FETCH[source]).catch(() => null);
+}
+
+async function loadDashboardData(scope: string | null): Promise<DashRaw> {
+  const read = (source: keyof DashRaw) => readDashboardSource(scope, source, PAGE_CACHE_MAX_AGE_MS);
   const [employees, woStats, equipment, breakdownOverview, workOrders, breakdowns] = await Promise.all([
-    DASH_FETCH.employees(), DASH_FETCH.woStats(), DASH_FETCH.equipment(),
-    DASH_FETCH.breakdownOverview(), DASH_FETCH.workOrders(), DASH_FETCH.breakdowns(),
+    read('employees'), read('woStats'), read('equipment'),
+    read('breakdownOverview'), read('workOrders'), read('breakdowns'),
   ]);
-  const raw: DashRaw = { employees, woStats, equipment, breakdownOverview, workOrders, breakdowns };
-  return { raw, result: buildDash(raw) };
+  return { employees, woStats, equipment, breakdownOverview, workOrders, breakdowns };
 }
 
 /** Pure — whether each bell-feeding dashboard endpoint answered. */
@@ -225,34 +220,18 @@ function buildDash(raw: DashRaw): DashboardLoadResult {
 }
 
 export function useDashboardData() {
-  const [stats, setStats] = useState<DashboardStats>(EMPTY_STATS);
-  const [activity, setActivity] = useState<ActivityItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [activityFailed, setActivityFailed] = useState(false);
-  const [sources, setSources] = useState<SourceResult[]>([]);
-  // Last-good answers per endpoint: a retry re-fetches ONE endpoint and rebuilds against the rest.
-  const dataRef = useRef<DashRaw | null>(null);
-
-  const applyRaw = useCallback((raw: DashRaw) => {
-    dataRef.current = raw;
-    const result = buildDash(raw);
-    setStats(result.stats);
-    setActivity(result.activity);
-    setActivityFailed(result.activityFailed);
-    setSources(dashActivitySources(raw));
-    setLoading(false);
-  }, []);
+  const scope = useContext(ApiListScope);
+  const [snapshot, setSnapshot] = useState<{ scope: string | null; raw: DashRaw } | null>(null);
+  const raw = snapshot?.scope === scope ? snapshot.raw : null;
+  const result = useMemo(() => raw ? buildDash(raw) : null, [raw]);
+  const sources = useMemo(() => raw ? dashActivitySources(raw) : [], [raw]);
 
   /** Re-fetch one bell-feeding endpoint (a bell Retry); other endpoints keep their answers. */
   const reloadSource = useCallback(async (source: DashActivitySource) => {
-    const prev = dataRef.current;
-    if (!prev) return;
-    if (source === 'activity-workorders') {
-      applyRaw({ ...prev, workOrders: await DASH_FETCH.workOrders() });
-    } else {
-      applyRaw({ ...prev, breakdowns: await DASH_FETCH.breakdowns() });
-    }
-  }, [applyRaw]);
+    const field = source === 'activity-workorders' ? 'workOrders' : 'breakdowns';
+    const value = await readDashboardSource(scope, field, 0);
+    setSnapshot(prev => prev?.scope === scope ? { scope, raw: { ...prev.raw, [field]: value } } : prev);
+  }, [scope]);
 
   /** Consecutive quiet failures per endpoint; a source is named from its second one. */
   const quietFails = useRef<Record<string, number>>({});
@@ -261,42 +240,39 @@ export function useDashboardData() {
    *  good answers, failures keep them — until the second failure in a row, when
    *  the source is honestly named as failed. */
   const reloadAllQuiet = useCallback(async () => {
-    const prev = dataRef.current;
-    if (!prev) return;
-    const { raw } = await loadDashboardData();
-    const next: DashRaw = { ...prev };
-    (Object.keys(raw) as (keyof DashRaw)[]).forEach(k => {
-      if (raw[k] !== null && raw[k] !== undefined) {
-        next[k] = raw[k];
-        quietFails.current[k] = 0;
+    if (!raw) return;
+    const fresh = await loadDashboardData(scope);
+    const updates: Partial<DashRaw> = {};
+    for (const key of Object.keys(fresh) as (keyof DashRaw)[]) {
+      if (fresh[key] != null) {
+        updates[key] = fresh[key];
+        quietFails.current[key] = 0;
       } else {
-        quietFails.current[k] = (quietFails.current[k] ?? 0) + 1;
-        if (quietFails.current[k] >= 2) next[k] = null;
+        quietFails.current[key] = (quietFails.current[key] ?? 0) + 1;
+        if (quietFails.current[key] >= 2) updates[key] = null;
       }
-    });
-    applyRaw(next);
-  }, [applyRaw]);
+    }
+    setSnapshot(prev => prev?.scope === scope ? { scope, raw: { ...prev.raw, ...updates } } : prev);
+  }, [scope, raw]);
 
-  useAutoRefresh(reloadAllQuiet, { every: 120_000 });
+  useAutoRefresh(reloadAllQuiet, { every: DASHBOARD_REFRESH_MS });
 
   useEffect(() => {
     let cancelled = false;
 
-    let p = _inflight;
-    if (!p) {
-      p = loadDashboardData();
-      _inflight = p;
-      // Clear once settled (success or failure) so the NEXT page visit gets fresh
-      // data — this dedupes simultaneous mounts, it doesn't cache results.
-      p.finally(() => { if (_inflight === p) _inflight = null; });
-    }
-    p.then(({ raw }) => {
-      if (cancelled) return;
-      applyRaw(raw);
+    quietFails.current = {};
+    void loadDashboardData(scope).then(raw => {
+      if (!cancelled) setSnapshot({ scope, raw });
     });
-
     return () => { cancelled = true; };
-  }, [applyRaw]);
+  }, [scope]);
 
-  return { stats, activity, loading, activityFailed, sources, reloadSource };
+  return {
+    stats: result?.stats ?? EMPTY_STATS,
+    activity: result?.activity ?? [],
+    loading: raw === null,
+    activityFailed: result?.activityFailed ?? false,
+    sources,
+    reloadSource,
+  };
 }

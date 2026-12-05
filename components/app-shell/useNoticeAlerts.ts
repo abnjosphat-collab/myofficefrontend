@@ -12,8 +12,10 @@
 // shown to everyone rather than faking targeting the data model can't support.
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/lib/auth-context';
+import { ApiListScope } from '@/lib/apiListScope';
+import { readShellData } from './readShellData';
 import { useAutoRefresh } from '@/lib/useAutoRefresh';
 import { Bell, Pin, type LucideIcon } from '@/components/ui-system';
 import { timeAgo, type ActivityItem, type SourceResult } from './useDashboardData';
@@ -68,35 +70,45 @@ export function buildNoticeAlerts(
   return { notices: sorted, alerts: sorted.map(toActivityItem) };
 }
 
+const NOTICE_REFRESH_MS = 60_000;
+
 export function useNoticeAlerts({ enabled = true, refresh = true } = {}) {
   const { user, isAtLeast } = useAuth();
+  const scope = useContext(ApiListScope);
   const isManager = isAtLeast('manager');
   const [notices, setNotices] = useState<Notice[]>([]);
   const [alerts, setAlerts] = useState<ActivityItem[]>([]);
   const [loading, setLoading] = useState(enabled && !!user);
   const [failed, setFailed] = useState(false);
+  const [seenScope, setSeenScope] = useState(scope);
+  if (seenScope !== scope) {
+    setSeenScope(scope);
+    setNotices([]); setAlerts([]); setLoading(enabled && !!user); setFailed(false);
+  }
   // A retry re-runs the load below (same cancelled-guard, same shaping); single source, no per-source routing needed.
   const [reloadTick, setReloadTick] = useState(0);
   /** The pending reload is a silent background tick, not a manual retry. */
-  const quietPending = useRef(false);
+  const pendingReload = useRef<'initial' | 'quiet' | 'manual'>('initial');
   /** Consecutive quiet failures; the bell warning waits for the second one. */
   const quietFails = useRef(0);
-  const reload = useCallback((quiet = false) => { quietPending.current = quiet; setReloadTick(t => t + 1); }, []);
+  const reload = useCallback((quiet = false) => { pendingReload.current = quiet ? 'quiet' : 'manual'; setReloadTick(t => t + 1); }, []);
   const sources: SourceResult[] = user ? [{ source: 'notices', label: 'Notices', ok: !failed }] : [];
 
   const quietReload = useCallback(() => reload(true), [reload]);
-  useAutoRefresh(quietReload, { every: 60_000, enabled: enabled && refresh && !!user });
+  useAutoRefresh(quietReload, { every: NOTICE_REFRESH_MS, enabled: enabled && refresh && !!user });
 
   useEffect(() => {
     if (!enabled || !user) { setNotices([]); setAlerts([]); setLoading(false); return; }
-    const quiet = quietPending.current;
-    quietPending.current = false;
+    const mode = pendingReload.current;
+    const quiet = mode === 'quiet';
+    pendingReload.current = 'initial';
     if (!quiet) quietFails.current = 0;
     let cancelled = false;
 
     async function load() {
       try {
-        const all = await getAllNotices({ status: 'Active' });
+        const all = await readShellData(scope, '/api/notices?status=Active', mode === 'initial' ? NOTICE_REFRESH_MS : 0,
+          () => getAllNotices({ status: 'Active' }));
         if (cancelled) return;
         const built = buildNoticeAlerts(all, isManager);
         setNotices(built.notices);
@@ -118,7 +130,7 @@ export function useNoticeAlerts({ enabled = true, refresh = true } = {}) {
 
     load();
     return () => { cancelled = true; };
-  }, [enabled, user, isManager, reloadTick]);
+  }, [enabled, user, isManager, reloadTick, scope]);
 
   return { notices, alerts, loading, failed, sources, reload };
 }

@@ -10,13 +10,15 @@
 // are auth-gated server-side — see app/routers/leaves.py, overtime.py).
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { API_BASE } from '@/lib/config';
 import { useAuth } from '@/lib/auth-context';
 import { useAutoRefresh } from '@/lib/useAutoRefresh';
 import { fetchRemoteEvents, type EnrichedUsageEvent } from '@/lib/usage';
 import { CalendarDays, Clock, Key, ShieldAlert, AlertTriangle, ListTodo, MessageSquare, PenLine, type LucideIcon } from '@/components/ui-system';
 import { fetchOrNull } from './fetchOrNull';
+import { readShellData } from './readShellData';
+import { ApiListScope } from '@/lib/apiListScope';
 import { timeAgo, type ActivityItem, type AlertGroup, type SourceResult } from './useDashboardData';
 
 // The fields each alert source provides (all optional beyond the id: a partial row must not break the bell).
@@ -190,12 +192,23 @@ export function buildOpAlerts(raw: OpRaw): { alerts: ActivityItem[]; failed: boo
   return { alerts: merged, failed, totals };
 }
 
+const APPROVAL_REFRESH_MS = 120_000;
+
 export function useOperationalAlerts() {
+  const scope = useContext(ApiListScope);
+  const read = useCallback((group: OpGroup, maxAge: number) =>
+    readShellData(scope, OP_URLS[group], maxAge, OP_FETCH[group]).catch(() => null), [scope]);
   const { isAtLeast } = useAuth();
   const canView = isAtLeast('manager');
   const isAdmin = isAtLeast('admin');
   const [loaded, setLoaded] = useState<{ alerts: ActivityItem[]; failed: boolean; totals: OpTotals } | null>(null);
   const [sources, setSources] = useState<SourceResult[]>([]);
+  const [seenScope, setSeenScope] = useState(scope);
+  if (seenScope !== scope) {
+    setSeenScope(scope);
+    setLoaded(null);
+    setSources([]);
+  }
   // Last-good answers per source: a retry re-fetches ONE endpoint and rebuilds against the rest.
   const dataRef = useRef<OpRaw | null>(null);
 
@@ -210,10 +223,11 @@ export function useOperationalAlerts() {
     const prev = dataRef.current;
     if (!canView || !prev) return;
     if ((group === 'pw' || group === 'feedback') && !isAdmin) return;
-    const fresh = await OP_FETCH[group]();
+    const fresh = await read(group, 0);
+    if (dataRef.current !== prev) return;
     const next: OpRaw = { ...prev, [group]: fresh };
     applyRaw(next, isAdmin);
-  }, [canView, isAdmin, applyRaw]);
+  }, [canView, isAdmin, applyRaw, read]);
 
   /** Consecutive quiet failures per source; a source is named from its second one. */
   const quietFails = useRef<Record<string, number>>({});
@@ -225,7 +239,8 @@ export function useOperationalAlerts() {
     const prev = dataRef.current;
     if (!canView || !prev) return;
     const asked = OP_GROUPS.filter(g => (g !== 'pw' && g !== 'feedback') || isAdmin);
-    const fresh = await Promise.all(asked.map(g => OP_FETCH[g]()));
+    const fresh = await Promise.all(asked.map(g => read(g, 0)));
+    if (dataRef.current !== prev) return;
     const next: OpRaw = { ...prev };
     asked.forEach((g, i) => {
       if (fresh[i] !== null) {
@@ -237,31 +252,33 @@ export function useOperationalAlerts() {
       }
     });
     applyRaw(next, isAdmin);
-  }, [canView, isAdmin, applyRaw]);
+  }, [canView, isAdmin, applyRaw, read]);
 
   // Backlog scans include several modules. Dedicated approval screens can refresh independently.
-  useAutoRefresh(reloadAllQuiet, { every: 120_000, enabled: canView });
+  useAutoRefresh(reloadAllQuiet, { every: APPROVAL_REFRESH_MS, enabled: canView });
 
   useEffect(() => {
     if (!canView) return; // nothing to fetch; the values below say "no alerts" without touching state
     let cancelled = false;
+    quietFails.current = {};
 
     async function load() {
       // Reset asks are admin-only server-side, and the feedback bell source is admin-only by decision
       // (managers read the same feedback in the analyzer instead). A manager asks for
       // nothing rather than a 403 that would read as failure.
       const [leave, overtime, sheq, workorders, signoff, tasks, pw, feedback] = await Promise.all([
-        OP_FETCH.leave(), OP_FETCH.overtime(), OP_FETCH.sheq(), OP_FETCH.workorders(), OP_FETCH.signoff(), OP_FETCH.tasks(),
-        isAdmin ? OP_FETCH.pw() : Promise.resolve<unknown[] | null>([]),
-        isAdmin ? OP_FETCH.feedback() : Promise.resolve<unknown[] | null>([]),
+        read('leave', APPROVAL_REFRESH_MS), read('overtime', APPROVAL_REFRESH_MS), read('sheq', APPROVAL_REFRESH_MS),
+        read('workorders', APPROVAL_REFRESH_MS), read('signoff', APPROVAL_REFRESH_MS), read('tasks', APPROVAL_REFRESH_MS),
+        isAdmin ? read('pw', APPROVAL_REFRESH_MS) : Promise.resolve<unknown[] | null>([]),
+        isAdmin ? read('feedback', APPROVAL_REFRESH_MS) : Promise.resolve<unknown[] | null>([]),
       ]);
       if (cancelled) return;
       applyRaw({ leave, overtime, sheq, workorders, signoff, tasks, pw, feedback }, isAdmin);
     }
 
     load();
-    return () => { cancelled = true; };
-  }, [canView, isAdmin, applyRaw]);
+    return () => { cancelled = true; dataRef.current = null; };
+  }, [canView, isAdmin, applyRaw, read]);
 
   if (!canView) return { alerts: [] as ActivityItem[], loading: false, failed: false, totals: EMPTY_TOTALS, sources: [] as SourceResult[], reloadSource };
   const { alerts, failed, totals } = loaded ?? { alerts: [] as ActivityItem[], failed: false, totals: EMPTY_TOTALS };

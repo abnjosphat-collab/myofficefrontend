@@ -1,4 +1,5 @@
 import { toolsApi, ToolsApiError } from './toolsApi';
+import { apiListGeneration, freshApiSnapshot, rememberApiSnapshot, resourceCacheKey } from '@/lib/apiListCache';
 import type { WorkspaceAccount } from './prototype';
 import type { ClientError, FeedbackRecord, UsageEvent } from './ToolsAnalytics';
 import type { SourceRegisterRecord } from './ToolsSourceRegisters';
@@ -103,12 +104,20 @@ function validateSource(source:WorkspaceSource,value:unknown):unknown {
   return value;
 }
 
-export async function loadToolsWorkspace(token:string,role:WorkspaceAccount['role'],get:ToolsGet=toolsApi.get,signal?:AbortSignal,onSourceSettled?:(result:WorkspaceSourceResult)=>void):Promise<WorkspaceLoadResult> {
+const CACHEABLE_WORKSPACE_SOURCES = new Set<WorkspaceSource>(['employees', 'tools', 'history', 'sources']);
+
+export async function loadToolsWorkspace(token:string,role:WorkspaceAccount['role'],get:ToolsGet=toolsApi.get,signal?:AbortSignal,onSourceSettled?:(result:WorkspaceSourceResult)=>void, cache?: { scope: string; reuse: boolean }):Promise<WorkspaceLoadResult> {
   const requests=sourceRequests(role);
   const retryTransient=get===toolsApi.get;
   const results=await Promise.allSettled(requests.map(async([source,path])=>{
     try {
-      const value=validateSource(source,await getAfterWake<unknown>(path,token,get,retryTransient,signal)) as WorkspaceLoadValues[WorkspaceSource];
+      const key = cache && CACHEABLE_WORKSPACE_SOURCES.has(source)
+        ? resourceCacheKey(cache.scope, `/api/tools-workspace${path}`)
+        : null;
+      const cached = key && cache?.reuse ? freshApiSnapshot<WorkspaceLoadValues[WorkspaceSource]>(key) : undefined;
+      const started = apiListGeneration();
+      const value = cached?.data ?? validateSource(source, await getAfterWake<unknown>(path, token, get, retryTransient, signal)) as WorkspaceLoadValues[WorkspaceSource];
+      if (!cached && key && !signal?.aborted) rememberApiSnapshot(key, value, started);
       if(source==='compliance') {
         try {
           const list=await getAfterWake<unknown>('/toolbox-checks',token,get,retryTransient,signal);

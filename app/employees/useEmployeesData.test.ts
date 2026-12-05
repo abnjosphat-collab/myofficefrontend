@@ -1,7 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/lib/apiClient';
 import { invalidateEmployeesCache } from '@/hooks/useLookups';
-import { loadEmployees, saveEmployee } from './useEmployeesData';
+import { loadEmployees, saveEmployee, useRoster } from './useEmployeesData';
+import { renderHook, waitFor } from '@testing-library/react';
+import { createElement, type PropsWithChildren } from 'react';
+import { ApiListScope } from '@/lib/apiListScope';
+import { invalidateApiLists } from '@/lib/apiListCache';
 import type { EmployeeFormData } from './types';
 
 vi.mock('@/lib/apiClient', async importOriginal => ({ ...(await importOriginal<typeof import('@/lib/apiClient')>()), api: { get: vi.fn(), put: vi.fn(), post: vi.fn(), delete: vi.fn() } }));
@@ -74,4 +78,21 @@ describe('personnel save (edit round-trip)', () => {
     await saveEmployee(form(), 9);
     expect(vi.mocked(api.put).mock.calls[0][1]).not.toHaveProperty('expected_updated_at');
   });
+});
+
+it('reuses an opened roster within the same department but fetches the other department', async () => {
+  invalidateApiLists();
+  vi.mocked(api.get).mockReset()
+    .mockResolvedValueOnce([{ id: 1 }]).mockResolvedValueOnce([{ id: 2 }]);
+  const wrapper = ({ children }: PropsWithChildren) => createElement(ApiListScope.Provider, { value: 'manager' }, children);
+  const mount = (department?: string) => renderHook(() => useRoster(department), { wrapper });
+  const first = mount();
+  await waitFor(() => expect(first.result.current.items[0]?.id).toBe(1));
+  first.unmount();
+  const reopened = mount();
+  await waitFor(() => expect(reopened.result.current.items[0]?.id).toBe(1));
+  expect(api.get).toHaveBeenCalledOnce();
+  const mining = mount('Mining');
+  await waitFor(() => expect(mining.result.current.items[0]?.id).toBe(2));
+  expect(api.get).toHaveBeenLastCalledWith('/api/employees?department=Mining', expect.anything());
 });

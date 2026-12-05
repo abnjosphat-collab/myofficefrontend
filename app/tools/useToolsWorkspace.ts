@@ -4,6 +4,7 @@
 
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { notify } from '@/lib/notify';
+import { invalidateApiLists } from '@/lib/apiListCache';
 import { API_BASE } from '@/lib/config';
 import { formatDateTime } from '@/lib/format';
 import { type AddEvidence } from './ToolsUI';
@@ -72,7 +73,7 @@ export function useToolsWorkspace() {
   const [feedback, setFeedback] = useState('');
   const searchRef = useRef<HTMLInputElement>(null);
   const [sidebarNav,setSidebarNav]=useState<SidebarNavState>({iconsOpen:true});
-  const reloadRef = useRef<(account?:WorkspaceAccount|null)=>Promise<void>>(async()=>{});
+  const reloadRef = useRef<(account?:WorkspaceAccount|null, reuse?: boolean)=>Promise<void>>(async()=>{});
   const loadRequestId = useRef(0);
   const loadAbortRef = useRef<AbortController|null>(null);
   const objectUrls = useRef<string[]>([]);
@@ -123,7 +124,7 @@ export function useToolsWorkspace() {
   }, [modal, selectedId]);
   useEffect(()=>{const capture=(message:string,source?:string,stack?:string)=>{setClientErrors(current=>[{id:crypto.randomUUID(),message,at:new Date().toISOString()},...current]);if(currentAccount?.token)void fetch(`${API_BASE}/api/tools-workspace/analytics/errors`,{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${currentAccount.token}`},body:JSON.stringify({message,source,stack})}).catch(()=>{});};const onError=(event:ErrorEvent)=>capture(event.message||'Unknown browser error',event.filename,event.error?.stack);const onRejection=(event:PromiseRejectionEvent)=>capture(event.reason instanceof Error?event.reason.message:String(event.reason||'Unhandled promise rejection'),'promise',event.reason instanceof Error?event.reason.stack:undefined);window.addEventListener('error',onError);window.addEventListener('unhandledrejection',onRejection);return()=>{window.removeEventListener('error',onError);window.removeEventListener('unhandledrejection',onRejection);};},[currentAccount?.token]);
 
-  async function reloadWorkspace(account = currentAccount) {
+  async function reloadWorkspace(account = currentAccount, reuse = false) {
     if (!account?.token) return;
     loadAbortRef.current?.abort();
     const controller=new AbortController();
@@ -145,14 +146,15 @@ export function useToolsWorkspace() {
       }
       setSourceState(current=>({...current,[source]:{loaded:value!==undefined||current[source].loaded,loading:false,error}}));
     };
-    try { await loadToolsWorkspace(account.token,account.role,toolsApi.get,controller.signal,applySource); }
+    const cacheScope = JSON.stringify(['tools', account.id, account.role, account.department ?? null, account.canIssue, account.approvalRoles ?? []]);
+    try { await loadToolsWorkspace(account.token, account.role, toolsApi.get, controller.signal, applySource, { scope: cacheScope, reuse }); }
     catch(error) { if(controller.signal.aborted) return;throw error; }
     try { const types=await toolsApi.get<ServerSetType[]>('/set-types',account.token); if(!controller.signal.aborted){setSetTypes(types);setSetTypesError(null);} }
     catch { if(!controller.signal.aborted) setSetTypesError('Set types could not be loaded.'); }
     if(account.role!=='admin') { setUsage([]);setClientErrors([]);setFeedbackRecords([]);setAccounts([]); }
   }
   reloadRef.current=reloadWorkspace;
-  useEffect(()=>{ if (!currentAccount?.token) return; void reloadRef.current(currentAccount).catch(error=>{if(error instanceof ToolsApiError&&error.status===401){signOut(false);notify.error('Your saved session expired. Please sign in again.');return;}notify.error(error instanceof Error?error.message:'Could not load Tools.');}); },[currentAccount]);
+  useEffect(()=>{ if (!currentAccount?.token) return; void reloadRef.current(currentAccount, true).catch(error=>{if(error instanceof ToolsApiError&&error.status===401){signOut(false);notify.error('Your saved session expired. Please sign in again.');return;}notify.error(error instanceof Error?error.message:'Could not load Tools.');}); },[currentAccount]);
   useEffect(()=>{
     if (!sessionChecking && !currentAccount) setModal(current=>current?.kind==='auth'?current:{kind:'auth'});
   },[sessionChecking,currentAccount]);
@@ -367,7 +369,7 @@ export function useToolsWorkspace() {
     try { const data=await toolsApi.anonymousPost<{token:string;account:{id:string;name:string;username:string;role:WorkspaceAccount['role'];department?:string;can_issue:boolean;approval_roles?:ApprovalRole[];signing_pin_configured?:boolean}}>('/auth/login',{username,password}); const account:WorkspaceAccount={id:data.account.id,name:data.account.name,username:data.account.username,password:'',role:data.account.role,department:data.account.department,canIssue:data.account.can_issue,approvalRoles:data.account.approval_roles||[],signingPinConfigured:data.account.signing_pin_configured,token:data.token}; saveToolsSession(window.localStorage,account); setCurrentAccount(account); setModal(null); notify.success(`Signed in as ${account.name}`); return true; }
     catch(error) { return toolsLoginErrorMessage(error); }
   }
-  function signOut(showToast=true) { loadAbortRef.current?.abort();loadRequestId.current+=1;clearToolsSession(window.localStorage);setCurrentAccount(null);setSourceState(emptySourceState());setEmployees([]);setSourceRegisters([]);setUsage([]);setClientErrors([]);setFeedbackRecords([]);setNotificationAlerts([]);setComplianceData({competencies:[],inspections:[],incidents:[],gate_passes:[],inspection_plan:[],toolbox_checks:[]});dispatch({type:'reset',snapshot:{tools:SEED_TOOLS,activity:SEED_ACTIVITY}});setModal({kind:'auth'});if(showToast)notify.success('Signed out'); }
+  function signOut(showToast=true) { invalidateApiLists();loadAbortRef.current?.abort();loadRequestId.current+=1;clearToolsSession(window.localStorage);setCurrentAccount(null);setSourceState(emptySourceState());setEmployees([]);setSourceRegisters([]);setUsage([]);setClientErrors([]);setFeedbackRecords([]);setNotificationAlerts([]);setComplianceData({competencies:[],inspections:[],incidents:[],gate_passes:[],inspection_plan:[],toolbox_checks:[]});dispatch({type:'reset',snapshot:{tools:SEED_TOOLS,activity:SEED_ACTIVITY}});setModal({kind:'auth'});if(showToast)notify.success('Signed out'); }
   function track(name:string,detail?:string) { const event={id:crypto.randomUUID(),name,detail,at:new Date().toISOString()}; setUsage(current=>[event,...current]); if(currentAccount?.token)void toolsApi.post('/analytics/usage',currentAccount.token,{event:name,detail}).catch(()=>{}); }
   async function updateAccountRole(accountId:string,role:WorkspaceAccount['role'],assignedDepartment?:string,approvalRoles:ApprovalRole[]=[] ) {
     try { await toolsApi.patch(`/accounts/${accountId}`,requireToken(),{role,department:assignedDepartment,approval_roles:approvalRoles}); await reloadWorkspace(); notify.success(role==='issuer'?`Issuer access granted for ${assignedDepartment}`:'Account access updated'); }

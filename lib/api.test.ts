@@ -10,7 +10,7 @@ vi.mock('@/lib/supabase', () => ({
 }));
 
 import { authFetch, isMutationInFlight } from '@/lib/api';
-import { apiListGeneration } from '@/lib/apiListCache';
+import { apiListGeneration, freshApiSnapshot, loadApiSnapshot, PAGE_CACHE_MAX_AGE_MS, resourceCacheKey } from '@/lib/apiListCache';
 
 describe('authFetch', () => {
   let captured: { url: string; headers: Headers } | null;
@@ -76,6 +76,19 @@ describe('authFetch', () => {
 
     await authFetch('http://x/api/overtime/1', { method: 'PATCH' });
     expect(apiListGeneration()).toBe(generation + 1);
+  });
+
+  it('evicts a refused endpoint without clearing other cached module reads', async () => {
+    getSession.mockResolvedValue({ data: { session: null } });
+    const refused = resourceCacheKey('manager', '/api/restricted?department=Mining');
+    const allowed = resourceCacheKey('manager', '/api/job-cards');
+    await loadApiSnapshot(refused, async () => [{ id: 1 }]);
+    await loadApiSnapshot(allowed, async () => [{ id: 2 }]);
+
+    vi.stubGlobal('fetch', async () => new Response('{}', { status: 403 }));
+    await authFetch('http://x/api/restricted?department=Mining');
+    expect(freshApiSnapshot(refused, PAGE_CACHE_MAX_AGE_MS)).toBeUndefined();
+    expect(freshApiSnapshot(allowed, PAGE_CACHE_MAX_AGE_MS)?.data).toEqual([{ id: 2 }]);
   });
 
   it('releases the counter when a write fails', async () => {

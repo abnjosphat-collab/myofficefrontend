@@ -11,7 +11,7 @@
 // and reusable instead of copy-pasted per page). GET/read calls don't need
 // this; only use it for writes.
 import { supabase } from './supabase';
-import { invalidateApiLists } from './apiListCache';
+import { invalidateApiLists, invalidateApiPath } from './apiListCache';
 
 // Writes in flight through this helper (the one transport for main-app reads
 // and writes). `useAutoRefresh` skips a background tick while one is pending,
@@ -28,6 +28,34 @@ export function isMutationInFlight(): boolean {
 export function withDepartment(path: string, department?: string | null): string {
   if (!department) return path;
   return `${path}${path.includes('?') ? '&' : '?'}department=${encodeURIComponent(department)}`;
+}
+
+const API_CHANGE_CHANNEL = 'myoffice-api-change';
+
+/** Clear browser snapshots after a confirmed business-data write. */
+export function publishApiChange(): void {
+  invalidateApiLists();
+  if (typeof window === 'undefined' || typeof window.BroadcastChannel !== 'function') return;
+  // Tab messaging is optional. A browser restriction must never turn a
+  // confirmed server write into an apparent failure.
+  try {
+    const channel = new window.BroadcastChannel(API_CHANGE_CHANNEL);
+    try { channel.postMessage('changed'); } finally { channel.close(); }
+  } catch { /* this tab has already invalidated its cache */ }
+}
+
+/** Share invalidation across browser tabs without sharing cached records. */
+export function listenForApiChanges(): () => void {
+  if (typeof window.BroadcastChannel !== 'function') return () => {};
+  try {
+    const channel = new window.BroadcastChannel(API_CHANGE_CHANNEL);
+    channel.onmessage = event => {
+      if (event.data === 'changed') invalidateApiLists();
+    };
+    return () => channel.close();
+  } catch {
+    return () => {};
+  }
 }
 
 export async function authFetch(input: string, init: RequestInit = {}): Promise<Response> {
@@ -47,7 +75,9 @@ export async function authFetch(input: string, init: RequestInit = {}): Promise<
   if (mutating) mutationsInFlight += 1;
   try {
     const response = await fetch(input, { ...init, headers });
-    if ((mutating && response.ok) || response.status === 401 || response.status === 403) invalidateApiLists();
+    if (mutating && response.ok) publishApiChange();
+    else if (response.status === 401) invalidateApiLists();
+    else if (response.status === 403) invalidateApiPath(path);
     return response;
   } finally {
     if (mutating) mutationsInFlight -= 1;

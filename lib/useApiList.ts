@@ -12,7 +12,7 @@ import { api, ApiError } from '@/lib/apiClient';
 import { getAllPages, type PagedOptions } from '@/lib/paged';
 import { isTransientError, retryDelay } from '@/lib/transientRetry';
 import { useAutoRefresh } from '@/lib/useAutoRefresh';
-import { apiListGeneration, freshList, invalidateApiLists, listCacheKey, loadApiList } from '@/lib/apiListCache';
+import { apiListGeneration, freshList, invalidateApiLists, listCacheKey, loadApiList, PAGE_CACHE_MAX_AGE_MS } from '@/lib/apiListCache';
 import { ApiListScope } from '@/lib/apiListScope';
 
 export interface ApiListState<T> {
@@ -59,7 +59,7 @@ export function useApiList<Raw = unknown, T = Raw>(path: string, map?: (raw: Raw
   const pick = options.pick;
   const fetcher = options.fetcher;
   const refreshOpt = options.refresh;
-  const maxAgeMs = options.maxAgeMs ?? 30_000;
+  const maxAgeMs = options.maxAgeMs ?? PAGE_CACHE_MAX_AGE_MS;
   const authScope = useContext(ApiListScope);
   const cacheKey = authScope && maxAgeMs > 0 ? listCacheKey(authScope, path, paged, fetcher ?? pick) : null;
   const [items, setItems] = useState<T[]>([]);
