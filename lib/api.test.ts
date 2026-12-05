@@ -10,6 +10,7 @@ vi.mock('@/lib/supabase', () => ({
 }));
 
 import { authFetch, isMutationInFlight } from '@/lib/api';
+import { apiListGeneration } from '@/lib/apiListCache';
 
 describe('authFetch', () => {
   let captured: { url: string; headers: Headers } | null;
@@ -64,6 +65,17 @@ describe('authFetch', () => {
     release(new Response('{}', { status: 200 }));
     await pending;
     expect(isMutationInFlight()).toBe(false);
+  });
+
+  it('keeps register snapshots when logging navigation or running an analysis', async () => {
+    getSession.mockResolvedValue({ data: { session: null } });
+    const generation = apiListGeneration();
+    await authFetch('http://x/api/usage/events', { method: 'POST' });
+    await authFetch('http://x/api/overtime/analyze', { method: 'POST' });
+    expect(apiListGeneration()).toBe(generation);
+
+    await authFetch('http://x/api/overtime/1', { method: 'PATCH' });
+    expect(apiListGeneration()).toBe(generation + 1);
   });
 
   it('releases the counter when a write fails', async () => {
