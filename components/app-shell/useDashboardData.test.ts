@@ -2,6 +2,9 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fetchOrNull } from './fetchOrNull';
 import { useDashboardData } from './useDashboardData';
+import { ApiListScope } from '@/lib/apiListScope';
+import { invalidateApiLists, PAGE_CACHE_MAX_AGE_MS } from '@/lib/apiListCache';
+import { createElement, type PropsWithChildren } from 'react';
 
 vi.mock('./fetchOrNull', () => ({ fetchOrNull: vi.fn() }));
 
@@ -9,6 +12,7 @@ const fetchMock = vi.mocked(fetchOrNull);
 
 beforeEach(() => {
   vi.clearAllMocks();
+  invalidateApiLists();
   fetchMock.mockImplementation((async (url: string) => {
     const u = String(url);
     if (u.includes('/api/maintenance/work-orders?limit=6')) {
@@ -23,6 +27,34 @@ beforeEach(() => {
     if (u.includes('/overview')) return { metrics: {} };
     return [];
   }) as never);
+});
+
+describe('dashboard navigation', () => {
+  it('shares six reads across consumers, reuses them after navigation, and refreshes after expiry', async () => {
+    const clock = vi.spyOn(Date, 'now');
+    const started = new Date('2026-12-05T10:00:00Z').getTime();
+    clock.mockReturnValue(started);
+    const wrapper = ({ children }: PropsWithChildren) => createElement(ApiListScope.Provider, { value: 'engineering' }, children);
+    const mount = () => renderHook(() => useDashboardData(), { wrapper });
+    try {
+      const first = mount();
+      const second = mount();
+      await waitFor(() => expect(second.result.current.loading).toBe(false));
+      expect(fetchMock).toHaveBeenCalledTimes(6);
+      first.unmount();
+      second.unmount();
+      const reopened = mount();
+      await waitFor(() => expect(reopened.result.current.loading).toBe(false));
+      expect(fetchMock).toHaveBeenCalledTimes(6);
+      reopened.unmount();
+      clock.mockReturnValue(started + PAGE_CACHE_MAX_AGE_MS);
+      const expired = mount();
+      await waitFor(() => expect(expired.result.current.loading).toBe(false));
+      expect(fetchMock).toHaveBeenCalledTimes(12);
+    } finally {
+      clock.mockRestore();
+    }
+  });
 });
 
 describe('useDashboardData team count', () => {

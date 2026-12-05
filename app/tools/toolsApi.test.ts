@@ -12,6 +12,7 @@ vi.mock('sonner', () => ({
 
 import { API_BASE } from '@/lib/config';
 import { ApiError } from '@/lib/apiClient';
+import { apiListGeneration } from '@/lib/apiListCache';
 import { toolsApi, toolsLoginErrorMessage, retryUndelivered, ToolsApiError } from './toolsApi';
 
 const realFetch = globalThis.fetch;
@@ -52,6 +53,16 @@ describe('toolsApi transport', () => {
     expect((err as ToolsApiError).status).toBe(401);
     expect(toastError).not.toHaveBeenCalled();
     expect(toolsLoginErrorMessage(err)).toBe('The username or password does not match.');
+  });
+
+  it('keeps register snapshots through navigation telemetry and invalidates after saving a tool', async () => {
+    fetchMock.mockImplementation(async () => jsonResponse(200, { ok: true }));
+    const generation = apiListGeneration();
+    await toolsApi.post('/analytics/usage', 'token', { event: 'opened section' });
+    await toolsApi.post('/notifications/read', 'token', { keys: [] });
+    expect(apiListGeneration()).toBe(generation);
+    await toolsApi.patch('/tools/tool-1', 'token', { name: 'Updated' });
+    expect(apiListGeneration()).toBe(generation + 1);
   });
 
   it('falls back to the Tools wording on a non-JSON failure', async () => {

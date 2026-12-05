@@ -9,6 +9,7 @@ import { profileScope, profileDepartment, profileModules } from './scope';
 import { needsChallenge, MFA_REQUIRED_EVENT } from './mfa';
 import { clearInputHistoryForUser, setInputHistoryUser } from './inputHistory';
 import { invalidateAllLookupCaches } from '@/hooks/useLookups';
+import { listenForApiChanges } from './api';
 import { invalidateApiLists } from './apiListCache';
 import { ApiListScope } from './apiListScope';
 
@@ -50,6 +51,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     ? JSON.stringify([profile.id, profile.role, profile.permissions ?? null])
     : null;
   useEffect(() => () => { invalidateApiLists(); }, [listScope]);
+  useEffect(listenForApiChanges, []);
 
   // Typing history is keyed by account (F-13): point the store at the
   // signed-in user, or back at the shared fallback when signed out.

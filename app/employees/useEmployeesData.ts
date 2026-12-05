@@ -2,7 +2,6 @@
 // with a retryable error); the writes throw, so a dialog can show the reason and keep what was typed.
 'use client';
 
-import { useCallback } from 'react';
 import { api } from '@/lib/apiClient';
 import { API_BASE } from '@/lib/config';
 import { useApiList } from '@/lib/useApiList';
@@ -24,12 +23,12 @@ export interface BulkNormalizeResult {
   errors?: string[];
 }
 
-export async function loadEmployees(timeoutMs = 20_000, department?: string | null) {
+async function fetchEmployees(path: string, timeoutMs = 20_000) {
   const controller = new AbortController();
   let timeout: ReturnType<typeof setTimeout> | undefined;
   try {
     const rows = await Promise.race([
-      api.get<unknown>(withDepartment(EMPLOYEES_API, department), { signal: controller.signal }),
+      api.get<unknown>(path, { signal: controller.signal }),
       new Promise<never>((_, reject) => {
         timeout = setTimeout(() => {
           controller.abort();
@@ -42,6 +41,9 @@ export async function loadEmployees(timeoutMs = 20_000, department?: string | nu
   } finally {
     if (timeout) clearTimeout(timeout);
   }
+}
+export function loadEmployees(timeoutMs = 20_000, department?: string | null) {
+  return fetchEmployees(withDepartment(EMPLOYEES_API, department), timeoutMs);
 }
 export async function saveEmployee(data: EmployeeFormData, id?: number, expectedUpdatedAt?: string, scope?: string | null, department?: string | null) {
   // A scoped account creates people into their own section only (the server
@@ -94,6 +96,5 @@ export async function removeEmployee(id: number) {
   invalidateEmployeesCache();
 }
 
-const useRosterFetcher = (department?: string | null) => useCallback(() => loadEmployees(20_000, department), [department]);
 /** The roster, with honest load state: a failed load is an error with the people already shown kept, never an empty roster. Pass a department to read that register (Mining) instead of Engineering. */
-export const useRoster = (department?: string | null) => useApiList<Employee>(withDepartment('/api/employees', department), undefined, { fetcher: useRosterFetcher(department) });
+export const useRoster = (department?: string | null) => useApiList<Employee>(withDepartment('/api/employees', department), undefined, { fetcher: fetchEmployees });

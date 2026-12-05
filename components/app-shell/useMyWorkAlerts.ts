@@ -7,12 +7,14 @@
 // first by useNotifications — your own jobs outrank every other queue.
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { API_BASE } from '@/lib/config';
 import { useAuth } from '@/lib/auth-context';
 import { useAutoRefresh } from '@/lib/useAutoRefresh';
 import { UserCheck } from '@/components/ui-system';
 import { fetchOrNull } from './fetchOrNull';
+import { readShellData } from './readShellData';
+import { ApiListScope } from '@/lib/apiListScope';
 import { isTerminalWorkOrder } from './useOperationalAlerts';
 import { timeAgo, type ActivityItem, type SourceResult } from './useDashboardData';
 
@@ -72,17 +74,31 @@ export function buildMyWorkItems(raw: unknown, identities: Set<string>): { items
   return { items, total: mine.length, shown: items.length };
 }
 
+const MY_WORK_REFRESH_MS = 15_000;
+
 export function useMyWorkAlerts() {
   const { user, profile, loading: authLoading } = useAuth();
   const signedIn = !!user;
+  const scope = useContext(ApiListScope);
+  const read = useCallback((maxAge: number) =>
+    readShellData(scope, MYWORK_URL, maxAge, () => fetchOrNull<unknown>(MYWORK_URL)).catch(() => null), [scope]);
   const [loaded, setLoaded] = useState<{ items: ActivityItem[]; total: number; shown: number } | null>(null);
   const [failed, setFailed] = useState(false);
+  const [seenScope, setSeenScope] = useState(scope);
+  if (seenScope !== scope) {
+    setSeenScope(scope);
+    setLoaded(null); setFailed(false);
+  }
+  const requestEpoch = useRef(0);
+  useEffect(() => () => { requestEpoch.current += 1; }, [scope, user?.id]);
   /** Consecutive quiet failures; the bell warning waits for the second one. */
   const quietFails = useRef(0);
 
   const load = useCallback(async (quiet = false) => {
     if (!quiet) quietFails.current = 0;
-    const raw = await fetchOrNull<unknown>(MYWORK_URL);
+    const epoch = requestEpoch.current;
+    const raw = await read(0);
+    if (epoch !== requestEpoch.current) return;
     if (raw === null) {
       // A failed background refresh keeps the shown items and stays silent the
       // first time; from the second failure in a row the bell says so.
@@ -95,17 +111,17 @@ export function useMyWorkAlerts() {
     quietFails.current = 0;
     setFailed(false);
     setLoaded(buildMyWorkItems(raw, myIdentities(profile?.full_name, user?.email)));
-  }, [profile?.full_name, user?.email]);
+  }, [profile?.full_name, user?.email, read]);
 
   // The bell re-reads every 15 s (its own pace, not the 60 s list pace).
   const quietLoad = useCallback(() => load(true), [load]);
-  useAutoRefresh(quietLoad, { every: 15_000, enabled: signedIn });
+  useAutoRefresh(quietLoad, { every: MY_WORK_REFRESH_MS, enabled: signedIn });
 
   useEffect(() => {
     if (authLoading || !signedIn) return;
     let cancelled = false;
     void (async () => {
-      const raw = await fetchOrNull<unknown>(MYWORK_URL);
+      const raw = await read(MY_WORK_REFRESH_MS);
       if (cancelled) return;
       if (raw === null) { setFailed(true); setLoaded({ items: [], total: 0, shown: 0 }); return; }
       // The profile can lag the session by a render: fall back to the
@@ -116,7 +132,7 @@ export function useMyWorkAlerts() {
       setLoaded(buildMyWorkItems(raw, myIdentities(name, user?.email)));
     })();
     return () => { cancelled = true; };
-  }, [authLoading, signedIn, profile?.full_name, user]);
+  }, [authLoading, signedIn, profile?.full_name, user, read]);
 
   if (!signedIn) return { alerts: [] as ActivityItem[], loading: false, failed: false, total: { total: 0, shown: 0 }, sources: [] as SourceResult[], reloadSource: load };
   const { items, total, shown } = loaded ?? { items: [] as ActivityItem[], total: 0, shown: 0 };

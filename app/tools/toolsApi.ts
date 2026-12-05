@@ -1,4 +1,6 @@
 import { apiFetch } from '@/lib/apiClient';
+import { publishApiChange } from '@/lib/api';
+import { invalidateApiLists, invalidateApiPath } from '@/lib/apiListCache';
 
 const TOOLS_BASE = '/api/tools-workspace';
 
@@ -54,10 +56,16 @@ async function request<T>(path: string, token?: string, init: RequestInit = {}):
   if (init.body && !(init.body instanceof FormData)) headers.set('Content-Type', 'application/json');
   const response = await apiFetch(`${TOOLS_BASE}${path}`, { ...init, headers }, token ?? null);
   if (!response.ok) {
+    if (response.status === 401 && token) invalidateApiLists();
+    else if (response.status === 403) invalidateApiPath(new URL(`${TOOLS_BASE}${path}`, 'http://localhost').pathname);
     let message = 'The change could not be saved.';
     try { const body = await response.json(); message = toolsErrorMessage(body.detail, message); } catch { /* non-JSON response */ }
     throw new ToolsApiError(message, response.status);
   }
+  // Usage and notice-read writes only affect feeds that always load fresh.
+  const changesRegister = init.method && init.method !== 'GET'
+    && path !== '/analytics/usage' && path !== '/notifications/read';
+  if (token && changesRegister) publishApiChange();
   return response.status === 204 ? undefined as T : response.json();
 }
 

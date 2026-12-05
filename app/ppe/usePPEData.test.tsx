@@ -3,11 +3,30 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/lib/apiClient';
 import { applyMatrixAll, applyMatrixType, fetchAllEmployees, fetchPPEEvents, fetchPPERecords, postPPEEvent, setMatrixInterval, toEventBody, usePPEEvents, usePPEMatrix } from './usePPEData';
 import { PPE_MATRIX_DEFAULTS } from './ppeMeta';
+import { ApiListScope } from '@/lib/apiListScope';
+import { invalidateApiLists } from '@/lib/apiListCache';
+import type { PropsWithChildren } from 'react';
 
 vi.mock('@/lib/apiClient', async importOriginal => ({ ...(await importOriginal<typeof import('@/lib/apiClient')>()), api: { get: vi.fn(), patch: vi.fn(), put: vi.fn(), post: vi.fn(), delete: vi.fn() } }));
 
 describe('PPE data', () => {
-  beforeEach(() => vi.resetAllMocks());
+  beforeEach(() => { vi.resetAllMocks(); invalidateApiLists(); });
+
+  it('reuses the reopened Mining event log and fetches the Engineering log separately', async () => {
+    vi.mocked(api.get).mockResolvedValue([]);
+    const wrapper = ({ children }: PropsWithChildren) => <ApiListScope.Provider value="manager">{children}</ApiListScope.Provider>;
+    const mount = (department?: string) => renderHook(() => usePPEEvents(department), { wrapper });
+    const first = mount('Mining');
+    await waitFor(() => expect(first.result.current.loaded).toBe(true));
+    first.unmount();
+    const reopened = mount('Mining');
+    await waitFor(() => expect(reopened.result.current.loaded).toBe(true));
+    expect(api.get).toHaveBeenCalledOnce();
+    const engineering = mount();
+    await waitFor(() => expect(engineering.result.current.loaded).toBe(true));
+    expect(api.get).toHaveBeenCalledTimes(2);
+    expect(api.get).toHaveBeenLastCalledWith('/api/ppe/events');
+  });
 
   it('rejects an invalid records response instead of returning a false empty register', async () => {
     vi.mocked(api.get).mockResolvedValue({ rows: [] });

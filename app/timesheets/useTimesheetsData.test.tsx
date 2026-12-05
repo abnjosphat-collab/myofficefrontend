@@ -4,6 +4,9 @@ import { api, useTimesheetsData } from './useTimesheetsData';
 import type { Employee, Period } from './types';
 import { ApiError, api as apiClient } from '@/lib/apiClient';
 import { toast } from 'sonner';
+import { ApiListScope } from '@/lib/apiListScope';
+import { invalidateApiLists } from '@/lib/apiListCache';
+import type { PropsWithChildren } from 'react';
 
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
 
@@ -65,8 +68,8 @@ describe('timesheet data loading', () => {
     expect(result.current.loading).toBe(false);
   });
 
-  it('preserves the current period after a failed quiet refresh', async () => {
-    vi.spyOn(api, 'employees').mockResolvedValueOnce([employee]).mockRejectedValueOnce(new ApiError('Access denied', 403));
+  it('preserves the current period after a non-auth quiet failure', async () => {
+    vi.spyOn(api, 'employees').mockResolvedValueOnce([employee]).mockRejectedValueOnce(new ApiError('Source unavailable', 404));
     vi.spyOn(api, 'timesheets').mockResolvedValue([]);
     vi.spyOn(api, 'moduleLeaves').mockResolvedValue([]);
     vi.spyOn(api, 'moduleOvertime').mockResolvedValue([]);
@@ -77,12 +80,30 @@ describe('timesheet data loading', () => {
     await act(async () => { await result.current.refresh(true); });
 
     expect(result.current.allEmployees).toHaveLength(1);
-    expect(result.current.loadError).toBe('Access denied');
+    expect(result.current.loadError).toBe('Source unavailable');
     expect(result.current.refreshing).toBe(false);
   });
 });
 
 describe('automatic timesheet recovery', () => {
+  it('reopens the same period from memory while another period and manual refresh make fresh reads', async () => {
+    invalidateApiLists();
+    const leaves = mockReads();
+    const wrapper = ({ children }: PropsWithChildren) => <ApiListScope.Provider value="engineering">{children}</ApiListScope.Provider>;
+    const mount = (period: Period) => renderHook(() => useTimesheetsData(period), { wrapper });
+    const first = mount(august);
+    await waitFor(() => expect(first.result.current.allEmployees).toHaveLength(1));
+    first.unmount();
+    const reopened = mount(august);
+    await waitFor(() => expect(reopened.result.current.allEmployees).toHaveLength(1));
+    expect(leaves).toHaveBeenCalledOnce();
+    reopened.unmount();
+    const other = mount(september);
+    await waitFor(() => expect(other.result.current.loading).toBe(false));
+    expect(leaves).toHaveBeenCalledTimes(2);
+    await act(async () => { await other.result.current.refresh(true); });
+    expect(leaves).toHaveBeenCalledTimes(3);
+  });
   afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
   function mockReads() {
@@ -180,13 +201,13 @@ describe('automatic timesheet recovery', () => {
     expect(result.current.retrying).toBe(false);
     expect(result.current.loadError).toBeNull();
     expect(result.current.allEmployees).toEqual([employee]);
-    vi.mocked(api.employees).mockRejectedValue(new ApiError('Access denied', 403));
+    vi.mocked(api.employees).mockRejectedValue(new ApiError('Source unavailable', 404));
     await reconnect();
     expect(result.current.allEmployees).toEqual([employee]); // the grid stands
     expect(result.current.loadError).toBeNull();
     expect(toast.error).not.toHaveBeenCalled();
     await reconnect();
-    expect(result.current.loadError).toBe('Access denied'); // second in a row: the page says so
+    expect(result.current.loadError).toBe('Source unavailable'); // second in a row: the page says so
     expect(result.current.allEmployees).toEqual([employee]);
   });
 });

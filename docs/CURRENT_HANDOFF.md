@@ -1,5 +1,13 @@
 # Current handoff: MyOffice redesign
 
+## 5 December 2026 browser read reuse (local branch)
+
+The authenticated in-memory cache now covers the shared list, summary and CRUD hooks, shell dashboard and alerts, department-specific Personnel and PPE reads, NEC Timesheets periods, and selected Tools workspace registers. Main-app scope includes account and access rules. Tools uses a separate scope and verifies its session before opening the workspace. Large snapshots are bypassed by the memory caps. Register and summary reads normally remain reusable for 60 seconds. The shell preserves its alert cadences. Confirmed writes reset shared snapshots and broadcast a change signal to other tabs in the same browser. Manual refresh requests fresh data. Critical Tool actions and time-sensitive workspace data still go through the server. The browser cache is lost on a full reload. Other devices detect changes through regular revalidation rather than a cross-device change feed.
+
+The local fixture browser verified zero repeat GETs to Personnel, Stock Issues summary and dashboard endpoints during normal revisits, then a fresh Personnel read following a browser-tab change signal. No hosted database reads, schema changes or deployments are part of this branch.
+
+The 158 focused tests pass. Stock Issues and Job Cards pass their browser route checks. The broader Personnel browser spec still flags the existing phone grouping assertion and the local Webpack Excel download throws `saveAs is not a function`. Those routines are outside the cache change.
+
 ## 5 December 2026 egress release
 
 The authenticated list cache reuses fresh data and combines concurrent requests. Ordinary lists and several dashboard views refresh on return and reconnect. Operation and dashboard notifications poll every two minutes, and the active-notices popup no longer starts another notification feed. The employee directory uses a narrow projection. NEC Timesheets requests overlapping leaves and overtime dated within the selected period. Overtime Records initially requests the current Harare calendar month and supports date filters and explicit All months. Reports retain their history. The backend exposes optional Overtime pagination and logs aggregate PostgREST response headers for byte attribution. There is no schema migration. Where a response has no size header, telemetry counts it separately.

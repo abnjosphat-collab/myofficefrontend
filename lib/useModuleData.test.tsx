@@ -2,6 +2,9 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { authFetch } from '@/lib/api';
 import { useModuleData } from './useModuleData';
+import { invalidateApiLists } from './apiListCache';
+import { ApiListScope } from './apiListScope';
+import type { PropsWithChildren } from 'react';
 
 vi.mock('@/lib/api', () => ({ authFetch: vi.fn(), isMutationInFlight: () => false }));
 vi.mock('@/lib/config', () => ({ API_BASE: 'http://api.test' }));
@@ -12,10 +15,28 @@ const respond = (status: number, body: unknown) =>
   ({ ok: status >= 200 && status < 300, status, json: async () => body, text: async () => (typeof body === 'string' ? body : JSON.stringify(body)) }) as Response;
 
 describe('useModuleData', () => {
-  beforeEach(() => vi.mocked(authFetch).mockReset());
+  beforeEach(() => { vi.mocked(authFetch).mockReset(); invalidateApiLists(); });
   afterEach(() => vi.useRealTimers());
 
   describe('loading', () => {
+    it('reopens cached job cards without a request and refreshes using the active account', async () => {
+      vi.mocked(authFetch).mockResolvedValueOnce(respond(200, [{ id: 1, name: 'a' }]))
+        .mockResolvedValueOnce(respond(200, [{ id: 2, name: 'b' }]));
+      let scope = 'engineering';
+      const wrapper = ({ children }: PropsWithChildren) => <ApiListScope.Provider value={scope}>{children}</ApiListScope.Provider>;
+      const mount = () => renderHook(() => useModuleData<Row>('job-cards'), { wrapper });
+      const first = mount();
+      await waitFor(() => expect(first.result.current.loading).toBe(false));
+      first.unmount();
+      const second = mount();
+      await waitFor(() => expect(second.result.current.data[0]?.id).toBe(1));
+      expect(authFetch).toHaveBeenCalledOnce();
+      scope = 'mining';
+      second.rerender();
+      expect(second.result.current.data).toEqual([]);
+      await waitFor(() => expect(second.result.current.data[0]?.id).toBe(2));
+      expect(authFetch).toHaveBeenCalledTimes(2);
+    });
     it('starts loading, then holds the rows from the endpoint', async () => {
       vi.mocked(authFetch).mockResolvedValue(respond(200, [{ id: 1, name: 'a' }]));
       const { result } = renderHook(() => useModuleData<Row>('job-cards'));
@@ -182,13 +203,13 @@ describe('useModuleData', () => {
       vi.mocked(authFetch).mockResolvedValueOnce(respond(200, [{ id: 1, name: 'a' }]));
       const { result } = renderHook(() => useModuleData<Row>('job-cards', { refresh: { every: 60_000 } }));
       await act(async () => { await vi.advanceTimersByTimeAsync(0); });
-      vi.mocked(authFetch).mockResolvedValue(respond(403, 'No'));
+      vi.mocked(authFetch).mockResolvedValue(respond(404, 'No'));
       await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
       expect(result.current.data).toEqual([{ id: 1, name: 'a' }]);
       expect(result.current.error).toBe('');
       await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
       expect(result.current.data).toEqual([{ id: 1, name: 'a' }]);
-      expect(result.current.error).toBe('403: No');
+      expect(result.current.error).toBe('404: No');
     });
 
     it('wires nothing when refresh is false', async () => {
