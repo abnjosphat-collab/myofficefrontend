@@ -1,4 +1,4 @@
-// app/leaves/useLeavesData.test.tsx — the register keeps itself fresh on the shared background tick
+// app/leaves/useLeavesData.test.tsx — the register refreshes on reconnect and on demand
 // (lists re-read; the silence contract lives in lib/useAutoRefresh.ts + lib/autoRefreshSilence.test.tsx).
 // A manual refetch still works, and writes still refresh through their own refetch.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -40,13 +40,16 @@ const load = async () => {
 };
 
 describe('useLeaves', () => {
-  it('re-reads on the shared background tick', async () => {
+  it('stays idle while open and refreshes on reconnect', async () => {
     const { result } = await load();
     expect(api.get).toHaveBeenCalledTimes(1);
     expect(result.current.items).toHaveLength(1);
     vi.mocked(api.get).mockResolvedValue([row(), row({ id: '2', employee_name: 'Ben Beta' })]);
     await act(async () => { await vi.advanceTimersByTimeAsync(10 * 60 * 1000); });
-    expect(api.get).toHaveBeenCalledTimes(11); // the load plus one tick a minute
+    expect(api.get).toHaveBeenCalledTimes(1);
+    expect(result.current.items).toHaveLength(1);
+    await act(async () => { window.dispatchEvent(new Event('online')); });
+    expect(api.get).toHaveBeenCalledTimes(2);
     expect(result.current.items).toHaveLength(2);
     expect(result.current.loading).toBe(false);
   });
