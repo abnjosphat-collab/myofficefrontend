@@ -100,7 +100,7 @@ interface DashboardLoadResult { stats: DashboardStats; activity: ActivityItem[];
 let _inflight: Promise<{ raw: DashRaw; result: DashboardLoadResult }> | null = null;
 
 const DASH_URLS = {
-  employees: `${API_BASE}/api/employees`,
+  employees: `${API_BASE}/api/employees?view=lookup`,
   woStats: `${API_BASE}/api/maintenance/work-orders/stats/summary`,
   equipment: `${API_BASE}/api/equipment`,
   breakdownOverview: `${API_BASE}/api/breakdowns/dashboard/overview`,
@@ -277,9 +277,7 @@ export function useDashboardData() {
     applyRaw(next);
   }, [applyRaw]);
 
-  // The bell re-reads every 15 s (its own pace, not the 60 s list pace). The
-  // home stats ride the same hook, so they refresh at 15 s too.
-  useAutoRefresh(reloadAllQuiet, { every: 15_000 });
+  useAutoRefresh(reloadAllQuiet, { every: 120_000 });
 
   useEffect(() => {
     let cancelled = false;

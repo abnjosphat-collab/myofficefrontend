@@ -112,7 +112,7 @@ export function useBreakdownInsights(query: string, enabled = true) {
       }
     });
   }, []);
-  useAutoRefresh(quietFetch, { enabled, isLoading: () => busyRef.current });
+  useAutoRefresh(quietFetch, { enabled, poll: false, isLoading: () => busyRef.current });
   const mine = settled.key === key ? settled : null;
   return { data: mine?.data ?? null, error: mine?.error ?? null, errorStatus: mine?.status ?? null, loading: enabled && !mine, refetch: () => setTick(t => t + 1) };
 }

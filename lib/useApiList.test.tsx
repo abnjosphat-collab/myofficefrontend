@@ -2,6 +2,9 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/lib/apiClient';
 import { useApiList } from './useApiList';
+import { invalidateApiLists } from './apiListCache';
+import { ApiListScope } from './apiListScope';
+import type { PropsWithChildren } from 'react';
 
 vi.mock('@/lib/apiClient', () => {
   class ApiError extends Error { status: number; constructor(m: string, s: number) { super(m); this.status = s; } }
@@ -10,7 +13,47 @@ vi.mock('@/lib/apiClient', () => {
 const { ApiError } = await import('@/lib/apiClient');
 
 describe('useApiList', () => {
-  beforeEach(() => vi.resetAllMocks());
+  beforeEach(() => { vi.resetAllMocks(); invalidateApiLists(); });
+
+  it('shares concurrent reads, reuses recent rows after reopening, and fetches after a write', async () => {
+    vi.mocked(api.get).mockResolvedValue([{ id: 12 }]);
+    const wrapper = ({ children }: PropsWithChildren) => <ApiListScope.Provider value="employee-a">{children}</ApiListScope.Provider>;
+    const mount = () => renderHook(() => useApiList('/api/test-register'), { wrapper });
+    const first = mount();
+    const second = mount();
+    await waitFor(() => expect(second.result.current.loaded).toBe(true));
+    expect(api.get).toHaveBeenCalledOnce();
+    first.unmount(); second.unmount();
+    const reopened = mount();
+    await waitFor(() => expect(reopened.result.current.items).toEqual([{ id: 12 }]));
+    expect(api.get).toHaveBeenCalledOnce();
+    reopened.unmount();
+    invalidateApiLists();
+    const afterWrite = mount();
+    await waitFor(() => expect(afterWrite.result.current.loaded).toBe(true));
+    expect(api.get).toHaveBeenCalledTimes(2);
+  });
+
+  it('drops displayed rows when the account or its scope changes', async () => {
+    let scope = 'employee-a';
+    const wrapper = ({ children }: PropsWithChildren) => <ApiListScope.Provider value={scope}>{children}</ApiListScope.Provider>;
+    vi.mocked(api.get).mockResolvedValueOnce([{ id: 12 }]).mockReturnValueOnce(new Promise(() => {}));
+    const list = renderHook(() => useApiList('/api/test-register'), { wrapper });
+    await waitFor(() => expect(list.result.current.items).toEqual([{ id: 12 }]));
+    scope = 'employee-b';
+    list.rerender();
+    expect(list.result.current.items).toEqual([]);
+    expect(api.get).toHaveBeenCalledTimes(2);
+  });
+
+  it('drops old rows immediately when authorization is refused', async () => {
+    vi.mocked(api.get).mockResolvedValueOnce([{ id: 12 }]).mockRejectedValueOnce(new ApiError('Access removed', 403));
+    const list = renderHook(() => useApiList('/api/test-register'));
+    await waitFor(() => expect(list.result.current.items).toEqual([{ id: 12 }]));
+    await act(async () => { await list.result.current.refetch(); });
+    expect(list.result.current.items).toEqual([]);
+    expect(list.result.current.errorStatus).toBe(403);
+  });
 
   it('does not schedule retries when an in-flight read fails after navigation away', async () => {
     vi.useFakeTimers();
@@ -159,13 +202,24 @@ describe('useApiList', () => {
   });
 
   describe('background refresh', () => {
+    it('leaves a normal register idle while it remains open', async () => {
+      vi.useFakeTimers();
+      try {
+        vi.mocked(api.get).mockResolvedValue([{ id: 1 }]);
+        const { result } = renderHook(() => useApiList('/api/normal'));
+        await act(async () => { await vi.advanceTimersByTimeAsync(180_000); });
+        expect(result.current.loaded).toBe(true);
+        expect(api.get).toHaveBeenCalledOnce();
+      } finally { vi.useRealTimers(); }
+    });
+
     it('re-reads on the 60 s tick without ever flipping loading, and stamps updatedAt', async () => {
       vi.useFakeTimers();
       try {
         vi.mocked(api.get).mockResolvedValueOnce([{ id: 1 }]).mockResolvedValue([{ id: 1 }, { id: 2 }]);
         const seen: boolean[] = [];
         const { result } = renderHook(() => {
-          const state = useApiList<{ id: number }>('/api/x');
+          const state = useApiList<{ id: number }>('/api/x', undefined, { refresh: { every: 60_000 } });
           seen.push(state.loading);
           return state;
         });
@@ -187,9 +241,9 @@ describe('useApiList', () => {
       vi.useFakeTimers();
       try {
         vi.mocked(api.get).mockResolvedValueOnce([{ id: 1 }]);
-        const { result } = renderHook(() => useApiList<{ id: number }>('/api/x'));
+        const { result } = renderHook(() => useApiList<{ id: number }>('/api/x', undefined, { refresh: { every: 60_000 } }));
         await act(async () => { await vi.advanceTimersByTimeAsync(10); });
-        vi.mocked(api.get).mockRejectedValue(new ApiError('No', 403));
+        vi.mocked(api.get).mockRejectedValue(new ApiError('No', 400));
         await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
         expect(result.current.items).toEqual([{ id: 1 }]);
         expect(result.current.error).toBeNull();
@@ -197,7 +251,7 @@ describe('useApiList', () => {
         await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
         expect(result.current.items).toEqual([{ id: 1 }]);
         expect(result.current.error).toBe('No'); // the "may be out of date" line may now show
-        expect(result.current.errorStatus).toBe(403);
+        expect(result.current.errorStatus).toBe(400);
       } finally { vi.useRealTimers(); }
     });
 
@@ -205,9 +259,9 @@ describe('useApiList', () => {
       vi.useFakeTimers();
       try {
         vi.mocked(api.get).mockResolvedValueOnce([{ id: 1 }]);
-        const { result } = renderHook(() => useApiList<{ id: number }>('/api/x'));
+        const { result } = renderHook(() => useApiList<{ id: number }>('/api/x', undefined, { refresh: { every: 60_000 } }));
         await act(async () => { await vi.advanceTimersByTimeAsync(10); });
-        vi.mocked(api.get).mockRejectedValue(new ApiError('No', 403));
+        vi.mocked(api.get).mockRejectedValue(new ApiError('No', 400));
         await act(async () => { await vi.advanceTimersByTimeAsync(60_000); }); // quiet failure 1: silent
         expect(result.current.error).toBeNull();
         await act(async () => { await result.current.refetch(); }); // manual: surfaces + resets the count
@@ -226,7 +280,7 @@ describe('useApiList', () => {
       try {
         let release!: (rows: unknown[]) => void;
         vi.mocked(api.get).mockReturnValueOnce(new Promise(r => { release = r as (rows: unknown[]) => void; }));
-        const { result } = renderHook(() => useApiList<{ id: number }>('/api/x'));
+        const { result } = renderHook(() => useApiList<{ id: number }>('/api/x', undefined, { refresh: { every: 60_000 } }));
         await act(async () => { await vi.advanceTimersByTimeAsync(60_000); }); // tick during the first load
         expect(api.get).toHaveBeenCalledTimes(1);
         await act(async () => { release([{ id: 1 }]); await vi.advanceTimersByTimeAsync(10); });

@@ -54,7 +54,7 @@ describe('useApiResource', () => {
         vi.mocked(api.get).mockResolvedValueOnce({ total: 3 }).mockResolvedValue({ total: 4 });
         const seen: boolean[] = [];
         const { result } = renderHook(() => {
-          const state = useApiResource<{ total: number }>('/api/x');
+          const state = useApiResource<{ total: number }>('/api/x', { refresh: { every: 60_000 } });
           seen.push(state.loading);
           return state;
         });
@@ -74,7 +74,7 @@ describe('useApiResource', () => {
       vi.useFakeTimers();
       try {
         vi.mocked(api.get).mockResolvedValueOnce({ total: 3 });
-        const { result } = renderHook(() => useApiResource<{ total: number }>('/api/x'));
+        const { result } = renderHook(() => useApiResource<{ total: number }>('/api/x', { refresh: { every: 60_000 } }));
         await act(async () => { await vi.advanceTimersByTimeAsync(10); });
         vi.mocked(api.get).mockRejectedValue(new ApiError('No', 403));
         await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });

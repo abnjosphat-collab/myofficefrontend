@@ -40,13 +40,13 @@ describe('compressor data', () => {
 
   it('keeps loaded compressors when a refresh fails', async () => {
     let fail = false;
-    install({ '/api/compressors/compressors': () => { if (fail) throw new ApiError('Temporary outage', 403); return [compressor]; } });
+    install({ '/api/compressors/compressors': () => { if (fail) throw new ApiError('Refresh rejected', 409); return [compressor]; } });
     const { result } = renderHook(() => useCompressorsData('2026-09-28'));
     await waitFor(() => expect(result.current.register.loaded).toBe(true));
     fail = true;
     await act(async () => { await result.current.refresh(); });
     expect(result.current.compressors[0]?.name).toBe('Audit compressor');
-    expect(result.current.register.error).toBe('Temporary outage');
+    expect(result.current.register.error).toBe('Refresh rejected');
   });
 
   it('reports a failed analytics section as an error, not as no data', async () => {

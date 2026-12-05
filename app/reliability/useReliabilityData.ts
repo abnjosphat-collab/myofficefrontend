@@ -41,7 +41,7 @@ export function useReliabilityData() {
   useEffect(() => { refresh(); }, [refresh]);
 
   const quietRefresh = useCallback(() => { void refresh(true); }, [refresh]);
-  useAutoRefresh(quietRefresh, { isLoading: () => busyRef.current });
+  useAutoRefresh(quietRefresh, { poll: false, isLoading: () => busyRef.current });
 
   const derived = useMemo(() => deriveReliability(records), [records]);
   return { ...derived, recordCount: records.length, loading, loaded, error, errorStatus, refresh };

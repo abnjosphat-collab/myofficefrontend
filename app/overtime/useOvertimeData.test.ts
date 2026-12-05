@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/lib/apiClient';
-import { fetchOT, deleteOT, mergeConfirmedOT, createOT } from './useOvertimeData';
+import { fetchOT, deleteOT, mergeConfirmedOT, createOT, overtimeRegisterPath } from './useOvertimeData';
 
 vi.mock('@/lib/apiClient', async importOriginal => ({ ...(await importOriginal<typeof import('@/lib/apiClient')>()), api: { get: vi.fn(), post: vi.fn(), delete: vi.fn() } }));
 
@@ -11,6 +11,14 @@ describe('fetchOT', () => {
     const rows = [{ id: 1, employee_name: 'Example' }];
     vi.mocked(api.get).mockResolvedValue(rows);
     await expect(fetchOT()).resolves.toEqual(rows);
+  });
+
+  it('sends the selected shift dates to the database endpoint', async () => {
+    vi.mocked(api.get).mockResolvedValue([]);
+    const path = overtimeRegisterPath('2026-12-01', '2026-12-31');
+    await fetchOT(20_000, path);
+    expect(api.get).toHaveBeenCalledWith('/api/overtime?start_date=2026-12-01&end_date=2026-12-31', { signal: expect.any(AbortSignal) });
+    expect(overtimeRegisterPath()).toBe('/api/overtime');
   });
 
   it('rejects an invalid response instead of making it look like an empty register', async () => {

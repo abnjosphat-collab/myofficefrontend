@@ -126,7 +126,7 @@ export function useSheqDashboardData() {
   useEffect(() => { refresh(); }, [refresh]);
 
   const quietRefresh = useCallback(() => { void refresh(true); }, [refresh]);
-  useAutoRefresh(quietRefresh, { isLoading: () => busyRef.current });
+  useAutoRefresh(quietRefresh, { poll: false, isLoading: () => busyRef.current });
 
   return { raw, loading, refreshing, loadError, failedSources, lastUpdated, refresh };
 }

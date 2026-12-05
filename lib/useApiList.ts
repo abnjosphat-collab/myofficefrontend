@@ -3,19 +3,17 @@
 // loaded stay available through a failed refresh. A failure that waiting can fix (the service waking up, a timeout, no connection) is
 // retried with a growing delay while the list keeps loading; any other failure is reported at once. Pair with <DataRegion status={…}> from the UI system.
 //
-// Lists also keep themselves fresh: unless `refresh` is `false`, the rows are re-read on a 60 s tick while
-// the tab is visible, when the tab becomes visible again after 30 s or more away, and when the network comes
-// back (see lib/useAutoRefresh.ts). A background refresh is silent: it never flips `loading` (so DataRegion
-// never shows its "refreshing" line for it), never moves scroll or focus, and only surfaces an error — the
-// existing "may be out of date" line — after two failures in a row. A tick never fires while a request is
-// already in flight or a mutation is pending; the mutation's own `refetch()` stays authoritative.
+// Reuse fresh authorized rows on navigation. Visibility and reconnect can refresh
+// stale lists. Only screens that pass an interval poll while they remain open.
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '@/lib/apiClient';
 import { getAllPages, type PagedOptions } from '@/lib/paged';
 import { isTransientError, retryDelay } from '@/lib/transientRetry';
 import { useAutoRefresh } from '@/lib/useAutoRefresh';
+import { apiListGeneration, freshList, invalidateApiLists, listCacheKey, loadApiList } from '@/lib/apiListCache';
+import { ApiListScope } from '@/lib/apiListScope';
 
 export interface ApiListState<T> {
   items: T[];
@@ -37,8 +35,10 @@ export interface ApiListOptions<Raw> {
   pick?: PagedOptions<Raw>['pick'];
   enabled?: boolean;
   fetcher?: (path: string) => Promise<Raw[]>;
-  /** Background refresh (default: 60 s tick + visible-again + online). `false` wires nothing. */
+  /** Visible-again and online by default. `every` opts into polling. `false` wires nothing. */
   refresh?: false | { every?: number };
+  /** Age for reuse in milliseconds. Zero bypasses shared snapshots for an authoritative view. */
+  maxAgeMs?: number;
 }
 
 /** Additional mutation-safe local updates returned by the live list hook. */
@@ -59,6 +59,9 @@ export function useApiList<Raw = unknown, T = Raw>(path: string, map?: (raw: Raw
   const pick = options.pick;
   const fetcher = options.fetcher;
   const refreshOpt = options.refresh;
+  const maxAgeMs = options.maxAgeMs ?? 30_000;
+  const authScope = useContext(ApiListScope);
+  const cacheKey = authScope && maxAgeMs > 0 ? listCacheKey(authScope, path, paged, fetcher ?? pick) : null;
   const [items, setItems] = useState<T[]>([]);
   const [loading, setLoading] = useState(enabled);
   const [loaded, setLoaded] = useState(false);
@@ -78,11 +81,12 @@ export function useApiList<Raw = unknown, T = Raw>(path: string, map?: (raw: Raw
   const quietFails = useRef(0);
   const pendingCommits = useRef<React.SetStateAction<T[]>[]>([]);
   const commitItems = useCallback<React.Dispatch<React.SetStateAction<T[]>>>(update => {
+    if (cacheKey) invalidateApiLists();
     if (busyRef.current) pendingCommits.current.push(update);
     setItems(update);
-  }, []);
+  }, [cacheKey]);
 
-  const doFetch = useCallback(async (quiet: boolean) => {
+  const doFetch = useCallback(async (quiet: boolean, reuse = false) => {
     if (timer.current) clearTimeout(timer.current);
     const request = ++latest.current;
     // A new read starts after all prior confirmed writes. Only mutations that
@@ -92,37 +96,51 @@ export function useApiList<Raw = unknown, T = Raw>(path: string, map?: (raw: Raw
     if (!quiet) quietFails.current = 0;
     busyRef.current = true;
     const attempt = async (n: number): Promise<void> => {
-      if (!quiet) setLoading(true);
       try {
-        const data = fetcher ? await fetcher(path) : paged ? await getAllPages<Raw>(path, { pick }) : await api.get<Raw[]>(path);
+        const started = apiListGeneration();
+        const cached = reuse && cacheKey ? freshList(cacheKey, maxAgeMs) : undefined;
+        const read = () => fetcher ? fetcher(path) : paged ? getAllPages<Raw>(path, { pick }) : api.get<Raw[]>(path);
+        if (!quiet && !cached) setLoading(true);
+        const snapshot = cached ?? (cacheKey
+          ? await loadApiList(cacheKey, read)
+          : { rows: await read(), receivedAt: Date.now() });
         if (request !== latest.current) return; // a newer request superseded this one
+        const data = snapshot.rows as Raw[];
         if (!Array.isArray(data)) throw new Error('The server returned an unexpected response.');
+        if (cacheKey && started !== apiListGeneration() && pendingCommits.current.length === 0) {
+          // A write invalidated this shared response while it was in flight.
+          timer.current = setTimeout(() => { void attempt(n + 1); }, 0);
+          return;
+        }
         let next = mapRef.current ? data.map(mapRef.current) : (data as unknown as T[]);
         for (const update of pendingCommits.current) next = typeof update === 'function' ? update(next) : update;
         pendingCommits.current = [];
         setItems(next);
         setLoaded(true); setError(null); setErrorStatus(null);
         quietFails.current = 0;
-        setUpdatedAt(new Date());
+        setUpdatedAt(new Date(snapshot.receivedAt));
       } catch (e) {
         if (request !== latest.current) return;
         const message = e instanceof Error ? e.message : 'The data could not be loaded.';
         const status = e instanceof ApiError ? e.status : null;
-        if (isTransientError(e)) {
+        if (status === 401 || status === 403) {
+          setItems([]); setLoaded(false); setUpdatedAt(null);
+          setError(message); setErrorStatus(status);
+        } else if (isTransientError(e)) {
           // The service is slow, waking up or unreachable: keep loading and try again. Rows already on screen stay quiet; a first load
           // records what the service last said so the page can show it under "still loading".
-          if (!loadedRef.current) { setError(message); setErrorStatus(status); }
+          if (cacheKey || !loadedRef.current) { setError(message); setErrorStatus(status); }
           timer.current = setTimeout(() => { void attempt(n + 1); }, retryDelay(n));
           return;
         }
         // A failed background refresh keeps the rows and stays silent the first
         // time; from the second failure in a row the "may be out of date" line shows.
-        if (!quiet || ++quietFails.current >= 2) { setError(message); setErrorStatus(status); }
+        else if (!quiet || ++quietFails.current >= 2) { setError(message); setErrorStatus(status); }
       }
       if (request === latest.current) { busyRef.current = false; if (!quiet) setLoading(false); }
     };
     await attempt(0);
-  }, [path, paged, pick, enabled, fetcher]);
+  }, [path, paged, pick, enabled, fetcher, cacheKey, maxAgeMs]);
 
   const refetch = useCallback(() => doFetch(false), [doFetch]);
 
@@ -133,18 +151,24 @@ export function useApiList<Raw = unknown, T = Raw>(path: string, map?: (raw: Raw
     busyRef.current = false;
     pendingCommits.current = [];
     if (timer.current) clearTimeout(timer.current);
-  }, []);
+  }, [doFetch]);
 
   // A new path (another folder, another query) starts from nothing, so rows of the previous one are never shown under the new one.
-  const scope = `${path}|${enabled}`;
+  const scope = JSON.stringify([path, enabled, authScope]);
   const [seen, setSeen] = useState(scope);
   if (seen !== scope) { setSeen(scope); setItems([]); setLoaded(false); setError(null); setErrorStatus(null); setUpdatedAt(null); quietFails.current = 0; setLoading(enabled); }
-  useEffect(() => { refetch(); }, [refetch]);
+  useEffect(() => { void doFetch(false, true); }, [doFetch]);
 
-  const quietRefetch = useCallback(() => { void doFetch(true); }, [doFetch]);
+  const every = typeof refreshOpt === 'object' ? refreshOpt.every : undefined;
+  const quietRefetch = useCallback(() => {
+    if (every === undefined && cacheKey && freshList(cacheKey, maxAgeMs)) return;
+    return doFetch(true);
+  }, [doFetch, every, cacheKey, maxAgeMs]);
   useAutoRefresh(quietRefetch, {
     enabled: enabled && refreshOpt !== false,
-    every: typeof refreshOpt === 'object' ? refreshOpt.every : undefined,
+    every,
+    poll: every !== undefined,
+    focus: true,
     isLoading: () => busyRef.current,
   });
 

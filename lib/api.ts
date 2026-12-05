@@ -11,6 +11,7 @@
 // and reusable instead of copy-pasted per page). GET/read calls don't need
 // this; only use it for writes.
 import { supabase } from './supabase';
+import { invalidateApiLists } from './apiListCache';
 
 // Writes in flight through this helper (the one transport for main-app reads
 // and writes). `useAutoRefresh` skips a background tick while one is pending,
@@ -38,10 +39,16 @@ export async function authFetch(input: string, init: RequestInit = {}): Promise<
   }
 
   const method = init.method === undefined ? 'GET' : init.method.toUpperCase();
-  const mutating = method !== 'GET' && method !== 'HEAD';
+  // Page-view telemetry and read-only analysis use POST but cannot change a register.
+  // In particular, the event recorded on navigation must not evict the lists being reused.
+  const path = new URL(input, 'http://localhost').pathname;
+  const mutating = method !== 'GET' && method !== 'HEAD'
+    && !(method === 'POST' && (path === '/api/usage/events' || path === '/api/overtime/analyze'));
   if (mutating) mutationsInFlight += 1;
   try {
-    return await fetch(input, { ...init, headers });
+    const response = await fetch(input, { ...init, headers });
+    if ((mutating && response.ok) || response.status === 401 || response.status === 403) invalidateApiLists();
+    return response;
   } finally {
     if (mutating) mutationsInFlight -= 1;
   }

@@ -9,13 +9,13 @@ import { timeoutError } from '@/lib/transientRetry';
 import { isUnconfirmedMutation } from '@/lib/mutationOutcome';
 import type { OTAnalysisResult, OTRecord, OTForm } from './types';
 
-export async function fetchOT(timeoutMs = 20_000): Promise<OTRecord[]> {
+export async function fetchOT(timeoutMs = 20_000, path = '/api/overtime'): Promise<OTRecord[]> {
   const requestOnce = async () => {
     const controller = new AbortController();
     let timeout: ReturnType<typeof setTimeout> | undefined;
     try {
       const data = await Promise.race([
-        api.get<OTRecord[]>('/api/overtime', { signal: controller.signal }),
+        api.get<OTRecord[]>(path, { signal: controller.signal }),
         new Promise<never>((_, reject) => {
           timeout = setTimeout(() => {
             controller.abort();
@@ -141,9 +141,19 @@ export async function postOvertimeAnalysis(payload: Record<string, unknown>): Pr
   return api.post<OTAnalysisResult>('/api/overtime/analyze', payload);
 }
 
-const fetchRegister = () => fetchOT();
-/** The register, with honest load state: a failed load is an error with the rows already shown kept, never an empty list. */
-export const useOvertime = () => useApiList<OTRecord>('/api/overtime', undefined, { fetcher: fetchRegister });
+const fetchRegister = (path: string) => fetchOT(20_000, path);
+
+/** The base endpoint is compatible with old callers and optionally reads a shift-date window. */
+export function overtimeRegisterPath(from = '', to = ''): string {
+  const query = new URLSearchParams();
+  if (from) query.set('start_date', from);
+  if (to) query.set('end_date', to);
+  return query.size ? `/api/overtime?${query}` : '/api/overtime';
+}
+
+/** A failed load is an error, never an empty register. */
+export const useOvertime = (from = '', to = '') =>
+  useApiList<OTRecord>(overtimeRegisterPath(from, to), undefined, { fetcher: fetchRegister });
 
 /** The server's analysis of whatever is currently filtered, re-run about half a second after the selection settles. */
 export function useOvertimeAnalysis(records: OTRecord[], enabled: boolean) {

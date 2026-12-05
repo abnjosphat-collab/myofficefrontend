@@ -18,7 +18,7 @@ import { api } from '@/lib/apiClient';
 interface Row { id: number; name: string }
 
 function Harness() {
-  const list = useApiList<Row>('/api/x');
+  const list = useApiList<Row>('/api/x', undefined, { refresh: { every: 60_000 } });
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [filter, setFilter] = useState('');
   const [page, setPage] = useState(2);

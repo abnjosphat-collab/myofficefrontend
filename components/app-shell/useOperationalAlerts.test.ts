@@ -27,6 +27,21 @@ beforeEach(() => {
 });
 
 describe('useOperationalAlerts password requests', () => {
+  it('refreshes backlogs every two minutes instead of every fifteen seconds', async () => {
+    vi.useFakeTimers();
+    try {
+      const { result } = renderHook(() => useOperationalAlerts());
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+      expect(result.current.loading).toBe(false);
+      const initialCalls = fetchMock.mock.calls.length;
+      expect(initialCalls).toBeGreaterThan(0);
+      await act(async () => { await vi.advanceTimersByTimeAsync(119_000); });
+      expect(fetchMock.mock.calls).toHaveLength(initialCalls);
+      await act(async () => { await vi.advanceTimersByTimeAsync(1_000); });
+      expect(fetchMock.mock.calls).toHaveLength(initialCalls * 2);
+    } finally { vi.useRealTimers(); }
+  });
+
   it('surfaces pending reset asks to an admin', async () => {
     const { result } = renderHook(() => useOperationalAlerts());
     await waitFor(() => expect(result.current.loading).toBe(false));
