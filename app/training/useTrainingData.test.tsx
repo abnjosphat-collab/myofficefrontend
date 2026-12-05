@@ -38,7 +38,7 @@ describe('training data loading', () => {
     expect(result.current.error).toContain('compliance: Report unavailable');
   });
 
-  it('re-reads on the background tick without UI flags, silently through a first failure', async () => {
+  it('re-reads on reconnect without UI flags, silently through a first failure', async () => {
     vi.useFakeTimers();
     try {
       vi.mocked(api.get)
@@ -53,16 +53,16 @@ describe('training data loading', () => {
         .mockResolvedValueOnce([{ id: 1, certification_name: 'First aid' }, { id: 2, certification_name: 'Rigging' }])
         .mockResolvedValueOnce({ compliance_rate: 90, total_tracked: 4, non_compliant: 0 })
         .mockResolvedValueOnce([]);
-      await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+      await act(async () => { window.dispatchEvent(new Event('online')); await vi.advanceTimersByTimeAsync(0); });
       expect(result.current.certs).toHaveLength(2);
       expect(result.current.refreshing).toBe(false);
       expect(result.current.error).toBe('');
       vi.mocked(api.get).mockRejectedValue(new Error('Down'));
-      await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+      await act(async () => { window.dispatchEvent(new Event('online')); await vi.advanceTimersByTimeAsync(0); });
       expect(result.current.certs).toHaveLength(2);
       expect(result.current.error).toBe('');
       expect(result.current.registerUnavailable).toBe(false);
-      await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+      await act(async () => { window.dispatchEvent(new Event('online')); await vi.advanceTimersByTimeAsync(0); });
       expect(result.current.error).toContain('certifications');
       expect(result.current.certs).toHaveLength(2);
     } finally { vi.useRealTimers(); }
