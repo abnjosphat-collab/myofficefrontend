@@ -162,7 +162,7 @@ describe('useModuleData', () => {
         .mockResolvedValue(respond(200, [{ id: 1, name: 'a' }, { id: 2, name: 'b' }]));
       const seen: boolean[] = [];
       const { result } = renderHook(() => {
-        const state = useModuleData<Row>('job-cards');
+        const state = useModuleData<Row>('job-cards', { refresh: { every: 60_000 } });
         seen.push(state.loading);
         return state;
       });
@@ -180,7 +180,7 @@ describe('useModuleData', () => {
     it('stays silent on the first quiet failure and surfaces the second, keeping the rows throughout', async () => {
       vi.useFakeTimers();
       vi.mocked(authFetch).mockResolvedValueOnce(respond(200, [{ id: 1, name: 'a' }]));
-      const { result } = renderHook(() => useModuleData<Row>('job-cards'));
+      const { result } = renderHook(() => useModuleData<Row>('job-cards', { refresh: { every: 60_000 } }));
       await act(async () => { await vi.advanceTimersByTimeAsync(0); });
       vi.mocked(authFetch).mockResolvedValue(respond(403, 'No'));
       await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });

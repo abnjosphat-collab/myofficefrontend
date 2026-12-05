@@ -78,7 +78,7 @@ function UsageAnalyzerContent() {
   // The server copy refreshes on a background tick (the device copy is already
   // live through its event listeners). Rows on screen stay through failures.
   const quietRemote = useCallback(() => loadRemote(true), [loadRemote]);
-  useAutoRefresh(quietRemote, { enabled: canViewAll, isLoading: remoteLoading });
+  useAutoRefresh(quietRemote, { enabled: canViewAll, poll: false, isLoading: remoteLoading });
 
   const switchSource = (next: 'local' | 'all') => {
     setDataSource(next);

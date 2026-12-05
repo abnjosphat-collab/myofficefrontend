@@ -68,12 +68,12 @@ export function buildNoticeAlerts(
   return { notices: sorted, alerts: sorted.map(toActivityItem) };
 }
 
-export function useNoticeAlerts() {
+export function useNoticeAlerts({ enabled = true, refresh = true } = {}) {
   const { user, isAtLeast } = useAuth();
   const isManager = isAtLeast('manager');
   const [notices, setNotices] = useState<Notice[]>([]);
   const [alerts, setAlerts] = useState<ActivityItem[]>([]);
-  const [loading, setLoading] = useState(!!user);
+  const [loading, setLoading] = useState(enabled && !!user);
   const [failed, setFailed] = useState(false);
   // A retry re-runs the load below (same cancelled-guard, same shaping); single source, no per-source routing needed.
   const [reloadTick, setReloadTick] = useState(0);
@@ -84,12 +84,11 @@ export function useNoticeAlerts() {
   const reload = useCallback((quiet = false) => { quietPending.current = quiet; setReloadTick(t => t + 1); }, []);
   const sources: SourceResult[] = user ? [{ source: 'notices', label: 'Notices', ok: !failed }] : [];
 
-  // The bell re-reads every 15 s (its own pace, not the 60 s list pace).
   const quietReload = useCallback(() => reload(true), [reload]);
-  useAutoRefresh(quietReload, { every: 15_000, enabled: !!user });
+  useAutoRefresh(quietReload, { every: 60_000, enabled: enabled && refresh && !!user });
 
   useEffect(() => {
-    if (!user) { setNotices([]); setAlerts([]); setLoading(false); return; }
+    if (!enabled || !user) { setNotices([]); setAlerts([]); setLoading(false); return; }
     const quiet = quietPending.current;
     quietPending.current = false;
     if (!quiet) quietFails.current = 0;
@@ -119,7 +118,7 @@ export function useNoticeAlerts() {
 
     load();
     return () => { cancelled = true; };
-  }, [user, isManager, reloadTick]);
+  }, [enabled, user, isManager, reloadTick]);
 
   return { notices, alerts, loading, failed, sources, reload };
 }

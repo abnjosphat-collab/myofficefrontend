@@ -10,6 +10,8 @@ import { useEffect, useState } from 'react';
 import { api } from '@/lib/apiClient';
 import { withDepartment } from '@/lib/api';
 import { retryTransient } from '@/lib/transientRetry';
+import { useApiList } from '@/lib/useApiList';
+import { invalidateApiLists } from '@/lib/apiListCache';
 
 /** A lookup read waits out a slow or waking service instead of leaving the picker empty. */
 const read = <T,>(path: string) => retryTransient(() => api.get<T>(path));
@@ -58,16 +60,10 @@ export interface SpareLookup {
 // elsewhere appears without a reload (F-17). The window matches the server's
 // 60 s response cache, so a refetch actually sees new rows.
 const LOOKUP_TTL_MS = 60_000;
-let _emp: EmployeeLookup[] | null = null;
 let _eq: EquipmentLookup[] | null = null;
 let _sp: SpareLookup[] | null = null;
-let _empAt = 0;
 let _eqAt = 0;
 let _spAt = 0;
-// Department registers (Mining) get their own cache entries: a Mining picker
-// must never see Engineering rows a previous visit left behind, or vice versa.
-const _empDept = new Map<string, EmployeeLookup[]>();
-const _empDeptAt = new Map<string, number>();
 // Bumped whenever the signed-in account changes: an in-flight fetch from the
 // previous account must not land in the new account's cache (or pickers).
 let _accountGen = 0;
@@ -124,19 +120,8 @@ function useLookup<T>(cacheGet: () => T[] | null, cacheSet: (v: T[]) => void, lo
 
 /** Pass a department to read that register (Mining) instead of Engineering. */
 export function useEmployees(department?: string | null): EmployeeLookup[] {
-  const label = department ? `employees:dept:${department}` : 'employees';
-  const all = useLookup<EmployeeLookup>(
-    () => (department ? (_empDept.get(department) ?? null) : _emp),
-    (v) => { if (department) _empDept.set(department, v); else _emp = v; },
-    async () => {
-      const d = await read<unknown>(withDepartment('/api/employees', department));
-      return Array.isArray(d) ? (d as EmployeeLookup[]) : [];
-    },
-    label,
-    () => (department ? (_empDeptAt.get(department) ?? 0) : _empAt),
-    (v) => { if (department) _empDeptAt.set(department, v); else _empAt = v; },
-  );
-  return all.filter(e => e.archived !== true);
+  const { employees } = useEmployeeRegister(department);
+  return employees.filter(e => e.archived !== true);
 }
 
 /**
@@ -146,20 +131,19 @@ export function useEmployees(department?: string | null): EmployeeLookup[] {
  * register (Mining) instead of Engineering.
  */
 export function useEmployeeRegister(department?: string | null): { employees: EmployeeLookup[]; loaded: boolean } {
-  const label = department ? `employees:dept:${department}` : 'employees';
-  const all = useLookup<EmployeeLookup>(
-    () => (department ? (_empDept.get(department) ?? null) : _emp),
-    (v) => { if (department) _empDept.set(department, v); else _emp = v; },
-    async () => {
-      const d = await read<unknown>(withDepartment('/api/employees', department));
-      return Array.isArray(d) ? (d as EmployeeLookup[]) : [];
-    },
-    label,
-    () => (department ? (_empDeptAt.get(department) ?? 0) : _empAt),
-    (v) => { if (department) _empDeptAt.set(department, v); else _empAt = v; },
+  const { items, loaded, refetch } = useApiList<EmployeeLookup>(
+    withDepartment('/api/employees?view=lookup', department),
+    undefined,
+    { maxAgeMs: 300_000 },
   );
-  const cache = department ? _empDept.get(department) ?? null : _emp;
-  return { employees: all, loaded: cache !== null };
+  useEffect(() => {
+    const refresh = () => { void refetch(); };
+    const listeners = _listeners.get('employees') ?? new Set<() => void>();
+    _listeners.set('employees', listeners);
+    listeners.add(refresh);
+    return () => { listeners.delete(refresh); };
+  }, [refetch]);
+  return { employees: items, loaded };
 }
 
 // An edit on the Employees page (new hire, changed phone/section/etc.) clears the
@@ -167,11 +151,8 @@ export function useEmployeeRegister(department?: string | null): { employees: Em
 // useEmployeesData.ts's saveEmployee/removeEmployee right after a successful
 // write. (A null cache refetches on next read regardless of its stamp.)
 export function invalidateEmployeesCache(): void {
-  _emp = null;
-  const depts = [..._empDept.keys()];
-  _empDept.clear();
-  _empDeptAt.clear();
-  for (const d of depts) { _inflight.delete(`employees:dept:${d}`); refreshLookup(`employees:dept:${d}`); }
+  invalidateApiLists();
+  refreshLookup('employees');
 }
 
 // The signed-in account changed: cached rows belong to the previous account
@@ -182,10 +163,9 @@ export function invalidateEmployeesCache(): void {
 export function invalidateAllLookupCaches(): void {
   _accountGen += 1;
   _inflight.clear();
-  _emp = null; _eq = null; _sp = null;
-  _empAt = 0; _eqAt = 0; _spAt = 0;
-  _empDept.clear(); _empDeptAt.clear();
-  refreshLookup('employees'); refreshLookup('equipment'); refreshLookup('spares');
+  _eq = null; _sp = null;
+  _eqAt = 0; _spAt = 0;
+  refreshLookup('equipment'); refreshLookup('spares');
 }
 
 /** Stock quantities changed (an issue was recorded or deleted): the next read of the spares lists gets the new quantities. */

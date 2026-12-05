@@ -239,8 +239,8 @@ export function useOperationalAlerts() {
     applyRaw(next, isAdmin);
   }, [canView, isAdmin, applyRaw]);
 
-  // The bell re-reads every 15 s (its own pace, not the 60 s list pace).
-  useAutoRefresh(reloadAllQuiet, { every: 15_000, enabled: canView });
+  // Backlog scans include several modules. Dedicated approval screens can refresh independently.
+  useAutoRefresh(reloadAllQuiet, { every: 120_000, enabled: canView });
 
   useEffect(() => {
     if (!canView) return; // nothing to fetch; the values below say "no alerts" without touching state

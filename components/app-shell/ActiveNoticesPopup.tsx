@@ -15,12 +15,12 @@
 // "Dismiss all" collapses every card instead of popping the tree.
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button, IconButton, Icon, StatusBadge, MotionList, MotionListItem, type Tone } from '@/components/ui-system';
 import { priorityTone } from '@/lib/status';
 import { useNoticeAlerts } from './useNoticeAlerts';
-import { useNotifications } from './useNotifications';
+import { useNotificationReadState } from './useNotifications';
 import type { Notice } from '@/app/noticeboard/types';
 
 // AppShell isn't a persistent layout — every page wraps itself in <AppShell>
@@ -46,24 +46,19 @@ const truncate = (text: string, max = 90) => (text.length <= max ? text : `${tex
 
 export function ActiveNoticesPopup() {
   const router = useRouter();
-  const { notices, loading: noticesLoading } = useNoticeAlerts();
-  const { notifications, loading: notifLoading, markRead } = useNotifications();
   // Read once, when this mount starts: an earlier mount this session already showed the popup.
   const [alreadyShown] = useState(hasShownThisSession);
+  const { notices, loading: noticesLoading } = useNoticeAlerts({ enabled: !alreadyShown, refresh: false });
+  const { seenSet, markRead } = useNotificationReadState();
   // Cards closed on this mount. They are also marked read, but this hides them at once rather than when the seen list re-reads.
   const [dismissed, setDismissed] = useState<ReadonlySet<string>>(() => new Set());
-  const ready = !noticesLoading && !notifLoading;
-
-  const unreadNoticeIds = useMemo(
-    () => new Set(notifications.filter(n => n.module === 'Noticeboard' && n.unread).map(n => n.id)),
-    [notifications],
-  );
+  const ready = !noticesLoading;
 
   // Once this mount has its answer, later mounts this session stay quiet, whether or not anything was shown.
   useEffect(() => { if (ready && !alreadyShown) markShownThisSession(); }, [ready, alreadyShown]);
 
   const displayed: Notice[] = ready && !alreadyShown
-    ? notices.filter(n => unreadNoticeIds.has(`notice-${n.id}`) && !dismissed.has(`notice-${n.id}`))
+    ? notices.filter(n => !seenSet.has(`notice-${n.id}`) && !dismissed.has(`notice-${n.id}`))
     : [];
 
   const close = (ids: string[]) => {

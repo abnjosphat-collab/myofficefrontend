@@ -62,6 +62,16 @@ export interface Notification extends ActivityItem {
 export type BellGroup = OpGroup | 'mywork' | 'notices';
 export type BellTotals = Record<BellGroup, GroupTotal>;
 
+/** Share read status without starting any notification API requests. */
+export function useNotificationReadState() {
+  const seenRaw = useSyncExternalStore(subscribeSeen, readSeenRaw, () => '');
+  const seenSet = useMemo(() => new Set(parseSeen(seenRaw)), [seenRaw]);
+  const markRead = useCallback((ids: string[]) => {
+    writeSeen(Array.from(new Set([...readSeen(), ...ids])));
+  }, []);
+  return { seenSet, markRead };
+}
+
 export function useNotifications() {
   const { activity, loading: activityLoading, activityFailed, sources: dashSources, reloadSource: reloadDash } = useDashboardData();
   const { alerts, loading: alertsLoading, failed: alertsFailed, totals: opTotals, sources: opSources, reloadSource: reloadOp } = useOperationalAlerts();
@@ -71,8 +81,7 @@ export function useNotifications() {
   const failed = activityFailed || alertsFailed || noticeFailed || myWorkFailed;
   const loading = activityLoading || alertsLoading || noticeLoading || myWorkLoading;
   // Read straight from the store: the server render (and hydration) sees nothing marked read, then the browser's list.
-  const seenRaw = useSyncExternalStore(subscribeSeen, readSeenRaw, () => '');
-  const seenSet = useMemo(() => new Set(parseSeen(seenRaw)), [seenRaw]);
+  const { seenSet, markRead } = useNotificationReadState();
 
   // Your own jobs surface first — then the alerts (pending approvals, unresolved SHEQ, overdue work orders),
   // they're the ones with an actual action attached, not just "here's what happened."
@@ -93,11 +102,6 @@ export function useNotifications() {
     mywork: myWorkTotal,
     notices: { total: noticeAlerts.length, shown: noticeAlerts.length },
   }), [opTotals, noticeAlerts, myWorkTotal]);
-
-  const markRead = useCallback((ids: string[]) => {
-    const combined = Array.from(new Set([...readSeen(), ...ids]));
-    writeSeen(combined); // announces the change, which re-reads the store in every subscriber, this one included
-  }, []);
 
   const markAllRead = useCallback(() => {
     markRead(merged.map(a => a.id));

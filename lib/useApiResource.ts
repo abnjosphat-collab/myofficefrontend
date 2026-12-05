@@ -1,7 +1,7 @@
 // lib/useApiResource.ts — load one object endpoint (a summary, a stats block) with honest state, the single-record
 // counterpart of useApiList: a failed request is reported with its message and status and never becomes a default
 // value, and the data already loaded stays available through a failed refresh. Like useApiList it also keeps
-// itself fresh on a silent background tick (60 s while visible, visible-again after 30 s away, online); see
+// itself fresh when returning to the tab or reconnecting. It polls only when explicitly configured; see
 // lib/useAutoRefresh.ts. A background refresh never flips `loading` and only surfaces an error after two
 // failures in a row.
 'use client';
@@ -24,7 +24,7 @@ export interface ApiResourceState<T> {
 }
 
 export interface ApiResourceOptions {
-  /** Background refresh (default: 60 s tick + visible-again + online). `false` wires nothing. */
+  /** Background refresh on visibility and reconnect. `every` opts into polling. */
   refresh?: false | { every?: number };
 }
 
@@ -88,6 +88,7 @@ export function useApiResource<T>(path: string, options: ApiResourceOptions = {}
   useAutoRefresh(quietRefetch, {
     enabled: refreshOpt !== false,
     every: typeof refreshOpt === 'object' ? refreshOpt.every : undefined,
+    poll: typeof refreshOpt === 'object' && refreshOpt.every !== undefined,
     isLoading: () => busyRef.current,
   });
 

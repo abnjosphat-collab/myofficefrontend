@@ -119,7 +119,7 @@ export function useTrainingData() {
   useEffect(() => { fetchAll(); }, [fetchAll]);
 
   const backgroundFetch = useCallback(() => { void fetchAll(true, true); }, [fetchAll]);
-  useAutoRefresh(backgroundFetch, { isLoading: () => busyRef.current });
+  useAutoRefresh(backgroundFetch, { poll: false, isLoading: () => busyRef.current });
 
   return { certs, refreshers, compliance, loading, refreshing, error, setError, registerUnavailable, complianceUnavailable, refreshersUnavailable, updatedAt, fetchAll };
 }

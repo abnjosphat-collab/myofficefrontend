@@ -9,6 +9,8 @@ import { profileScope, profileDepartment, profileModules } from './scope';
 import { needsChallenge, MFA_REQUIRED_EVENT } from './mfa';
 import { clearInputHistoryForUser, setInputHistoryUser } from './inputHistory';
 import { invalidateAllLookupCaches } from '@/hooks/useLookups';
+import { invalidateApiLists } from './apiListCache';
+import { ApiListScope } from './apiListScope';
 
 // ─── Context type ─────────────────────────────────────────────────────────────
 
@@ -44,6 +46,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session,    setSession]    = useState<Session | null>(null);
   const [loading,    setLoading]    = useState(true);
   const [mfaPending, setMfaPending] = useState(false);
+  const listScope = session && !mfaPending && profile?.id === session.user.id && profile.is_active
+    ? JSON.stringify([profile.id, profile.role, profile.permissions ?? null])
+    : null;
+  useEffect(() => () => { invalidateApiLists(); }, [listScope]);
 
   // Typing history is keyed by account (F-13): point the store at the
   // signed-in user, or back at the shared fallback when signed out.
@@ -224,7 +230,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signInWithGoogle, signInWithEmail, signUpWithEmail, signOut,
       refreshProfile, isAtLeast, scope: profileScope(profile), department: profileDepartment(profile), modules: profileModules(profile),
     }}>
-      {children}
+      <ApiListScope.Provider value={listScope}>{children}</ApiListScope.Provider>
     </AuthContext.Provider>
   );
 }

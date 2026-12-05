@@ -11,6 +11,7 @@ import { DownloadButton, type DLColumn } from '@/components/shared/DownloadButto
 import { fmtDate } from '@/components/shared/utils';
 import { useEmployees } from '@/hooks/useLookups';
 import { exportFilename } from '@/lib/exportUtils';
+import { toLocalISODate } from '@/lib/dates';
 import { overtimeCostCentre, recordsForEngineeringCostCentreExport } from './calcOvertime';
 import { BulkOvertimeForm } from './BulkOvertimeForm';
 import { EmployeePicks, type PickedPerson } from './EmployeePicks';
@@ -74,16 +75,38 @@ function Badges({ r }: { r: OTRecord }) {
   return <>{<StatusBadge tone={type.tone}>{type.label}</StatusBadge>}{plan && <StatusBadge tone={plan.tone}>{plan.label}</StatusBadge>}{pay && <StatusBadge tone={pay.tone}>{pay.label}</StatusBadge>}</>;
 }
 
+function recentMonthOptions() {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Africa/Harare', year: 'numeric', month: '2-digit',
+  }).formatToParts();
+  const year = Number(parts.find(part => part.type === 'year')?.value);
+  const month = Number(parts.find(part => part.type === 'month')?.value);
+  return Array.from({ length: 12 }, (_, offset) => {
+    const start = new Date(year, month - offset - 1, 1);
+    const end = new Date(year, month - offset, 0);
+    const from = toLocalISODate(start);
+    return {
+      key: from.slice(0, 7), from, to: toLocalISODate(end),
+      label: new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' }).format(start),
+    };
+  });
+}
+
 function OvertimeContent() {
   const confirmDelete = useConfirmDelete();
   const { confirmBulkDelete, deleting } = useBulkDelete();
   const confirm = useConfirm();
   const employees = useEmployees();
-  const list = useOvertime();
-  const records = list.items;
   const [tab, setTab] = useState('records');
   const [view, setView] = useViewPreference('overtime', VIEW_CARDS_TABLE);
-  const [filters, setFilters] = useState<OTFilters>(NO_FILTERS);
+  const [recentMonths] = useState(recentMonthOptions);
+  const [filters, setFilters] = useState<OTFilters>(() => ({
+    ...NO_FILTERS, from: recentMonths[0].from, to: recentMonths[0].to,
+  }));
+  // Reports handle their own date selections. The Records tab only needs the
+  // selected shift dates. Explicit All months still permits historical work.
+  const list = useOvertime(tab === 'records' ? filters.from : '', tab === 'records' ? filters.to : '');
+  const records = list.items;
   const [people, setPeople] = useState<PickedPerson[]>([]);
   const [order, setOrder] = useState<'asc' | 'desc'>('desc');
   const [sort, setSort] = useState<SortState>(null);
@@ -99,14 +122,18 @@ function OvertimeContent() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const register = useRegisterCheck();
   const [unmatchedOnly, setUnmatchedOnly] = useState(false);
-  const set = (patch: Partial<OTFilters>) => { setFilters(f => ({ ...f, ...patch })); setPage(1); };
+  const set = (patch: Partial<OTFilters>) => {
+    setFilters(f => ({ ...f, ...patch }));
+    if ('from' in patch || 'to' in patch) setSelected(new Set());
+    setPage(1);
+  };
   // ?status=pending arrives from the bell's "View all" — apply once on mount (an
   // effect, not an initializer, so server and client render the same first HTML).
   useEffect(() => {
     const s = readStatusParam(['all', ...STATUSES]);
     // Mount-once external read (the URL), not a cascading render.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (s) setFilters(prev => ({ ...prev, status: s }));
+    if (s) setFilters(prev => ({ ...prev, status: s, from: '', to: '' }));
   }, []);
   const employeeIds = useMemo(() => people.map(p => p.employee_id), [people]);
   const effective = useMemo<OTFilters>(() => ({ ...filters, employeeIds }), [filters, employeeIds]);
@@ -132,7 +159,11 @@ function OvertimeContent() {
   const visible = pageSlice(rows, page, pageSize);
   const listCalm = JSON.stringify([effective, order, unmatchedOnly, sort, page, pageSize]);
   const stats = useMemo(() => summarise(records), [records]);
-  const months = useMemo(() => monthOptions(records), [records]);
+  const months = useMemo(() => {
+    const known = new Map(recentMonths.map(value => [value.key, value]));
+    for (const value of monthOptions(records)) known.set(value.key, value);
+    return [...known.values()].sort((a, b) => b.key.localeCompare(a.key));
+  }, [recentMonths, records]);
   const activeMonth = months.find(m => m.from === filters.from && m.to === filters.to)?.key ?? null;
   const engineering = useMemo(() => recordsForEngineeringCostCentreExport(records), [records]);
   const pending = useMemo(() => records.filter(r => r.status === 'pending' && selected.has(String(r.id))), [records, selected]);
@@ -151,7 +182,7 @@ function OvertimeContent() {
   };
   const status = deriveDataStatus({ loaded: list.loaded, loading: list.loading, error: list.error, errorStatus: list.errorStatus, count: matches.length, transient: isTransientStatus(list.errorStatus) });
   const tile = { loading: list.loading && !list.loaded, unavailable: !list.loaded && !list.loading };
-  const clear = () => { setFilters(NO_FILTERS); setPeople([]); setUnmatchedOnly(false); setPage(1); };
+  const clear = () => { setFilters(NO_FILTERS); setPeople([]); setUnmatchedOnly(false); setSelected(new Set()); setPage(1); };
   const monthChoices = useMemo(() => [{ value: '', label: 'All months' }, ...months.map(m => ({ value: m.key, label: m.label }))], [months]);
   const chooseMonth = (key: string) => { const m = months.find(x => x.key === key); set(m ? { from: m.from, to: m.to } : { from: '', to: '' }); };
   const personStats = useMemo(() => {

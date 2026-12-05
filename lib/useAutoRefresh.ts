@@ -15,6 +15,10 @@ export interface AutoRefreshOptions {
   enabled?: boolean;
   /** Tick interval in ms. Default 60_000; the bell passes 15_000. */
   every?: number;
+  /** False keeps visibility and reconnect refreshes without an interval. */
+  poll?: boolean;
+  /** Recheck on window focus in addition to tab visibility. */
+  focus?: boolean;
   /** How long the tab must have been hidden before coming back refetches. Default 30_000. */
   visibleAfterMs?: number;
   /** Skip a tick while true — the hook's own request in flight. */
@@ -29,6 +33,8 @@ export const AUTO_REFRESH_VISIBLE_AFTER_MS = 30_000;
 export function useAutoRefresh(refetch: () => void | Promise<unknown>, options: AutoRefreshOptions = {}): void {
   const enabled = options.enabled ?? true;
   const every = options.every ?? AUTO_REFRESH_EVERY_MS;
+  const poll = options.poll ?? true;
+  const focus = options.focus ?? false;
   const latest = useRef({ refetch, enabled, visibleAfterMs: options.visibleAfterMs ?? AUTO_REFRESH_VISIBLE_AFTER_MS, isLoading: options.isLoading, isMutating: options.isMutating });
   useEffect(() => {
     latest.current = { refetch, enabled, visibleAfterMs: options.visibleAfterMs ?? AUTO_REFRESH_VISIBLE_AFTER_MS, isLoading: options.isLoading, isMutating: options.isMutating };
@@ -63,13 +69,15 @@ export function useAutoRefresh(refetch: () => void | Promise<unknown>, options: 
       if (Date.now() - hiddenAt.current >= latest.current.visibleAfterMs) tryRefresh();
     };
     const onOnline = () => tryRefresh();
-    const timer = setInterval(onTick, every);
+    const timer = poll ? setInterval(onTick, every) : null;
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('online', onOnline);
+    if (focus) window.addEventListener('focus', onTick);
     return () => {
-      clearInterval(timer);
+      if (timer !== null) clearInterval(timer);
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('online', onOnline);
+      if (focus) window.removeEventListener('focus', onTick);
     };
-  }, [enabled, every]);
+  }, [enabled, every, poll, focus]);
 }

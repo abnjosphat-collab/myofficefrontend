@@ -11,6 +11,7 @@
 // and reusable instead of copy-pasted per page). GET/read calls don't need
 // this; only use it for writes.
 import { supabase } from './supabase';
+import { invalidateApiLists } from './apiListCache';
 
 // Writes in flight through this helper (the one transport for main-app reads
 // and writes). `useAutoRefresh` skips a background tick while one is pending,
@@ -41,7 +42,9 @@ export async function authFetch(input: string, init: RequestInit = {}): Promise<
   const mutating = method !== 'GET' && method !== 'HEAD';
   if (mutating) mutationsInFlight += 1;
   try {
-    return await fetch(input, { ...init, headers });
+    const response = await fetch(input, { ...init, headers });
+    if ((mutating && response.ok) || response.status === 401 || response.status === 403) invalidateApiLists();
+    return response;
   } finally {
     if (mutating) mutationsInFlight -= 1;
   }

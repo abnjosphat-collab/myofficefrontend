@@ -22,6 +22,15 @@ function requireArray<T>(value: unknown, label: string): T[] {
   return value as T[];
 }
 
+function modulePeriodPath(path: string, period: Period, allStatuses: boolean): string {
+  const query = new URLSearchParams({
+    start_date: toLocalISODate(period.start),
+    end_date: toLocalISODate(period.end),
+  });
+  if (!allStatuses) query.set('status', 'approved');
+  return `${path}?${query}`;
+}
+
 export const api = {
   async employees(signal?: AbortSignal): Promise<Employee[]> {
     const data = requireArray<Record<string, unknown>>(await apiClient.get<unknown>('/api/employees', { signal }), 'Personnel records');
@@ -57,15 +66,13 @@ export const api = {
   },
   /** NEC includes all non-rejected source records without changing their approval state. */
   async moduleLeaves(period: Period, includePending = false, signal?: AbortSignal): Promise<ApprovedLeaveRecord[]> {
-    const all = requireArray<ApprovedLeaveRecord>(includePending || periodUsesUnsignedModuleRecords(period)
-      ? await apiClient.get<unknown>('/api/leaves', { signal })
-      : await apiClient.get<unknown>('/api/leaves?status=approved', { signal }), 'Leave records');
+    const path = modulePeriodPath('/api/leaves', period, includePending || periodUsesUnsignedModuleRecords(period));
+    const all = requireArray<ApprovedLeaveRecord>(await apiClient.get<unknown>(path, { signal }), 'Leave records');
     return all.filter(l => moduleRecordIncluded(l.status));
   },
   async moduleOvertime(period: Period, includePending = false, signal?: AbortSignal): Promise<ApprovedOvertimeRecord[]> {
-    const all = requireArray<ApprovedOvertimeRecord>(includePending || periodUsesUnsignedModuleRecords(period)
-      ? await apiClient.get<unknown>('/api/overtime', { signal })
-      : await apiClient.get<unknown>('/api/overtime?status=approved', { signal }), 'Overtime records');
+    const path = modulePeriodPath('/api/overtime', period, includePending || periodUsesUnsignedModuleRecords(period));
+    const all = requireArray<ApprovedOvertimeRecord>(await apiClient.get<unknown>(path, { signal }), 'Overtime records');
     return all.filter(o => moduleRecordIncluded(o.status));
   },
   async shiftAssignments(signal?: AbortSignal): Promise<ShiftAssignment[]> {
@@ -160,7 +167,7 @@ export function useTimesheetsData(activePeriod: Period) {
   }, [load]);
 
   const backgroundLoad = useCallback(() => { void load(true, true); }, [load]);
-  useAutoRefresh(backgroundLoad, { isLoading: () => busyRef.current });
+  useAutoRefresh(backgroundLoad, { poll: false, isLoading: () => busyRef.current });
 
   return {
     allEmployees, timesheets, setTimesheets, approvedLeaves, approvedOvertime, shiftAssignments,

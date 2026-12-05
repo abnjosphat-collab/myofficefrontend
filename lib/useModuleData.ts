@@ -1,6 +1,6 @@
 // lib/useModuleData.ts — generic CRUD hook for engineering module pages. Like
-// useApiList it keeps itself fresh on a silent background tick (60 s while
-// visible, visible-again after 30 s away, online); see lib/useAutoRefresh.ts.
+// useApiList it refreshes on visibility and reconnect. Polling is opt-in;
+// see lib/useAutoRefresh.ts.
 // A background refresh never flips `loading` and only surfaces an error after
 // two failures in a row.
 import { useState, useEffect, useCallback, useRef } from 'react';
@@ -13,7 +13,7 @@ import { useAutoRefresh } from '@/lib/useAutoRefresh';
 const BASE_URL = API_BASE;
 
 export interface UseModuleDataOptions {
-  /** Background refresh (default: 60 s tick + visible-again + online). `false` wires nothing. */
+  /** Background refresh on visibility and reconnect. `every` opts into polling. */
   refresh?: false | { every?: number };
 }
 
@@ -72,6 +72,7 @@ export function useModuleData<T extends { id: number | string }>(endpoint: strin
   useAutoRefresh(quietRefetch, {
     enabled: refreshOpt !== false,
     every: typeof refreshOpt === 'object' ? refreshOpt.every : undefined,
+    poll: typeof refreshOpt === 'object' && refreshOpt.every !== undefined,
     isLoading: () => busyRef.current,
   });
 

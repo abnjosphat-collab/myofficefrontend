@@ -1,5 +1,12 @@
 # Current handoff: MyOffice redesign
 
+## 5 December 2026 egress release
+
+The authenticated list cache reuses fresh data and combines concurrent requests. Ordinary lists and several dashboard views refresh on return and reconnect. Operation and dashboard notifications poll every two minutes, and the active-notices popup no longer starts another notification feed. The employee directory uses a narrow projection. NEC Timesheets requests overlapping leaves and overtime dated within the selected period. Overtime Records initially requests the current Harare calendar month and supports date filters and explicit All months. Reports retain their history. The backend exposes optional Overtime pagination and logs aggregate PostgREST response headers for byte attribution. There is no schema migration. Where a response has no size header, telemetry counts it separately.
+
+Production rollout is gated by the backend and frontend pull-request checks. Further tuning should start with observed usage by PostgREST resource. All-month Overtime needs server-side search, totals and selection semantics before the Records view can consume individual pages without changing reports or bulk actions.
+
+
 3 December 2026 overtime shift dates: an Overtime date identifies the shift that begins at 07:00. The form and backend compare starts before 07:00 on the following morning and preserve the entered date. The coordinated release requires no migration. Artisan Timesheets still uses a separate legacy calendar-date conversion.
 
 2 December 2026 Employees form update: recognised national IDs display as `00 - 2021771 A00` while the saved value stays dash-separated. The phone field preserves separators during typing so users can enter more than one number. New Engineering Boilermaker Class 2 records suggest NEC, Contract and Morgen Chibvongodze in editable fields. Focused Employees, ID and phone tests pass (46 tests). Chromium verified the new form at desktop and phone widths with fixtures. The route spec now checks the required first name at registration, where the mine number is optional.

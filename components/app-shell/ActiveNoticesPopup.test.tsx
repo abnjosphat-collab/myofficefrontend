@@ -2,17 +2,16 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { Notice } from '@/app/noticeboard/types';
-import type { Notification } from './useNotifications';
 
 const push = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
 
 const mockNoticeAlerts = vi.fn();
-vi.mock('./useNoticeAlerts', () => ({ useNoticeAlerts: () => mockNoticeAlerts() }));
+vi.mock('./useNoticeAlerts', () => ({ useNoticeAlerts: (options: unknown) => mockNoticeAlerts(options) }));
 
 const mockMarkRead = vi.fn();
-const mockNotifications = vi.fn();
-vi.mock('./useNotifications', () => ({ useNotifications: () => mockNotifications() }));
+const mockReadState = vi.fn();
+vi.mock('./useNotifications', () => ({ useNotificationReadState: () => mockReadState() }));
 
 // Imported after the mocks above so the module picks them up.
 const { ActiveNoticesPopup } = await import('./ActiveNoticesPopup');
@@ -26,19 +25,9 @@ function notice(over: Partial<Notice> = {}): Notice {
   };
 }
 
-function notification(id: string, unread: boolean): Notification {
-  return { id, action: 'x', module: 'Noticeboard', icon: (() => null) as unknown as Notification['icon'], time: '', timestamp: 0, status: 'normal', unread, href: '/noticeboard?open=1' };
-}
-
 function setup(notices: Notice[], { loading = false } = {}) {
   mockNoticeAlerts.mockReturnValue({ notices, loading });
-  mockNotifications.mockReturnValue({
-    notifications: notices.map(n => notification(`notice-${n.id}`, true)),
-    unreadCount: notices.length,
-    loading: false,
-    markAllRead: vi.fn(),
-    markRead: mockMarkRead,
-  });
+  mockReadState.mockReturnValue({ seenSet: new Set<string>(), markRead: mockMarkRead });
 }
 
 beforeEach(() => {
@@ -71,14 +60,12 @@ describe('ActiveNoticesPopup', () => {
     render(<ActiveNoticesPopup />);
     expect(await screen.findByText('Fire drill Friday')).toBeInTheDocument();
     expect(screen.getByText(/1 Active Notice/)).toBeInTheDocument();
+    expect(mockNoticeAlerts).toHaveBeenCalledWith({ enabled: true, refresh: false });
   });
 
   it('does not show a notice already marked read (unread: false)', async () => {
     mockNoticeAlerts.mockReturnValue({ notices: [notice({ id: '1' })], loading: false });
-    mockNotifications.mockReturnValue({
-      notifications: [notification('notice-1', false)], // already read
-      unreadCount: 0, loading: false, markAllRead: vi.fn(), markRead: mockMarkRead,
-    });
+    mockReadState.mockReturnValue({ seenSet: new Set(['notice-1']), markRead: mockMarkRead });
     const { container } = render(<ActiveNoticesPopup />);
     await waitFor(() => expect(container.textContent).toBe(''));
   });

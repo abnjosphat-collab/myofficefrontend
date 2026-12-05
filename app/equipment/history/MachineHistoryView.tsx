@@ -52,7 +52,7 @@ export function useMachineHistory(equipmentId: string) {
       () => {},
     );
   }, []);
-  useAutoRefresh(quietFetch, { isLoading: () => busyRef.current });
+  useAutoRefresh(quietFetch, { poll: false, isLoading: () => busyRef.current });
   const refetch = () => { setSettled({ payload: null, failed: false, notFound: false }); setTick(t => t + 1); };
   const [seen, setSeen] = useState(equipmentId);
   if (seen !== equipmentId) { setSeen(equipmentId); setSettled({ payload: null, failed: false, notFound: false }); }
