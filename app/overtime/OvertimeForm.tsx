@@ -15,7 +15,7 @@ import { primaryContactPhone } from '@/lib/phone';
 import { recordShiftTimeUsage } from '@/lib/shiftTimePresetsPersonal';
 import { todayLocal } from '@/lib/dates';
 import { zimHolidayName } from '@/lib/zimHolidays';
-import { calcHours, overtimeCostCentre, overtimeDefaultsForPublicHoliday } from './calcOvertime';
+import { FUTURE_OVERTIME_MESSAGE, calcHours, futureOvertimeError, isFutureOvertimeDate, overtimeCostCentre, overtimeDefaultsForPublicHoliday } from './calcOvertime';
 import { findDuplicate } from './overtimeLogic';
 import { PAYOUT_LABELS, PLANNING_LABELS, TYPE_LABELS, statusMeta } from './overtimeMeta';
 import { ENGINEERING_COST_CENTRE, SELECTABLE_OT_TYPES, overtimeCostCentreOptions, type OTForm, type OTRecord, type OTType, type PayoutMethod, type PlanningStatus, type SpareUsedEntry } from './types';
@@ -75,12 +75,16 @@ export function OvertimeForm({ open, record, records, onOpenChange, onSave }: {
   const setDate = (date: string) => setForm(f => ({ ...f, date, ...(overtimeDefaultsForPublicHoliday(date) ?? {}) }));
   const setType = (t: OTType) => setForm(f => ({ ...f, overtime_type: t, ...(t === 'holiday' ? { start_time: '07:00', end_time: '17:00' } : {}) }));
   const missing = { name: !form.employee_name.trim(), id: !form.employee_id.trim() && !form.employee_db_id, position: !form.position.trim(), date: !form.date, hours: useHours ? !(parseFloat(form.hours) > 0) : !(hours > 0) };
+  // Time that has not been reached yet cannot be recorded; the server refuses it too, this keeps the draft and says why here.
+  const future = futureOvertimeError(form, useHours);
+  const futureOnDate = !!future && (useHours || isFutureOvertimeDate(form.date));
   const err = (bad: boolean, msg: string) => (touched && bad ? msg : undefined);
   const typeOptions = [...SELECTABLE_OT_TYPES, ...(SELECTABLE_OT_TYPES.includes(form.overtime_type) ? [] : [form.overtime_type])].map(t => ({ value: t, label: TYPE_LABELS[t] ?? String(t) }));
 
   const submit = async () => {
     setTouched(true);
     if (Object.values(missing).some(Boolean)) return false;
+    if (future) return false;
     // The same time twice for one person is refused here and, for a second laptop or a stale list, by the server.
     if (duplicate) return false;
     if (!useHours) recordShiftTimeUsage(form.start_time, form.end_time);
@@ -103,7 +107,7 @@ export function OvertimeForm({ open, record, records, onOpenChange, onSave }: {
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="Date" required error={err(missing.date, 'Choose the date.')} description={holiday ? `Public holiday: ${holiday}. The type, reason and times are set for a holiday; change them if needed.` : undefined}><Input type="date" value={form.date} onChange={e => setDate(e.target.value)} /></Field>
+          <Field label="Date" required error={err(missing.date, 'Choose the date.') ?? (touched && futureOnDate ? FUTURE_OVERTIME_MESSAGE : undefined)} description={holiday ? `Public holiday: ${holiday}. The type, reason and times are set for a holiday; change them if needed.` : undefined}><Input type="date" value={form.date} onChange={e => setDate(e.target.value)} /></Field>
           <Field label="Overtime type" required><Select aria-label="Overtime type" value={form.overtime_type} onValueChange={v => setType(v as OTType)} options={typeOptions} /></Field>
           <Field label="Cost centre" required description="Which department pays. It does not change the employee's home department."><Select aria-label="Cost centre" value={form.cost_centre} onValueChange={v => set({ cost_centre: v })} options={overtimeCostCentreOptions(form.cost_centre).map(c => ({ value: c, label: c }))} /></Field>
           <Choice label="Planned or unplanned"><Segmented label="Planned or unplanned" value={form.planning_status ?? ('' as PlanningStatus)} onValueChange={v => set({ planning_status: v })} options={PLANNING} /></Choice>
@@ -115,7 +119,7 @@ export function OvertimeForm({ open, record, records, onOpenChange, onSave }: {
           {useHours ? (
             <Field label="Hours" required error={err(missing.hours, 'Enter the hours worked, more than 0 and up to 24.')} className="max-w-xs"><Input type="number" min={0.5} max={24} step={0.5} value={form.hours} onChange={e => set({ hours: e.target.value })} placeholder="3.5" /></Field>
           ) : (
-            <ShiftTimeRange start={form.start_time} end={form.end_time} onChange={(start_time, end_time) => set({ start_time, end_time })} endError={err(missing.hours, 'The start and end times give no duration.')}
+            <ShiftTimeRange start={form.start_time} end={form.end_time} onChange={(start_time, end_time) => set({ start_time, end_time })} endError={err(missing.hours, 'The start and end times give no duration.') ?? (touched && future && !futureOnDate ? FUTURE_OVERTIME_MESSAGE : undefined)}
               trailing={<Field label="Duration"><p className="flex h-9 items-center font-sans text-body font-semibold text-ink tabular" aria-live="polite">{hours > 0 ? `${hours.toFixed(1)} hours` : 'Not set'}</p></Field>} />
           )}
           {duplicate && (

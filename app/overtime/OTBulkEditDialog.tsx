@@ -7,21 +7,35 @@
 import { useMemo } from 'react';
 import { ShiftTimeRange } from '@/components/shared/ShiftTimeRange';
 import { BulkEditDialog, BulkEditLockedNotice, Field, Input, Select, Textarea, type BulkField } from '@/components/ui-system';
-import { calcHours } from './calcOvertime';
+import { FUTURE_OVERTIME_MESSAGE, calcHours, futureOvertimeError } from './calcOvertime';
 import { PAYOUT_LABELS, PLANNING_LABELS, TYPE_LABELS } from './overtimeMeta';
 import { COST_CENTRE_SUGGESTIONS, SELECTABLE_OT_TYPES, type OTRecord, type PayoutMethod, type PlanningStatus } from './types';
 import { bulkEditOT } from './useOvertimeData';
 
 interface TimePair { start: string; end: string }
 
-/** The bulk patch the server takes: the times pair becomes start_time/end_time, everything else passes through. */
-export function toBulkOTPatch(patch: Record<string, unknown>): Record<string, unknown> {
+/** The bulk patch the server takes: the times pair becomes start_time/end_time, everything else passes through.
+ *  A moved date/time that has not been reached yet is refused here for every selected record (its own date
+ *  with the new times, or the new date with its own times); the server re-checks per record. */
+export function toBulkOTPatch(patch: Record<string, unknown>, records: OTRecord[] = []): Record<string, unknown> {
   const { times, ...rest } = patch;
-  if (times === undefined) return rest;
-  const { start, end } = times as TimePair;
-  if (!start || !end) throw new Error('Give both a start and an end time, or lock the times again.');
-  if (calcHours(start, end) <= 0) throw new Error('The start and end time are the same, so no hours were worked.');
-  return { ...rest, start_time: start, end_time: end };
+  const datePatch = typeof rest.date === 'string' ? rest.date : undefined;
+  const rejectFuture = (entry: { date?: string; start_time?: string; end_time?: string }, useHours: boolean) => {
+    if (futureOvertimeError(entry, useHours)) throw new Error(FUTURE_OVERTIME_MESSAGE);
+  };
+  if (times !== undefined) {
+    const { start, end } = times as TimePair;
+    if (!start || !end) throw new Error('Give both a start and an end time, or lock the times again.');
+    if (calcHours(start, end) <= 0) throw new Error('The start and end time are the same, so no hours were worked.');
+    for (const r of records) rejectFuture({ date: datePatch ?? r.date, start_time: start, end_time: end }, false);
+    if (!records.length && datePatch) rejectFuture({ date: datePatch, start_time: start, end_time: end }, false);
+    return { ...rest, start_time: start, end_time: end };
+  }
+  if (datePatch) {
+    for (const r of records) rejectFuture({ date: datePatch, start_time: r.start_time, end_time: r.end_time }, !(r.start_time && r.end_time));
+    if (!records.length) rejectFuture({ date: datePatch }, true);
+  }
+  return rest;
 }
 
 const FIELDS: BulkField[] = [
@@ -52,7 +66,7 @@ export function OTBulkEditDialog({ open, records, onOpenChange, onApplied }: {
       description="Unlock a field to rewrite it on every selected request." count={records.length}
       notice={<BulkEditLockedNotice count={locked} noun="request" />} fields={FIELDS} submitLabel="Apply to selected"
       onSubmit={async patch => {
-        const result = await bulkEditOT(records.map(r => r.id), toBulkOTPatch(patch));
+        const result = await bulkEditOT(records.map(r => r.id), toBulkOTPatch(patch, records));
         onApplied(result.updated, result);
       }}
       renderControl={(field, value, setValue, isLocked) => {

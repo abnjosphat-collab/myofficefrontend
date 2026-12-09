@@ -4,6 +4,7 @@ import {
   cleanReasonText, significantTokens, tokensMatch, reasonSimilarity, groupSimilarReasons,
   overtimeDefaultsForPublicHoliday, PUBLIC_HOLIDAY_OT_REASON, overtimeCostCentre,
   recordsForEngineeringCostCentreExport,
+  FUTURE_OVERTIME_MESSAGE, futureOvertimeError, isFutureOvertimeDate,
 } from './calcOvertime';
 import { COST_CENTRE_SUGGESTIONS, overtimeCostCentreOptions } from './types';
 import type { OTRecord } from './types';
@@ -51,6 +52,32 @@ describe('Engineering cost-centre exports', () => {
 
   it('matches Engineering without case or surrounding-space sensitivity', () => {
     expect(recordsForEngineeringCostCentreExport([rec({ cost_centre: ' engineering ' })])).toHaveLength(1);
+  });
+});
+
+describe('futureOvertimeError (clock frozen at 14:00 on 2026-12-09 local)', () => {
+  const now = new Date(2026, 11, 9, 14, 0, 0);
+  it('rejects a 17:00 start today, before 17:00 has been reached', () => {
+    expect(futureOvertimeError({ date: '2026-12-09', start_time: '17:00', end_time: '19:00' }, false, now)).toBe(FUTURE_OVERTIME_MESSAGE);
+  });
+  it('rejects an end time that is still ahead today', () => {
+    expect(futureOvertimeError({ date: '2026-12-09', start_time: '08:00', end_time: '15:00' }, false, now)).toBe(FUTURE_OVERTIME_MESSAGE);
+  });
+  it('rejects tomorrow', () => {
+    expect(futureOvertimeError({ date: '2026-12-10', start_time: '08:00', end_time: '10:00' }, false, now)).toBe(FUTURE_OVERTIME_MESSAGE);
+    expect(isFutureOvertimeDate('2026-12-10', now)).toBe(true);
+  });
+  it('rejects a future date for an hours-only entry but allows today', () => {
+    expect(futureOvertimeError({ date: '2026-12-10' }, true, now)).toBe(FUTURE_OVERTIME_MESSAGE);
+    expect(futureOvertimeError({ date: '2026-12-09' }, true, now)).toBeNull();
+  });
+  it('allows yesterday completed entry and an entry ending exactly now', () => {
+    expect(futureOvertimeError({ date: '2026-12-08', start_time: '17:00', end_time: '19:00' }, false, now)).toBeNull();
+    expect(futureOvertimeError({ date: '2026-12-09', start_time: '08:00', end_time: '14:00' }, false, now)).toBeNull();
+  });
+  it('treats an overnight end as the next day', () => {
+    expect(futureOvertimeError({ date: '2026-12-08', start_time: '22:00', end_time: '06:00' }, false, now)).toBeNull();
+    expect(futureOvertimeError({ date: '2026-12-09', start_time: '22:00', end_time: '06:00' }, false, now)).toBe(FUTURE_OVERTIME_MESSAGE);
   });
 });
 

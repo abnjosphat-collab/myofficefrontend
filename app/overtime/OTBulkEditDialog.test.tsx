@@ -30,6 +30,14 @@ describe('toBulkOTPatch', () => {
     expect(toBulkOTPatch({ times: { start: '22:00', end: '06:00' } })).toEqual({ start_time: '22:00', end_time: '06:00' });
   });
 
+  it('refuses moving a selected request to a date that has not been reached', () => {
+    const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1);
+    const iso = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, '0')}-${String(tomorrow.getDate()).padStart(2, '0')}`;
+    const past = [{ id: 1, status: 'pending', date: '2026-01-01', start_time: '17:00', end_time: '19:00' }] as unknown as OTRecord[];
+    expect(() => toBulkOTPatch({ date: iso }, past)).toThrow(/hasn’t been reached yet/);
+    expect(toBulkOTPatch({ date: '2026-01-02' }, past)).toEqual({ date: '2026-01-02' });
+  });
+
   it('refuses half a pair and a zero-length window', () => {
     expect(() => toBulkOTPatch({ times: { start: '17:00', end: '' } })).toThrow('both a start and an end');
     expect(() => toBulkOTPatch({ times: { start: '17:00', end: '17:00' } })).toThrow('no hours were worked');

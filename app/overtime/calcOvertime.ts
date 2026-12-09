@@ -44,6 +44,56 @@ export function rateFor(type: OTType): 1.5 | 2.0 {
   return type === 'weekend' || type === 'holiday' ? 2.0 : 1.5;
 }
 
+export const FUTURE_OVERTIME_MESSAGE = 'That overtime time hasn’t been reached yet. Check the work date and time.';
+
+const clockMinutes = (t?: string): number | null => {
+  if (!t) return null;
+  const m = /^(\d{1,2}):(\d{2})/.exec(t.trim());
+  if (!m) return null;
+  const h = Number(m[1]), min = Number(m[2]);
+  return h <= 24 && min < 60 ? h * 60 + min : null;
+};
+
+/** Parse a YYYY-MM-DD work date as local calendar parts (the form's existing date interpretation), or null. */
+function dateParts(dateStr?: string): { y: number; mo: number; d: number } | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec((dateStr ?? '').trim());
+  return m ? { y: Number(m[1]), mo: Number(m[2]), d: Number(m[3]) } : null;
+}
+
+/**
+ * The refusal when the claimed work date/time is still ahead of `now` (local time, the forms' existing
+ * clock; the server re-checks on Africa/Harare), or null when it has been reached. A timed entry claims
+ * its whole window, so its end must have been reached (an end at or before the start runs past midnight,
+ * as calcHours treats it). An hours-only entry claims no specific time, so only a date after today fails.
+ */
+export function futureOvertimeError(
+  entry: { date?: string; start_time?: string; end_time?: string },
+  useHours: boolean,
+  now: Date = new Date(),
+): string | null {
+  const day = dateParts(entry.date);
+  if (!day) return null;
+  const start = useHours ? null : clockMinutes(entry.start_time);
+  const end = useHours ? null : clockMinutes(entry.end_time);
+  if (start !== null && end !== null) {
+    const endInstant = new Date(day.y, day.mo - 1, day.d);
+    endInstant.setMinutes(end);
+    if (end <= start) endInstant.setDate(endInstant.getDate() + 1);
+    return endInstant.getTime() > now.getTime() ? FUTURE_OVERTIME_MESSAGE : null;
+  }
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const worked = new Date(day.y, day.mo - 1, day.d);
+  return worked.getTime() > today.getTime() ? FUTURE_OVERTIME_MESSAGE : null;
+}
+
+/** True when the work date alone is after today (local), so the refusal belongs on the date field. */
+export function isFutureOvertimeDate(dateStr?: string, now: Date = new Date()): boolean {
+  const day = dateParts(dateStr);
+  if (!day) return false;
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return new Date(day.y, day.mo - 1, day.d).getTime() > today.getTime();
+}
+
 export function calcHours(start?: string, end?: string): number {
   if (!start || !end) return 0;
   const [sh, sm] = start.split(':').map(Number);

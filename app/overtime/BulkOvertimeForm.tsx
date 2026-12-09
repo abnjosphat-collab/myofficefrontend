@@ -11,7 +11,7 @@ import { useEmployees } from '@/hooks/useLookups';
 import { normalizeDesignation } from '@/lib/employeeCatalog';
 import { primaryContactPhone } from '@/lib/phone';
 import { recordShiftTimeUsage } from '@/lib/shiftTimePresetsPersonal';
-import { calcHours } from './calcOvertime';
+import { FUTURE_OVERTIME_MESSAGE, calcHours, futureOvertimeError, isFutureOvertimeDate } from './calcOvertime';
 import { type PickedPerson } from './EmployeePicks';
 import { REASON_HISTORY_KEY, blankForm } from './OvertimeForm';
 import { countDuplicates } from './overtimeLogic';
@@ -50,7 +50,9 @@ export function BulkOvertimeForm({ open, initial, records, onOpenChange, onCreat
     return { position: normalizeDesignation(e?.designation as string) || (e?.designation as string) || '', department: (e?.department as string) || '', contact_number: primaryContactPhone(e?.phone as string) || '' };
   };
   const noPosition = people.filter(p => !metaOf(p).position);
-  const bad = people.length === 0 || !(hours > 0) || noPosition.length > 0;
+  const future = futureOvertimeError(form, useHours);
+  const futureOnDate = !!future && (useHours || isFutureOvertimeDate(form.date));
+  const bad = people.length === 0 || !(hours > 0) || noPosition.length > 0 || !!future;
 
   const submit = async () => {
     setTouched(true);
@@ -98,7 +100,7 @@ export function BulkOvertimeForm({ open, initial, records, onOpenChange, onCreat
         {touched && people.length === 0 && <p role="alert" className="-mt-3 font-sans text-caption text-danger">Add at least one employee.</p>}
         {touched && noPosition.length > 0 && <Notice tone="danger" title="No position on record">The server needs a position for every request. Use New request for {noPosition.map(p => p.name).join(', ')}.</Notice>}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="Date" required><Input type="date" value={form.date} onChange={e => set({ date: e.target.value })} /></Field>
+          <Field label="Date" required error={touched && futureOnDate ? FUTURE_OVERTIME_MESSAGE : undefined}><Input type="date" value={form.date} onChange={e => set({ date: e.target.value })} /></Field>
           <Field label="Overtime type" required><Select aria-label="Overtime type" value={form.overtime_type} onValueChange={v => set({ overtime_type: v as OTType, ...(v === 'holiday' ? { start_time: '07:00', end_time: '17:00' } : {}) })} options={SELECTABLE_OT_TYPES.map(t => ({ value: t, label: TYPE_LABELS[t] }))} /></Field>
           <Field label="Cost centre" required><Select aria-label="Cost centre" value={form.cost_centre} onValueChange={v => set({ cost_centre: v })} options={overtimeCostCentreOptions(form.cost_centre).map(c => ({ value: c, label: c }))} /></Field>
           <div className="flex flex-col gap-1.5"><span className="font-sans text-label font-medium text-ink">Planned or unplanned</span><Segmented label="Planned or unplanned" value={form.planning_status ?? ('' as PlanningStatus)} onValueChange={v => set({ planning_status: v })} options={PLANNING} /></div>
@@ -108,7 +110,7 @@ export function BulkOvertimeForm({ open, initial, records, onOpenChange, onCreat
           <Checkbox label="Just enter the hours" description="The same hours for everyone." checked={useHours} onChange={e => setUseHours(e.target.checked)} />
           {useHours
             ? <Field label="Hours" required error={touched && !(hours > 0) ? 'Enter the hours worked, more than 0 and up to 24.' : undefined} className="max-w-xs"><Input type="number" min={0.5} max={24} step={0.5} value={form.hours} onChange={e => set({ hours: e.target.value })} placeholder="3.5" /></Field>
-            : <ShiftTimeRange start={form.start_time} end={form.end_time} onChange={(start_time, end_time) => set({ start_time, end_time })} endError={touched && !(hours > 0) ? 'The start and end times give no duration.' : undefined} trailing={<Field label="Duration"><p className="flex h-9 items-center font-sans text-body font-semibold text-ink tabular">{hours > 0 ? `${hours.toFixed(1)} hours` : 'Not set'}</p></Field>} />}
+            : <ShiftTimeRange start={form.start_time} end={form.end_time} onChange={(start_time, end_time) => set({ start_time, end_time })} endError={touched && !(hours > 0) ? 'The start and end times give no duration.' : touched && future && !futureOnDate ? FUTURE_OVERTIME_MESSAGE : undefined} trailing={<Field label="Duration"><p className="flex h-9 items-center font-sans text-body font-semibold text-ink tabular">{hours > 0 ? `${hours.toFixed(1)} hours` : 'Not set'}</p></Field>} />}
           {dupes > 0 && <Notice tone="warning" title="Some of these people already have overtime at this time">{dupes} of {people.length} already {dupes === 1 ? 'has' : 'have'} a request that overlaps these times. {dupes === 1 ? 'That request is' : 'Those requests are'} not saved again; the others are, and the ones left out stay in the list with the reason.</Notice>}
         </div>
         <div className="flex flex-col gap-2">

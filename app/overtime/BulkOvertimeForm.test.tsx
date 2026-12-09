@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConfirmProvider } from '@/components/ui-system';
@@ -28,6 +28,18 @@ async function mount() {
   await user.type(screen.getByLabelText(/^Hours/), '3');
   return { user, onCreated };
 }
+
+describe('future overtime date', () => {
+  it('shows the not-reached-yet error on the date and submits nothing for tomorrow', async () => {
+    const { user } = await mount();
+    const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1);
+    const iso = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, '0')}-${String(tomorrow.getDate()).padStart(2, '0')}`;
+    fireEvent.change(screen.getByLabelText(/^Date/), { target: { value: iso } });
+    await user.click(screen.getByRole('button', { name: 'Submit 2 requests' }));
+    expect(await screen.findByText(/hasn’t been reached yet/)).toBeVisible();
+    expect(createOT).not.toHaveBeenCalled();
+  });
+});
 
 describe('bulk overtime save outcomes', () => {
   it.each(['Tab', 'check the box'] as const)('finds an active employee without a mine number and submits their internal ID via %s', async method => {
