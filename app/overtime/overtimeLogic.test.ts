@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EmployeeLookup } from '@/hooks/useLookups';
-import { NO_FILTERS, countDuplicates, filterRecords, findDuplicate, isFiltered, lastCompletedWeek, monthOptions, normalizeSection, recordHours, similarRecords, summarise, summarisePerson, tally, timeSpan, weeklyView } from './overtimeLogic';
+import { NO_FILTERS, countDuplicates, defaultReportingWeek, filterRecords, findDuplicate, isFiltered, lastCompletedWeek, monthOptions, msUntilNextReportingWeek, normalizeSection, recordHours, similarRecords, summarise, summarisePerson, tally, timeSpan, weeklyView } from './overtimeLogic';
 import { payoutMeta, planningMeta, statusMeta, typeMeta } from './overtimeMeta';
 import type { OTRecord } from './types';
 
@@ -159,6 +159,26 @@ describe('weekly view', () => {
   });
   it('defaults to the last completed Monday to Sunday week', () => {
     expect(lastCompletedWeek(new Date(2026, 9, 7))).toEqual({ from: '2026-09-28', to: '2026-10-04' });
+  });
+});
+
+describe('defaultReportingWeek (Friday to Thursday, Africa/Harare)', () => {
+  it('on Thursday 23:59:59 Harare still defaults to the week before', () => {
+    expect(defaultReportingWeek(new Date('2026-12-10T21:59:59Z'))).toEqual({ from: '2026-11-27', to: '2026-12-03' });
+  });
+  it('from Friday 00:00 Harare defaults to the week that just ended', () => {
+    expect(defaultReportingWeek(new Date('2026-12-10T22:00:00Z'))).toEqual({ from: '2026-12-04', to: '2026-12-10' });
+  });
+  it('keeps that week as the default on a non-Friday day (Monday)', () => {
+    expect(defaultReportingWeek(new Date('2026-12-14T10:00:00Z'))).toEqual({ from: '2026-12-04', to: '2026-12-10' });
+  });
+  it('spans the year boundary', () => {
+    expect(defaultReportingWeek(new Date('2027-01-01T00:00:00Z'))).toEqual({ from: '2026-12-25', to: '2026-12-31' });
+  });
+  it('counts down to the Friday-midnight rollover', () => {
+    expect(msUntilNextReportingWeek(new Date('2026-12-10T21:59:59Z'))).toBe(1000);
+    expect(msUntilNextReportingWeek(new Date('2026-12-10T22:00:00Z'))).toBe(7 * 86_400_000);
+    expect(msUntilNextReportingWeek(new Date('2026-12-14T22:00:00Z'))).toBe(3 * 86_400_000); // Tue 00:00 Harare -> Fri 00:00
   });
 });
 

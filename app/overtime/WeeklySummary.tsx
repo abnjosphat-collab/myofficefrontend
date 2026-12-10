@@ -1,14 +1,15 @@
 // app/overtime/WeeklySummary.tsx — one week (or any range) of Engineering overtime: who worked how many hours each day, split into
 // planned and unplanned and into 1.5x and 2.0x, with each person's main reason and every entry behind their total, and the same
-// as an Excel download. Defaults to the last completed Monday-to-Sunday week.
+// as an Excel download. Defaults to the completed Friday-to-Thursday reporting week (Africa/Harare),
+// rolling over at Friday midnight without disturbing a range the user has chosen by hand.
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Button, EXPORT_CHECK_MS, EmptyState, ExportButton, Field, Input, MetricGrid, MetricTile, Notice, Progress, Select, cn, useActionFeedback } from '@/components/ui-system';
 import { cleanReasonText, toISODate } from './calcOvertime';
 import { downloadWeeklySummary } from './exportWeeklySummary';
-import { lastCompletedWeek, recordHours, weeklyView, type WeeklySort } from './overtimeLogic';
+import { defaultReportingWeek, msUntilNextReportingWeek, recordHours, weeklyView, type WeeklySort } from './overtimeLogic';
 import { formatDate, formatWeekday, formatMonth } from '@/lib/format';
 import type { EmployeeLookup } from '@/hooks/useLookups';
 import type { OTRecord } from './types';
@@ -17,9 +18,27 @@ const SORTS = [{ value: 'total', label: 'Most overtime first' }, { value: 'name'
 const hrs = (n: number) => n.toFixed(1);
 
 export function WeeklySummary({ records, employees }: { records: OTRecord[]; employees: EmployeeLookup[] }) {
-  const week = useMemo(() => lastCompletedWeek(), []);
-  const [from, setFrom] = useState(week.from);
-  const [to, setTo] = useState(week.to);
+  const [initialWeek] = useState(() => defaultReportingWeek());
+  const [from, setFrom] = useState(initialWeek.from);
+  const [to, setTo] = useState(initialWeek.to);
+  // A range the user picks by hand stays put across the Friday rollover and focus changes; only the
+  // untouched default follows the Harare clock to the next reporting week.
+  const manualRef = useRef(false);
+  const applyDefault = useCallback(() => {
+    if (manualRef.current) return;
+    const week = defaultReportingWeek();
+    setFrom(week.from); setTo(week.to);
+  }, []);
+  const markManual = () => { manualRef.current = true; };
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const schedule = () => { timer = setTimeout(() => { applyDefault(); schedule(); }, msUntilNextReportingWeek() + 250); };
+    schedule();
+    const onVisible = () => { if (!document.hidden) applyDefault(); };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', onVisible);
+    return () => { clearTimeout(timer); document.removeEventListener('visibilitychange', onVisible); window.removeEventListener('focus', onVisible); };
+  }, [applyDefault]);
   const [sort, setSort] = useState<WeeklySort>('total');
   const fb = useActionFeedback(EXPORT_CHECK_MS);
   const invalid = from > to;
@@ -35,9 +54,9 @@ export function WeeklySummary({ records, employees }: { records: OTRecord[]; emp
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-end gap-3">
-        <Field label="From" className="w-40"><Input type="date" value={from} onChange={e => setFrom(e.target.value)} /></Field>
-        <Field label="To" className="w-40"><Input type="date" value={to} onChange={e => setTo(e.target.value)} /></Field>
-        <Button onClick={() => { setFrom(week.from); setTo(week.to); }} title="The last completed Monday to Sunday">Last week</Button>
+        <Field label="From" className="w-40"><Input type="date" value={from} onChange={e => { markManual(); setFrom(e.target.value); }} /></Field>
+        <Field label="To" className="w-40"><Input type="date" value={to} onChange={e => { markManual(); setTo(e.target.value); }} /></Field>
+        <Button onClick={() => { manualRef.current = false; const week = defaultReportingWeek(); setFrom(week.from); setTo(week.to); }} title="Friday to Thursday, the completed reporting week in Harare time">Default reporting week</Button>
         <Select aria-label="Order" className="w-52" value={sort} onValueChange={v => setSort(v as WeeklySort)} options={SORTS} />
         {!invalid && view.rows.length > 0 && <ExportButton label="Download Excel" onPress={download} pending={fb.pending} success={fb.success} className="ml-auto" />}
       </div>

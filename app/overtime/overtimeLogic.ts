@@ -166,6 +166,49 @@ export function lastCompletedWeek(now = new Date()): { from: string; to: string 
   return { from: toISODate(monday), to: toISODate(addDays(monday, 6)) };
 }
 
+// ── Weekly summary reporting week (Friday to Thursday, Africa/Harare) ────────────────────────────────
+// The Friday report covers Friday→Thursday. From 00:00 Harare on Friday the just-ended week becomes the
+// default and stays the default through the following Thursday. All arithmetic is on Harare calendar
+// dates (via Intl parts read as UTC), so the result is the same whatever timezone the device is in.
+
+/** Harare wall-clock parts of an instant, as numbers. */
+function harareParts(instant: Date): { y: number; mo: number; d: number; h: number; mi: number; s: number } {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Africa/Harare', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+  }).formatToParts(instant);
+  const num = (type: string) => Number(parts.find(p => p.type === type)?.value);
+  return { y: num('year'), mo: num('month'), d: num('day'), h: num('hour'), mi: num('minute'), s: num('second') };
+}
+
+const pad2 = (n: number) => String(n).padStart(2, '0');
+const isoFromUtcWall = (ms: number) => {
+  const d = new Date(ms);
+  return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
+};
+
+/** The Friday→Thursday reporting week to default to at `now`: the most recent week that has ended. */
+export function defaultReportingWeek(now = new Date()): { from: string; to: string } {
+  const { y, mo, d } = harareParts(now);
+  const todayWall = Date.UTC(y, mo - 1, d);
+  const weekday = new Date(todayWall).getUTCDay(); // 0 Sun … 4 Thu … 5 Fri
+  // Days since the Thursday that just ended; on Thursday itself that week ends at tonight's midnight, so step back a full week.
+  const sinceThursday = weekday === 4 ? 7 : (weekday - 4 + 7) % 7;
+  const toWall = todayWall - sinceThursday * 86_400_000;
+  return { from: isoFromUtcWall(toWall - 6 * 86_400_000), to: isoFromUtcWall(toWall) };
+}
+
+/** Milliseconds from `now` until the next Friday 00:00 in Harare, when the default week rolls over. */
+export function msUntilNextReportingWeek(now = new Date()): number {
+  const p = harareParts(now);
+  const todayWall = Date.UTC(p.y, p.mo - 1, p.d);
+  const weekday = new Date(todayWall).getUTCDay();
+  const daysUntilFriday = (5 - weekday + 7) % 7 || 7;
+  const targetWall = Date.UTC(p.y, p.mo - 1, p.d + daysUntilFriday);
+  const nowWall = Date.UTC(p.y, p.mo - 1, p.d, p.h, p.mi, p.s);
+  return Math.max(0, targetWall - nowWall);
+}
+
 // Mine numbers approved for exclusion from the weekly overtime report.
 const WEEKLY_OVERTIME_EXCLUDED_MINE_NUMBERS = new Set(['TBA00002', 'TBA03', 'TBA34', 'C1202']);
 const isExcludedWeeklyMineNumber = (id?: string) => WEEKLY_OVERTIME_EXCLUDED_MINE_NUMBERS.has(id?.trim().toUpperCase() ?? '');
