@@ -1,5 +1,7 @@
 # Current handoff: MyOffice redesign
 
+13 December 2026 Personnel individual phone links (**PR #32**, stacked on PR #31): each Personnel number is now its own `tel:` link dialed from that number alone, with a plain slash between links and PR #31's legacy-separator splitting retained unchanged. Local verification: 77 targeted phone/Personnel tests, typecheck, lint, documentation checks and the rendered `/employees` spec (two independent links past a broken stored separator, card link, narrow widths) all pass; screenshot inspected. **Release blocked, in order:** PR #31 is still open under Codex's release, and its `check` job fails only at *Audit dependencies* (7 exceljs-transitive vulnerabilities, 2 high); main's own CI has failed at the same audit step since 10 December while type-check, lint, docs and unit tests pass. Both Vercel previews for PR #32 pass, and the PR is mergeable onto PR #31's branch. Merge PR #32 only after PR #31 lands and the audit gate is resolved or explicitly waived. Serving commit remains `9a0f360` until then.
+
 13 December 2026 Personnel phone separator: show multiple numbers with a plain slash and recognize legacy broken separators between numbers. Both numbers stay separate and the call link uses the first. The 100 focused tests passed locally. The local browser check ran out of disk space before reaching Personnel details. Release through the frontend GitHub and Vercel pipeline.
 
 ## 5 December 2026 browser read reuse (local branch)
