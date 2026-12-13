@@ -59,6 +59,33 @@ export function telHref(raw?: string | null): string {
 }
 
 /**
+ * tel: href for ONE number segment, or '' when the segment is not dialable
+ * (the shared verdict rejects it, so malformed legacy text never becomes a
+ * dead link). A Zimbabwe mobile dials as +263…; an international number
+ * keeps its + (or 00) meaning; a local landline dials as typed.
+ */
+export function telHrefForNumber(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  const verdict = verifyPhoneNumber(trimmed);
+  if (verdict === 'invalid') return '';
+  const digits = phoneDigits(trimmed);
+  // A +263 number whose national part is not 9 digits cannot be dialled as a
+  // Zimbabwe number, whatever the general shape verdict said about it.
+  const international = trimmed.startsWith('+')
+    ? digits
+    : digits.startsWith('00') ? digits.slice(2) : digits.startsWith('263') ? digits : '';
+  if (international.startsWith('263') && international.length !== 12) return '';
+  if (verdict === 'mobile') {
+    const canonicalDigits = phoneDigits(formatSinglePhone(trimmed));
+    return canonicalDigits ? `tel:+${canonicalDigits}` : '';
+  }
+  if (trimmed.startsWith('+')) return digits ? `tel:+${digits}` : '';
+  if (digits.startsWith('00')) return `tel:+${digits.slice(2)}`;
+  return digits ? `tel:${digits}` : '';
+}
+
+/**
  * WhatsApp (wa.me) link for the primary number, or '' when it isn't a dialable
  * international number (E.164: leading +, 10–15 digits). Zimbabwe mobiles always
  * qualify; short notes like "call office" never do.

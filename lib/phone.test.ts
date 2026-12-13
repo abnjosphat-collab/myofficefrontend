@@ -14,6 +14,7 @@ import {
   normalizePhoneField,
   primaryContactPhone,
   telHref,
+  telHrefForNumber,
   verifyPhoneField,
   verifyPhoneNumber,
   whatsappHref,
@@ -171,6 +172,24 @@ describe('isLegacyPhoneValue (unchanged legacy input)', () => {
     expect(isLegacyPhoneValue('', '')).toBe(false);
     expect(isLegacyPhoneValue(null, 'call office')).toBe(false);
     expect(isLegacyPhoneValue('call office', '0778973142')).toBe(false);
+  });
+});
+
+describe('telHrefForNumber (one segment at a time)', () => {
+  it('dials a Zimbabwe mobile as +263 in local or international shape', () => {
+    expect(telHrefForNumber('0771234567')).toBe('tel:+263771234567');
+    expect(telHrefForNumber('+263 77 1234 567')).toBe('tel:+263771234567');
+    expect(telHrefForNumber('771234567')).toBe('tel:+263771234567');
+  });
+  it('keeps landline and international meanings', () => {
+    expect(telHrefForNumber('0242751234')).toBe('tel:0242751234');
+    expect(telHrefForNumber('+44 20 7946 0958')).toBe('tel:+442079460958');
+    expect(telHrefForNumber('00263771234567')).toBe('tel:+263771234567');
+  });
+  it('refuses malformed legacy text instead of linking it', () => {
+    for (const raw of ['', 'call office', '0711', '123456789', '+2637764244419']) {
+      expect(telHrefForNumber(raw)).toBe('');
+    }
   });
 });
 

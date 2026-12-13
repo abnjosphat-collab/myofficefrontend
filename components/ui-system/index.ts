@@ -36,6 +36,7 @@ export { Card, Panel, cardVariants } from './primitives/Card';
 export { Skeleton, SkeletonRows } from './primitives/Skeleton';
 export { Segmented } from './primitives/Segmented';
 export type { SegmentedOption } from './primitives/Segmented';
+export { EmailLink, PhoneLinks } from './primitives/ContactLink';
 export { Rating } from './primitives/Rating';
 export { Progress } from './primitives/Progress';
 
