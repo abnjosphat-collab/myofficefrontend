@@ -12,7 +12,7 @@ import { api, ApiError } from '@/lib/apiClient';
 import { getAllPages, type PagedOptions } from '@/lib/paged';
 import { isTransientError, retryDelay } from '@/lib/transientRetry';
 import { useAutoRefresh } from '@/lib/useAutoRefresh';
-import { apiListGeneration, freshList, invalidateApiLists, listCacheKey, loadApiList, PAGE_CACHE_MAX_AGE_MS } from '@/lib/apiListCache';
+import { apiListGeneration, forgetInFlight, freshList, invalidateApiLists, listCacheKey, loadApiList, PAGE_CACHE_MAX_AGE_MS, staleList } from '@/lib/apiListCache';
 import { ApiListScope } from '@/lib/apiListScope';
 
 export interface ApiListState<T> {
@@ -39,6 +39,10 @@ export interface ApiListOptions<Raw> {
   refresh?: false | { every?: number };
   /** Age for reuse in milliseconds. Zero bypasses shared snapshots for an authoritative view. */
   maxAgeMs?: number;
+  /** Cap for the growing retry delay in milliseconds (default 15 s). A list whose service is known
+   *  to wake slowly (free hosting) passes a smaller cap so readiness is noticed sooner; failed
+   *  attempts before readiness return no register rows, so the extra attempts cost no register reads. */
+  maxRetryDelayMs?: number;
 }
 
 /** Additional mutation-safe local updates returned by the live list hook. */
@@ -60,6 +64,7 @@ export function useApiList<Raw = unknown, T = Raw>(path: string, map?: (raw: Raw
   const fetcher = options.fetcher;
   const refreshOpt = options.refresh;
   const maxAgeMs = options.maxAgeMs ?? PAGE_CACHE_MAX_AGE_MS;
+  const maxRetryDelayMs = options.maxRetryDelayMs ?? 15_000;
   const authScope = useContext(ApiListScope);
   const cacheKey = authScope && maxAgeMs > 0 ? listCacheKey(authScope, path, paged, fetcher ?? pick) : null;
   const [items, setItems] = useState<T[]>([]);
@@ -101,6 +106,19 @@ export function useApiList<Raw = unknown, T = Raw>(path: string, map?: (raw: Raw
         const cached = reuse && cacheKey ? freshList(cacheKey, maxAgeMs) : undefined;
         const read = () => fetcher ? fetcher(path) : paged ? getAllPages<Raw>(path, { pick }) : api.get<Raw[]>(path);
         if (!quiet && !cached) setLoading(true);
+        // Stale-while-revalidate: a reopening screen whose snapshot is older than the reuse age
+        // shows those account-scoped rows at once (the key carries the account; a permission
+        // refusal still clears them below) and refreshes behind them. The status becomes
+        // "refreshing" and UpdatedCaption keeps the age honest.
+        if (n === 0 && reuse && cacheKey && !cached) {
+          const stale = staleList(cacheKey);
+          if (stale && Array.isArray(stale.rows)) {
+            setItems(mapRef.current ? stale.rows.map(r => mapRef.current!(r as Raw)) : (stale.rows as unknown as T[]));
+            setLoaded(true);
+            loadedRef.current = true;
+            setUpdatedAt(new Date(stale.receivedAt));
+          }
+        }
         const snapshot = cached ?? (cacheKey
           ? await loadApiList(cacheKey, read)
           : { rows: await read(), receivedAt: Date.now() });
@@ -130,7 +148,11 @@ export function useApiList<Raw = unknown, T = Raw>(path: string, map?: (raw: Raw
           // The service is slow, waking up or unreachable: keep loading and try again. Rows already on screen stay quiet; a first load
           // records what the service last said so the page can show it under "still loading".
           if (cacheKey || !loadedRef.current) { setError(message); setErrorStatus(status); }
-          timer.current = setTimeout(() => { void attempt(n + 1); }, retryDelay(n));
+          // A 408 already waited out the per-attempt timeout, so the growing delay buys nothing:
+          // retry promptly (the attempt itself was the wait). Other transient failures keep the
+          // growing delay, capped by the caller's option.
+          const delay = status === 408 ? 1_000 : Math.min(retryDelay(n), maxRetryDelayMs);
+          timer.current = setTimeout(() => { void attempt(n + 1); }, delay);
           return;
         }
         // A failed background refresh keeps the rows and stays silent the first
@@ -140,9 +162,22 @@ export function useApiList<Raw = unknown, T = Raw>(path: string, map?: (raw: Raw
       if (request === latest.current) { busyRef.current = false; if (!quiet) setLoading(false); }
     };
     await attempt(0);
-  }, [path, paged, pick, enabled, fetcher, cacheKey, maxAgeMs]);
+  }, [path, paged, pick, enabled, fetcher, cacheKey, maxAgeMs, maxRetryDelayMs]);
 
-  const refetch = useCallback(() => doFetch(false), [doFetch]);
+  // A manual refetch (Try again, pull-to-refresh, after a save) is a deliberate fresh attempt:
+  // it supersedes any pending retry and detaches the shared in-flight read, so it never inherits
+  // a request started before the backend was ready. Rapid repeated calls coalesce onto that one
+  // fresh attempt instead of multiplying requests.
+  const manualRefetch = useRef<{ at: number; promise: Promise<void> } | null>(null);
+  const refetch = useCallback(() => {
+    const now = Date.now();
+    const previous = manualRefetch.current;
+    if (previous && busyRef.current && now - previous.at < 300) return previous.promise;
+    if (cacheKey) forgetInFlight(cacheKey);
+    const promise = doFetch(false);
+    manualRefetch.current = { at: now, promise };
+    return promise;
+  }, [doFetch, cacheKey]);
 
   useEffect(() => () => {
     // An in-flight failure after navigation must not start a new retry chain

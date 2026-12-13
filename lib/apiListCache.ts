@@ -48,9 +48,20 @@ export function freshList(key: string, maxAge: number) {
   if (entry) return { rows: entry.data, receivedAt: entry.receivedAt };
 }
 
+/** The last snapshot for a key, however old, while it is still retained. Lets a reopening screen show its previous rows at once and refresh behind them; the caller keeps the key account-scoped and serves a freshness line from `receivedAt`. */
+export function staleList(key: string) {
+  const entry = snapshots.get(key);
+  if (entry) return { rows: entry.data as unknown[], receivedAt: entry.receivedAt };
+}
+
 export function forgetApiSnapshot(key: string): void {
   cachedBytes -= snapshots.get(key)?.bytes ?? 0;
   snapshots.delete(key);
+  inFlight.delete(key);
+}
+
+/** Detach the shared in-flight read for a key without dropping its snapshot. The detached read still settles for whoever holds it, but it no longer blocks or fills the key: a deliberate fresh attempt starts its own request now instead of inheriting a stale one. */
+export function forgetInFlight(key: string): void {
   inFlight.delete(key);
 }
 
