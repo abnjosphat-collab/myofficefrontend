@@ -13,6 +13,7 @@ import {
   maxPhoneDigits,
   normalizePhoneField,
   primaryContactPhone,
+  telHref,
   verifyPhoneField,
   verifyPhoneNumber,
   whatsappHref,
@@ -31,9 +32,14 @@ describe('formatSinglePhone (canonical grouping +263 XX XXXX XXX)', () => {
     expect(formatSinglePhone('+44 20 7946 0958')).toBe('+44 20 7946 0958');
     expect(formatSinglePhone('call office')).toBe('call office');
   });
-  it('joins display multiples with a middle dot', () => {
-    expect(formatPhoneDisplay('0778973142 / 0712345678')).toBe('+263 77 8973 142 · +263 71 2345 678');
+  it('displays multiple numbers with a plain slash', () => {
+    expect(formatPhoneDisplay('0778973142 / 0712345678')).toBe('+263 77 8973 142 / +263 71 2345 678');
     expect(formatPhoneDisplay('+263778973142')).toBe('+263 77 8973 142');
+  });
+  it.each(['\u00b7', '\ufffd'])('reads a legacy %s separator without combining the numbers', separator => {
+    const raw = `+263 77 8973 142 ${separator} +263 71 2345 678`;
+    expect(formatPhoneDisplay(raw)).toBe('+263 77 8973 142 / +263 71 2345 678');
+    expect(telHref(raw)).toBe('tel:+263778973142');
   });
 });
 

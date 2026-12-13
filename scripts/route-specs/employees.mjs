@@ -2,7 +2,7 @@
 // the organised roster export, the registry download and the roster clean-up. Mock shapes mirror the real router.
 const emp = (id, over = {}) => ({ id, employee_id: `C${id}`, first_name: 'Ann', last_name: 'Alpha', id_number: `ID-${id}`, email: '', phone: '', address: '', date_of_engagement: '2020-03-01', designation: 'Fitter', employee_class: 'Permanent', employment_type: 'NEC', supervisor: '', section: 'Mechanical', department: '', grade: '', qualifications: [], offences: ['Late 2025'], awards_recognition: [], other_positions: [], previous_employer: '', archived: false, ...over });
 const EMPLOYEES = [
-  emp(1, { phone: '+263 77 111 1111', email: 'ann@example.test', qualifications: ['Class 1 Fitter'] }),
+  emp(1, { phone: '+263 77 111 1111 \ufffd +263 71 222 2222', email: 'ann@example.test', qualifications: ['Class 1 Fitter'] }),
   emp(2, { first_name: 'Bo', last_name: 'Beta', employment_type: 'SALARIED', employee_class: 'Contract' }),
   emp(3, { first_name: 'Cy', last_name: 'Gamma', designation: 'Electrician', section: 'Electrical', employee_class: 'Permanent', employment_type: 'NEC' }),
   emp(4, { first_name: 'Dee', last_name: 'Delta', designation: 'Hoist Driver', section: '', archived: true }),
@@ -61,7 +61,9 @@ const spec = {
     await page.getByRole('button', { name: 'Open Ann Alpha' }).click();
     const det = dialog('Ann Alpha');
     await det.waitFor({ timeout: 5000 });
-    check(await det.getByRole('link', { name: '+263 77 111 1111' }).isVisible() && await det.getByText('Class 1 Fitter').isVisible() && await det.getByText('Late 2025').isVisible(), 'the detail shows contact details, qualifications and offence records');
+    const phone = det.getByRole('link', { name: '+263 77 1111 111 / +263 71 2222 222', exact: true });
+    check(await phone.isVisible() && await phone.getAttribute('href') === 'tel:+263771111111', 'the detail fixes a broken phone separator and dials the first number');
+    check(await det.getByText('Class 1 Fitter').isVisible() && await det.getByText('Late 2025').isVisible(), 'the detail shows qualifications and offence records');
     check(await det.getByRole('link', { name: 'PPE', exact: true }).getAttribute('href') === '/ppe?person=C1', 'the detail links to the person on the PPE page');
     await shot(page, 'detail@1440');
     await det.getByRole('button', { name: 'Edit', exact: true }).click();
@@ -77,7 +79,7 @@ const spec = {
     await ed.getByRole('button', { name: 'Save changes' }).click();
     await ed.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
     const put = calls.filter(c => c.method === 'PUT' && c.pathname === '/api/employees/1').pop();
-    check(put?.body.first_name === 'Anna' && put.body.date_of_engagement === null && put.body.phone === '+263 77 111 1111', 'saving sends the change, a cleared date as null and the phone in one format', JSON.stringify(put?.body).slice(0, 140));
+    check(put?.body.first_name === 'Anna' && put.body.date_of_engagement === null && put.body.phone === '+263 77 1111 111 / +263 71 2222 222', 'saving sends the change, a cleared date as null and both phone numbers in one format', JSON.stringify(put?.body).slice(0, 140));
 
     // a new employee must have an employment type; an edit need not add one
     await page.getByRole('button', { name: 'Add employee' }).click();

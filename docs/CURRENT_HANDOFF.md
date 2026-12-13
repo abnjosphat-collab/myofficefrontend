@@ -1,5 +1,7 @@
 # Current handoff: MyOffice redesign
 
+13 December 2026 Personnel phone separator: show multiple numbers with a plain slash and recognize legacy broken separators between numbers. Both numbers stay separate and the call link uses the first. The 100 focused tests passed locally. The local browser check ran out of disk space before reaching Personnel details. Release through the frontend GitHub and Vercel pipeline.
+
 ## 5 December 2026 browser read reuse (local branch)
 
 The authenticated in-memory cache now covers the shared list, summary and CRUD hooks, shell dashboard and alerts, department-specific Personnel and PPE reads, NEC Timesheets periods, and selected Tools workspace registers. Main-app scope includes account and access rules. Tools uses a separate scope and verifies its session before opening the workspace. Large snapshots are bypassed by the memory caps. Register and summary reads normally remain reusable for 60 seconds. The shell preserves its alert cadences. Confirmed writes reset shared snapshots and broadcast a change signal to other tabs in the same browser. Manual refresh requests fresh data. Critical Tool actions and time-sensitive workspace data still go through the server. The browser cache is lost on a full reload. Other devices detect changes through regular revalidation rather than a cross-device change feed.
