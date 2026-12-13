@@ -7,7 +7,7 @@ import { Suspense, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
 import { AppShell } from '@/components/app-shell';
-import { Button, DataRegion, DataTable, EmptyState, ExportButton, FilterField, IconButton, MetricGrid, MetricTile, MoreMenu, PageHeader, Pagination, PhoneLinks, RecordCard, SearchField, Select, StatusBadge, Toolbar, ViewToggle, VIEW_CARDS_TABLE, MotionList, MotionListItem, ZoomLink, deriveDataStatus, isTransientStatus, pageSlice, useViewPreference, type Column, EXPORT_CHECK_MS, useActionFeedback, BulkBar, useBulkSelection, rowId, Segmented } from '@/components/ui-system';
+import { Button, DataRegion, DataTable, EmptyState, ExportButton, FilterField, IconButton, MetricGrid, MetricTile, MoreMenu, PageHeader, Pagination, PhoneLinks, RecordCard, SearchField, Select, StatusBadge, Toolbar, UpdatedCaption, ViewToggle, VIEW_CARDS_TABLE, MotionList, MotionListItem, ZoomLink, deriveDataStatus, isTransientStatus, pageSlice, useViewPreference, type Column, EXPORT_CHECK_MS, useActionFeedback, BulkBar, useBulkSelection, rowId, Segmented } from '@/components/ui-system';
 import { useBulkDelete } from '@/lib/useBulkDelete';
 import { exportFilename } from '@/lib/exportUtils';
 import { useAuth } from '@/lib/auth-context';
@@ -225,6 +225,7 @@ function EmployeesContent() {
           <p className="font-sans text-caption text-ink-muted" role="status">
             {searching ? `${matches.length} ${matches.length === 1 ? 'result' : 'results'} for “${f.search.trim()}”` : `${matches.length} ${matches.length === 1 ? 'person' : 'people'}${matches.length !== employees.length ? ` of ${employees.length}` : ''}`}
             {groups.length > 0 && `, ${groups.length} ${groups.length === 1 ? 'section' : 'sections'}`}
+            <UpdatedCaption at={list.updatedAt} />
           </p>
           {groups.length > 1 && <Button size="sm" variant="ghost" icon={allOpen ? 'chevron-up' : 'chevron-down'} onClick={() => setClosed(allOpen ? new Set(groups.map(g => g.section)) : new Set())}>{allOpen ? 'Collapse all' : 'Expand all'}</Button>}
         </div>

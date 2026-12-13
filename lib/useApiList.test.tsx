@@ -201,6 +201,115 @@ describe('useApiList', () => {
     });
   });
 
+  describe('waking-service timing and manual retry', () => {
+    it('retries a timed-out attempt (408) after 1 s, not after the growing delay', async () => {
+      vi.useFakeTimers();
+      try {
+        vi.mocked(api.get)
+          .mockRejectedValueOnce(new ApiError('Taking too long', 408))
+          .mockRejectedValueOnce(new ApiError('Taking too long', 408))
+          .mockRejectedValueOnce(new ApiError('Taking too long', 408))
+          .mockResolvedValue([{ id: 1 }]);
+        const { result } = renderHook(() => useApiList<{ id: number }>('/api/x', undefined, { refresh: false }));
+        await act(async () => { await vi.advanceTimersByTimeAsync(10); });
+        expect(api.get).toHaveBeenCalledTimes(1);
+        await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+        expect(api.get).toHaveBeenCalledTimes(2);
+        await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+        expect(api.get).toHaveBeenCalledTimes(3); // the old growing delay would still be waiting (2 s)
+        await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+        expect(result.current.loaded).toBe(true);
+        expect(api.get).toHaveBeenCalledTimes(4);
+      } finally { vi.useRealTimers(); }
+    });
+
+    it('caps the growing retry delay when maxRetryDelayMs is passed', async () => {
+      vi.useFakeTimers();
+      try {
+        vi.mocked(api.get).mockRejectedValue(new ApiError('Waking up', 503));
+        renderHook(() => useApiList('/api/x', undefined, { refresh: false, maxRetryDelayMs: 5_000 }));
+        await act(async () => { await vi.advanceTimersByTimeAsync(10); });
+        expect(api.get).toHaveBeenCalledTimes(1);
+        await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+        expect(api.get).toHaveBeenCalledTimes(2);
+        await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+        expect(api.get).toHaveBeenCalledTimes(3);
+        await act(async () => { await vi.advanceTimersByTimeAsync(4000); });
+        expect(api.get).toHaveBeenCalledTimes(4);
+        await act(async () => { await vi.advanceTimersByTimeAsync(4980); });
+        expect(api.get).toHaveBeenCalledTimes(4); // capped at 5 s, not the uncapped 8 s
+        await act(async () => { await vi.advanceTimersByTimeAsync(20); });
+        expect(api.get).toHaveBeenCalledTimes(5);
+      } finally { vi.useRealTimers(); }
+    });
+
+    it('a manual refetch supersedes a pending shared read, and rapid repeats coalesce onto the fresh one', async () => {
+      const wrapper = ({ children }: PropsWithChildren) => <ApiListScope.Provider value="employee-a">{children}</ApiListScope.Provider>;
+      let finishSecond!: (rows: { id: number }[]) => void;
+      vi.mocked(api.get)
+        .mockImplementationOnce(() => new Promise(() => {})) // first read never settles (stalled)
+        .mockImplementationOnce(() => new Promise(resolve => { finishSecond = resolve; }));
+      const { result } = renderHook(() => useApiList<{ id: number }>('/api/x', undefined, { refresh: false }), { wrapper });
+      await act(async () => { await Promise.resolve(); });
+      expect(api.get).toHaveBeenCalledOnce();
+      act(() => { void result.current.refetch(); });
+      expect(api.get).toHaveBeenCalledTimes(2); // fresh attempt started now, not after the stalled read ends
+      act(() => { void result.current.refetch(); void result.current.refetch(); });
+      expect(api.get).toHaveBeenCalledTimes(2); // rapid repeats share the fresh attempt
+      await act(async () => { finishSecond([{ id: 7 }]); await Promise.resolve(); });
+      await waitFor(() => expect(result.current.items).toEqual([{ id: 7 }]));
+    });
+
+    it('shows the previous snapshot at once on a stale revisit, refreshing behind it, scoped to the account', async () => {
+      vi.useFakeTimers();
+      try {
+        let scope = 'employee-a';
+        const wrapper = ({ children }: PropsWithChildren) => <ApiListScope.Provider value={scope}>{children}</ApiListScope.Provider>;
+        vi.mocked(api.get).mockResolvedValueOnce([{ id: 1 }]);
+        const first = renderHook(() => useApiList<{ id: number }>('/api/x', undefined, { refresh: false }), { wrapper });
+        await act(async () => { await vi.advanceTimersByTimeAsync(10); });
+        expect(first.result.current.items).toEqual([{ id: 1 }]);
+        first.unmount();
+        await act(async () => { await vi.advanceTimersByTimeAsync(61_000); }); // snapshot now older than the 60 s reuse age
+
+        vi.mocked(api.get).mockImplementationOnce(() => new Promise(() => {}));
+        const reopened = renderHook(() => useApiList<{ id: number }>('/api/x', undefined, { refresh: false }), { wrapper });
+        await act(async () => { await vi.advanceTimersByTimeAsync(10); });
+        expect(reopened.result.current.items).toEqual([{ id: 1 }]); // previous rows already usable
+        expect(reopened.result.current.loaded).toBe(true);
+        expect(reopened.result.current.loading).toBe(true); // ...while the refresh runs behind them
+        reopened.unmount();
+
+        scope = 'employee-b';
+        vi.mocked(api.get).mockImplementationOnce(() => new Promise(() => {}));
+        const otherAccount = renderHook(() => useApiList<{ id: number }>('/api/x', undefined, { refresh: false }), { wrapper });
+        await act(async () => { await vi.advanceTimersByTimeAsync(10); });
+        expect(otherAccount.result.current.items).toEqual([]); // another account never sees the snapshot
+        expect(otherAccount.result.current.loaded).toBe(false);
+      } finally { vi.useRealTimers(); }
+    });
+
+    it('drops seeded stale rows when the refresh is refused, and does not retry a 403', async () => {
+      vi.useFakeTimers();
+      try {
+        const wrapper = ({ children }: PropsWithChildren) => <ApiListScope.Provider value="employee-a">{children}</ApiListScope.Provider>;
+        vi.mocked(api.get).mockResolvedValueOnce([{ id: 1 }]);
+        const first = renderHook(() => useApiList<{ id: number }>('/api/x', undefined, { refresh: false }), { wrapper });
+        await act(async () => { await vi.advanceTimersByTimeAsync(10); });
+        first.unmount();
+        await act(async () => { await vi.advanceTimersByTimeAsync(61_000); });
+        vi.mocked(api.get).mockRejectedValue(new ApiError('Access removed', 403));
+        const reopened = renderHook(() => useApiList<{ id: number }>('/api/x', undefined, { refresh: false }), { wrapper });
+        await act(async () => { await vi.advanceTimersByTimeAsync(10); });
+        expect(reopened.result.current.items).toEqual([]);
+        expect(reopened.result.current.errorStatus).toBe(403);
+        const calls = vi.mocked(api.get).mock.calls.length;
+        await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+        expect(vi.mocked(api.get).mock.calls.length).toBe(calls); // terminal: no retry loop
+      } finally { vi.useRealTimers(); }
+    });
+  });
+
   describe('background refresh', () => {
     it('leaves a normal register idle while it remains open', async () => {
       vi.useFakeTimers();
