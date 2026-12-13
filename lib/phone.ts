@@ -1,14 +1,14 @@
-// lib/phone.ts — normalize employee phone fields that often store two numbers in one string ("077… / 071…"). Storage uses "+263 XX XXXX XXX"; display joins multiples with ·.
+// lib/phone.ts — normalize employee phone fields that often store two numbers in one string ("077… / 071…").
 // Single phone truth for the frontend: Zimbabwe instant rules first (offline,
 // byte-identical to the server parser), then metadata-driven international
 // validation/formatting via libphonenumber-js (/min subset).
 import { AsYouType, parsePhoneNumberFromString, type CountryCode } from 'libphonenumber-js/min';
 
-/** Split a phone field that may contain multiple numbers. */
+/** Split a phone field, including legacy dot and replacement characters between numbers. */
 export function splitPhoneNumbers(raw?: string | null): string[] {
   if (!raw?.trim()) return [];
   return raw
-    .split(/[/;,]|(?:\s+or\s+)|(?:\s+and\s+)/i)
+    .split(/[/;,]|\s+(?:or|and)\s+|(?<=\d)\s*[\u00b7\ufffd]\s*(?=\+?\d)/i)
     .map(s => s.replace(/\s+/g, ' ').trim())
     .filter(Boolean);
 }
@@ -71,12 +71,12 @@ export function whatsappHref(raw?: string | null): string {
   return `https://wa.me/${digits}`;
 }
 
-/** Display multiple numbers with a middle dot — each number canonicalized. */
+/** Display each number in canonical form, separated by a plain slash. */
 export function formatPhoneDisplay(raw?: string | null): string {
   if (!raw?.trim()) return '';
   const parts = splitPhoneNumbers(raw).map(canonicalPhoneNumber).filter(Boolean);
   if (parts.length === 0) return raw.trim();
-  return parts.join(' · ');
+  return parts.join(' / ');
 }
 
 /** True when at least one usable number exists. */
