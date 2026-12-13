@@ -97,4 +97,4 @@ export async function removeEmployee(id: number) {
 }
 
 /** The roster, with honest load state: a failed load is an error with the people already shown kept, never an empty roster. Pass a department to read that register (Mining) instead of Engineering. */
-export const useRoster = (department?: string | null) => useApiList<Employee>(withDepartment('/api/employees', department), undefined, { fetcher: fetchEmployees });
+export const useRoster = (department?: string | null) => useApiList<Employee>(withDepartment('/api/employees', department), undefined, { fetcher: fetchEmployees, maxRetryDelayMs: 5_000 });
