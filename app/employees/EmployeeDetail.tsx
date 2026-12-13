@@ -4,11 +4,10 @@
 
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { Button, Dialog, StatusBadge, Fact, FactList, FactSection, DetailActions, LoadingPulse } from '@/components/ui-system';
+import { Button, Dialog, StatusBadge, Fact, FactList, FactSection, DetailActions, EmailLink, LoadingPulse, PhoneLinks } from '@/components/ui-system';
 import { fmtDate, fmtDateTime } from '@/components/shared/utils';
 import { todayLocal } from '@/lib/dates';
 import { normalizeDesignation, resolveDriverLicense } from '@/lib/employeeCatalog';
-import { formatPhoneDisplay, telHref } from '@/lib/phone';
 import { formatMineNumber } from '@/lib/registerMatch';
 import { normalizeSection } from '@/lib/sections';
 import { CLASS_TONE, ETYPE_LABEL, ETYPE_TONE, fullName, tenure } from './roster';
@@ -70,8 +69,6 @@ function AcrossMyOffice({ employeeId, summary, failed }: { employeeId: string; s
 export function EmployeeDetail({ employee: e, onClose, onEdit, onDelete }: { employee: Employee | null; onClose: () => void; onEdit: (e: Employee) => void; onDelete: (e: Employee) => void }) {
   const designation = e ? normalizeDesignation(e.designation) : '';
   const section = e?.section ? normalizeSection(e.section) : '';
-  const phone = e?.phone ? formatPhoneDisplay(e.phone) : '';
-  const tel = e?.phone ? telHref(e.phone) : '';
   const licence = e ? resolveDriverLicense(e.drivers_license_class) : '';
   const records = usePersonRecords(e?.employee_id || null, todayLocal());
   return (
@@ -89,8 +86,8 @@ export function EmployeeDetail({ employee: e, onClose, onEdit, onDelete }: { emp
           </div>
           <FactSection title="Contact">
             <FactList>
-              <Fact label="Phone">{phone && (tel ? <a href={tel} className="text-action hover:underline">{phone}</a> : phone)}</Fact>
-              <Fact label="Email">{e.email && <a href={`mailto:${e.email}`} className="text-action hover:underline">{e.email}</a>}</Fact>
+              <Fact label="Phone">{e.phone && <PhoneLinks value={e.phone} />}</Fact>
+              <Fact label="Email">{e.email && <EmailLink email={e.email} />}</Fact>
               <Fact label="Address" wide>{e.address}</Fact>
             </FactList>
           </FactSection>

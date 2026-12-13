@@ -54,6 +54,27 @@ describe('EmployeeDetail', () => {
     expect(within(screen.getByRole('region', { name: 'Offences' })).getByText('None recorded.')).toBeInTheDocument();
   });
 
+  it('makes each phone number dialable and the email composable', async () => {
+    render(<EmployeeDetail employee={{ ...person, phone: '0771234567 / 0719876543', email: 'ann.alpha@example.co.zw' }} onClose={() => {}} onEdit={() => {}} onDelete={() => {}} />);
+    const dialog = screen.getByRole('dialog');
+    const calls = within(dialog).getAllByRole('link', { name: /Call \+/ });
+    expect(calls).toHaveLength(2);
+    expect(calls[0]).toHaveAttribute('href', 'tel:+263771234567');
+    expect(calls[1]).toHaveAttribute('href', 'tel:+263719876543');
+    expect(within(dialog).getByRole('link', { name: 'Email ann.alpha@example.co.zw' })).toHaveAttribute('href', 'mailto:ann.alpha@example.co.zw');
+    await screen.findByText(/2 items held/);
+  });
+
+  it('shows a malformed stored phone as text with no dial link', async () => {
+    render(<EmployeeDetail employee={{ ...person, phone: 'call office', email: 'not-an-email' }} onClose={() => {}} onEdit={() => {}} onDelete={() => {}} />);
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText('call office')).toBeInTheDocument();
+    expect(within(dialog).queryByRole('link', { name: /Call/ })).not.toBeInTheDocument();
+    expect(within(dialog).getByText('not-an-email')).toBeInTheDocument();
+    expect(within(dialog).queryByRole('link', { name: /Email not-an-email/ })).not.toBeInTheDocument();
+    await screen.findByText(/2 items held/);
+  });
+
   it('sums the person\'s records elsewhere and names a module it could not read', async () => {
     render(<EmployeeDetail employee={person} onClose={() => {}} onEdit={() => {}} onDelete={() => {}} />);
     const across = await screen.findByText(/2 items held/);

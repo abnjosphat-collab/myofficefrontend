@@ -28,6 +28,7 @@ const spec = {
     check(await open.filter({ hasText: /./ }).count() >= 0 && await page.getByRole('heading', { name: /^Mechanical/ }).isVisible() && await page.getByRole('heading', { name: /^Electrical/ }).isVisible(), 'the people are grouped under their sections');
     check(await page.getByRole('button', { name: 'Open Ann Alpha' }).isVisible() && await page.getByRole('button', { name: 'Open Eve Epsilon' }).isVisible(), 'a legacy record with almost nothing on it renders');
     check(!(await page.getByRole('button', { name: 'Open Dee Delta' }).isVisible().catch(() => false)), 'archived people are hidden from the active roster');
+    check(await page.getByRole('link', { name: 'Call +263 77 1111 111' }).first().getAttribute('href') === 'tel:+263771111111', 'the card phone number dials that number');
     await shot(page, 'cards@1440');
 
     // a section collapses and reopens
@@ -61,9 +62,11 @@ const spec = {
     await page.getByRole('button', { name: 'Open Ann Alpha' }).click();
     const det = dialog('Ann Alpha');
     await det.waitFor({ timeout: 5000 });
-    const phone = det.getByRole('link', { name: '+263 77 1111 111 / +263 71 2222 222', exact: true });
-    check(await phone.isVisible() && await phone.getAttribute('href') === 'tel:+263771111111', 'the detail fixes a broken phone separator and dials the first number');
     check(await det.getByText('Class 1 Fitter').isVisible() && await det.getByText('Late 2025').isVisible(), 'the detail shows qualifications and offence records');
+    check(await det.getByRole('link', { name: 'Call +263 77 1111 111' }).getAttribute('href') === 'tel:+263771111111', 'the detail dials the first number from its own link');
+    check(await det.getByRole('link', { name: 'Call +263 71 2222 222' }).getAttribute('href') === 'tel:+263712222222', 'the detail dials the second number from its own link, past the broken separator');
+    check((await det.textContent()).includes('+263 77 1111 111 / +263 71 2222 222'), 'a plain slash sits between the two number links');
+    check(await det.getByRole('link', { name: 'Email ann@example.test' }).getAttribute('href') === 'mailto:ann@example.test', 'the detail email opens the composer for that address');
     check(await det.getByRole('link', { name: 'PPE', exact: true }).getAttribute('href') === '/ppe?person=C1', 'the detail links to the person on the PPE page');
     await shot(page, 'detail@1440');
     await det.getByRole('button', { name: 'Edit', exact: true }).click();

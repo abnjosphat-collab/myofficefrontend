@@ -7,14 +7,13 @@ import { Suspense, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
 import { AppShell } from '@/components/app-shell';
-import { Button, DataRegion, DataTable, EmptyState, ExportButton, FilterField, IconButton, MetricGrid, MetricTile, MoreMenu, PageHeader, Pagination, RecordCard, SearchField, Select, StatusBadge, Toolbar, UpdatedCaption, ViewToggle, VIEW_CARDS_TABLE, MotionList, MotionListItem, ZoomLink, deriveDataStatus, isTransientStatus, pageSlice, useViewPreference, type Column, EXPORT_CHECK_MS, useActionFeedback, BulkBar, useBulkSelection, rowId, Segmented } from '@/components/ui-system';
+import { Button, DataRegion, DataTable, EmptyState, ExportButton, FilterField, IconButton, MetricGrid, MetricTile, MoreMenu, PageHeader, Pagination, PhoneLinks, RecordCard, SearchField, Select, StatusBadge, Toolbar, UpdatedCaption, ViewToggle, VIEW_CARDS_TABLE, MotionList, MotionListItem, ZoomLink, deriveDataStatus, isTransientStatus, pageSlice, useViewPreference, type Column, EXPORT_CHECK_MS, useActionFeedback, BulkBar, useBulkSelection, rowId, Segmented } from '@/components/ui-system';
 import { useBulkDelete } from '@/lib/useBulkDelete';
 import { exportFilename } from '@/lib/exportUtils';
 import { useAuth } from '@/lib/auth-context';
 import { invalidateEmployeesCache } from '@/hooks/useLookups';
 import { useDepartmentSwitch, type DepartmentView } from '@/lib/useDepartmentSwitch';
 import { ARTISAN_FILTER_VALUE, designationFilterOptions, normalizeDesignation } from '@/lib/employeeCatalog';
-import { formatPhoneDisplay } from '@/lib/phone';
 import { formatMineNumber } from '@/lib/registerMatch';
 import { SECTION_ORDER, normalizeSection } from '@/lib/sections';
 import { EmployeeDetail } from './EmployeeDetail';
@@ -123,7 +122,7 @@ function EmployeesContent() {
     <RecordCard
       eyebrow={formatMineNumber(e.employee_id)} title={fullName(e)} subtitle={normalizeDesignation(e.designation) || 'No designation'} openLabel={`Open ${fullName(e)}`} onOpen={() => setViewingId(e.id)}
       status={badges(e, withSection)}
-      facts={[...(e.phone ? [{ label: 'Phone', value: formatPhoneDisplay(e.phone) }] : []), ...(tenure(e.date_of_engagement) ? [{ label: 'Time here', value: tenure(e.date_of_engagement) }] : []), ...(e.supervisor ? [{ label: 'Supervisor', value: e.supervisor }] : [])]}
+      facts={[...(e.phone ? [{ label: 'Phone', value: <PhoneLinks value={e.phone} /> }] : []), ...(tenure(e.date_of_engagement) ? [{ label: 'Time here', value: tenure(e.date_of_engagement) }] : []), ...(e.supervisor ? [{ label: 'Supervisor', value: e.supervisor }] : [])]}
       action={actionsOf(e)}
     />
     </ZoomLink>
