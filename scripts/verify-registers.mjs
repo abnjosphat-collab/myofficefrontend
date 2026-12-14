@@ -96,6 +96,7 @@ if (ONLY.includes('contractors')) {
     await add.getByRole('button', { name: 'Save contractor' }).click();
     await add.getByRole('alert').first().waitFor({ timeout: 5000 }).catch(() => {});
     check(await add.isVisible() && (await add.getByLabel(/Company name/).inputValue()) === 'Delta Scaffolding', 'failed save keeps the dialog open and the typed values');
+    await add.getByText(/Contractor service rejected the request/).waitFor({ timeout: 5000 }).catch(() => {});
     check(await add.getByText(/Contractor service rejected the request/).isVisible(), 'failed save shows the server message');
     await page.waitForTimeout(400);
     await page.screenshot({ path: path.join(OUT, 'contractors-add-error@1440.png') });
@@ -295,6 +296,7 @@ if (ONLY.includes('compliance')) {
     await add.getByRole('button', { name: 'Add to register' }).click();
     await add.getByRole('alert').first().waitFor({ timeout: 5000 }).catch(() => {});
     check(await add.isVisible() && (await add.getByLabel(/Equipment name/).inputValue()) === 'Pump P9', 'failed save keeps the dialog and typed values');
+    await add.getByText(/Compliance service rejected the request/).waitFor({ timeout: 5000 }).catch(() => {});
     check(await add.getByText(/Compliance service rejected the request/).isVisible(), 'failed save shows the server message');
     postMode = 'ok';
     const getsBefore = calls.filter(c => c === 'GET /api/compliance').length;
