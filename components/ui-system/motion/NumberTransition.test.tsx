@@ -44,11 +44,13 @@ describe('NumberTransition (reduced motion)', () => {
   it('commits once per value change, never per frame', async () => {
     const phases: string[] = [];
     const { rerender } = render(profiled(<NumberTransition value={0} />, phases));
-    // Mount settles once (SSR match, then the real setting) - not a frame.
-    expect(phases).toEqual(['mount', 'update']);
+    // Mount commits once: the reduced-motion hook reads the real setting on the first
+    // client render (external store), so there is no settle commit — and hydration still
+    // matches because React hydrates from the server snapshot first.
+    expect(phases).toEqual(['mount']);
     rerender(profiled(<NumberTransition value={12345} />, phases));
     await new Promise(resolve => setTimeout(resolve, 700));
     // Exactly one more commit for the value change, then silence: no per-frame work.
-    expect(phases).toEqual(['mount', 'update', 'update']);
+    expect(phases).toEqual(['mount', 'update']);
   });
 });

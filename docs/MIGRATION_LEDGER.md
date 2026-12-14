@@ -4,7 +4,7 @@
 > "Browser verified" comes only from [`migration-verification.json`](./migration-verification.json), which is edited
 > by hand after a page has actually been rendered and inspected. See [CURRENT_HANDOFF.md](./CURRENT_HANDOFF.md).
 
-**64 routes.** Migrated: 53. Legacy page body on the new shell: 0. Redirects: 4. Own chrome: 7. Browser verified: 55.
+**61 routes.** Migrated: 52. Legacy page body on the new shell: 0. Redirects: 4. Own chrome: 5. Browser verified: 55.
 
 | Column | Meaning |
 |---|---|
@@ -31,7 +31,6 @@
 | `/compressors` | Migrated | Yes | 6 | Yes, 2026-10-10 | The redesigned floor (3D backdrop with flat cards, figure strip as filter, side panel per unit, week and month views, services, analytics, fleet; Excel and PDF downloads) replaced the earlier page on 2026-10-10. Compressors come from the Equipment register; service completion belongs to Maintenance. Reduced-motion users get a still page. |
 | `/condition-monitoring` | Migrated | Yes | No | Yes, 2026-10-03 | Readings register; a reading of 0 is stored as 0. |
 | `/contractors` | Migrated | Yes | No | Yes, 2026-10-03 | Cards by trade, table, details dialog, add flow; failed create keeps input. |
-| `/deep-space-preview` | Own chrome | Yes | No | Not checked | standalone prototype (glass card over 3D particles; own layout, no shell) |
 | `/dev/motion` | Migrated | Yes | 1 | Yes, 2026-10-28 | Motion gallery (B3): every motion piece and matrix row with a simulated reduce-motion switch. Signed-in admin only via lib/roles.ts; never in the nav. |
 | `/documents` | Migrated | Yes | 7 | Yes, 2026-10-04 | Hub pattern. Files saved at a category's top level are now listed; bulk delete confirms; deleting a folder is refused while it holds files (the server deletes only the folder row). |
 | `/drivers` | Migrated | Yes | No | Yes, 2026-10-03 | Cards by department, table, add/edit/delete. |
@@ -47,7 +46,6 @@
 | `/leave-management` | Redirect | No | No | Yes, 2026-10-04 | Retired demo prototype (sample data, no backend; owner decision 4 Oct 2026); replaced by a redirect to /leaves. |
 | `/leaves` | Migrated | Yes | 4 | Yes, 2026-10-21 | Register of leave requests (also where /leave-management now redirects). The shared ApprovalGate shell was rebuilt on Dialog (focus trap, Escape, dialog role). |
 | `/login` | Own chrome | No | No | Not checked | sign-in page |
-| `/login-preview` | Own chrome | No | No | Not checked | standalone prototype (sign-in over an Icelandic landscape with drifting clouds; own layout, no shell) |
 | `/maintenance` | Migrated | Yes | 7 | Yes, 2026-10-27 | Register pattern with three tabs and a three-step detail. The old page built on the Tools stylesheet directly; this one uses the shared patterns. |
 | `/maintenance/import` | Migrated | Yes | 2 | Yes, 2026-10-26 | eMaint import (M7): Assets and PM-schedules tabs over one upload, column-mapping, register-match, import and unmatched-report flow. |
 | `/maintenance/print` | Own chrome | Yes | 1 | Not checked | printable job card (M8): one work order as a clean card, own chrome so paper shows the card only |
@@ -72,7 +70,6 @@
 | `/spares/import` | Migrated | Yes | 2 | Yes, 2026-10-04 | Workflow page in three steps. The payload now carries only what the file says (see the handoff: the old payload reset stock on hand on update). |
 | `/standby` | Migrated | Yes | 4 | unverified (2026-10-08) | Standby module: weekly board and month calendar over standby_rotations and duty_rotations with crew, call/WhatsApp actions, covers holding in place of absent members, leave warnings, and duty overrides from duty_roster. |
 | `/tasks-events` | Migrated | Yes | No | Yes, 2026-10-21 | Manager-only board. The list is only requested once the caller is a manager; a failed load or comment load is stated, never empty. |
-| `/test-homepage` | Migrated | Yes | 2 | unverified (2026-10-07) | TEMPORARY. Frontend-only concept, not linked from any nav; delete the folder to remove it. |
 | `/timesheets` | Migrated | Yes | 20 | Yes, 2026-10-21 | NEC Timesheets on the shared timesheet shells: Roster grid plus a Person tab (day cards / quick-view table) reusing the artisan components; payroll rules (calcTotals), merging, fill and write rules and exports unchanged with their tests green. Oct 2026: register-only roster, ledger grid, bulk cues + reworked bulk dialog. |
 | `/tools` | Own chrome | Yes | 35 | Not checked | Tools & Equipment workspace (its own layout; the visual standard) |
 | `/training` | Migrated | Yes | 2 | Yes, 2026-10-03 | Register, refreshers, analytics, add/edit/delete. |

@@ -91,7 +91,7 @@ export function ActiveNoticesPopup() {
               key={notice.id}
               className={`relative cursor-pointer overflow-hidden rounded-card border border-l-4 border-line bg-surface-raised shadow-popover ${p?.accent ?? 'border-l-line-strong'}`}
             >
-              <div className="px-3 py-3" onClick={openNotice}>
+              <div className="px-3 py-3" role="button" tabIndex={0} onClick={openNotice} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openNotice(); } }}>
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-1.5">
                     {notice.is_pinned && <Icon name="pinned" size="sm" className="shrink-0 text-warning" />}

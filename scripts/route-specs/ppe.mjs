@@ -174,7 +174,9 @@ const spec = {
     await soon.getByRole('checkbox').nth(1).check();
     await page.getByRole('button', { name: 'Add to the order list' }).click();
     check(await page.getByRole('tab', { name: /^Order list\s*2$/ }).isVisible(), 'flagging a due-soon item adds it to the basket by hand');
-    check(calls.some(c => c.method === 'POST' && c.pathname === '/api/ppe-order-list' && c.body.entries.length === 1 && c.body.entries[0].record_id === '2') && ORDER.size === 1, 'the flagged item is stored on the shared order list');
+    const stored = () => calls.some(c => c.method === 'POST' && c.pathname === '/api/ppe-order-list' && c.body.entries.length === 1 && c.body.entries[0].record_id === '2') && ORDER.size === 1;
+    for (let i = 0; i < 50 && !stored(); i += 1) await page.waitForTimeout(200);
+    check(stored(), 'the flagged item is stored on the shared order list');
 
     // mark not required sends the status
     await page.getByRole('group', { name: 'Which items' }).getByRole('button', { name: /^Overdue/ }).click();

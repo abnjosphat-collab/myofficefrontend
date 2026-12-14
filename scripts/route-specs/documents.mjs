@@ -139,8 +139,10 @@ const spec = {
     check(/types=pdf/.test(lastSearch()), 'a kind-of-file filter narrows the list', lastSearch());
     check(await page.getByRole('list', { name: 'Filters in use' }).getByText('PDFs').isVisible(), 'the filter shows as a chip');
     await page.getByRole('button', { name: /Remove PDFs filter/ }).click();
-    await sent(/^(?!.*types=)/);
-    check(!/types=/.test(lastSearch()), 'removing the chip removes the filter', lastSearch());
+    // Assert the visible result, not a network call: removing the chip restores the earlier
+    // unfiltered path, whose fresh snapshot is reused without a new request (apiListCache).
+    await page.getByRole('button', { name: 'Preview Pump SOP.docx' }).waitFor({ timeout: 5000 });
+    check((await page.getByRole('button', { name: /Remove PDFs filter/ }).count()) === 0 && await page.getByRole('button', { name: 'Preview Pump SOP.docx' }).isVisible(), 'removing the chip removes the filter');
     await page.getByRole('combobox', { name: 'Order' }).click();
     await page.getByRole('option', { name: 'Name, A to Z' }).click();
     await sent(/sort=name/);

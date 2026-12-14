@@ -6,7 +6,7 @@
 // pauses when the tab is hidden, and cleans up its loop and listeners on unmount.
 'use client';
 
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useSyncExternalStore, type ReactNode } from 'react';
 import { cn, migrateAppearance } from '@/components/ui-system';
 import { MeshCanvas } from './MeshCanvas';
 import { SilkCanvas } from './SilkCanvas';
@@ -28,6 +28,8 @@ function ThemeToggle({ dark, onToggle }: { dark: boolean; onToggle: () => void }
 const listeners = new Set<() => void>();
 const subscribe = (callback: () => void) => { listeners.add(callback); window.addEventListener('storage', callback); return () => { listeners.delete(callback); window.removeEventListener('storage', callback); }; };
 const readDark = () => { try { return localStorage.getItem(STORAGE_KEY) === 'dark'; } catch { return false; } };
+const readAppDark = () => { try { return migrateAppearance(localStorage).darkness === 'dark'; } catch { return false; } };
+const subscribeNever = () => () => {};
 const hasChoice = () => { try { return localStorage.getItem(STORAGE_KEY) != null; } catch { return true; } };
 const writeDark = (next: boolean) => { try { localStorage.setItem(STORAGE_KEY, next ? 'dark' : 'light'); } catch { /* not remembered */ } listeners.forEach(callback => callback()); };
 
@@ -39,13 +41,11 @@ const subscribeBackground = (callback: () => void) => { window.addEventListener(
 /** Full-screen sign-in surface; children are centred above the background. */
 export function DeepSpaceStage({ children, className }: { children: ReactNode; className?: string }) {
   const storedDark = useSyncExternalStore(subscribe, readDark, () => false);
-  const [mounted, setMounted] = useState(false);
-  const [appDark, setAppDark] = useState(false);
-  useEffect(() => {
-    // Settle after mount so the server and first client render agree on light: an explicit choice wins, otherwise the stage follows the app's stored darkness (a dark app behind a light card washes the text out).
-    setMounted(true);
-    try { setAppDark(migrateAppearance(localStorage).darkness === 'dark'); } catch { /* stay light */ }
-  }, []);
+  // Settled after mount through external stores (no effect-set state): the server and first
+  // client render agree on light; then an explicit choice wins, otherwise the stage follows
+  // the app's stored darkness (a dark app behind a light card washes the text out).
+  const mounted = useSyncExternalStore(subscribeNever, () => true, () => false);
+  const appDark = useSyncExternalStore(subscribe, readAppDark, () => false);
   const dark = mounted && (storedDark || (!hasChoice() && appDark));
   const background = useSyncExternalStore(subscribeBackground, readBackground, () => 'mesh');
   const toggle = () => writeDark(!dark);

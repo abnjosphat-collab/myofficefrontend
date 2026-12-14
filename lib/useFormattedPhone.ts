@@ -59,6 +59,9 @@ export function useFormattedPhoneField({ value, onChange, defaultCountry = 'ZW' 
   useEffect(() => {
     if (value !== lastSent.current) {
       lastSent.current = value;
+      // Following the external value in an effect is the point of this hook; render-phase
+      // adjustment would read lastSent during render, which the refs rule forbids here.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setDisplay(value);
       setError(null);
     }

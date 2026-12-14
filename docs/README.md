@@ -27,6 +27,7 @@ agents.
 | Superseded: Claude takeover handoff | [`CLAUDE_HANDOFF_2026-09-30.md`](./CLAUDE_HANDOFF_2026-09-30.md) |
 | Paste-ready Claude continuation prompts | [`CLAUDE_PROMPTS_2026-09-30.md`](./CLAUDE_PROMPTS_2026-09-30.md) |
 | Test commands and scope | [`TESTING.md`](./TESTING.md) |
+| Operator (clerk/supervisor) daily-use guide | [`OPERATOR_GUIDE.md`](./OPERATOR_GUIDE.md) |
 
 Generated TypeScript API documentation is intentionally not committed. Run
 `npm run docs:api` and open `docs/_generated/api/index.html`.

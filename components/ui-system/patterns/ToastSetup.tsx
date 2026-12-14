@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
 import { Toaster } from 'sonner';
 import { AnimatedIcon } from '../motion/AnimatedIcon';
 
@@ -9,12 +9,12 @@ import { AnimatedIcon } from '../motion/AnimatedIcon';
  * change, never on mount — so the icon bumps a local trigger after mount
  * and the wiggle runs exactly once.
  */
+const subscribeNever = () => () => {};
 export function ToastErrorIcon() {
-  const [tick, setTick] = useState(0);
-  useEffect(() => {
-    setTick(1);
-  }, []);
-  return <AnimatedIcon name="error" effect="wiggle" trigger={tick} />;
+  // 0 on the server and at hydration, 1 from the first client render on: the
+  // discrete wiggle sees a trigger change exactly once, with no effect.
+  const mounted = useSyncExternalStore(subscribeNever, () => true, () => false);
+  return <AnimatedIcon name="error" effect="wiggle" trigger={mounted ? 1 : 0} />;
 }
 
 /**

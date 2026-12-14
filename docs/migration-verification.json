@@ -133,12 +133,6 @@
       "scope": "Route spec (week board with sequences-until-restart, covers and leave warnings, month calendar, rotations/duty/covers tabs, create/empty/failed states) plus unit tests for the rotation math, boards and dialogs; no fixture browser run yet.",
       "note": "Standby module: weekly board and month calendar over standby_rotations and duty_rotations with crew, call/WhatsApp actions, covers holding in place of absent members, leave warnings, and duty overrides from duty_roster."
     },
-    "/test-homepage": {
-      "status": "unverified",
-      "date": "2026-10-07",
-      "scope": "Temporary design concept; route spec only renders the sections, no fixture browser run.",
-      "note": "TEMPORARY. Frontend-only concept, not linked from any nav; delete the folder to remove it."
-    },
     "/near_miss": {
       "status": "verified",
       "date": "2026-10-03",

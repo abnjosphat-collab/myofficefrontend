@@ -40,12 +40,18 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  schedule:
+    # Nightly full route-spec run (see the route-specs step in `check`); also manually runnable.
+    - cron: '17 2 * * *'
+  workflow_dispatch:
 
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the route-specs step diffs against the PR/push base
 
       - uses: actions/setup-node@v4
         with:
@@ -107,6 +113,35 @@ jobs:
         env:
           SMOKE_BASE: http://localhost:3000
         run: npm run test:visual
+
+      - name: Route specs (changed routes on PRs, full nightly)
+        # scripts/verify-routes.mjs against the production build above. On PRs/pushes only the
+        # routes whose app/<route>/ tree changed run (any lib/components/hooks change runs the
+        # core set); scheduled and manual runs execute the full suite. This step is what keeps
+        # the fixture specs from rotting silently — it found the December overtime failures
+        # during the 14 Dec audit (F-10) while nothing ran the suite.
+        run: |
+          if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "Full route-spec suite (scheduled/manual run)"
+            node scripts/verify-routes.mjs --base http://localhost:3000
+            exit $?
+          fi
+          BASE_SHA="${{ github.event.pull_request.base.sha }}"
+          if [ -z "$BASE_SHA" ]; then BASE_SHA="${{ github.event.before }}"; fi
+          if [ -z "$BASE_SHA" ] || [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ]; then
+            ROUTES="/,/employees,/maintenance,/overtime,/timesheets,/documents,/tools,/ppe"
+          else
+            CHANGED=$(git diff --name-only "$BASE_SHA" HEAD)
+            ROUTES=$(printf '%s\n' "$CHANGED" | awk -F/ '$1=="app" && NF>=3 {print "/"$2} $1=="app" && $2=="page.tsx" {print "/"} $1=="scripts" && $2=="route-specs" {n=$3; sub(/\.mjs$/,"",n); print "/"n}' | sort -u | paste -sd, -)
+            if printf '%s\n' "$CHANGED" | grep -qE '^(lib|components|hooks)/'; then
+              CORE="/,/employees,/maintenance,/overtime,/timesheets,/documents,/tools,/ppe"
+              ROUTES=$(printf '%s,%s' "$ROUTES" "$CORE" | tr ',' '\n' | sed '/^$/d' | sort -u | paste -sd, -)
+            fi
+          fi
+          echo "Route specs to run: ${ROUTES:-none}"
+          if [ -n "$ROUTES" ]; then
+            node scripts/verify-routes.mjs --base http://localhost:3000 --only "$ROUTES"
+          fi
 
       - name: Upload visual diff/report on failure
         if: steps.visual.outcome == 'failure'

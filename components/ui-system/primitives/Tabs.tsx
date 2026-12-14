@@ -1,6 +1,6 @@
 'use client';
 
-import { forwardRef, useEffect, useRef, useState, type ComponentPropsWithoutRef, type ElementRef, type ReactNode } from 'react';
+import { forwardRef, useEffect, useRef, useState, useSyncExternalStore, type ComponentPropsWithoutRef, type ElementRef, type ReactNode } from 'react';
 import * as TabsPrimitive from '@radix-ui/react-tabs';
 import { cn } from '../foundations/cn';
 import { Icon } from '../foundations/Icon';
@@ -38,6 +38,8 @@ export interface TabsListProps extends ComponentPropsWithoutRef<typeof TabsPrimi
   guideText?: string;
 }
 
+const subscribeNever = () => () => {};
+
 /** Underline tab strip with a sliding indicator (instant under reduced motion). Scrolls horizontally on narrow screens rather than wrapping. */
 export const TabsList = forwardRef<ElementRef<typeof TabsPrimitive.List>, TabsListProps>(function TabsList(
   { className, guideId, guideText, children, ...props },
@@ -45,12 +47,12 @@ export const TabsList = forwardRef<ElementRef<typeof TabsPrimitive.List>, TabsLi
 ) {
   const listRef = useRef<ElementRef<typeof TabsPrimitive.List>>(null);
   const [indicator, setIndicator] = useState<{ left: number; width: number } | null>(null);
-  const [showGuide, setShowGuide] = useState(false);
+  const [guideDismissed, setGuideDismissed] = useState(false);
   const guideOn = guideId !== undefined && guideText !== undefined;
-
-  useEffect(() => {
-    if (guideOn && typeof window !== 'undefined' && !readGuideDismissed(guideId)) setShowGuide(true);
-  }, [guideOn, guideId]);
+  // The guide is derived, not effect-set: hidden on the server and at hydration (mounted
+  // false), then visible on the client until the first tab change dismisses it for good.
+  const mounted = useSyncExternalStore(subscribeNever, () => true, () => false);
+  const showGuide = mounted && guideOn && !guideDismissed && !readGuideDismissed(guideId);
 
   useEffect(() => {
     const list = listRef.current;
@@ -71,7 +73,7 @@ export const TabsList = forwardRef<ElementRef<typeof TabsPrimitive.List>, TabsLi
       measure();
       if (guideOn) {
         writeGuideDismissed(guideId);
-        setShowGuide(false);
+        setGuideDismissed(true);
       }
     });
     states.observe(list, { attributes: true, attributeFilter: ['data-state'], subtree: true });

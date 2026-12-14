@@ -89,6 +89,9 @@ function UsageAnalyzerContent() {
   // server copy loads on mount for them instead of only when they switch to All users.
   const triedRemote = useRef(false);
   useEffect(() => {
+    // Fetch-on-mount for privileged viewers: loadRemote's synchronous loading state is the
+    // external fetch starting, which is exactly what this effect is for.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (canViewAll && !triedRemote.current) { triedRemote.current = true; loadRemote(); }
   });
 

@@ -93,6 +93,7 @@ for (const spec of specs) {
       await dialog.waitFor({ timeout: 5000 });
       if (c.requiredText) {
         await dialog.getByRole('button', { name: c.submit }).click();
+        await dialog.getByText(c.requiredText).first().waitFor({ timeout: 5000 }).catch(() => {});
         check(await dialog.getByText(c.requiredText).first().isVisible(), `required field error: "${c.requiredText}"`);
       }
       await c.fill(dialog, page);
@@ -102,6 +103,8 @@ for (const spec of specs) {
       if (c.requiredText) await dialog.getByText(c.requiredText).first().waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
       await dialog.getByRole('button', { name: c.submit }).click();
       await dialog.getByRole('alert').first().waitFor({ timeout: 15000 }).catch(() => {});
+      // The message text can land after the alert frame on a slow runner; wait for the text itself.
+      await dialog.getByText('Save rejected (fixture)').waitFor({ timeout: 15000 }).catch(() => {});
       check(await dialog.isVisible() && await dialog.getByText('Save rejected (fixture)').isVisible(), 'failed save keeps the dialog open and shows the server message');
       check(await c.kept(dialog), 'failed save keeps what the user typed');
       await shot(page, 'create-error@1440');
