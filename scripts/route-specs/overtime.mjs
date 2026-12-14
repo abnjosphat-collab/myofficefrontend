@@ -67,6 +67,7 @@ const spec = {
     check(await cards.count() === 3, 'the Pending tile filters the register');
     await page.getByRole('button', { name: 'Clear filters' }).click();
     await page.getByRole('searchbox').fill('burnet');
+    for (let i = 0; i < 25 && (await cards.count()) !== 1; i += 1) await page.waitForTimeout(200);
     check(await cards.count() === 1, 'search matches the reason');
     await page.getByRole('searchbox').fill('');
 
