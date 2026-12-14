@@ -14,7 +14,7 @@ import {
   ClipboardList, ClipboardPlus, Plus, User, Gauge,
   Sun, Receipt, Settings, Award, Truck, Radar,
   FileCheck, LayoutDashboard,
-  ListTodo, BookOpen, History,
+  ListTodo, BookOpen, History, FlaskConical, Car,
 } from '@/components/ui-system';
 import type { UserRole } from '@/lib/supabase';
 import { trackModuleOpen } from '@/lib/usage';
@@ -135,6 +135,13 @@ export const CATEGORIES: Category[] = [
       { icon: LayoutDashboard, title: 'Engineering Dashboard', description: 'Live engineering KPIs', href: '/engineering-dashboard', tags: ['Dashboard'] },
       { icon: FileBarChart,    title: 'Engineering Report',    description: 'Monthly engineering report', href: '/engineering_report', tags: ['Reports'] },
       { icon: Activity,        title: 'Usage Analyzer',        description: 'How the app is used — clicks, dwell, feedback', href: '/usage-analyzer', tags: ['Analytics'] },
+    ],
+  },
+  {
+    id: 'experimental', title: 'Experimental', description: 'New modules being proven with the teams',
+    icon: FlaskConical,
+    modules: [
+      { icon: Car, title: 'Vehicles', description: 'Fleet register & service countdowns by km and engine hours', href: '/vehicles', tags: ['Fleet', 'Vehicles', 'Service'] },
     ],
   },
 ];
