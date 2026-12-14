@@ -1,7 +1,6 @@
 import {
   FREQUENT_SHIFT_TIME_PRESETS,
   normalizeClockTime,
-  shiftTimesMatch,
   type ShiftTimePreset,
 } from './shiftTimePresets';
 
@@ -36,12 +35,6 @@ export function formatCompactShiftLabel(start: string, end: string): string {
     return m === '00' ? hh : `${hh}:${m}`;
   };
   return `${fmt(start)}–${fmt(end)}`;
-}
-
-function builtinByTimeKey(builtin: ShiftTimePreset[]): Map<string, ShiftTimePreset> {
-  const m = new Map<string, ShiftTimePreset>();
-  builtin.forEach(p => m.set(timeKey(p.start, p.end), p));
-  return m;
 }
 
 /** Merge built-in presets with learned / user-saved ranges (deduped by clock span). */

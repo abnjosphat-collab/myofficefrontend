@@ -46,6 +46,8 @@ export function ScheduleGrid({ assignments, leaves, onOpenEvent, onView }: {
         {offset !== 0 && <Button onClick={() => setOffset(0)}>Today</Button>}
       </div>
 
+      {/* A scrollable region must be keyboard-focusable so keyboard users can scroll it. */}
+      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
       <div className="max-w-full overflow-auto rounded-card border border-line bg-surface shadow-card" tabIndex={0} role="region" aria-label="Four-week schedule (scrollable)">
         <table className="border-separate border-spacing-0 font-sans text-caption text-ink">
           <caption className="sr-only">Shift schedule for {range}</caption>

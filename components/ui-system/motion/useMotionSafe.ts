@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
 import { useReducedMotionConfig, type Transition } from 'framer-motion';
 import { FADE, SPRING, type SpringPreset } from './presets';
 
@@ -11,10 +11,11 @@ import { FADE, SPRING, type SpringPreset } from './presets';
  * nests `motion="always"`, and every piece below must honour it. Outside any
  * provider the OS setting decides.
  */
+const subscribeNever = () => () => {};
 export function useIsReducedMotion(): boolean {
   const config = useReducedMotionConfig();
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+  // Mounted flag without an effect: false on the server, true on the client's first render.
+  const mounted = useSyncExternalStore(subscribeNever, () => true, () => false);
   // Framer reports the setting as unknown during SSR, so the server always renders the reduced shape; the first
   // client render matches it and the real value applies after mount. Components branch their HTML on this hook,
   // and without the gate every static use would hydrate-mismatch (React error 418).

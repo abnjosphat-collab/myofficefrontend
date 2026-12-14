@@ -4,7 +4,7 @@
 // Zoom.full.test.tsx and the /dev/motion route spec.
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { Dialog } from './Dialog';
 import { Drawer } from './Drawer';
 import { ConfirmProvider } from './Confirm';

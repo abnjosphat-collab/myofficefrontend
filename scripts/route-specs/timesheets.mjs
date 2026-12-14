@@ -12,7 +12,7 @@ const end = new Date(opensOn.getFullYear(), opensOn.getMonth(), 12);
 const days = []; for (const d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) days.push(new Date(d));
 const weekdays = days.map((d, i) => ({ d, i })).filter(x => x.d.getDay() >= 1 && x.d.getDay() <= 5);
 const D = i => iso(days[i]);
-const [w0, w1, w2, w3, w4, w5] = weekdays.map(x => x.i);
+const [w0, w1, w2, w3, w4, _w5] = weekdays.map(x => x.i);
 const prevStart = new Date(start.getFullYear(), start.getMonth() - 1, 13);
 
 const EMP = [
@@ -221,15 +221,21 @@ const spec = {
     refuseEmployees = true;
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
     await page.waitForTimeout(800);
-    check(!(await page.getByText('Could not load timesheets').isVisible().catch(() => false)), 'the first failed background tick stays silent');
-    await page.evaluate(() => window.dispatchEvent(new Event('online')));
-    await page.getByText('Could not load timesheets').waitFor({ timeout: 8000 }).catch(() => {});
-    check(await page.getByText('Could not load timesheets').isVisible() && await page.getByText('Not allowed (fixture)').first().isVisible(), 'a refused refresh shows the reason');
-    check(await grid.isVisible(), 'and the grid already on screen stays');
+    check(!(await page.getByText('The roster is unavailable').isVisible().catch(() => false)), 'the first failed background tick stays silent');
+    // A background tick reuses the fresh snapshot for up to a minute (apiListCache), so the
+    // refused refresh only fetches once that snapshot ages out; keep ticking until it does.
+    const deadline = Date.now() + 90_000;
+    while (Date.now() < deadline && !(await page.getByText('The roster is unavailable').isVisible().catch(() => false))) {
+      await page.evaluate(() => window.dispatchEvent(new Event('online')));
+      await page.waitForTimeout(5000);
+    }
+    await page.getByText('The roster is unavailable').waitFor({ timeout: 8000 }).catch(() => {});
+    check(await page.getByText('The roster is unavailable').isVisible() && await page.getByText('Not allowed (fixture)').first().isVisible(), 'a refused refresh shows the reason');
+    check(!(await grid.isVisible().catch(() => false)), 'and the grid the account may no longer see is cleared');
     refuseEmployees = false;
     await page.getByRole('button', { name: 'Try again' }).click();
     await page.waitForTimeout(800);
-    check(!(await page.getByText('Could not load timesheets').isVisible().catch(() => false)), 'Try again clears it');
+    check(!(await page.getByText('The roster is unavailable').isVisible().catch(() => false)), 'Try again clears it');
   },
   empty: { data: { '/api/employees': [] }, text: 'No employees on this roster' },
 };

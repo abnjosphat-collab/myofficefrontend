@@ -54,13 +54,14 @@ Anything else closes without them: the codes are required only for breakdowns.
   M2 (what was sent, falling back to the row). Other jobs never need codes,
   and bulk close never carries them (breakdowns cannot join a batch).
 - **The lists are seeded starters:** `supabase_m3_failure_codes_20261026.sql`
-  (NOT RUN — owner-run, one transaction, backup inside) adds the
+  (applied — verified live 14 Dec 2026: the `corrective_action` column exists,
+  the three lists are seeded, and the backup table
+  `m3_backup_20261026_lookup_lists` was taken) adds the
   `corrective_action` column and seeds 8 values per list. They are marked
   "starter list, replace with eMaint codes" in the Admin panel; managers edit
   them at Admin panel > Shared lists (add, rename, delete; rename/delete are
-  manager-only on the server too). Until the SQL runs, the server neither
-  requires nor stores the Action (the column does not exist); Problem and
-  Cause work before and after.
+  manager-only on the server too). For breakdown jobs the close requires
+  Problem, Cause and Action; other jobs never carry codes.
 - **New values are learned:** a close or artisan report that stores a value
   not on its list adds it (case-insensitive match first, so "Wear" and "wear"
   do not both land on the list). Learning never fails the write.
@@ -89,12 +90,12 @@ delete the job first).
   records the shell for a breakdown job without one. Both are idempotent
   (`already_linked`); `GET .../work-orders/{id}/breakdown` answers the
   linked breakdown or null.
-- **Pre-SQL:** until `supabase_m4_breakdown_work_order_20261026.sql` has run
-  (NOT RUN — owner-run, one transaction, backup inside), logging still
-  raises the job but stores no link; shells are skipped (a shell with no
-  link is the double entry M4 removes); the reverse read answers null and
-  the explicit shell endpoint refuses (409). The SQL backfills nothing: no
-  live breakdown matches a live breakdown job by machine and date.
+- **Applied:** `supabase_m4_breakdown_work_order_20261026.sql` has run
+  (verified live 14 Dec 2026 — `breakdowns.work_order_id` exists and the
+  `m4_backup_20261026_breakdowns` backup was taken), so logging stores the
+  link, shells are raised, and the reverse read answers the linked row. The
+  SQL backfilled nothing: no live breakdown matched a live breakdown job by
+  machine and date.
 - A breakdown create answers its job as `work_order: {id, work_order_number}`
   (null when opted out); a breakdown-job create/PATCH answers `breakdown_id`
   (the shell, or null).

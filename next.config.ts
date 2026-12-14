@@ -34,6 +34,13 @@ const CSP_REPORT_ONLY = [
 ].join("; ");
 
 const nextConfig: NextConfig = {
+  turbopack: {
+    // unzipper (via exceljs) lazily requires @aws-sdk/client-s3 for its unused S3 helper;
+    // resolve it to an empty stub instead of bundling the SDK. See lib/empty-aws-sdk-stub.ts.
+    resolveAlias: {
+      '@aws-sdk/client-s3': './lib/empty-aws-sdk-stub.ts',
+    },
+  },
   typescript: {
     // TypeScript errors fail the build — keep this strict to catch real issues
     ignoreBuildErrors: false,

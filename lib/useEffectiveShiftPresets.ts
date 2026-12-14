@@ -16,10 +16,14 @@ export function useEffectiveShiftPresets(builtin: ShiftTimePreset[] = FREQUENT_S
 
   useEffect(() => subscribePersonalShiftPresets(() => setVersion(v => v + 1)), []);
 
+  // `version` is the invalidation counter: the store lives outside React, so this dep is how
+  // a learned/saved preset re-runs the merge. It is read through the store load below.
+  /* eslint-disable react-hooks/exhaustive-deps -- `version` is the store invalidation counter above */
   const presets = useMemo(
     () => mergeEffectiveShiftPresets(builtin, loadPersonalShiftStore().entries),
     [builtin, version],
   );
+  /* eslint-enable react-hooks/exhaustive-deps */
 
   return {
     presets,

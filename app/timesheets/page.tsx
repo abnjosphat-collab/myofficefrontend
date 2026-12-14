@@ -150,9 +150,9 @@ function TimesheetsContent() {
 
       {loading && <LoadingPulse label="Loading timesheets" />}
       {!loading && refreshing && retrying && <Notice tone="info" title="Waiting for the server">Retrying automatically.</Notice>}
-      {!loading && loadError && <Notice tone="danger" title="Could not load timesheets" action={<Button size="sm" icon="refresh" disabled={refreshing} onClick={() => { void load(allEmployees.length > 0); }}>Try again</Button>}>{loadError}{allEmployees.length > 0 ? ' The figures shown may be out of date.' : ''}</Notice>}
+      {!loading && loadError && !initialUnavailable && <Notice tone="danger" title="Could not load timesheets" action={<Button size="sm" icon="refresh" disabled={refreshing} onClick={() => { void load(allEmployees.length > 0); }}>Try again</Button>}>{loadError} The figures shown may be out of date.</Notice>}
 
-      {!loading && initialUnavailable && <EmptyState icon="warning" title="The roster is unavailable" description="The people could not be loaded, so no grid is shown. Try again." action={<Button icon="refresh" onClick={() => { void load(); }}>Try again</Button>} />}
+      {!loading && initialUnavailable && <EmptyState icon="warning" title="The roster is unavailable" description={`The people could not be loaded (${loadError}), so no grid is shown. Try again.`} action={<Button icon="refresh" onClick={() => { void load(); }}>Try again</Button>} />}
 
       {!loading && !initialUnavailable && unclassified.length > 0 && dismissedUnclassified !== unclassifiedSignature && (
         <Notice tone="warning" title={`${unclassified.length} ${unclassified.length === 1 ? 'person has' : 'people have'} no employment type`} action={<Button size="sm" variant="ghost" aria-label="Dismiss the employment-type notice" onClick={() => setDismissedUnclassified(unclassifiedSignature)}>Dismiss</Button>}>

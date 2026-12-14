@@ -2,14 +2,16 @@
 // insights (overview, analytics, patterns with the heatmap, causes) and the weekly summary. Mock shapes mirror the real router.
 const pad = n => String(n).padStart(2, '0');
 const local = offset => { const d = new Date(); d.setDate(d.getDate() + offset); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
-const row = (id, over = {}) => ({ id, employee_name: 'Jane Doe', employee_id: 'C1', position: 'Fitter', department: 'Mining', cost_centre: 'Engineering', overtime_type: 'regular', planning_status: 'planned', payout_method: 'cash', date: local(-2), start_time: '17:00', end_time: '20:00', hours: null, reason: 'Burnet daily checks', status: 'pending', contact_number: '', spares_used: [], created_at: `${local(-2)}T08:00:00Z`, ...over });
+// The register defaults to the current month, so fixture dates must sit inside it on any run day.
+const inMonth = day => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(day)}`; };
+const row = (id, over = {}) => ({ id, employee_name: 'Jane Doe', employee_id: 'C1', position: 'Fitter', department: 'Mining', cost_centre: 'Engineering', overtime_type: 'regular', planning_status: 'planned', payout_method: 'cash', date: inMonth(2), start_time: '17:00', end_time: '20:00', hours: null, reason: 'Burnet daily checks', status: 'pending', contact_number: '', spares_used: [], created_at: `${inMonth(2)}T08:00:00Z`, ...over });
 const RECORDS = [
   row(1),
-  row(2, { employee_name: 'Bo Ng', employee_id: 'C2', overtime_type: 'weekend', date: local(-3), start_time: null, end_time: null, hours: 4, reason: '', status: 'approved', payout_method: 'lieu' }),
+  row(2, { employee_name: 'Bo Ng', employee_id: 'C2', overtime_type: 'weekend', date: inMonth(3), start_time: null, end_time: null, hours: 4, reason: '', status: 'approved', payout_method: 'lieu' }),
   // A legacy type the form no longer offers, unclassified planning, time in lieu, charged to another department.
-  row(3, { employee_name: 'Cy Wu', employee_id: 'C3', overtime_type: 'emergency', planning_status: null, payout_method: 'lieu', cost_centre: 'Projects', date: local(-9), reason: 'Crusher breakdown' }),
+  row(3, { employee_name: 'Cy Wu', employee_id: 'C3', overtime_type: 'emergency', planning_status: null, payout_method: 'lieu', cost_centre: 'Projects', date: inMonth(5), reason: 'Crusher breakdown' }),
   // A legacy record with no times, no hours and an unknown type must render rather than crash.
-  { id: 4, employee_name: 'Dee Delta', employee_id: 'C4', position: 'Welder', overtime_type: 'mystery', date: local(-20), status: 'pending' },
+  { id: 4, employee_name: 'Dee Delta', employee_id: 'C4', position: 'Welder', overtime_type: 'mystery', date: inMonth(6), status: 'pending' },
 ];
 const EMPLOYEES = [
   { id: 11, employee_id: 'C1', first_name: 'Jane', last_name: 'Doe', designation: 'Fitter', department: 'Mining', section: 'Mechanical', phone: '0771111111' },
@@ -162,7 +164,7 @@ const spec = {
     await lieu.getByRole('button', { name: 'Mark as leave taken' }).click();
     const take = dialog('Mark as leave taken');
     await take.waitFor({ timeout: 5000 });
-    check((await take.getByLabel('First day').inputValue()) === local(-3) && (await take.getByLabel('Last day').inputValue()) === local(-3), 'the taken days default to the overtime date');
+    check((await take.getByLabel('First day').inputValue()) === inMonth(3) && (await take.getByLabel('Last day').inputValue()) === inMonth(3), 'the taken days default to the overtime date');
     await take.getByLabel('First day').fill(local(-1));
     await take.getByLabel('Last day').fill(local(-1));
     await take.getByRole('button', { name: 'Record leave taken' }).click();
@@ -182,6 +184,7 @@ const spec = {
     check(await bk.getByText('Add at least one employee.').isVisible(), 'submitting with nobody chosen is explained');
     for (const who of [/Eve Epsilon/, /Fay Zeta/]) { await bk.getByRole('checkbox', { name: who }).click(); }
     check(await bk.getByText(/2 picked\./).isVisible(), 'ticked names show a picked count');
+    await bk.getByLabel('Date').fill(local(-1)); // yesterday: today's default 17:00-20:00 may still be in the future
     refuseFor = 'Fay Zeta';
     await bk.getByRole('button', { name: 'Submit 2 requests' }).click();
     await bk.getByText(/1 submitted, 1 not saved/).waitFor({ timeout: 8000 }).catch(() => {});
@@ -249,12 +252,13 @@ const spec = {
       await pickBox.click();
       await pickBox.fill('Eve');
       await page.getByRole('option', { name: /Eve Epsilon/ }).click();
+      await dialog.getByLabel('Date').fill(local(-1));
       await dialog.getByLabel(/^Reason/).fill('Replace conveyor belt');
     },
     async kept(dialog) { return (await dialog.getByLabel(/^Employee ID/).inputValue()) === 'C5' && (await dialog.getByLabel(/^Reason/).inputValue()) === 'Replace conveyor belt'; },
     body: b => b.employee_id === 'C5' && b.employee_name === 'Eve Epsilon' && b.position === 'Welder' && b.reason === 'Replace conveyor belt' && b.start_time === '17:00' && b.end_time === '20:00' && !('hours' in b) && b.planning_status === 'planned' && b.payout_method === 'cash' && b.cost_centre === 'Engineering' && !('status' in b) && !('applied_date' in b),
   },
-  empty: { data: { '/api/overtime': [] }, text: 'No overtime requests yet' },
+  empty: { data: { '/api/overtime': [] }, text: 'No overtime requests match' },
   failing: { paths: ['/api/overtime'], text: 'Overtime requests could not be loaded', notShown: ['No overtime requests yet'], async recovered(page, { check }) { check(await page.getByRole('list', { name: 'Overtime requests' }).getByRole('button').first().isVisible(), 'Try again loads the register'); } },
 };
 export default spec;
