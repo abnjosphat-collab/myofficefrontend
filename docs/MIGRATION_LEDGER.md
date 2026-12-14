@@ -4,7 +4,7 @@
 > "Browser verified" comes only from [`migration-verification.json`](./migration-verification.json), which is edited
 > by hand after a page has actually been rendered and inspected. See [CURRENT_HANDOFF.md](./CURRENT_HANDOFF.md).
 
-**61 routes.** Migrated: 52. Legacy page body on the new shell: 0. Redirects: 4. Own chrome: 5. Browser verified: 55.
+**62 routes.** Migrated: 53. Legacy page body on the new shell: 0. Redirects: 4. Own chrome: 5. Browser verified: 56.
 
 | Column | Meaning |
 |---|---|
@@ -74,5 +74,6 @@
 | `/tools` | Own chrome | Yes | 35 | Not checked | Tools & Equipment workspace (its own layout; the visual standard) |
 | `/training` | Migrated | Yes | 2 | Yes, 2026-10-03 | Register, refreshers, analytics, add/edit/delete. |
 | `/usage-analyzer` | Migrated | Yes | No | Yes, 2026-10-03 | Local and all-users sources; charts and heatmaps have text alternatives. |
+| `/vehicles` | Migrated | Yes | 1 | Yes, 2026-12-15 | Experimental B1: fleet cards with km/hours countdown bars and plain-word service states; record reading/service, service intervals. |
 | `/vfl` | Migrated | Yes | 2 | Yes, 2026-10-03 | Cards and table, status tiles as filters, behaviour filter, detail dialog with inline status change (optimistic, reverted with the reason on failure), add/edit/delete; records with a bad time, missing technique or unrecognised section render. The form is one scrolling dialog (tabs dropped); the Status field shows only when editing because a new observation is always saved as submitted (it was previously shown on create and ignored). Safe/Unsafe/Actions tiles became a behaviour filter with counts and a count line. |
 | `/work_stoppage` | Migrated | Yes | 1 | Yes, 2026-10-03 | Cards and table, tiles for action status, detail dialog listing corrective actions, add/edit/delete; failed save keeps input; a record with an unrecognised section renders instead of crashing. The form is one scrolling dialog (the Details/Action plan/Summary tabs were dropped so validation errors are never hidden on another tab); progress shows above the action list. Inline row expansion and Expand/Collapse all dropped. |

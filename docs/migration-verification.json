@@ -67,6 +67,12 @@
       "scope": "Rendered with a fixture session and mocked API at 1440 and 390 px (screenshots inspected); ready, empty and failed-load states; the page's own interactions. No live data.",
       "note": "Cards by department, table, add/edit/delete."
     },
+    "/vehicles": {
+      "status": "verified",
+      "date": "2026-12-15",
+      "scope": "Rendered with a fixture session and mocked API at 1440, 820 and 390 px (screenshots inspected); ready, empty and failed-load states; tile filter, detail dialog with reading/service history, add flow. No live data.",
+      "note": "Experimental B1: fleet cards with km/hours countdown bars and plain-word service states; record reading/service, service intervals."
+    },
     "/admin/lists": {
       "status": "verified",
       "date": "2026-10-03",
