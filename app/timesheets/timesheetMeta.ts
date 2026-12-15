@@ -74,7 +74,4 @@ export const necRosterIds = (all: Pick<Employee, 'id' | 'employmentType' | 'arch
 /** Active people with no employment type: on no roster until classified in Personnel. */
 export const missingEmploymentType = (all: Pick<Employee, 'id' | 'name' | 'employmentType' | 'archived'>[]): Pick<Employee, 'id' | 'name'>[] =>
   all.filter(e => e.archived !== true && e.employmentType === '').map(e => ({ id: e.id, name: e.name }));
-/** Suggest bulk entry on first sight of a mostly-empty period (more than half the working cells unfilled). */
-export const shouldShowBulkHint = (filled: number, possible: number): boolean =>
-  possible > 0 && (possible - filled) / possible > 0.5;
 export const notesKeyFor = (period: Period): string => `ts_notes_nec_${fmtDate(period.start)}`;

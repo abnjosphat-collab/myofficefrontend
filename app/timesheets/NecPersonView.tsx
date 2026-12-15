@@ -192,14 +192,14 @@ export function NecPersonView({ employee, period, days, entries, approvedLeaves,
 
   return (
     <div className="flex flex-col gap-4">
-      <section aria-label="This timesheet" className="flex flex-col gap-4 rounded-card border border-line bg-surface p-5 shadow-card">
-        <h2 className="font-display text-title font-semibold text-ink">{employee.name}, {fmtPeriod(period)}</h2>
+      <div>
+        <h2 className="sr-only">{employee.name}, {fmtPeriod(period)}</h2>
         <FactList columns={3} aria-label="Employee">
           <Fact label="Mine number">{employee.employeeId}</Fact>
           <Fact label="Department">{employee.department}</Fact>
           <Fact label="Position">{employee.position}</Fact>
         </FactList>
-      </section>
+      </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-control bg-surface-subtle px-4 py-2.5">
         <p className="max-w-3xl font-sans text-caption text-ink-muted">Days marked with a dot came from leave, overtime or a holiday and are not saved yet. Tap a day to enter or change it — entries save as you make them.</p>

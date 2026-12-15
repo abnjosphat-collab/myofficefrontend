@@ -41,11 +41,12 @@ export function entryCellTitle(entry: TimesheetEntry): string {
 const TH = 'sticky top-0 z-30 bg-surface-muted border-b border-line px-1 py-2 text-center font-sans text-caption font-semibold text-ink-muted';
 const num = 'px-2 py-2 text-center font-sans text-body-sm tabular text-ink border-b border-line-subtle';
 
-export function TimesheetGrid({ employees, timesheets, days, getHourTotals, onCellClick, onQuickAdd, onQuickRemove, onBulkAssign, onBulkDay, onFillDays, selectedEmployeeIds, onToggleEmployeeSelect, onToggleAllEmployeeSelect }: {
+export function TimesheetGrid({ employees, timesheets, days, getHourTotals, onCellClick, onQuickAdd, onQuickRemove, onBulkAssign, onBulkDay, onFillDays, onOpenPerson, selectedEmployeeIds, onToggleEmployeeSelect, onToggleAllEmployeeSelect }: {
   employees: Employee[]; timesheets: TimesheetEntry[]; days: Date[]; getHourTotals: (empId: string) => HourTotals;
   onCellClick: (emp: Employee, day: Date, entry?: TimesheetEntry) => void; onQuickAdd: (emp: Employee, day: Date) => void; onQuickRemove: (emp: Employee, entry: TimesheetEntry) => void;
   onBulkAssign: (emp: Employee) => void; onBulkDay: (day: Date) => void;
   onFillDays: (emp: Employee, sourceDay: Date, targetDays: Date[], sourceEntry?: TimesheetEntry) => Promise<void>;
+  onOpenPerson: (emp: Employee) => void;
   selectedEmployeeIds: Set<string>; onToggleEmployeeSelect: (id: string) => void; onToggleAllEmployeeSelect: () => void;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -152,7 +153,7 @@ export function TimesheetGrid({ employees, timesheets, days, getHourTotals, onCe
               const excess = t.excess || 0; const added = t.ot15Module ?? Math.max(0, t.ot15 - excess);
               return (
                 <tr key={emp.id} className="group/row hover:bg-surface-subtle/50">
-                  <TimesheetEmployeeCell emp={emp} selected={selectedEmployeeIds.has(emp.id)} onToggleSelect={onToggleEmployeeSelect} onBulkAssign={onBulkAssign} />
+                  <TimesheetEmployeeCell emp={emp} selected={selectedEmployeeIds.has(emp.id)} onToggleSelect={onToggleEmployeeSelect} onBulkAssign={onBulkAssign} onOpen={onOpenPerson} />
                   {days.map((day, dayIndex) => {
                     const entry = getEntry(emp.id, day);
                     return (
