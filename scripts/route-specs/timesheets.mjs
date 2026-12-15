@@ -1,6 +1,6 @@
 // /timesheets: the NEC roster grid, leave and overtime laid over entered days, entering a day, quick add and remove, bulk entry,
 // fill across days from the keyboard, the register-only roster (no copy, no add-by-hand, the unclassified named), per-period notes,
-// the person tab (one period as day cards or a quick-view table), downloads, and honest failure.
+// the person dialog (one period as day cards or a quick-view table), downloads, and honest failure.
 // Mock shapes mirror the real routers.
 const pad = n => String(n).padStart(2, '0');
 const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -55,10 +55,7 @@ const spec = {
     check(/Leave/.test(await cellOf('Bob Beta', w2).textContent()) && /8/.test(await cellOf('Bob Beta', w2).textContent()), 'approved leave is laid over the grid as 8 hours of leave');
     check(await cellOf('Ann Alpha', w1).getByText('Pending').isVisible(), 'pending overtime is shown with its status in words');
     check(/10/.test(await cellOf('Ann Alpha', w0).textContent()), 'an entered day shows its hours');
-    check(await page.getByRole('button', { name: 'Show Period at a glance' }).isVisible(), 'the period summary folds to one bar');
-    await page.getByRole('button', { name: 'Show Period at a glance' }).click();
-    check(await page.getByText('Actual hours').isVisible(), 'opening it names every bucket');
-    check(await page.getByText('Payable total').isVisible(), 'the summary foots the payable total');
+    check(await page.getByText(/Payable [\d.]+h · \d+ of \d+ days filled/).isVisible(), 'the control row carries the payable headline and fill progress');
     await shot(page, 'grid@1440');
 
     // NEC only: no roster toggle, and salaried people are never listed
@@ -123,11 +120,10 @@ const spec = {
     const after = calls.filter(c => (c.method === 'POST' || c.method === 'PATCH') && c.pathname.startsWith('/api/timesheets')).length;
     check(after - before === 2, 'filling two days writes two entries', String(after - before));
 
-    // every road leads to bulk assign
-    check(await page.getByRole('button', { name: 'Bulk assign shifts' }).first().isVisible(), 'the header names bulk assign in full');
-    check(await page.getByRole('button', { name: 'Assign shifts to many people / days' }).isVisible(), 'a labelled button sits above the grid');
-    check(await grid.getByRole('button', { name: 'Assign shifts' }).first().isVisible(), 'each row names the action in words');
-    check(await page.getByText('Entering the same shift for many people?').isVisible(), 'a mostly-empty period suggests bulk entry');
+    // one bulk assign action in the header; rows and the selection bar stay contextual
+    check(await page.getByRole('button', { name: 'Bulk assign shifts' }).count() === 1, 'bulk assign is named once, in the header');
+    check(await grid.getByRole('button', { name: /^Assign shifts for/ }).first().isVisible(), 'each row keeps its assign shortcut');
+    check(!(await page.getByText('Entering the same shift for many people?').isVisible().catch(() => false)), 'no hint notice repeats the bulk action');
     await grid.getByRole('checkbox', { name: /Select Ann Alpha/ }).check();
     check(await page.getByText('1 employee selected').isVisible(), 'ticking a row raises the selection bar');
     await page.getByRole('button', { name: 'Assign or clear shifts' }).click();
@@ -174,14 +170,27 @@ const spec = {
     await linkBulk.getByRole('button', { name: 'Done' }).click();
     await linkBulk.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
 
-    // period notes belong to their period
-    await page.getByRole('textbox', { name: /^Ann Alpha/ }).fill('Covering for Bob');
+    // period notes belong to their period (edited inside their dialog)
+    const notesDlg = page.getByRole('dialog', { name: 'Period notes' });
+    await page.getByRole('button', { name: 'Period notes' }).click();
+    await notesDlg.waitFor({ timeout: 5000 });
+    await notesDlg.getByRole('textbox', { name: /^Ann Alpha/ }).fill('Covering for Bob');
+    await page.keyboard.press('Escape');
+    await notesDlg.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
     await page.getByRole('button', { name: 'Previous period', exact: true }).click();
     await page.waitForTimeout(500);
-    check((await page.getByRole('textbox', { name: /^Ann Alpha/ }).inputValue().catch(() => '')) === '', 'the next period starts without the last period\'s notes');
+    await page.getByRole('button', { name: 'Period notes' }).click();
+    await notesDlg.waitFor({ timeout: 5000 });
+    check((await notesDlg.getByRole('textbox', { name: /^Ann Alpha/ }).inputValue().catch(() => '')) === '', 'the next period starts without the last period\'s notes');
+    await page.keyboard.press('Escape');
+    await notesDlg.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
     await page.getByRole('button', { name: 'Next period', exact: true }).click();
     await page.waitForTimeout(500);
-    check((await page.getByRole('textbox', { name: /^Ann Alpha/ }).inputValue().catch(() => '')) === 'Covering for Bob', 'and the note is still there when you come back');
+    await page.getByRole('button', { name: 'Period notes' }).click();
+    await notesDlg.waitFor({ timeout: 5000 });
+    check((await notesDlg.getByRole('textbox', { name: /^Ann Alpha/ }).inputValue().catch(() => '')) === 'Covering for Bob', 'and the note is still there when you come back');
+    await page.keyboard.press('Escape');
+    await notesDlg.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
 
     // copy previous is gone: periods differ, so each period is entered on its own
     check(!(await page.getByRole('button', { name: 'Copy previous period' }).isVisible().catch(() => false)), 'there is no copy-previous escape hatch');
@@ -204,17 +213,16 @@ const spec = {
     await page.keyboard.press('Escape');
     await imp.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
 
-    // the person tab opens one period on the shared timesheet shells
-    await page.getByRole('tab', { name: 'Person' }).click();
-    check(await page.getByText('Choose a person to open their period').isVisible(), 'the person tab starts by asking who to open');
-    await page.getByRole('combobox', { name: 'Person' }).click();
-    await page.getByRole('option', { name: /Ann Alpha/ }).click();
-    check(await page.getByRole('heading', { name: /Ann Alpha/ }).isVisible(), 'the person view heads the period with the person');
-    check(await page.getByRole('table', { name: "Ann Alpha's days" }).isVisible(), 'their days open as a quick-view table');
-    await page.getByRole('tab', { name: 'Day cards' }).click();
-    check(await page.getByRole('article').first().isVisible(), 'and as day cards');
+    // opening a person shows one period on the shared timesheet shells
+    await grid.getByRole('button', { name: "Open Ann Alpha's period" }).click();
+    const per = page.getByRole('dialog', { name: 'Ann Alpha' });
+    await per.waitFor({ timeout: 5000 });
+    check(await per.getByRole('table', { name: "Ann Alpha's days" }).isVisible(), 'their days open as a quick-view table');
+    await per.getByRole('tab', { name: 'Day cards' }).click();
+    check(await per.getByRole('article').first().isVisible(), 'and as day cards');
     await shot(page, 'person@1440');
-    await page.getByRole('tab', { name: 'Roster' }).click();
+    await page.keyboard.press('Escape');
+    await per.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
     await grid.waitFor({ timeout: 5000 });
 
     // a refused background refresh says so and keeps the grid it already has (silent once, stated twice; a server outage is retried automatically instead)
