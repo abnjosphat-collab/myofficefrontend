@@ -97,7 +97,7 @@ const spec = {
     await mx.waitFor({ timeout: 5000 });
     const currentInterval = Number(await mx.getByLabel('Months').first().inputValue());
     await mx.getByLabel('Months').first().fill(String(currentInterval + 1));
-    await mx.getByRole('button', { name: 'Save', exact: true }).first().click();
+    await mx.getByRole('button', { name: /^Save interval/ }).first().click();
     await page.waitForTimeout(500);
     const put = calls.filter(c => c.method === 'PUT' && c.pathname === '/api/ppe/matrix').pop();
     check(put?.body.department === 'Mining', 'a Mining matrix save carries the department', JSON.stringify(put?.body));

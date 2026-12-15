@@ -13,6 +13,11 @@ vi.mock('./useOperationalAlerts', () => ({
 }));
 vi.mock('./useNoticeAlerts', () => ({ useNoticeAlerts: vi.fn() }));
 vi.mock('./useMyWorkAlerts', () => ({ useMyWorkAlerts: vi.fn() }));
+vi.mock('@/lib/apiClient', () => ({ apiFetch: vi.fn() }));
+
+import { apiFetch } from '@/lib/apiClient';
+const apiMock = vi.mocked(apiFetch);
+const jsonRes = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
 
 const dashMock = vi.mocked(useDashboardData);
 const opMock = vi.mocked(useOperationalAlerts);
@@ -37,6 +42,7 @@ const OP_TOTALS = {
 beforeEach(() => {
   vi.clearAllMocks();
   window.localStorage.clear();
+  apiMock.mockResolvedValue(jsonRes({ ids: [] }));
   dashMock.mockReturnValue({
     stats: { employeeCount: null, activeWorkOrders: null, equipmentAvailablePct: null, openBreakdowns: null },
     activity: [item('wo-1', 'activity')], loading: false, activityFailed: false,
@@ -65,6 +71,14 @@ beforeEach(() => {
 });
 
 describe('useNotifications totals and merge (U3.2)', () => {
+  // Runs first: the server sync is once-per-page-load by design.
+  it('syncs the account server reads on first load', async () => {
+    apiMock.mockImplementation(async (path: string) => jsonRes(path.includes('/reads') ? { ids: ['leave-1'] } : { saved: 1 }));
+    const { result } = renderHook(() => useNotifications());
+    await waitFor(() => expect(result.current.notifications.find(n => n.id === 'leave-1')?.unread).toBe(false));
+    expect(result.current.unreadCount).toBe(3);
+  });
+
   it('merges backlog totals with the unsliced notice count', () => {
     const { result } = renderHook(() => useNotifications());
     expect(result.current.totals.leave).toEqual({ total: 7, shown: 5 });
@@ -82,6 +96,7 @@ describe('useNotifications totals and merge (U3.2)', () => {
     expect(result.current.unreadCount).toBe(4);
     act(() => { result.current.markRead(['leave-1']); });
     await waitFor(() => expect(result.current.unreadCount).toBe(3));
+    await waitFor(() => expect(apiMock.mock.calls.some(([p, init]) => String(p).includes('/api/notifications/read') && (JSON.parse(String((init as RequestInit | undefined)?.body ?? '{}')).ids as string[]).includes('leave-1'))).toBe(true));
     expect(result.current.notifications.find(n => n.id === 'leave-1')?.unread).toBe(false);
     act(() => { result.current.markAllRead(); });
     await waitFor(() => expect(result.current.unreadCount).toBe(0));

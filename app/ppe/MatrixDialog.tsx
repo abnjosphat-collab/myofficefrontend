@@ -3,7 +3,7 @@
 // refusal is shown against the row it came from. While the saved matrix cannot be read, editing is switched off and the dialog says so.
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Button, Dialog, Field, Input, Notice, useDismissGuard } from '@/components/ui-system';
 import { PPE_TYPES } from './ppeMeta';
 import type { PPERecord } from './types';
@@ -15,6 +15,7 @@ export function MatrixDialog({ open, onOpenChange, matrix, loading, error, onRet
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [rowError, setRowError] = useState<Record<string, string>>({});
+  const busyRef = useRef(false);
   const off = loading || !!error;
   const dirty = Object.entries(draft).some(([key, v]) => Number(v) !== (matrix[key] ?? 0));
   const { guardClose } = useDismissGuard({ when: dirty && !busy, message: 'Changed intervals are not saved yet.' });
@@ -24,14 +25,16 @@ export function MatrixDialog({ open, onOpenChange, matrix, loading, error, onRet
     setDraft({}); setRowError({}); onOpenChange(true);
   };
   const run = async (key: string, fn: () => Promise<void>, after?: () => void) => {
+    if (busyRef.current) return;
+    busyRef.current = true;
     setBusy(key); setRowError(e => ({ ...e, [key]: '' }));
     try { await fn(); after?.(); } catch (e) { setRowError(r => ({ ...r, [key]: e instanceof Error ? e.message : 'It did not work.' })); }
-    finally { setBusy(null); }
+    finally { busyRef.current = false; setBusy(null); }
   };
   return (
     <Dialog
       open={open} onOpenChange={close} size="lg" title="Replacement matrix" description="How long each kind of PPE lasts. Saving an interval recalculates the expiry of every active item of that type."
-      footer={<><Button onClick={() => close(false)} disabled={!!busy}>Close</Button><Button icon="refresh" disabled={off} pending={busy === '__all__'} onClick={() => run('__all__', onRecalculateAll)}>Recalculate all types</Button></>}
+      footer={<><Button onClick={() => close(false)} disabled={!!busy}>Close</Button><Button icon="refresh" disabled={off || !!busy} pending={busy === '__all__'} onClick={() => run('__all__', onRecalculateAll)}>Recalculate all types</Button></>}
     >
       <div className="flex flex-col gap-4">
         {loading && <Notice tone="info" title="Loading the saved matrix">Editing is off until it has loaded.</Notice>}
@@ -46,11 +49,14 @@ export function MatrixDialog({ open, onOpenChange, matrix, loading, error, onRet
             const bad = value === '' || !Number.isFinite(Number(value)) || Number(value) < 0 || Number(value) > 120;
             return (
               <li key={key} className="flex flex-col gap-2 rounded-control border border-line bg-surface-subtle px-3 py-3 sm:flex-row sm:items-end sm:gap-3">
-                <div className="min-w-0 flex-1"><p className="font-sans text-label font-medium text-ink">{info.name}</p><p className="font-sans text-caption text-ink-muted">{active} active {active === 1 ? 'item' : 'items'}{Number(value) === 0 ? ', no expiry' : ''}</p></div>
-                <Field label="Months" error={changed && bad ? '0 to 120.' : undefined} className="w-28"><Input type="number" min={0} max={120} value={value} disabled={off} onChange={e => setDraft(d => ({ ...d, [key]: e.target.value }))} /></Field>
-                <div className="flex gap-2">
-                  <Button variant="primary" disabled={off || !changed || bad} pending={busy === `s-${key}`} onClick={() => run(`s-${key}`, () => onSetInterval(key, Number(value)), () => setDraft(d => { const n = { ...d }; delete n[key]; return n; }))}>Save</Button>
-                  <Button disabled={off || active === 0} pending={busy === `r-${key}`} onClick={() => run(`r-${key}`, () => onRecalculate(key))}>Recalculate</Button>
+                <div className="min-w-0 flex-1"><p className="font-sans text-label font-medium text-ink">{info.name}</p><p className="font-sans text-caption text-ink-muted">{active} active {active === 1 ? 'item' : 'items'}{value === '0' ? ' — no expiry: items never go overdue' : ''}</p></div>
+                <Field label="Months" error={changed && bad ? '0 to 120.' : undefined} className="w-28"><Input type="number" min={0} max={120} value={value} disabled={off || !!busy} onChange={e => setDraft(d => ({ ...d, [key]: e.target.value }))} /></Field>
+                <div className="flex gap-2 sm:w-44 sm:shrink-0">
+                  {changed ? (
+                    <Button variant="primary" aria-label={`Save interval for ${info.name}`} disabled={off || bad || !!busy} pending={busy === `s-${key}`} onClick={() => run(`s-${key}`, () => onSetInterval(key, Number(value)), () => setDraft(d => { const n = { ...d }; delete n[key]; return n; }))}>Save interval</Button>
+                  ) : (
+                    <Button aria-label={`Recalculate ${info.name}`} disabled={off || active === 0 || !!busy} pending={busy === `r-${key}`} onClick={() => run(`r-${key}`, () => onRecalculate(key))}>Recalculate</Button>
+                  )}
                 </div>
                 {(rowError[`s-${key}`] || rowError[`r-${key}`]) && <p role="alert" className="font-sans text-caption text-danger sm:basis-full">{rowError[`s-${key}`] || rowError[`r-${key}`]}</p>}
               </li>
