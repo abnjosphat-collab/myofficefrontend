@@ -259,6 +259,12 @@
       "scope": "Rendered with a fixture session and mocked API at 1440, 820 and 390 px (1440 screenshots inspected; 820/844/1180 by the no-overflow checks); ready, empty and failed-load states; pagination, search, status tiles, cards and table, detail, edit with validation (a cleared field is sent as null), add with a refused save, delete with confirmation. No live data. Re-rendered Oct 2026 (M6): History links on every card, table row and the detail dialog (hrefs asserted), green. Re-rendered Oct 2026 (M7): header Import link to /maintenance/import?kind=assets (href asserted); 1440 screenshot inspected.",
       "note": "Register of assets. The old category accordion was dropped for cards/table with sortable columns; the legacy EquipmentForm was replaced by a FormDialog."
     },
+    "/equipment/checklists": {
+      "status": "verified",
+      "date": "2026-12-15",
+      "scope": "Rendered with a fixture session and mocked API at 1440, 820 and 390 px (screenshots inspected: machine picker, fill form with OK/Defect answers and defect note, sticky counter); ready, empty and failed-load states; fill flow submitted with the unanswered-items confirmation. No live data.",
+      "note": "Experimental B2: Today (outstanding/done per checklist), phone-first fill with draft resume, History and Defects views."
+    },
     "/equipment/history": {
       "status": "verified",
       "date": "2026-10-26",
