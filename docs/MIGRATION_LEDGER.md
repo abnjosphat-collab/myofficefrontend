@@ -4,7 +4,7 @@
 > "Browser verified" comes only from [`migration-verification.json`](./migration-verification.json), which is edited
 > by hand after a page has actually been rendered and inspected. See [CURRENT_HANDOFF.md](./CURRENT_HANDOFF.md).
 
-**63 routes.** Migrated: 54. Legacy page body on the new shell: 0. Redirects: 4. Own chrome: 5. Browser verified: 57.
+**64 routes.** Migrated: 55. Legacy page body on the new shell: 0. Redirects: 4. Own chrome: 5. Browser verified: 58.
 
 | Column | Meaning |
 |---|---|
@@ -45,6 +45,7 @@
 | `/issues` | Migrated | Yes | 4 | Yes, 2026-10-21 | Workflow page: record form first, issue log and analytics in tabs. Exports kept (Excel with line items, PDF). |
 | `/job-cards` | Migrated | Yes | 1 | Yes, 2026-10-03 | Register and details dialog with task toggles and save; dead New job card button removed. |
 | `/leave-management` | Redirect | No | No | Yes, 2026-10-04 | Retired demo prototype (sample data, no backend; owner decision 4 Oct 2026); replaced by a redirect to /leaves. |
+| `/leave-plans` | Migrated | Yes | 1 | Yes, 2026-12-15 | Experimental B4: forward leave calendar unioning plans with approved Leaves; approvals stay in Leaves. |
 | `/leaves` | Migrated | Yes | 4 | Yes, 2026-10-21 | Register of leave requests (also where /leave-management now redirects). The shared ApprovalGate shell was rebuilt on Dialog (focus trap, Escape, dialog role). |
 | `/login` | Own chrome | No | No | Not checked | sign-in page |
 | `/maintenance` | Migrated | Yes | 7 | Yes, 2026-10-27 | Register pattern with three tabs and a three-step detail. The old page built on the Tools stylesheet directly; this one uses the shared patterns. |
