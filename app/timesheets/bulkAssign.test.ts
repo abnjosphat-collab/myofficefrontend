@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildBulkEntries, datesInRange, estimatedHours, missingOnDays, normalShiftBreakdown, perDay, weekDates, weekdayDates } from './bulkAssign';
+import { buildBulkEntries, bulkScopeSummary, datesInRange, estimatedHours, missingOnDays, normalShiftBreakdown, perDay, weekDates, weekdayDates } from './bulkAssign';
 import { getDays } from './timesheetMeta';
 import type { Employee, TimesheetEntry } from './types';
 
@@ -60,5 +60,23 @@ describe('the entries written', () => {
   it('writes a double-time day as 2.0× hours with no regular hours, and carries the standby flag', () => {
     const e = buildBulkEntries({ employeeIds: ['1'], dates: ['2026-09-12'], settings: { ...WORK, status: 'weekend', standby: true }, employees: EMPS })[0];
     expect(e).toMatchObject({ regular_hours: 0, holiday_overtime_hours: 10, standby_allowance: true });
+  });
+});
+
+describe('bulkScopeSummary', () => {
+  const eff = [
+    { id: 11, employee_id: 1, date: '2026-09-07', status: 'work', regular_hours: 10 },
+    { employee_id: 1, date: '2026-09-08', status: 'leave', regular_hours: 8, _auto: 'leave' },
+    { id: 12, employee_id: 2, date: '2026-09-07', status: 'work', regular_hours: 8 },
+  ] as TimesheetEntry[];
+
+  it('counts existing, derived and empty targets, and what Clear can delete', () => {
+    expect(bulkScopeSummary(['1', '2'], ['2026-09-07', '2026-09-08'], eff)).toEqual({
+      total: 4, existing: 2, derived: 1, empty: 1, deletable: 2, first: '2026-09-07', last: '2026-09-08',
+    });
+  });
+
+  it('reports an empty scope when nothing is picked', () => {
+    expect(bulkScopeSummary([], [], eff)).toEqual({ total: 0, existing: 0, derived: 0, empty: 0, deletable: 0, first: null, last: null });
   });
 });

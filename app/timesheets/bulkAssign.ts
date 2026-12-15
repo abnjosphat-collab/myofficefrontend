@@ -43,6 +43,30 @@ export function estimatedHours(s: BulkSettings, selectedIds: string[], employees
   return perDay(s).hours * selectedIds.length * dayCount;
 }
 
+export interface BulkScopeSummary {
+  total: number; existing: number; derived: number; empty: number; deletable: number;
+  first: string | null; last: string | null;
+}
+
+/** What Apply and Clear will touch, counted before committing. `timesheets` are the EFFECTIVE entries the grid shows:
+ *  real saved entries carry an `id` (Apply replaces them, Clear deletes them), derived Leave/Overtime entries carry
+ *  `_auto` and no `id` (Apply covers them with a manual entry, Clear leaves them), and the rest are empty cells. */
+export function bulkScopeSummary(employeeIds: Iterable<string>, dates: Iterable<string>, timesheets: TimesheetEntry[]): BulkScopeSummary {
+  const ids = [...employeeIds];
+  const ds = [...dates].sort();
+  const byKey = new Map(timesheets.map(ts => [`${ts.employee_id}:${ts.date}`, ts]));
+  let existing = 0; let derived = 0; let empty = 0;
+  for (const id of ids) {
+    for (const d of ds) {
+      const ts = byKey.get(`${id}:${d}`) ?? byKey.get(`${parseInt(id)}:${d}`);
+      if (!ts) empty += 1;
+      else if (ts.id != null) existing += 1;
+      else derived += 1;
+    }
+  }
+  return { total: ids.length * ds.length, existing, derived, empty, deletable: existing, first: ds[0] ?? null, last: ds[ds.length - 1] ?? null };
+}
+
 /** One entry for every person and date chosen. */
 export function buildBulkEntries(args: { employeeIds: string[]; dates: string[]; settings: BulkSettings; employees: Employee[] }): Omit<TimesheetEntry, 'id'>[] {
   const { employeeIds, dates, settings: s, employees } = args;
