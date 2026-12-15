@@ -6,7 +6,7 @@ const rec = (id, over = {}) => ({ id: String(id), employee_id: 'C100', employee_
 const ORDER = new Map();
 const RECS = [
   rec(1, { expiry_date: day(-10) }),
-  rec(2, { ppe_type: 'helmet', item_name: 'MSA V-Gard', size: '', expiry_date: day(12), notes: 'Fixture note about the helmet' }),
+  rec(2, { ppe_type: 'helmet', item_name: 'MSA V-Gard', size: '', expiry_date: day(12), notes: 'Fixture note about the helmet', issue_history: [{ issue_date: day(-200), expiry_date: day(-100), item_name: 'MSA V-Gard', size: '', issued_by: 'Stores', condition: 'fair', notes: 'First helmet note', status: 'active', premature_failure: false, failure_reason: null }] }),
   rec(3, { employee_id: 'C200', employee_name: 'Bob Beta', position: 'Electrician', mine_section: 'Electrical', expiry_date: day(300) }),
   rec(4, { employee_id: 'C200', employee_name: 'Bob Beta', position: 'Electrician', mine_section: 'Electrical', ppe_type: 'overall', item_name: 'Acid-proof overall', size: 'L', expiry_date: day(-3) }),
   // a legacy record with almost nothing on it must render rather than crash
@@ -76,8 +76,10 @@ const spec = {
     const det = dialog('Ann Alpha');
     await det.waitFor({ timeout: 5000 });
     check(await det.getByText('Overdue').first().isVisible(), 'the employee detail shows the overdue item');
-    check(await det.getByText(/Full issue history/).isVisible(), 'the employee detail is the full issue history, newest first');
+    check(await det.getByText(/Items held — newest issue first/).isVisible(), 'the employee detail lists the items held, newest issue first');
     check(await det.getByText('Notes: Fixture note about the helmet').isVisible(), 'the employee detail shows the item notes');
+    await det.getByText('Earlier issues (1)').click();
+    check(await det.getByText('Notes: First helmet note').isVisible(), 'earlier issues open inside the item with their dates and notes');
     await shot(page, 'employee-detail@1440');
     await page.keyboard.press('Escape');
 
@@ -89,7 +91,8 @@ const spec = {
     const itd = dialog('Safety Helmet');
     await itd.waitFor({ timeout: 5000 });
     check(await itd.getByText('Fixture note about the helmet', { exact: true }).isVisible(), 'the item detail shows its notes');
-    check(await itd.getByText(/Issue history — Ann Alpha/).isVisible(), 'the item detail shows the issue history for that kind');
+    check(await itd.getByText(/Earlier issues — Ann Alpha/).isVisible(), 'the item detail shows the earlier issues of the continuing record');
+    check(await itd.getByText('Notes: First helmet note').isVisible(), 'the item detail shows the earlier issue notes');
     await page.keyboard.press('Escape');
     await itd.waitFor({ state: 'hidden', timeout: 3000 }).catch(() => {});
     for (let i = 0; i < 3; i += 1) {

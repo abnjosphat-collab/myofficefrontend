@@ -18,6 +18,18 @@ export interface PPERecord {
   premature_failure?: boolean; failure_reason?: string | null;
   /** Moves on every save; sent back as `expected_updated_at` when editing so a save from a stale copy is refused. */
   updated_at?: string;
+  /** Past issues of this one continuing record, oldest first. A re-issue folds into the record and the issue it
+   *  replaced lands here; the record itself always shows the current issue. */
+  issue_history?: PPEIssueHistoryEntry[];
+}
+
+/** One past issue inside a continuing record's history (dates/details as they were when that issue was current). */
+export interface PPEIssueHistoryEntry {
+  issue_date: string | null; expiry_date: string | null;
+  item_name: string | null; size: string | null;
+  issued_by: string | null; condition: string | null;
+  notes: string | null; status: string | null;
+  premature_failure?: boolean; failure_reason?: string | null;
 }
 
 export interface EmployeeRow {
