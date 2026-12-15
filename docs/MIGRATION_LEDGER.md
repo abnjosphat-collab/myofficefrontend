@@ -4,7 +4,7 @@
 > "Browser verified" comes only from [`migration-verification.json`](./migration-verification.json), which is edited
 > by hand after a page has actually been rendered and inspected. See [CURRENT_HANDOFF.md](./CURRENT_HANDOFF.md).
 
-**63 routes.** Migrated: 54. Legacy page body on the new shell: 0. Redirects: 4. Own chrome: 5. Browser verified: 57.
+**64 routes.** Migrated: 55. Legacy page body on the new shell: 0. Redirects: 4. Own chrome: 5. Browser verified: 58.
 
 | Column | Meaning |
 |---|---|
