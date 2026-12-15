@@ -77,12 +77,17 @@ const spec = {
     '/api/lookup-lists/maintenance_cutover_date': [],
     '/api/equipment': [{ id: 1, name: 'Pump A', equipment_id: 'EQ-1', department: 'Mining', location: 'Pit', status: 'operational' }, { id: 2, name: 'Crusher 1', equipment_id: 'EQ-2', department: 'Plant', status: 'operational' }],
     '/api/employees': [{ id: 11, employee_id: 'C1', first_name: 'Alex', last_name: 'Smith', designation: 'Fitter' }, { id: 12, employee_id: 'C2', first_name: 'Lee', last_name: 'Jones', designation: 'Foreman' }],
+    '/api/checklists/defects': [{ id: 1, record_id: 9, item_id: 1, outcome: 'defect', note: 'Cracked guard', checklist_records: { checklist_date: local(-2), performed_by: 'Alex', status: 'submitted', template_id: 5 }, checklist_items: { component: 'Guard', task: 'Check guard' } }],
+    '/api/vehicles/dashboard': [{ id: 1, fleet_number: 'P09', service: { state: 'due' } }],
   },
   async ready(page, calls, { check, shot }) {
     const dialog = name => page.getByRole('dialog', { name });
     const cards = page.getByRole('list', { name: 'Work orders' }).getByRole('button', { name: /^Open work order/ });
     check(await cards.count() === 5, 'five work order cards (a legacy record with an unknown status and priority does not crash)', String(await cards.count()));
     check(await page.getByText('Overdue', { exact: true }).first().isVisible(), 'an overdue job says so in words');
+    await page.getByText('Needs attention').waitFor({ timeout: 8000 }).catch(() => {});
+    check(await page.getByText('1 checklist defect').isVisible(), 'the attention panel counts fresh checklist defects');
+    check(await page.getByText('1 vehicle is due a service').isVisible(), 'the attention panel counts vehicles due a service');
     await shot(page, 'cards@1440');
 
     await page.getByRole('button', { name: /^Overdue\s*\d/ }).click();
