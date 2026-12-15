@@ -235,6 +235,12 @@
       "scope": "Requested in a browser with a fixture session; lands on /availabilities (the redirect resolves after the first client navigation).",
       "note": "Retired duplicate of Availabilities (owner decision 4 Oct 2026); the old page was replaced by a redirect."
     },
+    "/leave-plans": {
+      "status": "verified",
+      "date": "2026-12-15",
+      "scope": "Rendered with a fixture session and mocked API at 1440, 820 and 390 px (screenshots inspected: month calendar with plan and approved-leave bars, empty next month); ready, empty and failed-load states; add-plan flow with employee picker. No live data.",
+      "note": "Experimental B4: forward leave calendar unioning plans with approved Leaves; approvals stay in Leaves."
+    },
     "/leave-management": {
       "status": "verified",
       "date": "2026-10-04",

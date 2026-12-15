@@ -142,6 +142,7 @@ export const CATEGORIES: Category[] = [
     icon: FlaskConical,
     modules: [
       { icon: Car, title: 'Vehicles', description: 'Fleet register & service countdowns by km and engine hours', href: '/vehicles', tags: ['Fleet', 'Vehicles', 'Service'] },
+      { icon: CalendarDays, title: 'Leave Plans', description: 'Planned leave by month, ahead of requests', href: '/leave-plans', tags: ['Leave', 'Plans', 'Roster'] },
     ],
   },
 ];
