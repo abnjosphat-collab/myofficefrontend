@@ -20,6 +20,7 @@ import { formatDate } from '@/lib/format';
 import { useRecordDeepLink } from '@/lib/useRecordDeepLink';
 import { bulkDeleteWorkOrders, deleteWorkOrder, fetchWorkOrderById, uploadStrandedLocalFields, uploadStrandedSchedules } from './api';
 import { GuideView } from './GuideView';
+import { AttentionPanel } from './AttentionPanel';
 import { AnalyticsView } from './AnalyticsView';
 import { QuickCloseDialog, type QuickCloseRequest } from './QuickCloseDialog';
 import { NO_FILTERS, bulkCloseRefusal, countByStatus, countHiddenSelected, filterOrders, isAwaitingSignoff, isClosable, isFiltered, isOverdue, type OrderFilters, type SortKey } from './helpers';
@@ -174,6 +175,8 @@ function MaintenanceContent() {
         <MetricTile compact label="Not done" value={counts['not-done']} selected={tab === 'orders' && f.status === 'not-done'} onClick={() => { setTab('orders'); set({ status: f.status === 'not-done' ? 'all' : 'not-done' }); }} {...tile} />
         <MetricTile compact label="Overdue" tone={counts.overdue ? 'danger' : 'default'} value={counts.overdue} detail={`${counts['on-hold']} on hold`} selected={tab === 'orders' && f.status === 'overdue'} onClick={() => { setTab('orders'); set({ status: f.status === 'overdue' ? 'all' : 'overdue' }); }} {...tile} />
       </MetricGrid>
+
+      <AttentionPanel overdueCount={counts.overdue} onShowOverdue={() => { setTab('orders'); set({ status: 'overdue' }); }} />
 
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList aria-label="Maintenance sections">

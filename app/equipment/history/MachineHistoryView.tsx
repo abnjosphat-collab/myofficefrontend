@@ -20,6 +20,9 @@ import { fetchMachineHistory } from '../api';
 import { STATUS_LABELS, calcAge } from '../equipmentLogic';
 import type { HistoryBreakdown, MachineHistoryPayload } from '../historyTypes';
 import type { EquipmentItem } from '../types';
+import { todayLocal } from '@/lib/dates';
+import { getMachines, getRecords, getTemplates } from '../checklists/useChecklistsData';
+import type { ChecklistRecord, ChecklistTemplate } from '../checklists/types';
 
 const dash = (v: number | null, unit: string) => (v === null ? 'No data' : `${v}${unit}`);
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -261,6 +264,73 @@ function MeasuresPanel({ h }: { h: MachineHistoryPayload }) {
   );
 }
 
+/** Inspections (B5): this machine's checklists built into its history — today's
+ *  outstanding sheets and the latest submitted ones. Machine type is matched by
+ *  name/category against the checklist catalogue; no match says so plainly.
+ *  Advisory: while loading or when the reads fail the panel stays out of the way. */
+function InspectionsPanel({ item }: { item: EquipmentItem }) {
+  const [data, setData] = useState<{ machineType: string | null; templates: ChecklistTemplate[]; doneToday: number; recent: ChecklistRecord[] } | null>(null);
+  useEffect(() => {
+    let live = true;
+    getMachines()
+      .then(async machines => {
+        const hay = `${item.name} ${item.category || ''}`.toLowerCase();
+        const match = machines
+          .filter(m => hay.includes(m.machine_type.toLowerCase()))
+          .sort((a, b) => b.machine_type.length - a.machine_type.length)[0];
+        if (!match) {
+          if (live) setData({ machineType: null, templates: [], doneToday: 0, recent: [] });
+          return;
+        }
+        const today = todayLocal();
+        const [templates, done, recent] = await Promise.all([
+          getTemplates(match.machine_type),
+          getRecords({ machine_type: match.machine_type, status: 'submitted', date_from: today, date_to: today, limit: 200 }),
+          getRecords({ machine_type: match.machine_type, status: 'submitted', limit: 6 }),
+        ]);
+        const doneIds = new Set(done.map(r => r.template_id));
+        const dueToday = templates.filter(t => ['Daily', 'Pre-Use'].includes(t.frequency));
+        if (live) setData({ machineType: match.machine_type, templates, doneToday: dueToday.filter(t => doneIds.has(t.id)).length, recent });
+      })
+      .catch(() => {});
+    return () => { live = false; };
+  }, [item.name, item.category]);
+  if (!data) return null;
+  if (!data.machineType) {
+    return (
+      <Panel title="Inspections" description="Daily and weekly checklists for this machine.">
+        <p className="font-sans text-body text-ink-muted">
+          No checklist templates match this machine yet.{' '}
+          <Link href="/equipment/checklists" className="font-medium text-ink underline">Open machine checklists</Link>
+        </p>
+      </Panel>
+    );
+  }
+  const dueToday = data.templates.filter(t => ['Daily', 'Pre-Use'].includes(t.frequency)).length;
+  return (
+    <Panel title="Inspections" description={`${data.machineType} checklists — ${data.doneToday} of ${dueToday} daily done today.`}
+      actions={<Button size="sm" variant="secondary" asChild><Link href={`/equipment/checklists?machine=${encodeURIComponent(data.machineType)}`}>Fill a checklist</Link></Button>}>
+      {data.recent.length === 0 ? (
+        <p className="font-sans text-body text-ink-muted">Nothing submitted yet for this type.</p>
+      ) : (
+        <ul className="flex flex-col gap-1.5">
+          {data.recent.map(r => (
+            <li key={r.id} className="flex flex-wrap items-center gap-2 font-sans text-body-sm text-ink">
+              <span className="tabular">{fmtDate(r.checklist_date)}</span>
+              <span>{r.template_title || 'Checklist'}</span>
+              {r.performed_by ? <span className="text-ink-muted">by {r.performed_by}</span> : null}
+              <span className="flex-1" />
+              <StatusBadge tone={(r.defect_count ?? 0) > 0 ? 'danger' : 'success'}>
+                {(r.defect_count ?? 0) > 0 ? `${r.defect_count} defects` : 'No defects'}
+              </StatusBadge>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Panel>
+  );
+}
+
 function MachineHistoryLoaded({ h }: { h: MachineHistoryPayload }) {
   const t = h.totals;
   return (
@@ -281,6 +351,7 @@ function MachineHistoryLoaded({ h }: { h: MachineHistoryPayload }) {
         <MetricTile label="Labour" icon="wrench" value={`${t.labour_hours}h`} detail="Recorded time" />
         <MetricTile label="Spares cost" icon="spares" value={formatCurrency(t.spares_cost)} detail={`${h.spares.length} ${h.spares.length === 1 ? 'part' : 'parts'}`} />
       </MetricGrid>
+      <InspectionsPanel item={h.equipment} />
       <JobsPanel jobs={h.jobs} openJobs={t.open_jobs} />
       <BreakdownsPanel rows={h.breakdowns} />
       <SchedulesPanel rows={h.schedules} />
