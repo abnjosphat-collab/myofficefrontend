@@ -8,7 +8,7 @@ import { formatMineNumber } from '@/lib/registerMatch';
 import { normalizeSection } from '@/lib/sections';
 import { STANDING_LABEL, standing, type Standing } from './ppeLogic';
 import { conditionMeta, statusMeta, typeName } from './ppeMeta';
-import type { EmployeeWithPPE, PPERecord } from './types';
+import type { EmployeeWithPPE, PPEIssueHistoryEntry, PPERecord } from './types';
 
 export interface ItemActions { onView: (r: PPERecord) => void; onEdit: (r: PPERecord) => void; onDelete: (r: PPERecord) => void; onToggleNotRequired: (r: PPERecord) => void; onToggleArchive: (r: PPERecord) => void; onOrder?: (r: PPERecord) => void; ordered?: (r: PPERecord) => boolean }
 const STANDING_TONE = { overdue: 'danger', soon: 'warning', ok: 'success', none: 'neutral' } as const;
@@ -42,9 +42,26 @@ export function ItemMenu({ r, a }: { r: PPERecord; a: ItemActions }) {
   );
 }
 
+/** Earlier issues inside one continuing record, newest first, with the details each issue was issued with. */
+function EarlierIssueList({ history, ppeType, label }: { history: PPEIssueHistoryEntry[]; ppeType: string; label: string }) {
+  const entries = [...history].reverse();
+  return (
+    <ul className="mt-1 flex flex-col gap-1" aria-label={label}>
+      {entries.map((h, i) => (
+        <li key={i} className="rounded-control border border-line-subtle bg-surface px-2.5 py-1.5">
+          <p className="font-sans text-caption text-ink-muted tabular">{h.issue_date ? fmtDate(h.issue_date) : 'Date not recorded'} — {h.item_name || typeName(ppeType)}{h.size ? `, size ${h.size}` : ''}{h.expiry_date ? `, expired ${fmtDate(h.expiry_date)}` : ', no expiry'}{h.issued_by ? `, issued by ${h.issued_by}` : ''}{h.condition ? `, ${conditionMeta(h.condition).label}` : ''}{h.premature_failure === true ? ', premature failure' : ''}</p>
+          {h.notes && <p className="font-sans text-caption text-ink-muted [overflow-wrap:anywhere]">Notes: {h.notes}</p>}
+          {h.failure_reason && <p className="font-sans text-caption text-ink-muted [overflow-wrap:anywhere]">What failed: {h.failure_reason}</p>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function EmployeePPEDetail({ employee, onClose, onIssue, actions, readOnly = false }: { employee: EmployeeWithPPE | null; onClose: () => void; onIssue: (e: EmployeeWithPPE) => void; actions: ItemActions; readOnly?: boolean }) {
   const e = employee;
-  const items = e ? [...e.records].sort((a, b) => (a.expiry_date ?? '9999').localeCompare(b.expiry_date ?? '9999')) : [];
+  // One continuing record per item, newest issue first; standing badges still flag what is overdue or due soon.
+  const items = e ? [...e.records].sort((a, b) => (b.issue_date ?? '').localeCompare(a.issue_date ?? '') || (a.expiry_date ?? '9999').localeCompare(b.expiry_date ?? '9999')) : [];
   return (
     <Dialog
       open={!!e} onOpenChange={o => { if (!o) onClose(); }} size="lg" zoomId={e ? `ppe:holder:${e.employee_id}` : undefined} title={e?.employee_name ?? 'Employee'} description={e ? [formatMineNumber(e.employee_id), e.position, e.section ? normalizeSection(e.section) : ''].filter(Boolean).join(', ') : undefined}
@@ -53,20 +70,30 @@ export function EmployeePPEDetail({ employee, onClose, onIssue, actions, readOnl
       {e && (
         <>
         {readOnly && <p className="mb-2 font-sans text-caption text-ink-muted">Archived — kept for history. Un-archive this person on the Employees page to act on these records.</p>}
-        {items.length === 0 ? <EmptyState icon="ppe" title="No PPE issued yet" description={`${e.employee_name} has nothing on record. Issue PPE to get started.`} /> : <ul className="flex flex-col gap-2" aria-label={`PPE held by ${e.employee_name}`}>
+        {items.length === 0 ? <EmptyState icon="ppe" title="No PPE issued yet" description={`${e.employee_name} has nothing on record. Issue PPE to get started.`} /> : (<>
+          <p className="mb-2 font-sans text-caption text-ink-muted">Items held — newest issue first. {items.length} {items.length === 1 ? 'item' : 'items'} on record; earlier issues open inside each item.</p>
+          <ul className="flex flex-col gap-2" aria-label={`PPE held by ${e.employee_name}`}>
           {items.map(r => (
             <li key={r.id} className="flex items-center gap-3 rounded-control border border-line bg-surface-subtle px-3 py-2.5">
               <div className="min-w-0 flex-1">
                 <p className="font-sans text-label font-medium text-ink [overflow-wrap:anywhere]">{typeName(r.ppe_type)}{r.size && <span className="font-normal text-ink-muted">, size {r.size}</span>}</p>
-                <p className="font-sans text-caption text-ink-muted tabular">{r.item_name}{r.item_name && ', '}issued {fmtDate(r.issue_date)}{r.expiry_date ? `, expires ${fmtDate(r.expiry_date)}` : ', no expiry'}</p>
-                {r.premature_failure === true && r.failure_reason && <p className="font-sans text-caption text-ink-muted [overflow-wrap:anywhere]">What failed: {r.failure_reason}</p>}
+                <p className="font-sans text-caption text-ink-muted tabular">{r.item_name}{r.item_name && ', '}issued {fmtDate(r.issue_date)}{r.expiry_date ? `, expires ${fmtDate(r.expiry_date)}` : ', no expiry'}{r.issued_by ? `, issued by ${r.issued_by}` : ''}{r.condition ? `, ${conditionMeta(r.condition).label}` : ''}</p>
+                {r.notes && <p className="font-sans text-caption text-ink-muted [overflow-wrap:anywhere]">Notes: {r.notes}</p>}
+                {r.failure_reason && <p className="font-sans text-caption text-ink-muted [overflow-wrap:anywhere]">What failed: {r.failure_reason}</p>}
+                {(r.issue_history?.length ?? 0) > 0 && (
+                  <details className="mt-1">
+                    <summary className="cursor-pointer font-sans text-caption font-medium text-action">Earlier issues ({r.issue_history!.length})</summary>
+                    <EarlierIssueList history={r.issue_history!} ppeType={r.ppe_type} label={`Earlier issues of ${r.item_name || typeName(r.ppe_type)} for ${r.employee_name}`} />
+                  </details>
+                )}
               </div>
               <PrematureBadge r={r} />
               <StandingBadge r={r} />
               {readOnly ? <ZoomLink zoomId={`ppe:item:${r.id}`} inline><IconButton icon="eye" size="sm" variant="ghost" label={`View details for ${r.item_name || typeName(r.ppe_type)}, ${r.employee_name}`} onClick={() => actions.onView(r)} /></ZoomLink> : <ItemMenu r={r} a={actions} />}
             </li>
           ))}
-        </ul>}
+          </ul>
+        </>)}
         </>
       )}
     </Dialog>
@@ -75,6 +102,7 @@ export function EmployeePPEDetail({ employee, onClose, onIssue, actions, readOnl
 
 export function PPEItemDetail({ item: r, onClose, onEdit, readOnly = false }: { item: PPERecord | null; onClose: () => void; onEdit: (r: PPERecord) => void; readOnly?: boolean }) {
   const cond = r ? conditionMeta(r.condition) : null;
+  const earlierIssues = r?.issue_history ?? [];
   return (
     <Dialog open={!!r} onOpenChange={o => { if (!o) onClose(); }} size="md" zoomId={r ? `ppe:item:${r.id}` : undefined} title={r ? typeName(r.ppe_type) : 'PPE item'} description={r ? `${r.employee_name}, ${r.employee_id}` : undefined}
       footer={r && (<DetailActions onClose={onClose} onEdit={readOnly ? undefined : () => onEdit(r)} />)}>
@@ -89,6 +117,12 @@ export function PPEItemDetail({ item: r, onClose, onEdit, readOnly = false }: { 
             {r.premature_failure === true && <Fact label="What failed" wide>{r.failure_reason || 'Not recorded'}</Fact>}
             {r.notes && <Fact label="Notes" wide>{r.notes}</Fact>}
           </FactList>
+          {earlierIssues.length > 0 && (
+            <div>
+              <p className="mb-1.5 font-sans text-label font-medium text-ink">Earlier issues — {r.employee_name}, {typeName(r.ppe_type)} ({earlierIssues.length} {earlierIssues.length === 1 ? 'issue' : 'issues'})</p>
+              <EarlierIssueList history={earlierIssues} ppeType={r.ppe_type} label={`Earlier issues for ${r.employee_name}`} />
+            </div>
+          )}
         </div>
       )}
     </Dialog>

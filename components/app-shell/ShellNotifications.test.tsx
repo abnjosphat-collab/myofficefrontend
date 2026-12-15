@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToolsNotifications } from '@/app/tools/ToolsNotifications';
-import { ShellNotifications, bellHasUrgentUnread, failedSourcesTitle, groupBellItems, groupCountText } from './ShellNotifications';
+import { ShellNotifications, bellHasUrgentUnread, bellVisibleItems, failedSourcesTitle, groupBellItems, groupCountText } from './ShellNotifications';
 import { useNotifications, type BellTotals, type Notification } from './useNotifications';
 
 vi.mock('./useNotifications', () => ({ useNotifications: vi.fn() }));
@@ -33,6 +33,14 @@ describe('groupBellItems', () => {
   it('puts your own jobs first, then approvals and sign-off (M8)', () => {
     const items = [n('leave-1', 'leave'), n('mine-1', 'mywork'), n('sign-1', 'signoff'), n('od-1', 'workorders')];
     expect(groupBellItems(items).map(g => g.group)).toEqual(['mywork', 'leave', 'workorders', 'signoff']);
+  });
+});
+
+describe('bellVisibleItems', () => {
+  it('keeps only unread rows, in feed order', () => {
+    const items = [{ ...n('a', 'leave'), unread: true }, { ...n('b', 'leave'), unread: false }, { ...n('c', 'activity'), unread: true }];
+    expect(bellVisibleItems(items).map(i => i.id)).toEqual(['a', 'c']);
+    expect(bellVisibleItems([])).toEqual([]);
   });
 });
 

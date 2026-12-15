@@ -1,8 +1,9 @@
 // components/app-shell/ShellNotifications.tsx — the bell. One list, one place (the old shell had
-// a second copy in the bottom bar). Opening it changes nothing: a row marks itself read when it is
-// clicked, and the header offers Mark all read. Backlog sources render grouped with their counts
-// ("showing 5 of 12") and a View-all link; the activity tail below stays a plain list, as before.
-// A failed source is reported in the panel instead of being shown as "nothing to report".
+// a second copy in the bottom bar). The panel is an unread inbox only: opening it changes nothing,
+// a row marks itself read when it is clicked (and leaves the panel), and the header offers Mark
+// all read. Group headers count the unread rows shown; unrelated history lives behind each group's
+// View-all link. Backlog sources render grouped; the activity tail below stays a plain list, as
+// before. A failed source is reported in the panel instead of being shown as "nothing to report".
 'use client';
 
 import { useMemo, useState } from 'react';
@@ -35,6 +36,11 @@ export function groupBellItems(items: Notification[]): Array<{ group: BellGroup;
     if (members.length > 0) out.push({ group, items: members });
   }
   return out;
+}
+
+/** Pure — the panel shows unread rows only; a read row leaves the inbox at once. */
+export function bellVisibleItems(items: Notification[]): Notification[] {
+  return items.filter(n => n.unread);
 }
 
 /** Pure — "5" when everything is shown, "showing 5 of 12" when the slice hides backlog. */
@@ -79,13 +85,14 @@ function BellRow({ item, onNavigate }: { item: Notification; onNavigate: (id: st
 
 export function ShellNotifications() {
   const [open, setOpen] = useState(false);
-  const { notifications, unreadCount, loading, failedSources, retry, markAllRead, markRead, totals } = useNotifications();
+  const { notifications, unreadCount, loading, failedSources, retry, markAllRead, markRead } = useNotifications();
   const bounceKey = useRiseKey(unreadCount);
-  const groups = useMemo(() => groupBellItems(notifications), [notifications]);
+  const visible = useMemo(() => bellVisibleItems(notifications), [notifications]);
+  const groups = useMemo(() => groupBellItems(visible), [visible]);
   // The activity tail renders below the groups as a plain list, exactly as before — no header, no counts.
   const activityTail = useMemo(
-    () => notifications.filter(n => n.group === 'activity' || !n.group),
-    [notifications],
+    () => visible.filter(n => n.group === 'activity' || !n.group),
+    [visible],
   );
   const onNavigate = (id: string) => { markRead([id]); setOpen(false); };
 
@@ -124,7 +131,7 @@ export function ShellNotifications() {
           )}
           {loading ? (
             <div className="p-3"><LoadingPulse compact label="Loading notifications" /></div>
-          ) : notifications.length === 0 ? (
+          ) : visible.length === 0 ? (
             failedSources.length === 0 && <p className="px-4 py-8 text-center font-sans text-body-sm text-ink-muted">Nothing new. Approvals, notices and activity will appear here.</p>
           ) : (
             <div>
@@ -132,7 +139,7 @@ export function ShellNotifications() {
                 <section key={group} aria-labelledby={`bell-group-${group}`} className="border-b border-line-subtle last:border-b-0">
                   <div className="flex items-center justify-between gap-2 px-3.5 pb-1 pt-2.5">
                     <h3 id={`bell-group-${group}`} className="font-sans text-caption font-medium uppercase tracking-wide text-ink-muted">
-                      {GROUP_META[group].title} · {groupCountText(totals[group].total, totals[group].shown)}
+                      {GROUP_META[group].title} · {items.length}
                     </h3>
                     <Link href={GROUP_META[group].viewAll} onClick={() => setOpen(false)} className="focus-ring shrink-0 rounded font-sans text-body-sm font-medium text-action hover:underline">
                       View all

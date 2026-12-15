@@ -78,6 +78,16 @@ export function sectionCounts(list: EmployeeWithPPE[]): [string, number][] {
   return [...ordered, ...rest, ...(counts.has('Unassigned') ? [['Unassigned', counts.get('Unassigned')!] as [string, number]] : [])];
 }
 
+/** The person's next item to expire: the earliest expiry among active items that have one
+ *  (overdue first by construction). Null when nothing held carries an expiry. */
+export function nearestDue(e: EmployeeWithPPE): { record: PPERecord; standing: Exclude<Standing, 'none'> } | null {
+  const dated = e.records
+    .filter(r => r.status === 'active' && r.expiry_date)
+    .sort((a, b) => (a.expiry_date ?? '').localeCompare(b.expiry_date ?? '') || (a.issue_date ?? '').localeCompare(b.issue_date ?? ''));
+  const record = dated[0];
+  return record ? { record, standing: standing(record) as Exclude<Standing, 'none'> } : null;
+}
+
 /** People counts register people (blank cards included); unmatched pseudo-holders are records to fix, not people. */
 export function summarise(records: PPERecord[], holders: EmployeeWithPPE[]) {
   const active = records.filter(r => r.status === 'active');

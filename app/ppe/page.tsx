@@ -10,10 +10,11 @@ import { AppShell } from '@/components/app-shell';
 import {
   Button, DataRegion, EmptyState, IconButton, MetricGrid, MetricTile, MotionList, MotionListItem, Notice, PageHeader, RecordCard, SearchField, Segmented, Select, StatusBadge, Tabs, TabsContent, TabsList, TabsTrigger, UpdatedCaption,
   deriveDataStatus, isTransientStatus, useConfirm, MoreMenu, type MoreMenuItem,
-  LoadingPulse, ZoomLink,
+  LoadingPulse, ZoomLink, ViewToggle, VIEW_CARDS_TABLE, useViewPreference,
 } from '@/components/ui-system';
 import { useAuth } from '@/lib/auth-context';
 import { todayLocal } from '@/lib/dates';
+import { fmtDate } from '@/components/shared/utils';
 import { latestUpdated } from '@/lib/format';
 import { formatMineNumber } from '@/lib/registerMatch';
 import { normalizeSection } from '@/lib/sections';
@@ -23,6 +24,7 @@ import { RainsuitView } from './RainsuitView';
 import { IssueLogView } from './IssueLogView';
 import { GapsView } from './GapsView';
 import { MatrixDialog } from './MatrixDialog';
+import { PPETable } from './PPETable';
 import { OrderListView, type BasketAddables } from './OrderListView';
 import { PPEBulkIssueForm } from './PPEBulkIssueForm';
 import { PPEIssueForm } from './PPEIssueForm';
@@ -60,6 +62,7 @@ function PPEContent() {
   const events = usePPEEvents(miningView ? 'Mining' : undefined, miningView);
   const order = useOrderList(dept.param);
   const [tab, setTab] = useState('employees');
+  const [viewMode, setViewMode] = useViewPreference('ppe', VIEW_CARDS_TABLE);
   const [f, setF] = useState<EmployeeFilters>(NO_EMPLOYEE_FILTERS);
   const { scope, isAtLeast, department: accountDepartment } = useAuth();
   const [form, setForm] = useState<{ record: PPERecord | null; prefill: PPERecord | null; employee: EmployeeWithPPE | null; fulfils: string | null } | null>(null);
@@ -265,12 +268,15 @@ function PPEContent() {
     const o = h.records.filter(r => standing(r) === 'overdue').length; const s = h.records.filter(r => standing(r) === 'soon').length;
     return <>{o > 0 && <StatusBadge tone="danger">{o} overdue</StatusBadge>}{s > 0 && <StatusBadge tone="warning">{s} expiring soon</StatusBadge>}{o === 0 && s === 0 && <StatusBadge tone="success">Up to date</StatusBadge>}</>;
   };
-  const VIEWS: { value: EmployeeView; label: string }[] = [
-    { value: 'all', label: `Everyone (${visibleHolders.length})` }, { value: 'active', label: `Has active (${visibleHolders.filter(h => h.records.some(r => r.status === 'active')).length})` },
-    { value: 'soon', label: `Expiring soon (${stats.employeesSoon})` }, { value: 'overdue', label: `Overdue (${stats.employeesOverdue})` },
+  // The tiles own all/active/soon/overdue; Show adds only the two states tiles don't name.
+  const SHOW_VIEWS: { value: EmployeeView; label: string }[] = [
+    { value: 'all', label: `Everyone (${visibleHolders.length})` },
     { value: 'none', label: `No PPE yet (${visibleHolders.filter(h => h.records.length === 0).length})` },
     { value: 'premature', label: `Premature failures (${visibleHolders.filter(h => h.records.some(r => r.premature_failure === true)).length})` },
   ];
+  const statusViewLabel = f.view === 'active' ? 'Active items' : f.view === 'soon' ? 'Expiring soon' : f.view === 'overdue' ? 'Overdue' : null;
+  const showOptions = statusViewLabel ? [{ value: 'status', label: `${statusViewLabel} (status above)` }, ...SHOW_VIEWS] : SHOW_VIEWS;
+  const showValue = statusViewLabel ? 'status' : f.view;
 
   return (
     <div className="flex flex-col gap-4">
@@ -325,7 +331,11 @@ function PPEContent() {
             {filtered && <Button variant="ghost" icon="close" onClick={() => { setF(NO_EMPLOYEE_FILTERS); setUnmatchedOnly(false); }}>Clear filters</Button>}
             {archivedCount > 0 && <Button size="sm" variant="ghost" icon="archive" aria-pressed={showArchived} onClick={() => setShowArchived(v => !v)}>{showArchived ? 'Hide archived' : `Show archived (${archivedCount})`}</Button>}
           </div>
-          <Segmented label="Show" value={f.view} onValueChange={v => set({ view: v as EmployeeView })} options={VIEWS} />
+          <div className="flex flex-wrap items-center gap-3">
+            <Select aria-label="Show" className="w-56" value={showValue} onValueChange={v => set({ view: v as EmployeeView })} options={showOptions} />
+            <span className="flex-1" />
+            <ViewToggle value={viewMode} onValueChange={setViewMode} options={VIEW_CARDS_TABLE} />
+          </div>
           <RegisterNotice count={unmatchedRecordIds.length} noun="PPE record" only={unmatchedOnly} onToggle={() => setUnmatchedOnly(v => !v)} onDeleteAll={unmatchedRecordIds.length > 0 ? { count: unmatchedRecordIds.length, pending: deleting, run: removeUnmatched } : undefined} />
           <DataRegion
             status={status} subject="PPE records" error={recs.error} onRetry={reload}
@@ -336,19 +346,23 @@ function PPEContent() {
               : scope ? <EmptyState icon="ppe" title={`No ${scope} PPE issued yet`} description="Issue PPE to an employee to get started." action={<ZoomLink zoomId="ppe:new" className="inline-block"><Button variant="primary" icon="plus" onClick={() => openIssue()}>Issue PPE</Button></ZoomLink>} /> : <EmptyState icon="ppe" title="No PPE issued yet" description="Issue PPE to an employee to get started." action={<ZoomLink zoomId="ppe:new" className="inline-block"><Button variant="primary" icon="plus" onClick={() => openIssue()}>Issue PPE</Button></ZoomLink>} />}
           >
             <p className="font-sans text-caption text-ink-muted" role="status">{shown.length} {shown.length === 1 ? 'person' : 'people'}{shown.length !== visibleHolders.length ? ` of ${visibleHolders.length}` : ''}<UpdatedCaption at={latestUpdated(recs.updatedAt, roster.updatedAt)} /></p>
+            {viewMode === 'table' ? (
+              <PPETable employees={shown} onOpen={h => setHolderId(ppePersonKey(h))} onIssue={h => openIssue(h)} />
+            ) : (
             <MotionList as="ul" calmKey={listCalm} className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-label="Employees">
               {shown.map(h => (
                 <MotionListItem as="li" key={ppePersonKey(h) || h.records[0]?.id} ref={h === personTarget ? personRef : undefined} className="relative">
                   <ZoomLink zoomId={`ppe:holder:${ppePersonKey(h)}`}>
                   <RecordCard
                     eyebrow={formatMineNumber(h.employee_id)} title={h.employee_name} subtitle={h.position || undefined} openLabel={`Open the PPE held by ${h.employee_name}`} onOpen={() => setHolderId(ppePersonKey(h))} selected={h === personTarget} status={<>{badges(h)}<RegisterFlag match={h.employee_db_id && !h.unmatched ? 'linked' : register.matchOf(h)} />{h.archived === true && <StatusBadge tone="neutral">Archived</StatusBadge>}</>}
-                    facts={[...(h.records.length > 0 ? [{ label: 'Items', value: `${h.records.filter(r => r.status === 'active').length} active of ${h.records.length}` }] : []), ...(h.section ? [{ label: 'Section', value: normalizeSection(h.section) }] : []), ...(h.records.some(r => r.premature_failure === true) ? [{ label: 'Premature failures', value: h.records.filter(r => r.premature_failure === true).map(r => typeName(r.ppe_type)).join(', ') }] : [])]}
+                    facts={[...(h.records.length > 0 ? [{ label: 'Items', value: `${h.records.filter(r => r.status === 'active').length} active of ${h.records.length}` }] : []), ...(() => { const last = h.records.filter(r => r.issue_date).sort((a, b) => (b.issue_date ?? '').localeCompare(a.issue_date ?? ''))[0]; return last ? [{ label: 'Last issued', value: fmtDate(last.issue_date || '') }] : []; })(), ...(h.section ? [{ label: 'Section', value: normalizeSection(h.section) }] : []), ...(h.records.some(r => r.premature_failure === true) ? [{ label: 'Premature failures', value: h.records.filter(r => r.premature_failure === true).map(r => typeName(r.ppe_type)).join(', ') }] : [])]}
                     action={<div className="flex items-center gap-1"><Button asChild size="sm" variant="ghost" icon="employees"><Link href={`/employees?highlight=${encodeURIComponent(h.employee_id || h.employee_name)}${miningView ? '&department=Mining' : ''}`}>Personnel</Link></Button>{h.archived !== true && h.records.length > 0 && (<MoreMenu label={`More actions for ${h.employee_name}`} items={cardMenuItems(h)} />)}{h.archived !== true && <ZoomLink zoomId="ppe:new" inline><IconButton icon="plus" size="sm" variant="ghost" label={`Add PPE for ${h.employee_name}`} onClick={() => openIssue(h)} /></ZoomLink>}</div>}
                   />
                   </ZoomLink>
                 </MotionListItem>
               ))}
             </MotionList>
+            )}
           </DataRegion>
         </TabsContent>
 

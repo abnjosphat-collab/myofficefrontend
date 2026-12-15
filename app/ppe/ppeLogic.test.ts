@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { indexRegister, matchToRegister } from '@/lib/registerMatch';
-import { NO_DUE_FILTERS, NO_EMPLOYEE_FILTERS, countBulkIssueDupes, dueItems, expiryFor, filterEmployees, formProblems, groupByEmployee, renewalTarget, sectionCounts, sizeCounts, standing, summarise } from './ppeLogic';
+import { NO_DUE_FILTERS, NO_EMPLOYEE_FILTERS, countBulkIssueDupes, dueItems, expiryFor, filterEmployees, formProblems, groupByEmployee, nearestDue, renewalTarget, sectionCounts, sizeCounts, standing, summarise } from './ppeLogic';
 import { enrichPPERecords } from './calcPPE';
 import { conditionMeta, statusMeta, typeName } from './ppeMeta';
 import { todayLocal, addMonths } from '@/lib/dates';
@@ -18,6 +18,22 @@ describe('standing', () => {
     expect(standing(rec({ expiry_date: null }))).toBe('ok');
     expect(standing(rec({ status: 'returned', expiry_date: day(-5) }))).toBe('none');
     expect(standing(rec({ status: 'archived', expiry_date: day(-5) }))).toBe('none');
+  });
+});
+
+describe('nearestDue', () => {
+  const holder = (records: PPERecord[]) => ({ employee_id: 'C1', employee_name: 'Ann Alpha', position: '', section: '', archived: false, records });
+  it('picks the earliest active expiry, overdue first', () => {
+    const e = holder([rec({ id: '1', expiry_date: day(100) }), rec({ id: '2', expiry_date: day(-3) }), rec({ id: '3', expiry_date: day(10) })]);
+    expect(nearestDue(e)?.record.id).toBe('2');
+    expect(nearestDue(e)?.standing).toBe('overdue');
+  });
+  it('ignores dateless and non-active items', () => {
+    const e = holder([rec({ id: '1', expiry_date: null }), rec({ id: '2', status: 'returned', expiry_date: day(-9) })]);
+    expect(nearestDue(e)).toBeNull();
+  });
+  it('reports soon within 30 days', () => {
+    expect(nearestDue(holder([rec({ expiry_date: day(12) })]))?.standing).toBe('soon');
   });
 });
 

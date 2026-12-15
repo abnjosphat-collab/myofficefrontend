@@ -6,7 +6,7 @@ const rec = (id, over = {}) => ({ id: String(id), employee_id: 'C100', employee_
 const ORDER = new Map();
 const RECS = [
   rec(1, { expiry_date: day(-10) }),
-  rec(2, { ppe_type: 'helmet', item_name: 'MSA V-Gard', size: '', expiry_date: day(12) }),
+  rec(2, { ppe_type: 'helmet', item_name: 'MSA V-Gard', size: '', expiry_date: day(12), notes: 'Fixture note about the helmet', issue_history: [{ issue_date: day(-200), expiry_date: day(-100), item_name: 'MSA V-Gard', size: '', issued_by: 'Stores', condition: 'fair', notes: 'First helmet note', status: 'active', premature_failure: false, failure_reason: null }] }),
   rec(3, { employee_id: 'C200', employee_name: 'Bob Beta', position: 'Electrician', mine_section: 'Electrical', expiry_date: day(300) }),
   rec(4, { employee_id: 'C200', employee_name: 'Bob Beta', position: 'Electrician', mine_section: 'Electrical', ppe_type: 'overall', item_name: 'Acid-proof overall', size: 'L', expiry_date: day(-3) }),
   // a legacy record with almost nothing on it must render rather than crash
@@ -52,20 +52,55 @@ const spec = {
     check(await cards.count() === 1, 'search finds a person by name');
     await page.getByRole('searchbox').first().fill('');
 
+    // the table view shows the same people with the same filters, cards one click back
+    await page.getByRole('button', { name: 'Table view' }).click();
+    const regTable = page.getByRole('table', { name: 'PPE register by person' });
+    await regTable.waitFor({ timeout: 5000 });
+    check(await regTable.getByText('Ann Alpha').isVisible(), 'the table view lists the same people as the cards');
+    check(await regTable.getByText(/overdue/).first().isVisible(), 'the table view states standing in words');
+    await shot(page, 'employees-table@1440');
+    await page.getByRole('button', { name: 'Card view' }).click();
+    await page.getByRole('list', { name: 'Employees' }).waitFor({ timeout: 5000 });
+
     // the No PPE yet view lists only the blank cards
-    await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: /^No PPE yet/ }).click();
+    await page.getByRole('combobox', { name: 'Show' }).click();
+    await page.getByRole('option', { name: /^No PPE yet/ }).click();
     check(await cards.count() === 1, 'the No PPE yet view lists only the register person with no PPE', String(await cards.count()));
     check(await page.getByRole('button', { name: 'Open the PPE held by Dee Delta' }).isVisible(), 'the blank card belongs to the register person with no records');
     check(await page.getByRole('list', { name: 'Employees' }).getByText('No PPE issued yet').isVisible(), 'the blank card says no PPE is issued instead of Up to date');
-    await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: /^Everyone/ }).click();
+    await page.getByRole('combobox', { name: 'Show' }).click();
+    await page.getByRole('option', { name: /^Everyone/ }).click();
 
     // employee detail, then item detail
     await page.getByRole('button', { name: 'Open the PPE held by Ann Alpha' }).click();
     const det = dialog('Ann Alpha');
     await det.waitFor({ timeout: 5000 });
     check(await det.getByText('Overdue').first().isVisible(), 'the employee detail shows the overdue item');
+    check(await det.getByText(/Items held — newest issue first/).isVisible(), 'the employee detail lists the items held, newest issue first');
+    check(await det.getByText('Notes: Fixture note about the helmet').isVisible(), 'the employee detail shows the item notes');
+    await det.getByText('Earlier issues (1)').click();
+    check(await det.getByText('Notes: First helmet note').isVisible(), 'earlier issues open inside the item with their dates and notes');
     await shot(page, 'employee-detail@1440');
     await page.keyboard.press('Escape');
+
+    // item detail carries its notes and the same-kind issue history
+    await page.getByRole('button', { name: 'Open the PPE held by Ann Alpha' }).click();
+    await det.waitFor({ timeout: 5000 });
+    await det.getByRole('button', { name: /^More actions for MSA V-Gard/ }).click();
+    await page.getByRole('menuitem', { name: 'View details' }).click();
+    const itd = dialog('Safety Helmet');
+    await itd.waitFor({ timeout: 5000 });
+    check(await itd.getByText('Fixture note about the helmet', { exact: true }).isVisible(), 'the item detail shows its notes');
+    check(await itd.getByText(/Earlier issues — Ann Alpha/).isVisible(), 'the item detail shows the earlier issues of the continuing record');
+    check(await itd.getByText('Notes: First helmet note').isVisible(), 'the item detail shows the earlier issue notes');
+    await page.keyboard.press('Escape');
+    await itd.waitFor({ state: 'hidden', timeout: 3000 }).catch(() => {});
+    for (let i = 0; i < 3; i += 1) {
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(300);
+      if (!(await det.isVisible().catch(() => false))) break;
+    }
+    await page.getByRole('button', { name: 'Open the PPE held by Ann Alpha' }).waitFor({ timeout: 5000 });
 
     // delete refused shows the reason
     await page.getByRole('button', { name: 'Open the PPE held by Ann Alpha' }).click();
@@ -269,7 +304,7 @@ const spec = {
     const mx = dialog('Replacement matrix');
     await mx.waitFor({ timeout: 5000 });
     await mx.getByLabel('Months').first().fill('18');
-    await mx.getByRole('button', { name: 'Save', exact: true }).first().click();
+    await mx.getByRole('button', { name: /^Save interval/ }).first().click();
     await page.waitForTimeout(500);
     const put = calls.filter(c => c.method === 'PUT' && c.pathname === '/api/ppe/matrix').pop();
     check(put?.body.interval_months === 18 && typeof put.body.ppe_type === 'string', 'saving an interval sends the type and months', JSON.stringify(put?.body));
