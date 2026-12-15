@@ -5,6 +5,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { toast } from 'sonner';
 import { AppShell } from '@/components/app-shell';
 import {
@@ -317,6 +318,9 @@ function DetailDialog({ vehicle, open, onOpenChange, onReading, onService, onEdi
       footer={(
         <>
           <Button variant="ghost" onClick={() => onEdit(vehicle)}>Edit vehicle</Button>
+          <Button variant="secondary" asChild>
+            <Link href={`/equipment/checklists?vehicle=${vehicle.id}`}>Today&apos;s inspection</Link>
+          </Button>
           <Button variant="secondary" onClick={() => onService(vehicle)}>Record service</Button>
           <Button variant="primary" onClick={() => onReading(vehicle)}>Record reading</Button>
         </>

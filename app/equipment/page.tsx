@@ -112,6 +112,7 @@ function EquipmentContent() {
         actions={(
           <>
             <Button icon="upload" asChild><Link href="/maintenance/import?kind=assets">Import</Link></Button>
+            <Button variant="secondary" asChild><Link href="/equipment/checklists">Machine checklists</Link></Button>
             <ZoomLink zoomId="equipment:new" className="inline-block"><Button variant="primary" icon="plus" disabled={unavailable} onClick={() => openForm(null)}>Add equipment</Button></ZoomLink>
           </>
         )}
