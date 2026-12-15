@@ -12,8 +12,8 @@ import { TIMESHEET_BULK_SHIFT_PRESETS } from '@/lib/shiftTimePresets';
 import { recordShiftTimeUsage } from '@/lib/shiftTimePresetsPersonal';
 import { zimHolidayName } from '@/lib/zimHolidays';
 import { DOUBLE_TIME_STATUSES, LEAVE_STATUSES, ZERO_HOUR_STATUSES } from './calcTotals';
-import { entryProblems, entryTotal, initialForm, toEntry, withStatus, withTimes } from './entryForm';
-import { STATUS_KEYS, fmtDate, statusMeta } from './timesheetMeta';
+import { entryProblems, entryTotal, initialForm, settle, toEntry, withStatus, withTimes } from './entryForm';
+import { STATUS_KEYS, fmtDate, normalShiftEnd, normalShiftHours, statusMeta } from './timesheetMeta';
 import type { Employee, EntryForm, StatusKey, TimesheetEntry } from './types';
 import { formatFullDate, formatDayMonth } from '@/lib/format';
 
@@ -34,6 +34,12 @@ export function EntryDialog({ employee, date, entry, onSave, onDelete, onClose, 
   const calloutHours = parseFloat(form.callout_overtime_hours) || 0;
   const calloutCount = parseInt(form.callout_count, 10) || 0;
   const hasCallouts = calloutHours > 0 || calloutCount > 0;
+  // The two everyday choices first: this role's standard shift, and Off. The Status select below still covers the rest.
+  const stdHours = normalShiftHours(employee.position);
+  const stdEnd = normalShiftEnd(stdHours);
+  const isStandard = !LEAVE_STATUSES.has(form.status) && !ZERO_HOUR_STATUSES.has(form.status) && form.start_time === '07:00' && form.end_time === stdEnd;
+  const applyStandard = () => setForm(f => settle({ ...f, status: DOUBLE_TIME_STATUSES.has(f.status) ? f.status : 'work', start_time: '07:00', end_time: stdEnd }));
+  const applyOff = () => setForm(f => withStatus(f, 'off'));
 
   const submit = async () => {
     setTouched(true);
@@ -56,6 +62,14 @@ export function EntryDialog({ employee, date, entry, onSave, onDelete, onClose, 
     >
       <div className="flex flex-col gap-4">
         {holiday && <Notice tone="info" icon="calendar" title={`Zimbabwe public holiday: ${holiday}`}>{form.status === 'holiday_paid' ? 'Not worked, so 8 regular hours are credited. Enter shift times, or choose PPH, if they worked it.' : 'Worked on the holiday: all hours count at 2.0×.'}</Notice>}
+        <div className="grid grid-cols-2 gap-2" role="group" aria-label="Quick entry">
+          <Button type="button" variant={isStandard ? 'primary' : 'secondary'} aria-pressed={isStandard} aria-label={`Standard shift, 07:00 to ${stdEnd}`} onClick={applyStandard}>
+            <span className="flex flex-col items-start"><span className="font-medium">Standard shift</span><span className="text-caption opacity-80">07:00–{stdEnd} · {stdHours}h</span></span>
+          </Button>
+          <Button type="button" variant={form.status === 'off' ? 'primary' : 'secondary'} aria-pressed={form.status === 'off'} aria-label="Off, no hours" onClick={applyOff}>
+            <span className="flex flex-col items-start"><span className="font-medium">Off</span><span className="text-caption opacity-80">0 hours</span></span>
+          </Button>
+        </div>
         <Field label="Status">
           <Select aria-label="Status" value={form.status} onValueChange={v => setForm(f => withStatus(f, v as StatusKey))} options={OPTIONS} />
         </Field>
@@ -67,10 +81,6 @@ export function EntryDialog({ employee, date, entry, onSave, onDelete, onClose, 
           <section aria-label="Shift" className="flex flex-col gap-3 rounded-card border border-line bg-surface-subtle p-4">
             <h3 className="font-sans text-label font-semibold text-ink">{dt ? 'Shift (all hours at double time)' : 'Shift'}</h3>
             <ShiftTimeRange start={form.start_time} end={form.end_time} builtin={TIMESHEET_BULK_SHIFT_PRESETS} onChange={(s, e) => setForm(f => withTimes(f, s, e))} startError={timeError || undefined} />
-            <div className="grid grid-cols-2 gap-3">
-              <div className="rounded-control bg-surface p-3 text-center"><p className="font-sans text-caption text-ink-muted">{dt ? 'Hours at 2.0×' : 'Regular hours'}</p><p className="font-sans text-title font-semibold tabular text-ink">{form.regular_hours.toFixed(2)}h</p></div>
-              <div className="rounded-control bg-surface p-3 text-center"><p className="font-sans text-caption text-ink-muted">Night hours</p><p className="font-sans text-title font-semibold tabular text-ink">{form.nightshift_hours.toFixed(2)}h</p></div>
-            </div>
             {form.nightshift_hours > 0 && <p className="font-sans text-caption text-ink-muted">{form.nightshift_hours.toFixed(2)}h between 18:00 and 06:00 count as night allowance. Callout hours are kept separately.</p>}
           </section>
         )}

@@ -79,13 +79,24 @@ const spec = {
     await cellOf('Bob Beta', w0).click();
     const dlg = page.getByRole('dialog', { name: 'Timesheet entry' });
     await dlg.waitFor({ timeout: 5000 });
-    check(await dlg.getByText('Regular hours').isVisible(), 'the day opens as a work day');
+    check(await dlg.getByRole('button', { name: /^Standard shift, 07:00 to/ }).isVisible(), 'the day opens with its standard shift offered first');
     check(!(await dlg.getByText('Callout overtime').isVisible().catch(() => false)), 'a day without callouts shows no callout section');
     await shot(page, 'entry@1440');
     await dlg.getByRole('button', { name: 'Save entry' }).click();
     await dlg.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
     const post = calls.filter(c => c.method === 'POST' && c.pathname === '/api/timesheets').pop();
     check(post?.body.employee_id === 2 && post.body.date === D(w0) && post.body.status === 'work' && post.body.regular_hours === 10, 'saving a day sends the person, the date and the hours', JSON.stringify(post?.body).slice(0, 120));
+
+    // Off is one tap, no dropdown hunt
+    await cellOf('Bob Beta', w0).click();
+    await dlg.waitFor({ timeout: 5000 });
+    await dlg.getByRole('button', { name: 'Off, no hours' }).click();
+    await dlg.getByText('0.00h', { exact: true }).waitFor({ timeout: 3000 });
+    check(await dlg.getByText('0.00h', { exact: true }).isVisible(), 'Off zeroes the day at once');
+    await dlg.getByRole('button', { name: 'Save entry' }).click();
+    await dlg.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
+    const offPost = calls.filter(c => (c.method === 'POST' || c.method === 'PATCH') && c.pathname.startsWith('/api/timesheets')).pop();
+    check(offPost?.body.status === 'off' && offPost.body.regular_hours === 0, 'saving Off sends a zero-hour off entry', JSON.stringify(offPost?.body).slice(0, 120));
 
     // stored callouts show read-only and are kept on save
     await cellOf('Ann Alpha', w4).click();
@@ -138,13 +149,21 @@ const spec = {
     await page.getByRole('button', { name: 'Bulk assign shifts' }).first().click();
     const bulk = page.getByRole('dialog', { name: 'Bulk assign or clear shifts' });
     await bulk.waitFor({ timeout: 5000 });
-    check(await bulk.getByText('1. People').isVisible(), 'the dialog reads as numbered steps');
-    check(await bulk.getByText('2. What to enter').isVisible(), 'step two names what is entered');
-    check(await bulk.getByText('3. Days').isVisible(), 'step three names the days');
-    await bulk.getByRole('radio', { name: /Standard shift for each person's role/ }).click();
+    check(await bulk.getByText(/People \(\d+ selected\)/).isVisible(), 'the dialog opens on the people already in scope');
+    check(await bulk.getByText('What to enter').isVisible(), 'what-to-enter sits beside the people');
+    check(await bulk.getByText('Days').first().isVisible(), 'the days sit beside them, no scrolling past steps');
+    await bulk.getByRole('button', { name: "Standard shift for each person's role" }).click();
     check(await bulk.getByText('1 person × 10 h').isVisible(), 'the role choice shows the live shift summary');
-    await bulk.getByRole('radio', { name: /Same times for everyone/ }).click();
+    await bulk.getByRole('button', { name: 'Same times for everyone' }).click();
     await bulk.getByRole('button', { name: 'Weekdays' }).click();
+    check(await bulk.getByText(/already entered \(replaced\)|from Leave\/Overtime|empty \(created\)/).first().isVisible(), 'the scope summary breaks the targets down before Apply');
+    if (await bulk.getByRole('button', { name: /^Clear \d+ entered/ }).count() > 0) {
+      await bulk.getByRole('button', { name: /^Clear \d+ entered/ }).click();
+      await bulk.getByText(/entered days?\?/).waitFor({ timeout: 5000 });
+      check(await bulk.getByText(/entered days?\?/).isVisible(), 'Clear asks first and names the entered days it will delete');
+      check(await bulk.getByText(/are kept\./).isVisible(), 'the confirmation says Leave/Overtime days are kept');
+      await bulk.getByRole('button', { name: 'Keep them' }).click();
+    }
     const applyBtn = bulk.getByRole('button', { name: /^Apply \d+ entries$/ });
     check(await applyBtn.isVisible(), 'choosing the weekdays prepares the entries');
     await shot(page, 'bulk@1440');
