@@ -247,6 +247,12 @@
       "scope": "Rendered with a fixture session and mocked API at 1440, 820 and 390 px (board, person and phone screenshots inspected; tablet/phone viewports by the no-overflow checks); ready, empty and failed-load states; board search, row-to-person navigation, person picker and back to board. No live data.",
       "note": "New module: whole-register board (today, leave, overtime, PPE, training) plus per-person view with named due items; the Personnel detail links here instead of summarising other modules inline."
     },
+    "/experimental/employees": {
+      "status": "verified",
+      "date": "2026-12-16",
+      "scope": "Rendered with a fixture session at 1440, 820, 390 px and the other spec viewports (desktop feed, desktop side panel, phone list and phone full-screen panel screenshots inspected); route spec ALL CHECKS PASSED: search by name/number/designation, Section filter in the Filters popover, sort by mine number, detail panel open/Escape/focus-return, Not recorded blanks, no-results reset, no horizontal scroll. Synthetic fixtures only; the register makes no employee API requests (the shell bell's shared view=lookup call is the only /api/employees request). No live data.",
+      "note": "Experimental prototype (Upwork-hierarchy study): search strip, Filters popover, sort and on-demand detail panel over synthetic people. No production navigation entry; the real /employees register is untouched. For owner design review before any merge decision."
+    },
     "/leave-management": {
       "status": "verified",
       "date": "2026-10-04",
