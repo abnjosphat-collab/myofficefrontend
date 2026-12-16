@@ -48,7 +48,6 @@ export function RegisterView({ tools, view, onSelect, onAction, onArchiveMany, c
         caption="Tools register"
         rows={tools}
         getRowId={tool => tool.id}
-        onRowActivate={tool => onSelect(tool.id)}
         selected={selecting ? picked : undefined}
         onSelectedChange={selecting ? setPicked : undefined}
         rowSelectLabel={tool => `Select ${tool.name}`}
