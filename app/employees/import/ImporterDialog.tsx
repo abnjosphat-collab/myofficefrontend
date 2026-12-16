@@ -5,9 +5,10 @@
 // checking saves nothing and committing is the only write.
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { Button, DataTable, Dialog, Field, Icon, LoadingPulse, MetricGrid, MetricTile, Notice, Select, Segmented, StatusBadge, cn, useConfirm, type Column } from '@/components/ui-system';
+import { FileField } from '@/components/shared/FileField';
 import { api } from '@/lib/apiClient';
 import { fileProblem } from '@/lib/files';
 import { exportFilename } from '@/lib/exportUtils';
@@ -96,7 +97,7 @@ export function ImporterDialog({ open, onOpenChange, onImported }: {
   open: boolean; onOpenChange: (open: boolean) => void; onImported: () => void;
 }) {
   const confirm = useConfirm();
-  const fileRef = useRef<HTMLInputElement>(null);
+
   const [dragging, setDragging] = useState(false);
   const [parsing, setParsing] = useState(false);
   const [parseError, setParseError] = useState<string | null>(null);
@@ -159,7 +160,7 @@ export function ImporterDialog({ open, onOpenChange, onImported }: {
       setHeaderRow(header);
       setMapping(suggestMapping(headerLabels(first.rows, header), 'wide', []));
     } catch (e) { setParseError((e as Error).message); setFileName(''); }
-    finally { setParsing(false); if (fileRef.current) fileRef.current.value = ''; }
+    finally { setParsing(false); }
   };
 
   const pickSheet = (name: string) => {
@@ -316,12 +317,14 @@ export function ImporterDialog({ open, onOpenChange, onImported }: {
         {step === 0 && (
           <div className="flex flex-col gap-4">
             {parseError && <Notice tone="danger" title="The file could not be read">{parseError}</Notice>}
+            <FileField accept=".xlsx,.xls,.csv" ariaLabel="Mining register file" onFiles={files => { const f = files?.[0]; if (f) handleFile(f); }}>
+            {({ open }) => (
             <button
               type="button" disabled={parsing} aria-busy={parsing}
               aria-label="Upload a Mining register file. Drop a file here or press Enter to browse."
               onDragOver={e => { e.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)}
               onDrop={e => { e.preventDefault(); setDragging(false); const f = e.dataTransfer.files[0]; if (f) handleFile(f); }}
-              onClick={() => fileRef.current?.click()}
+              onClick={open}
               className={cn('focus-ring flex w-full cursor-pointer select-none flex-col items-center justify-center gap-3 rounded-card border-2 border-dashed px-6 py-16 text-center transition-colors disabled:cursor-wait', dragging ? 'border-action bg-action-soft' : 'border-line-control bg-surface hover:bg-surface-subtle')}
             >
               {parsing ? (<LoadingPulse compact label={`Reading ${fileName || 'the file'}`} />) : (
@@ -331,7 +334,8 @@ export function ImporterDialog({ open, onOpenChange, onImported }: {
                 </>
               )}
             </button>
-            <input ref={fileRef} type="file" accept=".xlsx,.xls,.csv" aria-label="Mining register file" className="hidden" onChange={e => { const f = e.target.files?.[0]; if (f) handleFile(f); }} />
+            )}
+            </FileField>
             <div className="flex flex-wrap items-center gap-3 rounded-card border border-line bg-surface p-4">
               <div className="min-w-0 flex-1">
                 <h2 className="font-display text-section font-semibold text-ink">Start from the template</h2>

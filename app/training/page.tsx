@@ -9,6 +9,7 @@ import { todayLocal } from '@/lib/dates';
 import { formatDate } from '@/lib/format';
 import { statusTone } from '@/lib/status';
 import { DownloadButton, type DLColumn } from '@/components/shared/DownloadButton';
+import { FileField } from '@/components/shared/FileField';
 import { PersonNameInput } from '@/components/ui-system';
 import { Button, Card, Checkbox, DataRegion, DataTable, EmptyState, Field, FormDialog, IconButton, Input, MetricGrid, MetricTile, Notice, PageHeader, Progress, SearchField, Select, StatusBadge, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, Toolbar, UpdatedCaption, sortRows, type Column, type SortState, type Tone, ZoomLink, BulkBar, useBulkSelection, rowId } from '@/components/ui-system';
 import { useBulkDelete } from '@/lib/useBulkDelete';
@@ -140,7 +141,7 @@ function CertificationDialog({ cert, open, onOpenChange, onSaved }: { cert: Cert
         )}
         <div className="flex flex-col gap-4 sm:col-span-2">
           <Field label="Certificate document" optional description={cert?.certificate_url && !form.certificate_file ? 'A file is already attached. Choosing a new one replaces it.' : 'The individual certificate for this person (PDF or image). A group attendance sheet is not a certificate.'}>
-            <Input type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={e => set({ certificate_file: e.target.files?.[0] ?? null })} className="h-auto py-2 file:mr-3 file:rounded-control file:border-0 file:bg-surface-muted file:px-3 file:py-1.5 file:font-sans file:text-label file:text-ink" />
+            <FileField variant="field" accept=".pdf,.jpg,.jpeg,.png" onFiles={files => set({ certificate_file: files?.[0] ?? null })} />
           </Field>
           <Checkbox label="Refresher" description="A required refresher for this certification." checked={advanced} onChange={e => setAdvanced(e.target.checked)} />
         </div>

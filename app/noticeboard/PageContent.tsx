@@ -8,6 +8,7 @@ import { useAuth } from '@/lib/auth-context';
 import { Button, Checkbox, ChartPanel, DataRegion, DataTable, Dialog, Distribution, EXPORT_CHECK_MS, EmptyState, Field, FormDialog, Icon, IconButton, Input, MetricGrid, MetricTile, MotionList, MotionListItem, Notice as NoticeBanner, PageHeader, RecordCard, SearchField, Select, StatusBadge, Textarea, Toolbar, ViewToggle, VIEW_CARDS_TABLE, deriveDataStatus, isTransientStatus, sortRows, useConfirm, useViewPreference, type Column, type IconMeaning, type SortState, type Tone, FilterField, Fact, FactList, FactSection, DetailActions, RowActions, ZoomLink, BulkBar, useBulkSelection, rowId } from '@/components/ui-system';
 import { useBulkDelete } from '@/lib/useBulkDelete';
 import { DownloadButton, type DLColumn } from '@/components/shared/DownloadButton';
+import { FileField } from '@/components/shared/FileField';
 import { todayLocal } from '@/lib/dates';
 import { exportFilename } from '@/lib/exportUtils';
 import { fmtDate as formatDate, fmtDateTime as formatDateTime } from '@/components/shared/utils';
@@ -78,13 +79,12 @@ export function NoticeDialog({ notice, open, onOpenChange, onSaved }: { notice?:
   });
   const set = (p: Partial<NoticeFormData>) => setForm(f => ({ ...f, ...p }));
 
-  const upload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files ?? []);
-    e.target.value = ''; // allow picking the same file again after a failed upload
-    if (!files.length) return;
+  const upload = async (files: FileList | null) => {
+    const picked = Array.from(files ?? []);
+    if (!picked.length) return;
     setUploading(true); setUploadError(null);
     const bad: string[] = []; const good: File[] = [];
-    for (const f of files) { const p = fileProblem(f, NOTICE_RULES); if (p) bad.push(`${f.name}: ${p}`); else good.push(f); }
+    for (const f of picked) { const p = fileProblem(f, NOTICE_RULES); if (p) bad.push(`${f.name}: ${p}`); else good.push(f); }
     if (!good.length) { setUploadError(bad.join(' ')); setUploading(false); return; }
     const results = await Promise.allSettled(good.map(uploadNoticeAttachment));
     const ok = results.filter((r): r is PromiseFulfilledResult<Attachment> => r.status === 'fulfilled').map(r => r.value);
@@ -120,7 +120,7 @@ export function NoticeDialog({ notice, open, onOpenChange, onSaved }: { notice?:
         <Field label="Expiry date" optional description="Leave blank for a notice that never expires."><Input type="date" min={form.date} value={form.expires_at} onChange={e => set({ expires_at: e.target.value })} /></Field>
         <div className="sm:col-span-2">
           <Field label={`Attachments${form.attachments.length ? ` (${form.attachments.length})` : ''}`} optional description="Several files can be added, in more than one go.">
-            <Input type="file" multiple accept={NOTICE_ATTACHMENT_ACCEPT} disabled={uploading} onChange={upload} />
+            <FileField variant="field" multiple accept={NOTICE_ATTACHMENT_ACCEPT} disabled={uploading} onFiles={upload} />
           </Field>
           {uploading && <p role="status" className="mt-2 font-sans text-caption text-ink-muted">Uploading…</p>}
           {uploadError && <p role="alert" className="mt-2 font-sans text-caption text-danger">{uploadError}</p>}

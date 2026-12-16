@@ -4,11 +4,12 @@
 // shows those decisions and sends the user's confirmation.
 'use client';
 
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import { Button, DataTable, Field, Icon, LoadingPulse, MetricGrid, MetricTile, Notice, PageHeader, Select, StatusBadge, cn, useConfirm, type Column } from '@/components/ui-system';
 import { DownloadButton, type DLColumn } from '@/components/shared/DownloadButton';
+import { FileField } from '@/components/shared/FileField';
 import { api } from '@/lib/apiClient';
 import { fileProblem } from '@/lib/files';
 import { exportFilename } from '@/lib/exportUtils';
@@ -96,7 +97,7 @@ function rowTitle(kind: ImportKind, values: Record<string, unknown>): string {
 export function EmaintImportFlow({ kind }: { kind: ImportKind }) {
   const config: ImportKindConfig = IMPORT_CONFIGS[kind];
   const confirm = useConfirm();
-  const fileRef = useRef<HTMLInputElement>(null);
+
   const [dragging, setDragging] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -134,7 +135,7 @@ export function EmaintImportFlow({ kind }: { kind: ImportKind }) {
       for (const f of config.fields) next[f.key] = data.inferred[f.key] || '';
       setMapping(next);
     } catch (e) { setUploadError((e as Error).message); setFileName(''); }
-    finally { setUploading(false); if (fileRef.current) fileRef.current.value = ''; }
+    finally { setUploading(false); }
   }, [config]);
 
   const reset = () => {
@@ -237,12 +238,14 @@ export function EmaintImportFlow({ kind }: { kind: ImportKind }) {
       {step === 0 && (
         <div className="flex flex-col gap-4">
           {uploadError && <Notice tone="danger" title="The file could not be read">{uploadError}</Notice>}
+          <FileField accept=".xlsx,.xls,.csv,.tsv" ariaLabel={`eMaint ${kind} file`} onFiles={files => { const f = files?.[0]; if (f) handleFile(f); }}>
+          {({ open }) => (
           <button
             type="button" disabled={uploading} aria-busy={uploading}
             aria-label={`Upload an eMaint ${kind === 'assets' ? 'asset' : 'PM'} file. Drop a file here or press Enter to browse.`}
             onDragOver={e => { e.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)}
             onDrop={e => { e.preventDefault(); setDragging(false); const f = e.dataTransfer.files[0]; if (f) handleFile(f); }}
-            onClick={() => fileRef.current?.click()}
+            onClick={open}
             className={cn('focus-ring flex w-full cursor-pointer select-none flex-col items-center justify-center gap-3 rounded-card border-2 border-dashed px-6 py-16 text-center transition-colors disabled:cursor-wait', dragging ? 'border-action bg-action-soft' : 'border-line-control bg-surface hover:bg-surface-subtle')}
           >
             {uploading ? (<LoadingPulse compact label={`Reading ${fileName || 'the file'}`} />) : (
@@ -252,7 +255,8 @@ export function EmaintImportFlow({ kind }: { kind: ImportKind }) {
               </>
             )}
           </button>
-          <input ref={fileRef} type="file" accept=".xlsx,.xls,.csv,.tsv" aria-label={`eMaint ${kind} file`} className="hidden" onChange={e => { const f = e.target.files?.[0]; if (f) handleFile(f); }} />
+          )}
+          </FileField>
           <div className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4">
             <div className="flex flex-wrap items-center gap-3">
               <div className="min-w-0 flex-1">

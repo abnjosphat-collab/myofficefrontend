@@ -3,9 +3,10 @@
 // image is read by the server's OCR and opens the form pre-filled for review, because OCR is a guess and is never saved unchecked.
 'use client';
 
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { toast } from 'sonner';
 import { Button, Dialog, Icon, Notice, cn, useDismissGuard } from '@/components/ui-system';
+import { FileField } from '@/components/shared/FileField';
 import { fileMode, isKnownHeader, ocrToRecord, parseExcelDate, rowToRecord } from './extract';
 import { createService, ocrExtract } from './useServicesData';
 import type { ServiceRecord } from './types';
@@ -21,7 +22,7 @@ const label = (r: ServiceRecord) => r.description || r.supplier || 'Row';
 export function ImportDialog({ open, onOpenChange, onScanned, onImported }: {
   open: boolean; onOpenChange: (open: boolean) => void; onScanned: (r: ServiceRecord) => void; onImported: () => void;
 }) {
-  const input = useRef<HTMLInputElement>(null);
+
   const [busy, setBusy] = useState<null | 'reading' | 'importing'>(null);
   const [error, setError] = useState<string | null>(null);
   const [parsed, setParsed] = useState<Parsed | null>(null);
@@ -79,12 +80,15 @@ export function ImportDialog({ open, onOpenChange, onScanned, onImported }: {
       footer={<><Button onClick={close} disabled={!!busy}>Cancel</Button>{parsed && <Button variant="primary" icon="upload" pending={busy === 'importing'} onClick={run}>{`Import ${parsed.records.length} ${parsed.records.length === 1 ? 'job' : 'jobs'}`}</Button>}</>}
     >
       <div className="flex flex-col gap-4">
-        <button type="button" aria-label="Choose a file to import or scan" disabled={!!busy} onClick={() => input.current?.click()} className={cn('focus-ring flex flex-col items-center gap-1 rounded-card border-2 border-dashed border-line-control bg-surface-subtle px-4 py-8 text-center transition-colors hover:border-action', busy && 'opacity-60')}>
+        <FileField accept=".xlsx,.xls,.csv,.pdf,.jpg,.jpeg,.png,.webp,.tiff,.tif" ariaLabel="File to import or scan" onFiles={files => { const f = files?.[0]; if (f) handleFile(f); }}>
+        {({ open }) => (
+        <button type="button" aria-label="Choose a file to import or scan" disabled={!!busy} onClick={open} className={cn('focus-ring flex flex-col items-center gap-1 rounded-card border-2 border-dashed border-line-control bg-surface-subtle px-4 py-8 text-center transition-colors hover:border-action', busy && 'opacity-60')}>
           <Icon name="upload" size="xl" className="text-ink-muted" />
           <span className="font-sans text-label font-medium text-ink">{busy === 'reading' ? 'Reading the file…' : parsed ? 'Choose a different file' : 'Choose a spreadsheet, PDF or image'}</span>
           <span className="font-sans text-caption text-ink-muted">.xlsx, .xls, .csv, .pdf, .jpg, .png, .tiff, .webp</span>
         </button>
-        <input ref={input} type="file" hidden aria-label="File to import or scan" accept=".xlsx,.xls,.csv,.pdf,.jpg,.jpeg,.png,.webp,.tiff,.tif" onChange={e => { const f = e.target.files?.[0]; if (f) handleFile(f); e.target.value = ''; }} />
+        )}
+        </FileField>
         {error && <Notice tone="danger" title="The file could not be used">{error}</Notice>}
         {parsed && (
           <div className="flex flex-col gap-3">

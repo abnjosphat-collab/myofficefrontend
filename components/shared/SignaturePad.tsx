@@ -3,6 +3,7 @@
 'use client';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Button, Checkbox, Field, Icon, Input, Presence, Segmented } from '@/components/ui-system';
+import { FileField } from './FileField';
 import { api } from '@/lib/apiClient';
 
 export interface SignatureResult {
@@ -156,7 +157,7 @@ export function SignaturePad({
   /** True for the whole confirm/unlock flow, including async onSign (bulk API). */
   const [submitting, setSubmitting] = useState(false);
   const [unlockErr, setUnlockErr] = useState('');
-  const fileRef = useRef<HTMLInputElement>(null);
+
   const [scanErr, setScanErr] = useState('');
   // Whether the ink currently on the canvas was drawn or uploaded — decides
   // what `source` a save is recorded under.
@@ -267,7 +268,6 @@ export function SignaturePad({
       setScanErr(err instanceof Error ? err.message : 'Could not read that image.');
     } finally {
       URL.revokeObjectURL(url);
-      if (fileRef.current) fileRef.current.value = '';
     }
   };
 
@@ -403,16 +403,8 @@ export function SignaturePad({
           />
           {!hasInk && <p className="-mt-2 text-center font-sans text-caption text-ink-muted">Draw your signature above, or upload a photo of one</p>}
 
-          <input
-            ref={fileRef}
-            type="file"
-            accept="image/*"
-            aria-label="Upload a scan of your signature"
-            className="hidden"
-            onChange={e => { const f = e.target.files?.[0]; if (f) handleFile(f); }}
-          />
           <div className="flex items-center justify-between gap-2">
-            <Button size="sm" icon="upload" onClick={() => fileRef.current?.click()}>Upload a scan</Button>
+            <FileField size="sm" icon="upload" accept="image/*" ariaLabel="Upload a scan of your signature" label="Upload a scan" onFiles={files => { const f = files?.[0]; if (f) handleFile(f); }} />
             {hasInk && inkSource === 'scanned' && <span className="font-sans text-caption text-success">Scan cleaned up &amp; centred</span>}
           </div>
           {scanErr && <p role="alert" className="font-sans text-caption text-danger">{scanErr}</p>}

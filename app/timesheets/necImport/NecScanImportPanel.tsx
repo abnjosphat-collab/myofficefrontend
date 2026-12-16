@@ -4,7 +4,8 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Button, Dialog, Field, Input, MetricGrid, MetricTile, Notice, useConfirm } from '@/components/ui-system';
+import { Button, Dialog, Field, MetricGrid, MetricTile, Notice, useConfirm } from '@/components/ui-system';
+import { FileField } from '@/components/shared/FileField';
 import type { Period } from '../types';
 import { fileProblem } from '@/lib/files';
 import * as necApi from './api';
@@ -100,8 +101,8 @@ export function NecScanImportPanel({ period, open, onClose, onApplied }: { perio
         {step === 'upload' && job && (
           <section aria-label="Upload" className="flex flex-col gap-4">
             <p className="font-sans text-caption text-ink-muted">Job {job.id.slice(0, 8)}, status {job.status}</p>
-            <Field label="PDF scans" description="One or more PDF files."><Input type="file" accept="application/pdf" multiple disabled={busy} onChange={e => { void onPdf(e.target.files); e.target.value = ''; }} /></Field>
-            <Field label="Review JSON" description="The validated review file for this period."><Input type="file" accept=".json,application/json" disabled={busy} onChange={e => { void onReviewJson(e.target.files); e.target.value = ''; }} /></Field>
+            <Field label="PDF scans" description="One or more PDF files."><FileField variant="field" accept="application/pdf" multiple disabled={busy} onFiles={files => { void onPdf(files); }} /></Field>
+            <Field label="Review JSON" description="The validated review file for this period."><FileField variant="field" accept=".json,application/json" disabled={busy} onFiles={files => { void onReviewJson(files); }} /></Field>
             {job.documents.length > 0 && <ul className="list-disc pl-5 font-sans text-body-sm text-ink-muted" aria-label="Uploaded files">{job.documents.map(d => <li key={d.id}>{d.filename}{d.duplicate_of_upload ? ' (duplicate)' : ''}</li>)}</ul>}
             <div><Button icon="refresh" pending={busy} disabled={busy || !job.review_json_path} onClick={loadPreview}>Preview changes</Button>{!job.review_json_path && <span className="ml-3 font-sans text-caption text-ink-muted">Attach the review JSON first.</span>}</div>
           </section>

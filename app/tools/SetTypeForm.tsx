@@ -7,6 +7,7 @@
 import { useState } from 'react';
 import * as XLSX from 'xlsx';
 import { Button, Field, FieldGroup, Icon, Input, Notice, Segmented, Select, Textarea } from '@/components/ui-system';
+import { FileField } from '@/components/shared/FileField';
 import { CATEGORIES } from './prototype';
 import { parsePastedLines, type SetTypeLineDraft } from './setTypes';
 
@@ -114,10 +115,13 @@ export function SetTypeForm({ defaultDepartment, onSave, onMakeInStore, onCancel
           onChange={event => setPaste(event.target.value)} /></Field>
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="secondary" onClick={applyPaste} disabled={!paste.trim()}>Add pasted rows</Button>
-          <label className="focus-ring touch-target inline-flex cursor-pointer items-center gap-1.5 rounded-control px-3 py-2 font-sans text-body-sm text-ink">
+          <FileField accept=".xlsx,.csv" ariaLabel="Upload xlsx or csv" onFiles={files => { const f = files?.[0]; if (f) void applyUpload(f); }}>
+          {({ open }) => (
+          <button type="button" onClick={open} className="focus-ring touch-target inline-flex cursor-pointer items-center gap-1.5 rounded-control px-3 py-2 font-sans text-body-sm text-ink">
             <Icon name="upload" size="sm" />Upload xlsx or csv
-            <input type="file" accept=".xlsx,.csv" className="sr-only" onChange={event => { const file = event.target.files?.[0]; if (file) void applyUpload(file); event.target.value = ''; }} />
-          </label>
+          </button>
+          )}
+          </FileField>
         </div>
         {pasteReport && <Notice tone="info" title="Paste result">{pasteReport}</Notice>}
       </section>

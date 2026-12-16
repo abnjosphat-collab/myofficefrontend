@@ -5,6 +5,7 @@
 
 import { useId, useState, type ReactNode } from 'react';
 import { Button, Field, FieldGroup, IconButton, Input, Segmented, Select, Textarea } from '@/components/ui-system';
+import { FileField } from '@/components/shared/FileField';
 import { DELIVERY_TIMES, CURRENCIES, PAYMENT_TERMS, THEMES, amountOf, blankLine, money, type Company, type Draft, type Line, type Party } from './quotationLogic';
 
 export function Section({ title, description, children, actions }: { title: string; description?: string; children: ReactNode; actions?: ReactNode }) {
@@ -51,7 +52,7 @@ export function CompanyPanel({ company, onChange }: { company: Company; onChange
         <Field label="Logo" optional description="PNG or JPEG, up to 300 KB." error={logoError ?? undefined} className="sm:col-span-2">
           <div className="flex flex-wrap items-center gap-3">
             {company.logo && <Logo src={company.logo} alt="Your logo" className="size-12 rounded-control border border-line object-contain" />}
-            <Input type="file" accept="image/png,image/jpeg" onChange={e => { pickLogo(e.target.files?.[0]); e.target.value = ''; }} />
+            <FileField variant="field" accept="image/png,image/jpeg" onFiles={files => pickLogo(files?.[0])} />
             {company.logo && <Button variant="ghost" icon="delete" onClick={() => set({ logo: '' })}>Remove logo</Button>}
           </div>
         </Field>

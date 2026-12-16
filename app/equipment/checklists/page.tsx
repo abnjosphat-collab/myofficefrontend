@@ -8,7 +8,7 @@ import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { AppShell } from '@/components/app-shell';
 import {
-  Button, DataRegion, Dialog, EmptyState, MetricGrid, MetricTile, MotionList, MotionListItem, PageHeader,
+  Button, DataRegion, Dialog, EmptyState, MetricGrid, MetricTile, MotionList, MotionListItem, Notice, PageHeader,
   RecordCard, Segmented, Select, StatusBadge, Tag, UpdatedCaption, deriveDataStatus, isTransientStatus,
 } from '@/components/ui-system';
 import { api } from '@/lib/apiClient';
@@ -97,6 +97,7 @@ function ChecklistsContent() {
   const [history, setHistory] = useState<ChecklistRecord[] | null>(null);
   const [historyError, setHistoryError] = useState('');
   const [defects, setDefects] = useState<DefectRow[] | null>(null);
+  const [defectsError, setDefectsError] = useState('');
   const [defectMachine, setDefectMachine] = useState(ALL);
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -149,8 +150,8 @@ function ChecklistsContent() {
     if (view !== 'defects') return;
     let live = true;
     getDefects({ machine_type: defectMachine === ALL ? undefined : defectMachine, limit: 200 })
-      .then(rows => { if (live) setDefects(rows); })
-      .catch(() => { if (live) setDefects([]); });
+      .then(rows => { if (live) { setDefectsError(''); setDefects(rows); } })
+      .catch(e => { if (live) setDefectsError((e as Error).message); });
     return () => { live = false; };
   }, [view, defectMachine, reloadKey]);
 
@@ -260,8 +261,13 @@ function ChecklistsContent() {
               options={[{ value: ALL, label: 'All machines' }, ...machines.items.map(m => ({ value: m.machine_type, label: m.machine_type }))]} />
             {defects && <Tag>{defects.length} defects</Tag>}
           </div>
-          {defects === null && <p className="font-sans text-body text-ink-muted">Loading defects…</p>}
-          {defects?.length === 0 && <EmptyState icon="equipment" title="No defects recorded" description="Defects found on submitted checklists appear here." />}
+          {defectsError && (
+            <Notice tone="danger" title="Defects could not be loaded" action={<Button size="sm" icon="refresh" onClick={() => setReloadKey(k => k + 1)}>Try again</Button>}>
+              <p className="font-sans text-body-sm">{defectsError}</p>
+            </Notice>
+          )}
+          {defects === null && !defectsError && <p className="font-sans text-body text-ink-muted">Loading defects…</p>}
+          {!defectsError && defects?.length === 0 && <EmptyState icon="equipment" title="No defects recorded" description="Defects found on submitted checklists appear here." />}
           <MotionList calmKey={`defects-${defectMachine}-${reloadKey}`} className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {(defects ?? []).map(d => (
               <MotionListItem key={d.id}>
