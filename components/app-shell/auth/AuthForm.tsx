@@ -9,6 +9,7 @@ import { Button, Field, Input, Notice, useRefusedSubmit } from '@/components/ui-
 import { useAuth } from '@/lib/auth-context';
 import { api } from '@/lib/apiClient';
 import { isEmailLike } from '@/lib/email';
+import { PasswordVisibilityButton } from '@/components/shared/PasswordVisibilityButton';
 
 function GoogleIcon() {
   return (
@@ -87,7 +88,7 @@ export function AuthForm({ defaultMode = 'login', onClose, redirectTo }: {
         <Field label="Password" error={fieldErrors.password}>
           <div className="relative">
             <Input type={showPassword ? 'text' : 'password'} className="pr-16" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} placeholder={mode === 'login' ? 'Enter your password' : 'Choose a password (6 or more characters)'} value={password} onChange={e => setPassword(e.target.value)} />
-            <button type="button" aria-pressed={showPassword} onClick={() => setShowPassword(s => !s)} className="focus-ring absolute inset-y-0 right-0 rounded-control px-3 font-sans text-caption font-medium text-ink-muted hover:text-ink">{showPassword ? 'Hide' : 'Show'}</button>
+            <PasswordVisibilityButton shown={showPassword} onToggle={() => setShowPassword(s => !s)} />
           </div>
         </Field>
         {error && <Notice tone="danger" title={mode === 'login' ? 'Could not sign in' : 'Could not create the account'}>{error}</Notice>}
