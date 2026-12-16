@@ -31,6 +31,8 @@ const spec = {
     const panel = page.getByRole('complementary', { name: 'Rutendo Sibanda' });
     await panel.getByText('Pat Foreman').waitFor({ timeout: 8000 });
     check(await panel.getByText('C101', { exact: true }).isVisible(), 'the panel shows the mine number');
+    const panelWidth = await panel.evaluate(el => el.offsetWidth);
+    check(Math.abs(panelWidth - 720) <= 6, 'the panel stretches in from the right to the midway point (half of 1440)', String(panelWidth));
     check(await panel.getByText('Crane Operator').first().isVisible(), 'the panel shows the designation');
     check(await panel.getByText('Not recorded').first().isVisible() === false, 'a filled record shows no Not recorded facts');
     await shot(page, 'person@1440');
@@ -74,7 +76,7 @@ const spec = {
     const panel = page.getByRole('complementary', { name: 'Rutendo Sibanda' });
     await panel.getByText('Pat Foreman').waitFor({ timeout: 8000 });
     const box = await panel.boundingBox();
-    check(box !== null && box.x <= 1 && box.width >= 380, 'details open as a bottom sheet on a phone', JSON.stringify(box));
+    check(box !== null && box.x <= 1 && box.width >= 380, 'details open full-width from the right on a phone', JSON.stringify(box));
     await shot(page, 'person@390');
   },
 };
