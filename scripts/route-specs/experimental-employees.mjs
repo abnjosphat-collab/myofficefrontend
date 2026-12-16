@@ -10,6 +10,8 @@ const spec = {
     const region = page.getByRole('region', { name: 'People' });
     await list.getByRole('button').first().waitFor({ timeout: 8000 });
     check(await list.getByRole('button').count() === 9, 'the feed lists the 9 active synthetic people');
+    const sidebarLink = page.getByRole('link', { name: /Employees experiment/ });
+    check(await sidebarLink.getAttribute('href') === '/experimental/employees', 'the sidebar Experimental group links to the prototype');
     check(await region.getByText('9 people', { exact: true }).isVisible(), 'the count line says 9 people');
     check(await page.getByRole('button', { name: /Rudo Moyo/ }).count() === 0, 'the archived person is hidden by default');
     // The only /api/employees call allowed is the shell bell's shared lookup (view=lookup, mounted by

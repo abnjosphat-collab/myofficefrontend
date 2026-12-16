@@ -144,6 +144,7 @@ export const CATEGORIES: Category[] = [
     modules: [
       { icon: Car, title: 'Vehicles', description: 'Fleet register & service countdowns by km and engine hours', href: '/vehicles', tags: ['Fleet', 'Vehicles', 'Service'] },
       { icon: CalendarDays, title: 'Leave Plans', description: 'Planned leave by month, ahead of requests', href: '/leave-plans', tags: ['Leave', 'Plans', 'Roster'] },
+      { icon: Users, title: 'Employees experiment', description: 'Prototype register layout — synthetic people only', href: '/experimental/employees', tags: ['HR', 'People', 'Prototype'] },
     ],
   },
 ];
