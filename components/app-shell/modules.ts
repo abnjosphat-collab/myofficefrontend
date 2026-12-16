@@ -60,6 +60,7 @@ export const CATEGORIES: Category[] = [
     icon: Layers,
     modules: [
       { icon: Users,    title: 'Personnel',  description: 'Employee profiles & team structure', href: '/employees',  tags: ['HR', 'People'], badge: '12', featured: true, metrics: [{ label: 'Active', value: '48' }, { label: 'Departments', value: '6' }] },
+      { icon: Gauge,    title: 'Employee dashboard', description: 'Each person across leave, overtime, PPE, training and today’s shift', href: '/employee-dashboard', tags: ['HR', 'People', 'Dashboard'] },
       { icon: ToolCase, title: 'Equipment', description: 'Track equipment across your site',  href: '/equipment',  tags: ['Equipment'], badge: '48', metrics: [{ label: 'Total', value: '234' }, { label: 'In Use', value: '189' }] },
       { icon: ToolCase, title: 'Tools & Equipment', description: 'Standalone tool register, custody, history and insights. Uses its own sign-in.', href: '/tools', hint: 'Separate sign-in', tags: ['Tools', 'Engineering', 'Register'], featured: true },
       { icon: Package,  title: 'Inventory',  description: 'Manage stock levels & reorder points', href: '/inventory',  tags: ['Stock'], badge: '156', metrics: [{ label: 'Items', value: '1.2k' }, { label: 'Low Stock', value: '8' }] },

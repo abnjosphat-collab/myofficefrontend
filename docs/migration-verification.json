@@ -241,6 +241,12 @@
       "scope": "Rendered with a fixture session and mocked API at 1440, 820 and 390 px (screenshots inspected: month calendar with plan and approved-leave bars, empty next month); ready, empty and failed-load states; add-plan flow with employee picker. No live data.",
       "note": "Experimental B4: forward leave calendar unioning plans with approved Leaves; approvals stay in Leaves."
     },
+    "/employee-dashboard": {
+      "status": "verified",
+      "date": "2026-12-16",
+      "scope": "Rendered with a fixture session and mocked API at 1440, 820 and 390 px (board, person and phone screenshots inspected; tablet/phone viewports by the no-overflow checks); ready, empty and failed-load states; board search, row-to-person navigation, person picker and back to board. No live data.",
+      "note": "New module: whole-register board (today, leave, overtime, PPE, training) plus per-person view with named due items; the Personnel detail links here instead of summarising other modules inline."
+    },
     "/leave-management": {
       "status": "verified",
       "date": "2026-10-04",
