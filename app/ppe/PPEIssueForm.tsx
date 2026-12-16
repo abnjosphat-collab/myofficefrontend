@@ -8,7 +8,7 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Checkbox, Fact, FactList, Field, FormDialog, Input, PersonPicker, Select, Textarea, lookupName } from '@/components/ui-system';
-import { PersonInput } from '@/components/shared/PersonInput';
+import { PersonNameInput } from '@/components/ui-system';
 import type { EmployeeLookup } from '@/hooks/useLookups';
 import { todayLocal } from '@/lib/dates';
 import { normalizeDesignation } from '@/lib/employeeCatalog';
@@ -90,7 +90,7 @@ export function PPEIssueForm({ open, record, prefill, employee, matrix, onOpenCh
           <Field label="Item or brand" required error={err('item_name')}><Input value={form.item_name} onChange={e => set({ item_name: e.target.value })} placeholder="Brand and model" /></Field>
           <Field label="Size" optional><Input value={size} readOnly={!!oneSize && (!editing || size === oneSize)} onChange={e => set({ size: e.target.value })} placeholder="L, 8, XL" /></Field>
           {miningQty && <Field label="Quantity" required error={touched ? qtyProblem : undefined} description="How many items change hands."><Input type="number" min={1} step={1} value={form.quantity ?? 1} onChange={e => set({ quantity: e.target.value === '' ? undefined : Math.floor(Number(e.target.value)) })} /></Field>}
-          <Field label="Issued by" optional><PersonInput value={form.issued_by} onChange={v => set({ issued_by: v })} placeholder="Type to search employees" /></Field>
+          <Field label="Issued by" optional><PersonNameInput value={form.issued_by} onChange={v => set({ issued_by: v })} placeholder="Type to search employees" /></Field>
           <Field label="Issue date" required error={err('issue_date')}><Input type="date" value={form.issue_date} onChange={e => set({ issue_date: e.target.value })} /></Field>
           <Field label="Expiry date" optional error={err('expiry_date')} description={!touchedExpiry && computed !== undefined ? (matrix[form.ppe_type] > 0 ? `Worked out from the matrix: ${matrix[form.ppe_type]} months. Type a date to override.` : 'This type does not expire.') : 'Typed by hand.'}>
             <Input type="date" value={expiry} onChange={e => { setTouchedExpiry(true); set({ expiry_date: e.target.value }); }} />

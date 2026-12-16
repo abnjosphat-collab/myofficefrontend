@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Button, Combobox, DataRegion, Drawer, EXPORT_CHECK_MS, Field, FieldGroup, IconButton, Input, Notice, Segmented, Select, Textarea, deriveDataStatus, isTransientStatus, useActionFeedback, useConfirm } from '@/components/ui-system';
-import { PersonInput } from '@/components/shared/PersonInput';
+import { PersonNameInput } from '@/components/ui-system';
 import { fmtDate, formatCurrency } from '@/components/shared/utils';
 import type { ApiListState } from '@/lib/useApiList';
 import { apiCreateSavedReq, apiDeleteSavedReq } from './api';
@@ -65,7 +65,7 @@ export function RequisitionPanel({ open, onOpenChange, spares, saved, header, on
     >
       <div className="flex flex-col gap-5">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Field label="Requested by" optional><PersonInput value={header.requester} onChange={v => set({ requester: v })} placeholder="Type to search employees" /></Field>
+          <Field label="Requested by" optional><PersonNameInput value={header.requester} onChange={v => set({ requester: v })} placeholder="Type to search employees" /></Field>
           <Field label="Required for" optional><Input value={header.required_for} onChange={e => set({ required_for: e.target.value })} placeholder="Pump 1 service" /></Field>
           <FieldGroup label="Urgency"><Segmented label="Urgency" value={header.urgency} onValueChange={v => set({ urgency: v as ReqHeader['urgency'] })} options={URGENCY} /></FieldGroup>
           <Field label="Priority"><Select aria-label="Priority" value={header.priority} onValueChange={v => set({ priority: v as ReqHeader['priority'] })} options={PRIORITIES} /></Field>

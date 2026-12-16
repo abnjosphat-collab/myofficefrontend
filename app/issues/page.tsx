@@ -4,7 +4,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { AppShell } from '@/components/app-shell';
-import { Button, DataRegion, DataTable, Dialog, EmptyState, ExportButton, IconButton, Input, MetricGrid, MetricTile, Notice, PageHeader, Panel, SearchField, StatusBadge, Tabs, TabsContent, TabsList, TabsTrigger, Toolbar, UpdatedCaption, deriveDataStatus, isTransientStatus, sortRows, useConfirm, type Column, type SortState, FilterField, Fact, FactList, DetailActions, EXPORT_CHECK_MS, useActionFeedback, BulkBar, useBulkSelection, rowId } from '@/components/ui-system';
+import { Button, DataRegion, DataTable, Dialog, EmptyState, ExportButton, Input, MetricGrid, MetricTile, Notice, PageHeader, Panel, RowActions, SearchField, StatusBadge, Tabs, TabsContent, TabsList, TabsTrigger, Toolbar, UpdatedCaption, deriveDataStatus, isTransientStatus, sortRows, useConfirm, type Column, type SortState, FilterField, Fact, FactList, DetailActions, EXPORT_CHECK_MS, useActionFeedback, BulkBar, useBulkSelection, rowId } from '@/components/ui-system';
 import { useBulkDelete } from '@/lib/useBulkDelete';
 import { fmtDateTime, formatCurrency, formatCurrencyShort, lineTotal } from '@/components/shared/utils';
 import { useAuth } from '@/lib/auth-context';
@@ -14,7 +14,8 @@ import { SpareLookup, type LookupSpare } from './SpareLookup';
 import { hasPrice, issueCost } from './analytics';
 import { exportIssuesExcel, exportIssuesPdf } from './exportIssues';
 import { invalidateSparesCache } from '@/hooks/useLookups';
-import { deleteIssue, useIssuesData } from './useIssuesData';
+import { deleteIssue, updateIssue, useIssuesData } from './useIssuesData';
+import { EditIssueDialog } from './EditIssueDialog';
 import type { StockIssue } from './types';
 
 function IssuesContent() {
@@ -29,6 +30,8 @@ function IssuesContent() {
   const [sort, setSort] = useState<SortState>(null);
   const [viewingId, setViewingId] = useState<number | null>(null);
   const viewing = useMemo(() => issues.find(i => i.id === viewingId) ?? null, [issues, viewingId]);
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const editing = useMemo(() => issues.find(i => i.id === editingId) ?? null, [issues, editingId]);
   // The lookup's Add path: open the issue panel, then fill a row through the form's handle.
   const issueFormRef = useRef<IssueFormHandle>(null);
   const [openSignal, setOpenSignal] = useState(0);
@@ -163,7 +166,7 @@ function IssuesContent() {
             <DataTable {...bulk.table} rowSelectLabel={r => `Select the issue to ${r.recipient_name} on ${fmtDateTime(r.issued_at)}`}
               caption="Stock issue log" stillKey={listCalm} rows={rows} columns={COLUMNS} getRowId={i => String(i.id)} sort={sort} onSortChange={setSort}
               onRowActivate={i => setViewingId(i.id)}
-              rowActions={i => <IconButton icon="delete" variant="danger" size="sm" label={`Delete the issue to ${i.recipient_name} on ${fmtDateTime(i.issued_at)}`} onClick={() => remove(i)} />}
+              rowActions={i => <RowActions subject={`issue to ${i.recipient_name} on ${fmtDateTime(i.issued_at)}`} onEdit={() => setEditingId(i.id)} onDelete={() => void remove(i)} />}
             />
           </DataRegion>
         </TabsContent>
@@ -176,7 +179,7 @@ function IssuesContent() {
       <Dialog
         open={!!viewing} onOpenChange={o => { if (!o) setViewingId(null); }}
         title={viewing ? `Issue to ${viewing.recipient_name}` : 'Issue'} description={viewing ? fmtDateTime(viewing.issued_at) : undefined} size="lg"
-        footer={viewing && (<DetailActions onDelete={() => remove(viewing)} onClose={() => setViewingId(null)} />)}
+        footer={viewing && (<DetailActions onEdit={() => { setEditingId(viewing.id); setViewingId(null); }} onDelete={() => remove(viewing)} onClose={() => setViewingId(null)} />)}
       >
         {viewing && (
           <div className="flex flex-col gap-4">
@@ -199,6 +202,26 @@ function IssuesContent() {
           </div>
         )}
       </Dialog>
+
+      {editing && <EditIssueDialog
+        key={editing.id}
+        issue={editing}
+        onClose={() => setEditingId(null)}
+        onSave={async (issue, payload) => {
+          try {
+            const done = await updateIssue(issue.id, payload);
+            invalidateSparesCache();
+            toast.success('Issue record updated.');
+            (done?.stock_warnings ?? []).forEach(w => toast.warning(w, { duration: 10_000 }));
+            setEditingId(null);
+            await refresh();
+            return done;
+          } catch (e) {
+            toast.error(`The record was not updated: ${(e as Error).message}`);
+            return null;
+          }
+        }}
+      />}
     </div>
   );
 }

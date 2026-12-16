@@ -3,7 +3,7 @@
 'use client';
 
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import { PersonInput } from '@/components/shared/PersonInput';
+import { PersonNameInput } from '@/components/ui-system';
 import { toast } from 'sonner';
 import { Button, Combobox, Field, Icon, IconButton, Input, Notice, Panel, useRefusedSubmit } from '@/components/ui-system';
 import { formatCurrency, lineTotal, nowLocal } from '@/components/shared/utils';
@@ -150,10 +150,10 @@ export const IssueForm = forwardRef<IssueFormHandle, IssueFormProps>(function Is
       <form ref={formRef} className="flex flex-col gap-4" onSubmit={e => { e.preventDefault(); submit(); }} noValidate>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="Issued to" required error={touched && bad.recipient ? 'Enter who received the items.' : undefined}>
-            <PersonInput value={recipient} onChange={setRecipient} placeholder="Name" />
+            <PersonNameInput value={recipient} onChange={setRecipient} placeholder="Name" />
           </Field>
           <Field label="Date and time"><Input type="datetime-local" value={issuedAt} onChange={e => setIssuedAt(e.target.value)} /></Field>
-          <Field label="Issued by" optional><PersonInput value={issuedBy} onChange={setIssuedBy} placeholder="Your name" /></Field>
+          <Field label="Issued by" optional><PersonNameInput value={issuedBy} onChange={setIssuedBy} placeholder="Your name" /></Field>
           <Field label="Notes" optional><Input value={notes} onChange={e => setNotes(e.target.value)} placeholder="Reason, job number or project" /></Field>
         </div>
 

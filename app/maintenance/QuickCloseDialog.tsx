@@ -7,7 +7,7 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Field, FieldGroup, FormDialog, Input, Notice, Segmented } from '@/components/ui-system';
-import { PersonInput } from '@/components/shared/PersonInput';
+import { PersonNameInput } from '@/components/ui-system';
 import { rememberChoice } from '@/components/shared/RecentChoices';
 import { ApiError } from '@/lib/apiClient';
 import { todayLocal } from '@/lib/dates';
@@ -116,7 +116,7 @@ export function QuickCloseDialog({ request, onOpenChange, onClosed, onBulkClosed
         )}
         {single && (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Field label="Artisan name"><PersonInput value={d.artisan_name} onChange={v => set({ artisan_name: v })} placeholder="Type to search employees" /></Field>
+            <Field label="Artisan name"><PersonNameInput value={d.artisan_name} onChange={v => set({ artisan_name: v })} placeholder="Type to search employees" /></Field>
             <Field label="Date" error={err(problems.date)}><Input type="date" value={d.artisan_date} onChange={e => set({ artisan_date: e.target.value })} /></Field>
           </div>
         )}

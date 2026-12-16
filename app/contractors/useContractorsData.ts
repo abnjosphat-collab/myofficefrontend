@@ -28,6 +28,14 @@ export async function createContractor(body: Record<string, unknown>) {
   return api.post('/api/contractors', body);
 }
 
+export async function updateContractor(id: number, body: Record<string, unknown>) {
+  return api.patch(`/api/contractors/${id}`, body);
+}
+
+export async function deleteContractor(id: number) {
+  return api.delete(`/api/contractors/${id}`);
+}
+
 export function useContractorsData() {
   const list = useApiList<ContractorRow, Contractor>('/api/contractors', fromContAPI);
   return { contractors: list.items, loading: list.loading, loaded: list.loaded, error: list.error, errorStatus: list.errorStatus, fetchContractors: list.refetch };
