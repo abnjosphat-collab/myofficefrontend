@@ -40,14 +40,46 @@ const spec = {
     const dialog = name => page.getByRole('dialog', { name });
     const cards = page.getByRole('list', { name: 'Employees' }).getByRole('button', { name: /^Open the PPE held by/ });
     check(await cards.count() === 4, 'four employee cards (a record with almost nothing on it renders, and a register person with no PPE gets a blank card)', String(await cards.count()));
-    check(await page.getByRole('list', { name: 'Employees' }).getByRole('link', { name: 'Personnel' }).first().getAttribute('href') === '/employees?highlight=C100', 'each card links to the person on the Personnel register');
+    check(await page.getByRole('list', { name: 'Employees' }).getByRole('link', { name: 'Personnel' }).count() === 0, 'no card carries a Personnel link (it lives in the detail now)');
+    check(await page.getByRole('button', { name: 'More actions for Ann Alpha' }).count() === 0, 'the card carries no bulk-actions menu');
     check(await page.getByText('overdue', { exact: false }).first().isVisible(), 'standing is stated in words');
     await shot(page, 'employees@1440');
 
-    await page.getByRole('button', { name: /^Overdue\s*\d/ }).click();
-    check(await cards.count() === 2, 'the Overdue tile filters to the people with overdue items', String(await cards.count()));
+    // clicking a status badge on the card opens the detail (the whole card is the target)
+    const annCard = page.getByRole('list', { name: 'Employees' }).locator('li').filter({ hasText: 'Ann Alpha' }).first();
+    // force: the badge itself lets pointer events pass through to the stretched card target by design,
+    // so Playwright's hit-target check would wait forever on the badge; the real mouse point still lands on the card.
+    await annCard.getByText('overdue', { exact: false }).first().click({ force: true });
+    await dialog('Ann Alpha').waitFor({ timeout: 5000 }).catch(() => {});
+    check(await dialog('Ann Alpha').isVisible(), 'clicking a card badge opens the employee detail');
+    await page.keyboard.press('Escape');
+    await dialog('Ann Alpha').waitFor({ state: 'hidden', timeout: 3000 }).catch(() => {});
+    const focusBack = await page.evaluate(() => document.activeElement?.getAttribute('aria-label'));
+    check(focusBack === 'Open the PPE held by Ann Alpha', 'closing the detail returns focus to the card', String(focusBack));
+
+    // the card's quick action opens only the issue form, never the detail
+    await page.getByRole('button', { name: 'Add PPE for Bob Beta' }).click();
+    await dialog('Issue PPE').waitFor({ timeout: 5000 });
+    check(await dialog('Issue PPE').isVisible() && !(await dialog('Bob Beta').isVisible().catch(() => false)), 'the card quick action opens only the issue form');
+    await dialog('Issue PPE').getByRole('button', { name: 'Close dialog' }).click();
+    await dialog('Issue PPE').waitFor({ state: 'hidden', timeout: 5000 });
+
+    // the status dropdown carries the old tiles' counts and filter shortcuts
+    const statusTrigger = page.getByRole('button', { name: /^PPE status/ });
+    check((await statusTrigger.textContent())?.includes('2 overdue') === true, 'the status dropdown trigger names the overdue count', await statusTrigger.textContent());
+    await statusTrigger.click();
+    const menu = page.getByRole('menu');
+    await menu.waitFor({ timeout: 5000 });
+    check(await menu.getByText('2 items across 2 people').isVisible(), 'the Overdue row distinguishes items from people');
+    check(await menu.getByText('1 item across 1 person').isVisible(), 'the Expiring soon row distinguishes items from people');
+    await page.getByRole('menuitem', { name: /^Overdue/ }).click();
+    await cards.first().waitFor({ timeout: 5000 }).catch(() => {});
+    check(await cards.count() === 2, 'the Overdue row filters to the people with overdue items', String(await cards.count()));
+    await page.getByRole('button', { name: 'Clear filters' }).waitFor({ timeout: 5000 }).catch(() => {});
+    check(await page.getByRole('button', { name: 'Clear filters' }).isVisible(), 'the active status filter shows beside the results with a reset');
     await page.getByRole('button', { name: 'Clear filters' }).click().catch(() => {});
-    await page.getByRole('button', { name: /^People\s*\d/ }).click();
+    await page.getByRole('button', { name: /^PPE status/ }).click();
+    await page.getByRole('menuitem', { name: /^People/ }).click();
     await page.getByRole('searchbox').first().fill('bob');
     check(await cards.count() === 1, 'search finds a person by name');
     await page.getByRole('searchbox').first().fill('');
@@ -70,8 +102,10 @@ const spec = {
     check(await page.getByRole('list', { name: 'Employees' }).getByText('No PPE issued yet').isVisible(), 'the blank card says no PPE is issued instead of Up to date');
     await page.getByRole('combobox', { name: 'Show' }).click();
     await page.getByRole('option', { name: /^Everyone/ }).click();
+    await page.waitForTimeout(800);
 
     // employee detail, then item detail
+    await page.getByRole('button', { name: 'Open the PPE held by Ann Alpha' }).waitFor({ timeout: 5000 }).catch(() => {});
     await page.getByRole('button', { name: 'Open the PPE held by Ann Alpha' }).click();
     const det = dialog('Ann Alpha');
     await det.waitFor({ timeout: 5000 });
@@ -80,8 +114,17 @@ const spec = {
     check(await det.getByText('Notes: Fixture note about the helmet').isVisible(), 'the employee detail shows the item notes');
     await det.getByText('Earlier issues (1)').click();
     check(await det.getByText('Notes: First helmet note').isVisible(), 'earlier issues open inside the item with their dates and notes');
+    check(await det.getByRole('link', { name: 'View personnel profile' }).getAttribute('href') === '/employees?highlight=C100', 'the detail links to the personnel profile');
     await shot(page, 'employee-detail@1440');
-    await page.keyboard.press('Escape');
+    // Archive all items lives in the detail now, behind a confirmation naming person and count
+    await det.getByRole('button', { name: 'Archive all items' }).click();
+    const archConfirm = page.getByRole('alertdialog');
+    await archConfirm.waitFor({ timeout: 5000 });
+    check(await archConfirm.getByText(/Ann Alpha/).first().isVisible() && await archConfirm.getByText(/2 items/).first().isVisible(), 'the archive-all confirmation names the employee and the eligible count');
+    await archConfirm.getByRole('button', { name: 'Cancel' }).click();
+    check(!calls.some(c => c.method === 'PATCH' && c.body?.status === 'archived'), 'cancelling the archive-all confirmation archives nothing');
+    await det.getByRole('button', { name: 'Close dialog' }).click();
+    await det.waitFor({ state: 'hidden', timeout: 5000 });
 
     // item detail carries its notes and the same-kind issue history
     await page.getByRole('button', { name: 'Open the PPE held by Ann Alpha' }).click();
@@ -148,6 +191,7 @@ const spec = {
     const arch = dialog('Eve Epsilon');
     await arch.waitFor({ timeout: 5000 });
     check(!(await arch.getByRole('button', { name: 'Issue PPE' }).isVisible().catch(() => false)), 'an archived holder opens read-only: no issue action');
+    check(!(await arch.getByRole('button', { name: 'Archive all items' }).isVisible().catch(() => false)), 'an archived holder offers no Archive all items');
     check(await arch.getByText('kept for history').isVisible(), 'the archived detail says why it is read-only');
     await shot(page, 'archived-detail@1440');
     await page.keyboard.press('Escape');
@@ -303,6 +347,17 @@ const spec = {
     await page.getByRole('menuitem', { name: 'Replacement matrix' }).click();
     const mx = dialog('Replacement matrix');
     await mx.waitFor({ timeout: 5000 });
+    // the row action aligns with the Months input's visible edges (desktop row), error or not
+    const firstRow = mx.locator('li').first();
+    const aligned = async btn => {
+      const ib = await firstRow.getByLabel('Months').boundingBox();
+      const bb = await btn.boundingBox();
+      return !!ib && !!bb && Math.abs(ib.y - bb.y) <= 1 && Math.abs(ib.height - bb.height) <= 1;
+    };
+    check(await aligned(firstRow.getByRole('button', { name: /^Recalculate/ })), 'Recalculate sits level with the Months input');
+    await firstRow.getByLabel('Months').fill('999');
+    check(await firstRow.getByText('0 to 120.').isVisible(), 'an out-of-range interval shows its validation under the input');
+    check(await aligned(firstRow.getByRole('button', { name: /^Save interval/ })), 'Save interval stays level with the Months input while validation shows');
     await mx.getByLabel('Months').first().fill('18');
     await mx.getByRole('button', { name: /^Save interval/ }).first().click();
     await page.waitForTimeout(500);

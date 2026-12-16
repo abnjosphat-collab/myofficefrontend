@@ -48,16 +48,23 @@ export function MatrixDialog({ open, onOpenChange, matrix, loading, error, onRet
             const changed = draft[key] !== undefined && Number(draft[key]) !== saved;
             const bad = value === '' || !Number.isFinite(Number(value)) || Number(value) < 0 || Number(value) > 120;
             return (
-              <li key={key} className="flex flex-col gap-2 rounded-control border border-line bg-surface-subtle px-3 py-3 sm:flex-row sm:items-end sm:gap-3">
+              <li key={key} className="flex flex-col gap-2 rounded-control border border-line bg-surface-subtle px-3 py-3 sm:flex-row sm:items-start sm:gap-3">
                 <div className="min-w-0 flex-1"><p className="font-sans text-label font-medium text-ink">{info.name}</p><p className="font-sans text-caption text-ink-muted">{active} active {active === 1 ? 'item' : 'items'}{value === '0' ? ' — no expiry: items never go overdue' : ''}</p></div>
-                <Field label="Months" error={changed && bad ? '0 to 120.' : undefined} className="w-28"><Input type="number" min={0} max={120} value={value} disabled={off || !!busy} onChange={e => setDraft(d => ({ ...d, [key]: e.target.value }))} /></Field>
-                <div className="flex gap-2 sm:w-44 sm:shrink-0">
-                  {changed ? (
-                    <Button variant="primary" aria-label={`Save interval for ${info.name}`} disabled={off || bad || !!busy} pending={busy === `s-${key}`} onClick={() => run(`s-${key}`, () => onSetInterval(key, Number(value)), () => setDraft(d => { const n = { ...d }; delete n[key]; return n; }))}>Save interval</Button>
-                  ) : (
-                    <Button aria-label={`Recalculate ${info.name}`} disabled={off || active === 0 || !!busy} pending={busy === `r-${key}`} onClick={() => run(`r-${key}`, () => onRecalculate(key))}>Recalculate</Button>
-                  )}
-                </div>
+                {/* The action sits in the Field's control line beside the input, so its visible
+                    top/bottom edges match the input's; the label stays above and validation
+                    below that line (Field's error slot), so neither can displace the button. */}
+                <Field label="Months" error={changed && bad ? '0 to 120.' : undefined}>
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-stretch">
+                    <Input type="number" min={0} max={120} value={value} disabled={off || !!busy} onChange={e => setDraft(d => ({ ...d, [key]: e.target.value }))} className="sm:w-28" />
+                    <div className="flex sm:w-44 sm:shrink-0">
+                      {changed ? (
+                        <Button variant="primary" aria-label={`Save interval for ${info.name}`} disabled={off || bad || !!busy} pending={busy === `s-${key}`} onClick={() => run(`s-${key}`, () => onSetInterval(key, Number(value)), () => setDraft(d => { const n = { ...d }; delete n[key]; return n; }))}>Save interval</Button>
+                      ) : (
+                        <Button aria-label={`Recalculate ${info.name}`} disabled={off || active === 0 || !!busy} pending={busy === `r-${key}`} onClick={() => run(`r-${key}`, () => onRecalculate(key))}>Recalculate</Button>
+                      )}
+                    </div>
+                  </div>
+                </Field>
                 {(rowError[`s-${key}`] || rowError[`r-${key}`]) && <p role="alert" className="font-sans text-caption text-danger sm:basis-full">{rowError[`s-${key}`] || rowError[`r-${key}`]}</p>}
               </li>
             );
