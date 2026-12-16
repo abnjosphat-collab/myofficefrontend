@@ -27,11 +27,12 @@ export function PrematureBadge({ r }: { r: PPERecord }) {
 export function ItemMenu({ r, a }: { r: PPERecord; a: ItemActions }) {
   const due = r.status === 'active' && (standing(r) === 'overdue' || standing(r) === 'soon');
   return (
+    <span className="flex items-center gap-1">
+      <IconButton icon="edit" size="sm" variant="ghost" label={`Edit ${r.item_name || typeName(r.ppe_type)}, ${r.employee_name}`} onClick={() => a.onEdit(r)} />
     <Menu>
       <MenuTrigger asChild><IconButton icon="more-vertical" size="sm" variant="ghost" label={`More actions for ${r.item_name || typeName(r.ppe_type)}, ${r.employee_name}`} /></MenuTrigger>
       <MenuContent>
         <MenuItem icon="eye" onSelect={() => a.onView(r)}>View details</MenuItem>
-        <MenuItem icon="edit" onSelect={() => a.onEdit(r)}>Edit</MenuItem>
         <MenuItem icon={r.status === 'not_required' ? 'undo' : 'close'} onSelect={() => a.onToggleNotRequired(r)}>{r.status === 'not_required' ? 'Mark active again' : 'Mark not required'}</MenuItem>
         <MenuItem icon={r.status === 'archived' ? 'undo' : 'archive'} onSelect={() => a.onToggleArchive(r)}>{r.status === 'archived' ? 'Restore to active' : 'Archive'}</MenuItem>
         {due && a.onOrder && <MenuItem icon="cart" disabled={a.ordered?.(r)} onSelect={() => a.onOrder?.(r)}>{a.ordered?.(r) ? 'Already on the order list' : 'Add to the order list'}</MenuItem>}
@@ -39,6 +40,7 @@ export function ItemMenu({ r, a }: { r: PPERecord; a: ItemActions }) {
         <MenuItem icon="delete" onSelect={() => a.onDelete(r)}>Delete</MenuItem>
       </MenuContent>
     </Menu>
+    </span>
   );
 }
 
