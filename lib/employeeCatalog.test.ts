@@ -76,6 +76,7 @@ describe('isStandardDesignation', () => {
     expect(isStandardDesignation('Light Vehicle Driver')).toBe(true);
     expect(isStandardDesignation('Planning Superintendent')).toBe(true);
     expect(isStandardDesignation('Draughtsman')).toBe(true);
+    expect(isStandardDesignation('Crane Operator')).toBe(true);
     expect(isStandardDesignation('Graduate Trainee')).toBe(false);
   });
 });
@@ -103,6 +104,14 @@ describe('designationSelectOptions', () => {
   });
   it('leaves a clerk’s section to the person, never forced', () => {
     expect(sectionForDesignation('Clerk')).toBeNull();
+  });
+  it('lists Crane Operator — a crane role held on the register', () => {
+    const opts = designationSelectOptions();
+    expect(opts.some(o => o.value === 'Crane Operator')).toBe(true);
+    expect(isStandardDesignation('crane operator')).toBe(true);
+  });
+  it('leaves a crane operator’s section to the person, never forced', () => {
+    expect(sectionForDesignation('Crane Operator')).toBeNull();
   });
   it('merges register-held roles into the options once', () => {
     const opts = designationSelectOptions('', ['Welder', 'clerk ', 'Fitter Class 1', 'Welder']);
@@ -207,6 +216,7 @@ describe('normalizeEmployeeRoleFields', () => {
     expect(resolveDesignation('Winder Tech', 'Malvin', 'Midizi')).toBe('Winder Technician Electrical');
     expect(resolveDesignation('Boilermaker', 'Maxwell', 'Chitumbi')).toBe('Boilermaker Semi Skilled');
     expect(resolveDesignation('Boilermaker', 'Maxwell ', 'Chitumbi')).toBe('Boilermaker Semi Skilled');
+    expect(resolveDesignation('Light Vehicle Driver', 'Nervull', 'Sibanda')).toBe('Crane Operator');
   });
 });
 
