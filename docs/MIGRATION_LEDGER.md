@@ -4,7 +4,7 @@
 > "Browser verified" comes only from [`migration-verification.json`](./migration-verification.json), which is edited
 > by hand after a page has actually been rendered and inspected. See [CURRENT_HANDOFF.md](./CURRENT_HANDOFF.md).
 
-**66 routes.** Migrated: 57. Legacy page body on the new shell: 0. Redirects: 4. Own chrome: 5. Browser verified: 60.
+**67 routes.** Migrated: 58. Legacy page body on the new shell: 0. Redirects: 4. Own chrome: 5. Browser verified: 61.
 
 | Column | Meaning |
 |---|---|
@@ -43,6 +43,7 @@
 | `/equipment/checklists` | Migrated | Yes | No | Yes, 2026-12-15 | Experimental B2: Today (outstanding/done per checklist), phone-first fill with draft resume, History and Defects views. |
 | `/equipment/history` | Migrated | Yes | 2 | Yes, 2026-10-26 | One machine history page (M6): jobs, breakdowns, planned work, spares, hours and measures for the register item named by ?equipment=<id>. |
 | `/experimental/employees` | Migrated | Yes | 1 | Yes, 2026-12-16 | Experimental prototype (Upwork-hierarchy study): search strip, Filters popover, sort and on-demand detail panel over synthetic people. No production navigation entry; the real /employees register is untouched. For owner design review before any merge decision. |
+| `/experimental/nec-timesheets` | Migrated | Yes | 1 | Yes, 2026-12-16 | Experimental prototype: person-first NEC recording loop (one-tap Standard/Night/Off per day, right-hand editor panel, guided unfilled jump, crew-day bar) over synthetic people, with the durable 208-cap/floor/excess and standby-run rules. The real /timesheets module is untouched; Excel/PDF parity and scan import are documented backlog. |
 | `/inventory` | Migrated | Yes | 2 | Yes, 2026-10-22 | Shared register on the inventory_items table (owner decision 2026-10-09); a browser's old local items are moved up once. No seeded sample data. |
 | `/issues` | Migrated | Yes | 4 | Yes, 2026-10-21 | Workflow page: record form first, issue log and analytics in tabs. Exports kept (Excel with line items, PDF). |
 | `/job-cards` | Migrated | Yes | 1 | Yes, 2026-10-03 | Register and details dialog with task toggles and save; dead New job card button removed. |
