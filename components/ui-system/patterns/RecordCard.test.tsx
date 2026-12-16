@@ -79,6 +79,27 @@ describe('RecordCard selection', () => {
     expect(spacer?.className).toContain('sm:min-h-6');
   });
 
+  it('statusPlacement footer puts the status in the card footer, after the facts and before the action', () => {
+    render(
+      <RecordCard
+        title="Pump A" subtitle="Fitter" statusPlacement="footer" onOpen={() => {}} openLabel="Open Pump A"
+        status={<span>Overdue</span>} facts={[{ label: 'Items', value: '3' }]} action={<button type="button">Issue</button>}
+      />,
+    );
+    const slot = screen.getByText('Overdue').closest('div');
+    expect(slot?.parentElement?.className).toContain('border-t');
+    expect(slot?.className).toContain('flex-wrap');
+    expect(screen.getByText('Items').compareDocumentPosition(slot!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Issue' }).compareDocumentPosition(slot!) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+  });
+
+  it('statusPlacement footer with no status, meta or action renders no footer strip', () => {
+    const { container } = render(
+      <RecordCard title="Pump A" statusPlacement="footer" facts={[{ label: 'Items', value: '3' }]} />,
+    );
+    expect(container.querySelector('.pt-3')).toBeNull();
+  });
+
   it('the open button still works alongside the checkbox', () => {
     const onOpen = vi.fn();
     render(

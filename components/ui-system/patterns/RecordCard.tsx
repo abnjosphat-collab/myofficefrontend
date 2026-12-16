@@ -11,8 +11,8 @@ export interface RecordCardProps {
   subtitle?: ReactNode;
   /** Status badge(s) — meaning is carried by label + tone. */
   status?: ReactNode;
-  /** Where the status sits: 'header' beside the identity (the shared default), or 'below' as its own left-aligned row directly under the identity, above the facts. Below, one badge starts in the same slot as two at every width; with no status a desktop-only spacer keeps the facts aligned with neighbouring cards and stays out of the single-column mobile layout. */
-  statusPlacement?: 'header' | 'below';
+  /** Where the status sits: 'header' beside the identity (the shared default), 'below' as its own left-aligned row directly under the identity above the facts, or 'footer' as the standing summary at the foot of the card, left of the action. Below and footer both start one badge in the same slot as two at every width; below keeps a desktop-only spacer when there is no status so facts stay aligned, while footer needs none because the facts never move. */
+  statusPlacement?: 'header' | 'below' | 'footer';
   /** Key/value facts rendered as a compact definition list. */
   facts?: ReadonlyArray<{ label: string; value: ReactNode }>;
   /** Footer: assignee, location, due date. */
@@ -34,7 +34,7 @@ export interface RecordCardProps {
 }
 
 /**
- * The one record card: eyebrow → title/subtitle → status (header slot, or its own row below the identity) → facts → meta → action.
+ * The one record card: eyebrow → title/subtitle → status (header slot, its own row below the identity, or the footer) → facts → meta → action.
  *
  * Whole-card activation uses the "stretched button" pattern: the title is a native
  * <button> whose ::after covers the card, so keyboard, touch and screen readers get
@@ -44,6 +44,7 @@ export interface RecordCardProps {
 export function RecordCard({ eyebrow, title, subtitle, status, statusPlacement = 'header', facts, meta, action, selected, selectable, onSelectedChange, selectLabel, onOpen, openLabel, className }: RecordCardProps) {
   const interactive = Boolean(onOpen);
   const belowStatus = statusPlacement === 'below';
+  const footerStatus = statusPlacement === 'footer';
   // One consistent status slot/row wherever it sits. On an openable card the badges let clicks
   // fall through to the stretched open button; a real control in the slot keeps its own click.
   const statusSlot = cn('relative z-10 flex min-h-6 max-w-full flex-wrap items-start gap-1.5', interactive && 'pointer-events-none [&_a]:pointer-events-auto [&_button]:pointer-events-auto');
@@ -84,7 +85,7 @@ export function RecordCard({ eyebrow, title, subtitle, status, statusPlacement =
           </h3>
           {subtitle && <p className="mt-0.5 font-sans text-body-sm text-ink-muted [overflow-wrap:anywhere]">{subtitle}</p>}
         </div>
-        {status && !belowStatus && <div className={statusSlot}>{status}</div>}
+        {status && !belowStatus && !footerStatus && <div className={statusSlot}>{status}</div>}
       </div>
       {/* Below placement: the dedicated row under the identity, so one badge and two start in the
           same slot at every width (the header slot wraps under the subtitle only when it runs out
@@ -102,10 +103,11 @@ export function RecordCard({ eyebrow, title, subtitle, status, statusPlacement =
           ))}
         </dl>
       )}
-      {(meta || action) && (
-        <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-line-subtle pt-3">
-          <div className="min-w-0 font-sans text-caption text-ink-muted">{meta}</div>
-          {action && <div className="relative z-10">{action}</div>}
+      {(meta || action || (footerStatus && status)) && (
+        <div className={cn('mt-auto flex flex-wrap items-center gap-2 border-t border-line-subtle pt-3', !(footerStatus && status) && 'justify-between')}>
+          {footerStatus && status && <div className={cn(statusSlot, 'min-w-0 flex-1')}>{status}</div>}
+          {meta && <div className="min-w-0 font-sans text-caption text-ink-muted">{meta}</div>}
+          {action && <div className="relative z-10 ml-auto">{action}</div>}
         </div>
       )}
     </div>
