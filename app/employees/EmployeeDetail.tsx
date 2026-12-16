@@ -1,17 +1,14 @@
 // app/employees/EmployeeDetail.tsx — one person in full: every field the register holds (an empty one reads "Not recorded",
-// never hidden), then their records elsewhere in MyOffice: PPE held, leave this year, overtime this month and certifications.
+// never hidden). Records elsewhere in MyOffice live on the Employee dashboard, linked from the footer.
 'use client';
 
 import Link from 'next/link';
-import type { ReactNode } from 'react';
-import { Button, Dialog, StatusBadge, Fact, FactList, FactSection, DetailActions, EmailLink, LoadingPulse, PhoneLinks } from '@/components/ui-system';
+import { Button, Dialog, StatusBadge, Fact, FactList, FactSection, DetailActions, EmailLink, PhoneLinks } from '@/components/ui-system';
 import { fmtDate, fmtDateTime } from '@/components/shared/utils';
-import { todayLocal } from '@/lib/dates';
 import { normalizeDesignation, resolveDriverLicense } from '@/lib/employeeCatalog';
 import { formatMineNumber } from '@/lib/registerMatch';
 import { normalizeSection } from '@/lib/sections';
 import { CLASS_TONE, ETYPE_LABEL, ETYPE_TONE, fullName, tenure } from './roster';
-import { usePersonRecords, type PersonSummary } from './personRecords';
 import type { Employee } from './types';
 
 /** Register placeholders that mean "none" ("Nil", "Non", "None", "N/A"), so they never read as a real entry. */
@@ -29,52 +26,14 @@ function Chips({ title, items, none }: { title: string; items?: string[]; none: 
   );
 }
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-
-/** One module's line: what the person has there, with a way to it. */
-function Elsewhere({ label, href, children }: { label: string; href: string; children: ReactNode }) {
-  return (
-    <div className="flex min-w-0 items-center justify-between gap-3 rounded-control border border-line-subtle px-3 py-2">
-      <div className="min-w-0">
-        <p className="font-sans text-label font-medium text-ink">{label}</p>
-        <p className="font-sans text-body-sm text-ink-muted">{children}</p>
-      </div>
-      <Button asChild size="sm" variant="ghost" iconAfter="chevron-right"><Link href={href}>Open</Link></Button>
-    </div>
-  );
-}
-
-function AcrossMyOffice({ employeeId, summary, failed }: { employeeId: string; summary: PersonSummary; failed: string[] }) {
-  const { ppe, leave, overtime, training } = summary;
-  const unread = (name: string) => failed.includes(name);
-  const could = 'Could not be read just now.';
-  return (
-    <div className="grid gap-2 sm:grid-cols-2">
-      <Elsewhere label="PPE" href={`/ppe?person=${encodeURIComponent(employeeId)}`}>
-        {unread('PPE') ? could : `${plural(ppe.held, 'item')} held${ppe.expired ? `, ${ppe.expired} expired` : ''}${ppe.dueSoon ? `, ${ppe.dueSoon} due within 30 days` : ''}`}
-      </Elsewhere>
-      <Elsewhere label="Leave" href="/leaves">
-        {unread('Leave') ? could : `${plural(leave.daysThisYear, 'day')} approved this year${leave.pending ? `, ${leave.pending} waiting` : ''}`}
-      </Elsewhere>
-      <Elsewhere label="Overtime" href="/overtime">
-        {unread('Overtime') ? could : `${overtime.hoursThisMonth} h this month${overtime.pending ? `, ${overtime.pending} waiting` : ''}`}
-      </Elsewhere>
-      <Elsewhere label="Training" href="/training">
-        {unread('Training') ? could : `${plural(training.certificates, 'certificate')}${training.expired ? `, ${training.expired} expired` : ''}${training.dueSoon ? `, ${training.dueSoon} due soon` : ''}`}
-      </Elsewhere>
-    </div>
-  );
-}
-
 export function EmployeeDetail({ employee: e, onClose, onEdit, onDelete }: { employee: Employee | null; onClose: () => void; onEdit: (e: Employee) => void; onDelete: (e: Employee) => void }) {
   const designation = e ? normalizeDesignation(e.designation) : '';
   const section = e?.section ? normalizeSection(e.section) : '';
   const licence = e ? resolveDriverLicense(e.drivers_license_class) : '';
-  const records = usePersonRecords(e?.employee_id || null, todayLocal());
   return (
     <Dialog
       open={!!e} onOpenChange={o => { if (!o) onClose(); }} size="lg" title={e ? fullName(e) : 'Employee'} description={e ? [formatMineNumber(e.employee_id), designation].filter(Boolean).join(', ') : undefined}
-      footer={e && (<DetailActions onDelete={() => onDelete(e)} onClose={onClose} onEdit={() => onEdit(e)} primary="edit"><Button asChild variant="ghost" icon="ppe"><Link href={`/ppe?person=${encodeURIComponent(e.employee_id)}`}>PPE</Link></Button></DetailActions>)} zoomId={e ? `employees:rec:${e.id}` : undefined}
+      footer={e && (<DetailActions onDelete={() => onDelete(e)} onClose={onClose} onEdit={() => onEdit(e)} primary="edit"><Button asChild variant="ghost" icon="gauge"><Link href={`/employee-dashboard?person=${encodeURIComponent(e.employee_id)}`}>Dashboard</Link></Button><Button asChild variant="ghost" icon="ppe"><Link href={`/ppe?person=${encodeURIComponent(e.employee_id)}`}>PPE</Link></Button></DetailActions>)} zoomId={e ? `employees:rec:${e.id}` : undefined}
     >
       {e && (
         <div className="flex flex-col gap-4">
@@ -121,11 +80,6 @@ export function EmployeeDetail({ employee: e, onClose, onEdit, onDelete }: { emp
           <Chips title="Awards and recognition" items={e.awards_recognition} none="None recorded." />
           <Chips title="Other positions" items={e.other_positions} none="None recorded." />
           <Chips title="Offences" items={e.offences} none="None recorded." />
-          <FactSection title="Across MyOffice">
-            {records.status === 'ready'
-              ? <AcrossMyOffice employeeId={e.employee_id} summary={records.summary} failed={records.failed} />
-              : <LoadingPulse compact label="Reading this person's records" detail={['PPE, leave, overtime and training']} />}
-          </FactSection>
           <FactSection title="Record">
             <FactList>
               <Fact label="Register key">{e.employee_id_string}</Fact>

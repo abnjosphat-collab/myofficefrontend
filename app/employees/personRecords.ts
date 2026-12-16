@@ -7,10 +7,17 @@ import { useEffect, useState } from 'react';
 import { api } from '@/lib/apiClient';
 import { recordHours } from '../overtime/overtimeLogic';
 
-interface PpeRow { status?: string; expiry_date?: string | null }
-interface LeaveRow { status?: string; start_date?: string; total_days?: number | null }
-interface OvertimeRow { status?: string; date?: string; hours?: number; start_time?: string; end_time?: string }
-interface CertRow { status?: string }
+/** A PPE row as the summary reads it (item name/type included so callers can name due items). */
+export interface PpeRow { status?: string; expiry_date?: string | null; item_name?: string; ppe_type?: string }
+/** A leave row as the summary reads it. */
+export interface LeaveRow { status?: string; start_date?: string; end_date?: string; total_days?: number | null }
+/** An overtime row as the summary reads it. */
+export interface OvertimeRow { status?: string; date?: string; hours?: number; start_time?: string; end_time?: string }
+/** A training certificate row as the summary reads it. */
+export interface CertRow { status?: string; certification_name?: string; expiry_date?: string | null }
+
+/** The four narrowed lists behind one person's summary, kept for callers that name items (the dashboard). */
+export interface PersonRows { ppe: PpeRow[]; leaves: LeaveRow[]; overtime: OvertimeRow[]; certs: CertRow[] }
 
 export interface PersonSummary {
   ppe: { held: number; expired: number; dueSoon: number };
@@ -54,7 +61,7 @@ export function summarisePerson(rows: { ppe: PpeRow[]; leaves: LeaveRow[]; overt
 
 export type PersonRecordsState =
   | { status: 'idle' | 'loading' }
-  | { status: 'ready'; summary: PersonSummary; failed: string[] };
+  | { status: 'ready'; summary: PersonSummary; failed: string[]; rows: PersonRows };
 
 const list = async <T,>(path: string): Promise<T[]> => {
   const data = await api.get<unknown>(path);
@@ -80,7 +87,8 @@ export function usePersonRecords(employeeId: string | null, today: string): Pers
       if (cancelled) return;
       const got = <T,>(i: number) => (results[i].status === 'fulfilled' ? (results[i] as PromiseFulfilledResult<unknown>).value as T[] : []);
       const failed = results.flatMap((r, i) => (r.status === 'rejected' ? [reads[i][0]] : []));
-      setState({ status: 'ready', failed, summary: summarisePerson({ ppe: got<PpeRow>(0), leaves: got<LeaveRow>(1), overtime: got<OvertimeRow>(2), certs: got<CertRow>(3) }, today) });
+      const rows: PersonRows = { ppe: got<PpeRow>(0), leaves: got<LeaveRow>(1), overtime: got<OvertimeRow>(2), certs: got<CertRow>(3) };
+      setState({ status: 'ready', failed, rows, summary: summarisePerson(rows, today) });
     });
     return () => { cancelled = true; };
   }, [employeeId, today]);

@@ -1,5 +1,6 @@
 // app/employees/EmployeeDetail.test.tsx — the Personnel detail shows every field the register holds (an empty one reads
-// "Not recorded"), reads "Nil"-style placeholders as none, and sums the person's records elsewhere without counting the wrong ones.
+// "Not recorded"), reads "Nil"-style placeholders as none, and links to the Employee dashboard instead of summarising
+// other modules inline. (summarisePerson itself is tested here for the dashboard's reuse.)
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import { EmployeeDetail, realEntries } from './EmployeeDetail';
@@ -62,7 +63,6 @@ describe('EmployeeDetail', () => {
     expect(calls[0]).toHaveAttribute('href', 'tel:+263771234567');
     expect(calls[1]).toHaveAttribute('href', 'tel:+263719876543');
     expect(within(dialog).getByRole('link', { name: 'Email ann.alpha@example.co.zw' })).toHaveAttribute('href', 'mailto:ann.alpha@example.co.zw');
-    await screen.findByText(/2 items held/);
   });
 
   it('shows a malformed stored phone as text with no dial link', async () => {
@@ -72,17 +72,16 @@ describe('EmployeeDetail', () => {
     expect(within(dialog).queryByRole('link', { name: /Call/ })).not.toBeInTheDocument();
     expect(within(dialog).getByText('not-an-email')).toBeInTheDocument();
     expect(within(dialog).queryByRole('link', { name: /Email not-an-email/ })).not.toBeInTheDocument();
-    await screen.findByText(/2 items held/);
   });
 
-  it('sums the person\'s records elsewhere and names a module it could not read', async () => {
+  it('carries no cross-module summary and reads no module records; it links to the dashboard instead', async () => {
+    get.mockClear();
     render(<EmployeeDetail employee={person} onClose={() => {}} onEdit={() => {}} onDelete={() => {}} />);
-    const across = await screen.findByText(/2 items held/);
-    expect(across).toHaveTextContent('2 items held, 1 expired, 1 due within 30 days');
-    expect(screen.getByText('5 days approved this year, 1 waiting')).toBeInTheDocument();
-    expect(screen.getByText('Could not be read just now.')).toBeInTheDocument();
-    expect(screen.getByText('1 certificate')).toBeInTheDocument();
-    expect(get).toHaveBeenCalledWith('/api/leaves?employee_id=C0106');
-    expect(get).toHaveBeenCalledWith('/api/training/employee/C0106');
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByRole('link', { name: 'Dashboard' })).toHaveAttribute('href', '/employee-dashboard?person=C0106');
+    expect(within(dialog).queryByText('Across MyOffice')).not.toBeInTheDocument();
+    expect(within(dialog).queryByText(/items held/)).not.toBeInTheDocument();
+    expect(within(dialog).queryByText(/approved this year/)).not.toBeInTheDocument();
+    expect(get).not.toHaveBeenCalled();
   });
 });

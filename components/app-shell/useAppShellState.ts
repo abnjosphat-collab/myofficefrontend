@@ -21,10 +21,12 @@ export function useAppShellState() {
   // so every derived list below (favorites, quick actions, the grid itself) can't
   // surface it to someone who shouldn't see it — computed once instead of patching
   // each of the 4 consumers independently.
-  const visibleCategories: Category[] = useMemo(
-    () => CATEGORIES.filter(c => !c.minRole || isAtLeast(c.minRole)).map(c => (modules ? { ...c, modules: c.modules.filter(m => modules.includes(m.href)) } : c)).filter(c => c.modules.length > 0),
-    [isAtLeast, modules]
-  );
+  const visibleCategories: Category[] = useMemo(() => {
+    // Implied access, never a manual grant: an account that can see Personnel also sees the
+    // Employee dashboard, which reads the same people through the same scoped registers.
+    const allowed = modules ? new Set(modules.flatMap(href => (href === '/employees' ? [href, '/employee-dashboard'] : [href]))) : null;
+    return CATEGORIES.filter(c => !c.minRole || isAtLeast(c.minRole)).map(c => (allowed ? { ...c, modules: c.modules.filter(m => allowed.has(m.href)) } : c)).filter(c => c.modules.length > 0);
+  }, [isAtLeast, modules]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsedState] = useState(false);
   // A route's temporary collapse (Documents, which brings its own folder tree): never persisted, cleared when the
