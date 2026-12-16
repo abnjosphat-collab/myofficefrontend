@@ -45,6 +45,23 @@ describe('LeaveForm contact verdict', () => {
   });
 });
 
+describe('LeaveForm employee number', () => {
+  it('shows a blank Employee ID and refuses the save when the register row has no proper number', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn(async () => {});
+    const noNumber = { ...base, employee_id: '' };
+    render(
+      <ConfirmProvider>
+        <LeaveForm open leave={noNumber} leaves={[base]} onOpenChange={() => {}} onSave={onSave} />
+      </ConfirmProvider>,
+    );
+    expect(screen.getByText('Employee ID').closest('div')?.querySelector('dd')?.textContent).toBe('');
+    await user.click(screen.getByRole('button', { name: 'Update request' }));
+    expect(await screen.findByText('This person has no employee number on the register yet.')).toBeInTheDocument();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+});
+
 describe('LeaveForm overlap', () => {
   it('focuses the overlap notice when it refuses the save', async () => {
     const user = userEvent.setup();
