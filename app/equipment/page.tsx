@@ -14,7 +14,7 @@ import { useApiList } from '@/lib/useApiList';
 import { fmtDate, formatCurrency } from '@/components/shared/utils';
 import { EquipmentFormDialog } from './EquipmentFormDialog';
 import { createEquipment, deleteEquipment, updateEquipment } from './api';
-import { NO_EQUIPMENT_FILTERS, STATUSES, STATUS_LABELS, calcAge, countByStatus, filterEquipment, type EquipmentFilters } from './equipmentLogic';
+import { NO_EQUIPMENT_FILTERS, STATUS_LABELS, calcAge, countByStatus, filterEquipment, type EquipmentFilters } from './equipmentLogic';
 import type { EquipmentItem } from './types';
 import { priorityTone, statusTone } from '@/lib/status';
 import { useConfirmDelete } from '@/lib/useConfirmDelete';
@@ -124,6 +124,7 @@ function EquipmentContent() {
         <MetricTile compact label="Maintenance" tone={counts.maintenance ? 'warning' : 'default'} value={counts.maintenance ?? 0} {...statusTile('maintenance')} {...tile} />
         <MetricTile compact label="Out of service" tone={counts.out_of_service ? 'danger' : 'default'} value={counts.out_of_service ?? 0} {...statusTile('out_of_service')} {...tile} />
         <MetricTile compact label="Reserved" value={counts.reserved ?? 0} {...statusTile('reserved')} {...tile} />
+        <MetricTile compact label="Retired" value={counts.retired ?? 0} {...statusTile('retired')} {...tile} />
       </MetricGrid>
 
       <Toolbar
@@ -140,7 +141,6 @@ function EquipmentContent() {
         )}
       >
         <SearchField value={f.search} onValueChange={v => set({ search: v })} placeholder="Search name, ID, model, category or serial" wrapperClassName="min-w-56 max-w-md flex-1 max-md:max-w-none max-md:basis-full" />
-        <Select className="w-44" aria-label="Filter by status" value={f.status} onValueChange={v => set({ status: v })} options={[{ value: ALL, label: 'All statuses' }, ...STATUSES.map(s => ({ value: s, label: STATUS_LABELS[s] }))]} />
       </Toolbar>
 
       <BulkBar {...bulk.bar} actions={<><DownloadButton size="sm" label="Download selected" data={bulk.chosen as unknown as Record<string, unknown>[]} columns={EXPORT_COLUMNS} pdfColumns={EXPORT_PDF} filename={exportFilename('Equipment_Register')} title="Equipment Register" /><Button size="sm" variant="danger" icon="delete" pending={deleting} onClick={removeMany}>Delete selected</Button></>} />
