@@ -21,6 +21,10 @@ export function ToolsSectionBar({ w }: { w: ToolsWorkspace }) {
   const noun = tab === 'activity' ? (total === 1 ? 'history record' : 'history records') : tab === 'employees' ? (total === 1 ? 'employee' : 'employees') : (total === 1 ? 'item' : 'items');
   const items: MoreMenuItem[] = [
     ...(tab !== 'activity' && tab !== 'employees' ? [{ label: 'Record return', icon: 'back' as const, disabled: !counts.issued, onSelect: () => w.openAction('return') }] : []),
+    ...(tools_ ? [
+      { label: 'Add a set', onSelect: () => w.openManageModal({ kind: 'new-set' }) },
+      { label: 'Issue a set', disabled: !counts.available, onSelect: () => w.openManageModal({ kind: 'issue-set' }) },
+    ] : []),
     { label: 'Import', icon: 'upload', onSelect: () => w.openManageModal({ kind: 'import' }) },
   ];
   const filtered = activeRefinements > 0 || !!search;
@@ -66,8 +70,6 @@ export function ToolsSectionBar({ w }: { w: ToolsWorkspace }) {
             {tab === 'employees' && <ZoomLink zoomId="tools:new-employee" className="inline-block"><Button variant="primary" icon="plus" onClick={() => w.openManageModal({ kind: 'employee' })}>Add employee</Button></ZoomLink>}
             {tab === 'register' && <ZoomLink zoomId="tools:new-bulk-issue" className="inline-block"><Button variant="primary" onClick={() => w.openManageModal({ kind: 'bulk-issue' })} disabled={!counts.available}>Issue tools</Button></ZoomLink>}
             {tools_ && <ZoomLink zoomId="tools:new-equipment" className="inline-block"><Button variant="secondary" icon="plus" onClick={() => w.openManageModal({ kind: 'new' })}>Add a tool</Button></ZoomLink>}
-            {tools_ && <ZoomLink zoomId="tools:new-set" className="inline-block"><Button variant="secondary" icon="plus" onClick={() => w.openManageModal({ kind: 'new-set' })}>Add a set</Button></ZoomLink>}
-            {tools_ && <ZoomLink zoomId="tools:issue-set" className="inline-block"><Button variant="primary" onClick={() => w.openManageModal({ kind: 'issue-set' })} disabled={!counts.available}>Issue a set</Button></ZoomLink>}
           </>
         )}
       >
