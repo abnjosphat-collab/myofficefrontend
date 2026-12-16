@@ -29,6 +29,7 @@ export const DESIGNATION_ORDER: string[] = [
   'Plumber Assistant',
   'Light Vehicle Driver',
   'Bus Driver',
+  'Crane Operator',
   'Draughtsman',
   'Foreman',
   'Supervisor',
@@ -164,6 +165,7 @@ const ROSTER_DESIGNATION_CORRECTIONS: Record<string, string> = {
   'maxwell chitumbi': 'Boilermaker Semi Skilled',
   'titosi gapare': 'Lamproom Attendant',
   'edson mavhondo': 'Maintenance Engineer',
+  'nervull sibanda': 'Crane Operator',
 };
 
 function employeeNameKey(firstName?: string, lastName?: string): string {
