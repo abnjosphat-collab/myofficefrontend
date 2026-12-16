@@ -42,7 +42,11 @@ const AuthContext = createContext<AuthContextType | null>(null);
 // ─── Provider ─────────────────────────────────────────────────────────────────
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user,       setUser]       = useState<User | null>(null);
+  const [user,       rawSetUser]  = useState<User | null>(null);
+  // Register the typing-history account synchronously with the session itself:
+  // an effect-only registration leaves a window where a value typed right after
+  // sign-in lands in the shared signed-out bucket (the F-13 leak this prevents).
+  const setUser = (u: User | null) => { setInputHistoryUser(u?.id ?? null); rawSetUser(u); };
   const [profile,    setProfile]    = useState<UserProfile | null>(null);
   const [session,    setSession]    = useState<Session | null>(null);
   const [loading,    setLoading]    = useState(true);
