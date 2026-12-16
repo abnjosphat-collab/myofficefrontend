@@ -47,18 +47,18 @@ const spec = {
 
     // clicking a status badge on the card opens the detail (the whole card is the target)
     const annCard = page.getByRole('list', { name: 'Employees' }).locator('li').filter({ hasText: 'Ann Alpha' }).first();
-    // expiry pills sit in one left-aligned row below the designation on every card: Ann's two
-    // start level with overdue first, and Bob's single overdue starts in the same slot of his card
-    const annSubBox = await annCard.getByText('Fitter', { exact: true }).boundingBox();
+    // expiry pills sit in the card footer on every card: below the facts, overdue first, and
+    // Bob's single overdue starts in the same bottom-left slot of his card as Ann's two do in hers
+    const annFactBox = await annCard.getByText('Mechanical', { exact: true }).boundingBox();
     const annOverBox = await annCard.getByText('1 overdue', { exact: true }).boundingBox();
     const annSoonBox = await annCard.getByText('1 expiring soon', { exact: true }).boundingBox();
-    check(!!annSubBox && !!annOverBox && annOverBox.y >= annSubBox.y + annSubBox.height - 1, 'the expiry pills sit below the designation, not beside the name');
-    check(!!annOverBox && !!annSoonBox && Math.abs(annOverBox.y - annSoonBox.y) <= 1 && annSoonBox.x > annOverBox.x, 'overdue comes first and expiring soon second, side by side in the status row');
+    check(!!annFactBox && !!annOverBox && annOverBox.y >= annFactBox.y + annFactBox.height - 1, 'the expiry pills sit in the footer, below the facts');
+    check(!!annOverBox && !!annSoonBox && Math.abs(annOverBox.y - annSoonBox.y) <= 1 && annSoonBox.x > annOverBox.x, 'overdue comes first and expiring soon second, side by side in the footer');
     const bobCard = page.getByRole('list', { name: 'Employees' }).locator('li').filter({ hasText: 'Bob Beta' }).first();
     const annLiBox = await annCard.boundingBox();
     const bobLiBox = await bobCard.boundingBox();
     const bobOverBox = await bobCard.getByText('1 overdue', { exact: true }).boundingBox();
-    check(!!annLiBox && !!bobLiBox && !!annOverBox && !!bobOverBox && Math.abs((annOverBox.x - annLiBox.x) - (bobOverBox.x - bobLiBox.x)) <= 2 && Math.abs((annOverBox.y - annLiBox.y) - (bobOverBox.y - bobLiBox.y)) <= 2, 'one pill starts in the same slot as two');
+    check(!!annLiBox && !!bobLiBox && !!annOverBox && !!bobOverBox && Math.abs((annOverBox.x - annLiBox.x) - (bobOverBox.x - bobLiBox.x)) <= 2 && Math.abs(((annLiBox.y + annLiBox.height) - annOverBox.y) - ((bobLiBox.y + bobLiBox.height) - bobOverBox.y)) <= 2, 'one pill starts in the same footer slot as two');
     // force: the badge itself lets pointer events pass through to the stretched card target by design,
     // so Playwright's hit-target check would wait forever on the badge; the real mouse point still lands on the card.
     await annCard.getByText('overdue', { exact: false }).first().click({ force: true });
@@ -408,14 +408,14 @@ const spec = {
   empty: { data: { '/api/ppe': [] }, text: 'No PPE issued yet' },
   failing: { paths: ['/api/ppe'], text: 'PPE records could not be loaded', notShown: ['No PPE issued yet'], async recovered(page, { check }) { await page.getByRole('list', { name: 'Employees' }).getByRole('button').first().waitFor({ timeout: 8000 }).catch(() => {}); check(await page.getByRole('list', { name: 'Employees' }).getByRole('button').first().isVisible(), 'Try again loads the records'); } },
   mobile: async (page, { check, shot }) => {
-    // on a phone the status row stays below the designation and inside the card (wrapping within it)
+    // on a phone the footer pills stay below the facts and inside the card (wrapping within it)
     const mAnn = page.getByRole('list', { name: 'Employees' }).locator('li').filter({ hasText: 'Ann Alpha' }).first();
     await mAnn.waitFor({ timeout: 5000 });
     const mLiBox = await mAnn.boundingBox();
-    const mSubBox = await mAnn.getByText('Fitter', { exact: true }).boundingBox();
+    const mFactBox = await mAnn.getByText('Mechanical', { exact: true }).boundingBox();
     const mOverBox = await mAnn.getByText('1 overdue', { exact: true }).boundingBox();
     const mSoonBox = await mAnn.getByText('1 expiring soon', { exact: true }).boundingBox();
-    check(!!mLiBox && !!mSubBox && !!mOverBox && !!mSoonBox && mOverBox.y >= mSubBox.y + mSubBox.height - 1 && mSoonBox.x + mSoonBox.width <= mLiBox.x + mLiBox.width + 1 && mSoonBox.y + mSoonBox.height <= mLiBox.y + mLiBox.height + 1, 'on a phone the pills stay below the designation and inside the card');
+    check(!!mLiBox && !!mFactBox && !!mOverBox && !!mSoonBox && mOverBox.y >= mFactBox.y + mFactBox.height - 1 && mSoonBox.x + mSoonBox.width <= mLiBox.x + mLiBox.width + 1 && mSoonBox.y + mSoonBox.height <= mLiBox.y + mLiBox.height + 1, 'on a phone the pills stay in the footer, below the facts and inside the card');
     await shot(page, 'employees@390');
     await page.getByRole('tab', { name: 'Due items' }).click();
     await page.getByRole('table', { name: 'Overdue PPE' }).waitFor({ timeout: 5000 });
