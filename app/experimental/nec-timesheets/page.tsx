@@ -8,10 +8,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppShell } from '@/components/app-shell';
-import { Button, Checkbox, Field, IconButton, Input, MetricGrid, MetricTile, PageHeader, Select, StatusBadge, cn } from '@/components/ui-system';
-import { formatDate, formatWeekday } from '@/lib/format';
+import { Button, Checkbox, Field, IconButton, Input, PageHeader, Select, StatusBadge, cn } from '@/components/ui-system';
+import { formatDate, formatMonth, formatWeekday } from '@/lib/format';
 import { PROTO_PEOPLE, initialDaysByPerson, type ProtoDay, type ProtoDayKind, type ProtoPerson } from './fixtures';
-import { NEC_REG_CAP, applyCrewDay, applyFill, calcHours, completionOf, dayNormalHours, entryTimes, isDerivedCovered, isoDate, necPeriodFor, nightOverlapHours, periodDayIsos, periodTotals } from './calcXnec';
+import { NEC_REG_CAP, applyCrewDay, applyFill, calcHours, completionOf, entryTimes, isDerivedCovered, isoDate, necPeriodFor, nightOverlapHours, periodDayIsos, periodTotals } from './calcXnec';
 
 const KIND_LABEL: Record<ProtoDayKind, string> = {
   blank: 'Not filled', standard: 'Standard', night: 'Night', custom: 'Custom hours', off: 'Off', absent: 'Absent',
@@ -39,8 +39,8 @@ function dayStatusText(day: ProtoDay, person: ProtoPerson): string {
   if (day.kind === 'off') return 'Off · 0h';
   if (day.kind === 'absent') return 'Absent · 0h';
   if (!t) return KIND_LABEL[day.kind];
-  const night = nightOverlapHours(t.start, t.end);
-  return `${KIND_LABEL[day.kind]} ${t.start}–${t.end} · ${calcHours(t.start, t.end)}h${night > 0 ? ` · ${night}h night` : ''}`;
+  if (day.kind === 'custom') return `Custom ${t.start}–${t.end} · ${calcHours(t.start, t.end)}h`;
+  return `${KIND_LABEL[day.kind]} · ${calcHours(t.start, t.end)}h`;
 }
 
 function NecPrototype() {
@@ -86,6 +86,10 @@ function NecPrototype() {
 
   // Fill-range state: source day picked on its row; the next day tap completes the range.
   const [fillFrom, setFillFrom] = useState<number | null>(null);
+  // Drag fill: press a day's Fill handle and drag across rows; the range previews, release applies.
+  const [drag, setDrag] = useState<{ from: number; to: number } | null>(null);
+  const dragRef = useRef<{ from: number; to: number; pointerId: number } | null>(null);
+  const suppressClickRef = useRef(false);
 
   // Crew-day bar state.
   const [crewDate, setCrewDate] = useState(() => {
@@ -93,6 +97,7 @@ function NecPrototype() {
     return today >= isoDate(necPeriodFor().start) && today <= isoDate(necPeriodFor().end) ? today : isoDate(necPeriodFor().start);
   });
   const [crewKind, setCrewKind] = useState<'standard' | 'off'>('standard');
+  const [crewOpen, setCrewOpen] = useState(false);
   const crewScope = useMemo(() => PROTO_PEOPLE.filter(p => {
     const d = daysFor(p.id).find(x => x.date === crewDate);
     return d?.kind === 'blank' && !isDerivedCovered(d);
@@ -177,14 +182,63 @@ function NecPrototype() {
     closeEditor(false);
   };
 
-  const completeFill = (to: number) => {
-    if (fillFrom === null) return;
-    const kind = (days[fillFrom].kind === 'off' ? 'off' : days[fillFrom].kind === 'night' ? 'night' : 'standard') as 'standard' | 'night' | 'off';
-    const r = applyFill(days, fillFrom, to, kind);
+  const fillKindFor = (idx: number): 'standard' | 'night' | 'off' =>
+    days[idx].kind === 'off' ? 'off' : days[idx].kind === 'night' ? 'night' : 'standard';
+
+  const commitFillTo = (from: number, to: number) => {
+    const kind = fillKindFor(from);
+    const r = applyFill(days, from, to, kind);
     writeDays(person.id, r.days);
     setNotice(`Filled ${r.filled} ${r.filled === 1 ? 'day' : 'days'} with ${KIND_LABEL[kind]} for ${person.name}${r.skippedDerived > 0 ? `; ${r.skippedDerived} derived ${r.skippedDerived === 1 ? 'day' : 'days'} kept` : ''}${r.skippedEntered > 0 ? `; ${r.skippedEntered} already entered kept` : ''}.`);
+  };
+
+  const completeFill = (to: number) => {
+    if (fillFrom === null) return;
+    commitFillTo(fillFrom, to);
     setFillFrom(null);
   };
+
+  const fillPreviewCount = (from: number, to: number): number => {
+    const [lo, hi] = from <= to ? [from, to] : [to, from];
+    return days.filter((d, i) => i >= lo && i <= hi && i !== from && d.kind === 'blank' && !isDerivedCovered(d)).length;
+  };
+
+  const onFillPointerDown = (e: React.PointerEvent<HTMLButtonElement>, idx: number) => {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    dragRef.current = { from: idx, to: idx, pointerId: e.pointerId };
+    setDrag({ from: idx, to: idx });
+  };
+  const onFillPointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const d = dragRef.current;
+    if (!d || e.pointerId !== d.pointerId) return;
+    const row = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-xnec-row]');
+    if (!row) return;
+    const idx = Number(row.dataset.xnecRow);
+    if (Number.isInteger(idx) && idx !== d.to) { d.to = idx; setDrag({ from: d.from, to: idx }); }
+  };
+  const endFillDrag = (commit: boolean) => {
+    const d = dragRef.current;
+    dragRef.current = null;
+    setDrag(null);
+    if (!d) return;
+    if (!commit) return;
+    if (d.to !== d.from) {
+      suppressClickRef.current = true;
+      commitFillTo(d.from, d.to);
+    } else {
+      setFillFrom(d.from);
+      setNotice(null);
+    }
+  };
+
+  useEffect(() => {
+    if (!drag) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { dragRef.current = null; setDrag(null); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [drag]);
 
   const applyCrew = () => {
     const bucket: DaysByPerson = Object.fromEntries(PROTO_PEOPLE.map(p => [p.id, daysFor(p.id)]));
@@ -233,43 +287,54 @@ function NecPrototype() {
           aria-label={`${completion.filled} of ${completion.total} days filled, ${completion.missing.length} unfilled. Jump to the first unfilled day.`}
           className={cn('focus-ring rounded-full border px-3 py-1.5 font-sans text-caption font-medium', completion.missing.length > 0 ? 'border-action bg-action-soft text-action' : 'border-line text-ink-muted')}
         >
-          {completion.filled}/{completion.total} days · {completion.missing.length} unfilled
+          {completion.filled}/{completion.total} · {completion.missing.length} unfilled
         </button>
       </div>
 
-      <MetricGrid compact>
-        <MetricTile label="Actual" compact value={`${totals.actual.toFixed(1)}h`} detail="uncapped normal" />
-        <MetricTile label="Reg" compact value={`${totals.reg.toFixed(1)}h`} detail={`cap ${NEC_REG_CAP}h`} />
-        <MetricTile label="1.5×" compact value={`${totals.ot15.toFixed(1)}h`} detail={totals.excess > 0 ? `incl. ${totals.excess.toFixed(1)}h excess` : 'module overtime'} />
-        <MetricTile label="2.0×" compact value={`${totals.ot20.toFixed(1)}h`} detail="double time" />
-        <MetricTile label="Night" compact value={`${totals.night.toFixed(1)}h`} detail="18:00–06:00" />
-        <MetricTile label="Standby" compact value={`${totals.standby.toFixed(1)}h`} detail="8h per run" />
-        <MetricTile label="Payable" compact value={`${totals.payable.toFixed(1)}h`} detail="Reg + OT + allowances" tone="success" />
-      </MetricGrid>
-
-      <div className="flex flex-wrap items-center gap-2">
-        <Button variant="secondary" icon="download" aria-expanded={summaryOpen} onClick={() => setSummaryOpen(o => !o)}>Download summary</Button>
-        {summaryOpen && (
-          <p role="status" className="font-sans text-body-sm text-ink-muted">
-            {person.name} ({person.employeeId}): Actual {totals.actual.toFixed(1)}h → Reg {totals.reg.toFixed(1)}h, {totals.excess.toFixed(1)}h excess + module OT at 1.5×, {totals.ot20.toFixed(1)}h at 2.0×, {totals.night.toFixed(1)}h night, {totals.standby.toFixed(1)}h standby. Payable <strong className="text-ink">{totals.payable.toFixed(1)}h</strong>. Prototype only — the real module exports Excel/PDF from the same rules.
-          </p>
-        )}
+      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 rounded-card border border-line bg-surface px-4 py-2.5 shadow-card" role="status" aria-label="Period totals">
+        <span className="font-sans text-body-sm text-ink-muted">Actual <strong className="tabular text-ink">{totals.actual.toFixed(1)}h</strong></span>
+        <span className="font-sans text-body-sm text-ink-muted">Reg <strong className="tabular text-ink">{totals.reg.toFixed(1)}h</strong></span>
+        {totals.ot15 > 0 && <span className="font-sans text-body-sm text-ink-muted">1.5× <strong className="tabular text-ink">{totals.ot15.toFixed(1)}h</strong></span>}
+        {totals.ot20 > 0 && <span className="font-sans text-body-sm text-ink-muted">2.0× <strong className="tabular text-ink">{totals.ot20.toFixed(1)}h</strong></span>}
+        {totals.night > 0 && <span className="font-sans text-body-sm text-ink-muted">Night <strong className="tabular text-ink">{totals.night.toFixed(1)}h</strong></span>}
+        {totals.standby > 0 && <span className="font-sans text-body-sm text-ink-muted">Standby <strong className="tabular text-ink">{totals.standby.toFixed(1)}h</strong></span>}
+        <span className="ml-auto font-sans text-body-sm text-ink">Payable <strong className="tabular text-title">{totals.payable.toFixed(1)}h</strong></span>
+        <Button size="sm" variant="ghost" icon="download" aria-label="Download summary" aria-expanded={summaryOpen} onClick={() => setSummaryOpen(o => !o)}>Summary</Button>
       </div>
+      {summaryOpen && (
+        <p role="status" className="font-sans text-body-sm text-ink-muted">
+          {person.name} ({person.employeeId}): Actual {totals.actual.toFixed(1)}h → Reg {totals.reg.toFixed(1)}h (cap {NEC_REG_CAP}h), {totals.excess.toFixed(1)}h excess + module OT at 1.5×, {totals.ot20.toFixed(1)}h at 2.0×, {totals.night.toFixed(1)}h night, {totals.standby.toFixed(1)}h standby. Payable <strong className="text-ink">{totals.payable.toFixed(1)}h</strong>. Prototype only — the real module exports Excel/PDF from the same rules.
+        </p>
+      )}
 
-      <section aria-label="Crew day" className="flex flex-wrap items-center gap-2 rounded-card border border-line bg-surface px-4 py-3 shadow-card">
-        <span className="font-sans text-label font-semibold text-ink">Crew day</span>
-        <Input
-          type="date" aria-label="Crew day date" className="w-44" value={crewDate}
-          min={isoDate(period.start)} max={isoDate(period.end)}
-          onChange={e => setCrewDate(e.target.value)}
-        />
-        <Select aria-label="Crew day kind" className="w-44" value={crewKind} onValueChange={v => setCrewKind(v as 'standard' | 'off')} options={CREW_KINDS} />
-        <span role="status" className="font-sans text-caption text-ink-muted">{crewScope} of {PROTO_PEOPLE.length} people unfilled that day — entered and derived days are kept</span>
-        <Button variant="primary" disabled={!crewDate || crewScope === 0} onClick={applyCrew}>Apply to crew</Button>
-      </section>
+      {crewOpen ? (
+        <section aria-label="Crew day" className="flex flex-wrap items-center gap-2 rounded-card border border-line bg-surface px-4 py-3 shadow-card">
+          <span className="font-sans text-label font-semibold text-ink">Crew day</span>
+          <Input
+            type="date" aria-label="Crew day date" className="w-44" value={crewDate}
+            min={isoDate(period.start)} max={isoDate(period.end)}
+            onChange={e => setCrewDate(e.target.value)}
+          />
+          <Select aria-label="Crew day kind" className="w-44" value={crewKind} onValueChange={v => setCrewKind(v as 'standard' | 'off')} options={CREW_KINDS} />
+          <span role="status" className="font-sans text-caption text-ink-muted">{crewScope} of {PROTO_PEOPLE.length} people unfilled that day — entered and derived days are kept</span>
+          <Button variant="primary" disabled={!crewDate || crewScope === 0} onClick={applyCrew}>Apply to crew</Button>
+          <Button variant="ghost" onClick={() => setCrewOpen(false)}>Close</Button>
+        </section>
+      ) : (
+        <div>
+          <Button variant="secondary" icon="calendar" onClick={() => setCrewOpen(true)}>Crew day…</Button>
+        </div>
+      )}
 
       {notice && (
         <p role="status" className="rounded-control border border-line bg-action-soft px-4 py-3 font-sans text-body-sm text-ink">{notice}</p>
+      )}
+      {drag && (
+        <p role="status" className="rounded-control border border-action bg-action-soft px-4 py-3 font-sans text-body-sm text-ink">
+          {drag.to !== drag.from
+            ? <>Filling <strong>{KIND_LABEL[fillKindFor(drag.from)]}</strong> from {dayTitle(days[drag.from].date)} to {dayTitle(days[drag.to].date)} — {fillPreviewCount(drag.from, drag.to)} blank days. Release to apply.</>
+            : <>Drag across the days to fill from {dayTitle(days[drag.from].date)} — release on the last day.</>}
+        </p>
       )}
       {fillFrom !== null && (
         <div className="flex flex-wrap items-center gap-2 rounded-control border border-action bg-action-soft px-4 py-3">
@@ -281,25 +346,23 @@ function NecPrototype() {
       )}
 
       <section aria-label="Days" className="overflow-hidden rounded-card border border-line bg-surface shadow-card">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 pt-4 sm:px-5">
-          <h2 className="font-sans text-label font-semibold text-ink">{person.name} — {person.position}</h2>
-          <p className="font-sans text-caption text-ink-muted">{person.employeeId} · {person.department} · normal shift {person.normalHours}h</p>
-        </div>
+        <h2 className="px-4 pt-4 font-sans text-label font-semibold text-ink sm:px-5">{person.name} — {person.position}</h2>
         <ul className="mt-3 divide-y divide-line-subtle border-t border-line-subtle" aria-label={`${person.name} days`}>
           {days.map((d, idx) => {
             const coveredBlank = d.kind === 'blank' && isDerivedCovered(d);
-            const hours = dayNormalHours(d, person);
             const statusLine = dayStatusText(d, person) || (d.derived?.leaveLabel ? `${d.derived.leaveLabel} · 8h` : 'Paid holiday · 8h');
             return (
-              <li key={d.date} id={`xnec-${person.id}-${d.date}`} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5 sm:px-4">
+              <li
+                key={d.date} id={`xnec-${person.id}-${d.date}`} data-xnec-row={idx}
+                className={cn('flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5 sm:px-4', drag && idx !== drag.from && idx >= Math.min(drag.from, drag.to) && idx <= Math.max(drag.from, drag.to) && 'bg-action-soft/60')}
+              >
                 <button
                   type="button" data-xnec-day={`${person.id}:${d.date}`}
                   aria-label={`Edit ${person.name}, ${dayTitle(d.date)}`}
                   onClick={() => (fillFrom !== null ? completeFill(idx) : openEditor(idx))}
-                  className="focus-ring min-w-24 rounded-control px-1 py-0.5 text-left hover:bg-surface-muted"
+                  className="focus-ring min-w-28 rounded-control px-1 py-0.5 text-left hover:bg-surface-muted"
                 >
-                  <span className="block font-sans text-body-sm font-semibold text-ink">{formatWeekday(dateOf(d.date))} {dateOf(d.date).getDate()}</span>
-                  <span className="block font-sans text-caption text-ink-muted">{formatDate(dateOf(d.date))}</span>
+                  <span className="font-sans text-body-sm font-semibold text-ink">{formatWeekday(dateOf(d.date))} {dateOf(d.date).getDate()} {formatMonth(dateOf(d.date))}</span>
                 </button>
                 <div className="min-w-40 flex-1">
                   <p className={cn('font-sans text-body-sm', d.kind === 'blank' && !coveredBlank ? 'text-ink-muted italic' : 'text-ink')}>{statusLine}</p>
@@ -311,14 +374,23 @@ function NecPrototype() {
                     {d.standby && <StatusBadge tone="neutral">Standby</StatusBadge>}
                   </div>
                 </div>
-                <span className="tabular font-sans text-body-sm text-ink-muted">{hours.toFixed(1)}h</span>
                 <div className="flex flex-wrap gap-1">
                   <Button size="sm" variant="secondary" disabled={coveredBlank} aria-label={`${primaryLabel} shift for ${person.name} on ${d.date}`} onClick={() => setKindOneTap(idx, primaryKind)}>{primaryLabel}</Button>
-                  {person.shiftKind !== 'night' && (
-                    <Button size="sm" variant="ghost" disabled={coveredBlank} aria-label={`Night shift for ${person.name} on ${d.date}`} onClick={() => setKindOneTap(idx, 'night')}>Night</Button>
-                  )}
                   <Button size="sm" variant="ghost" disabled={coveredBlank} aria-label={`Off for ${person.name} on ${d.date}`} onClick={() => setKindOneTap(idx, 'off')}>Off</Button>
-                  <Button size="sm" variant="ghost" icon="calendar" disabled={d.kind === 'blank'} aria-label={`Fill from ${person.name} on ${d.date}`} onClick={() => { setFillFrom(idx); setNotice(null); }}>Fill…</Button>
+                  {fillFrom !== null && idx !== fillFrom && (
+                    <Button size="sm" variant="primary" aria-label={`Fill to ${d.date}`} onClick={() => completeFill(idx)}>Fill to here</Button>
+                  )}
+                  <Button
+                    size="sm" variant="ghost" icon="calendar" className="cursor-grab touch-none active:cursor-grabbing"
+                    aria-label={`Fill from ${person.name} on ${d.date}`}
+                    onPointerDown={e => onFillPointerDown(e, idx)}
+                    onPointerMove={onFillPointerMove}
+                    onPointerUp={() => endFillDrag(true)}
+                    onPointerCancel={() => endFillDrag(false)}
+                    onClick={() => { if (suppressClickRef.current) { suppressClickRef.current = false; return; } setFillFrom(idx); setNotice(null); }}
+                  >
+                    Fill…
+                  </Button>
                 </div>
               </li>
             );
