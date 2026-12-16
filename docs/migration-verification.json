@@ -253,6 +253,12 @@
       "scope": "Rendered with a fixture session at 1440, 820, 390 px and the other spec viewports (desktop feed, desktop side panel, phone list and phone full-screen panel screenshots inspected); route spec ALL CHECKS PASSED: search by name/number/designation, Section filter in the Filters popover, sort by mine number, detail panel open/Escape/focus-return, Not recorded blanks, no-results reset, no horizontal scroll. Synthetic fixtures only; the register makes no employee API requests (the shell bell's shared view=lookup call is the only /api/employees request). No live data.",
       "note": "Experimental prototype (Upwork-hierarchy study): search strip, Filters popover, sort and on-demand detail panel over synthetic people. No production navigation entry; the real /employees register is untouched. For owner design review before any merge decision."
     },
+    "/experimental/nec-timesheets": {
+      "status": "verified",
+      "date": "2026-12-16",
+      "scope": "Rendered with a fixture session at 1440, 820, 390 px and the other spec viewports (desktop day list, phone list and phone editor panel screenshots inspected); route spec ALL CHECKS PASSED: one-tap Standard/Off/Night recording, custom-times editor panel with Escape/focus return, fill-range and crew-day writes that never overwrite entered or derived days, derived leave-day protection, download summary, period navigation, zero employee API requests from the register (shell lookup only). Synthetic fixtures only; analysis, models and fewest-steps plan at workspace docs/handoffs/nec-timesheets-experimental-2026-12/ANALYSIS_AND_PLAN.md. No live data.",
+      "note": "Experimental prototype: person-first NEC recording loop (one-tap Standard/Night/Off per day, right-hand editor panel, guided unfilled jump, crew-day bar) over synthetic people, with the durable 208-cap/floor/excess and standby-run rules. The real /timesheets module is untouched; Excel/PDF parity and scan import are documented backlog."
+    },
     "/leave-management": {
       "status": "verified",
       "date": "2026-10-04",
