@@ -5,7 +5,7 @@ import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { AppShell } from '@/components/app-shell';
 import { useAuth } from '@/lib/auth-context';
-import { Button, Checkbox, ChartPanel, DataRegion, DataTable, Dialog, Distribution, EXPORT_CHECK_MS, EmptyState, Field, FormDialog, Icon, IconButton, Input, MetricGrid, MetricTile, MotionList, MotionListItem, Notice as NoticeBanner, PageHeader, RecordCard, SearchField, Select, StatusBadge, Textarea, Toolbar, ViewToggle, VIEW_CARDS_TABLE, deriveDataStatus, isTransientStatus, sortRows, useConfirm, useViewPreference, type Column, type IconMeaning, type SortState, type Tone, FilterField, Fact, FactList, FactSection, DetailActions, RowActions, ZoomLink, BulkBar, useBulkSelection, rowId } from '@/components/ui-system';
+import { Button, Checkbox, DataRegion, DataTable, Dialog, EXPORT_CHECK_MS, EmptyState, Field, FormDialog, Icon, IconButton, Input, MetricGrid, MetricTile, MotionList, MotionListItem, Notice as NoticeBanner, PageHeader, RecordCard, SearchField, Select, StatusBadge, Textarea, Toolbar, ViewToggle, VIEW_CARDS_TABLE, deriveDataStatus, isTransientStatus, sortRows, useConfirm, useViewPreference, type Column, type IconMeaning, type SortState, type Tone, FilterField, Fact, FactList, FactSection, DetailActions, RowActions, ZoomLink, BulkBar, useBulkSelection, rowId } from '@/components/ui-system';
 import { useBulkDelete } from '@/lib/useBulkDelete';
 import { DownloadButton, type DLColumn } from '@/components/shared/DownloadButton';
 import { FileField } from '@/components/shared/FileField';
@@ -255,7 +255,6 @@ function NoticeboardContent() {
   const regular = shown.filter(n => !n.is_pinned);
   const rows = useMemo(() => sortRows([...pinned, ...regular], sort, (n, id) => String(n[id as keyof Notice] ?? '').toLowerCase()), [pinned, regular, sort]);
   const listCalm = JSON.stringify([search, filters, hideExpired]);
-  const byPriority = PRIORITIES.map(p => ({ name: p, value: shown.filter(n => n.priority === p).length })).filter(r => r.value > 0);
 
   const hasFilters = !!search.trim() || filters.category !== ALL || filters.priority !== ALL || filters.status !== ALL || filters.department !== ALL || filters.is_pinned !== null;
   const status = deriveDataStatus({ loaded, loading, error, errorStatus, count: shown.length, transient: isTransientStatus(errorStatus) });
@@ -354,8 +353,6 @@ function NoticeboardContent() {
         <MetricTile compact label="Pinned" detail={scope} value={notices.filter(n => n.is_pinned).length} loading={pending} unavailable={unavailable} selected={filters.is_pinned === true} onClick={() => setFilter('is_pinned', filters.is_pinned === true ? null : true)} />
         <MetricTile compact label="Expired" tone="danger" detail={scope} value={expiredNotices.length} loading={pending} unavailable={unavailable} />
       </MetricGrid>
-
-      {byPriority.length > 0 && <ChartPanel title="Priority breakdown" summary={`Notices by priority: ${byPriority.map(r => `${r.name} ${r.value}`).join(', ')}.`}><Distribution rows={byPriority} /></ChartPanel>}
 
       <Toolbar
         filtered={hasFilters}
