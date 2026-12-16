@@ -39,8 +39,11 @@ export function LeaveForm({ open, leave, leaves, onOpenChange, onSave }: {
 
   const pick = (e: EmployeeLookup | null) => {
     if (!e) return;
+    // Only a proper employee (mine) number is carried onto the leave; a register row without one
+    // leaves the ID blank (never the register row's internal id) and the save below refuses.
+    const properId = String(e.employee_id ?? '').trim();
     set({
-      employee_id: e.employee_id || String(e.id), employee_name: nameOf(e),
+      employee_id: /^\.+$/.test(properId) ? '' : properId, employee_name: nameOf(e),
       position: normalizeDesignation(e.designation as string) || (e.designation as string) || '',
       contact_number: primaryContactPhone(e.phone as string) || '',
       manager_name: (e.supervisor as string) || (e.manager_name as string) || '', department: e.department || '',
@@ -54,8 +57,13 @@ export function LeaveForm({ open, leave, leaves, onOpenChange, onSave }: {
   // Contact feedback matches the server verdicts — malformed new input is
   // rejected with a field error naming the number.
   const phoneError = verifyPhoneField(form.contact_number).error;
+  const employeeError = !form.employee_name?.trim()
+    ? 'Choose the employee.'
+    : !form.employee_id?.trim()
+      ? 'This person has no employee number on the register yet.'
+      : undefined;
   const bad = {
-    employee: !form.employee_name?.trim(), start: !form.start_date, end: !form.end_date,
+    employee: !!employeeError, start: !form.start_date, end: !form.end_date,
     order: !!form.start_date && !!form.end_date && form.end_date < form.start_date,
     reason: !form.reason?.trim(), phone: !form.contact_number?.trim() || !!phoneError,
   };
@@ -81,13 +89,13 @@ export function LeaveForm({ open, leave, leaves, onOpenChange, onSave }: {
   return (
     <FormDialog open={open} onOpenChange={onOpenChange} title={leave ? 'Edit leave request' : 'New leave request'} description="Who is going on leave, when, and how to reach them." submitLabel={leave ? 'Update request' : 'Submit request'} onSubmit={submit} size="lg" zoomId={leave ? undefined : 'leaves:new'}>
       <div className="flex flex-col gap-4">
-        <Field label="Employee" required error={err(bad.employee, 'Choose the employee.')}>
+        <Field label="Employee" required error={err(bad.employee, employeeError ?? '')}>
           <PersonPicker label="Employee" name={form.employee_name} employeeId={form.employee_id} onPick={pick} disabled={!!leave} placeholder="Search by name or employee ID" autoFocusSearch={!leave} />
         </Field>
         {form.employee_name && (
           <dl className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-control bg-surface-subtle p-3 sm:grid-cols-4" aria-label="Employee details">
             {[['Employee ID', form.employee_id], ['Position', form.position], ['Department', form.department], ['Supervisor', form.manager_name]].map(([l, v]) => (
-              <div key={l}><dt className="font-sans text-caption text-ink-muted">{l}</dt><dd className="font-sans text-body-sm text-ink [overflow-wrap:anywhere]">{v || <span className="italic text-ink-muted">Not recorded</span>}</dd></div>
+              <div key={l}><dt className="font-sans text-caption text-ink-muted">{l}</dt><dd className="font-sans text-body-sm text-ink [overflow-wrap:anywhere]">{l === 'Employee ID' ? (v || '') : (v || <span className="italic text-ink-muted">Not recorded</span>)}</dd></div>
             ))}
           </dl>
         )}
