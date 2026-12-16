@@ -69,6 +69,15 @@ const spec = {
     check(await page.getByText('No mine number yet').first().isVisible(), 'a person with no mine number is listed without module guesses');
     await shot(page, 'board@1440');
 
+    // the month switcher rescopes overtime and leave locally: next month Ann has no overtime
+    const MNAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    const nowDate = new Date();
+    const nextMonthLabel = `${MNAMES[(nowDate.getMonth() + 1) % 12]} ${nowDate.getFullYear() + (nowDate.getMonth() === 11 ? 1 : 0)}`;
+    await page.getByRole('button', { name: 'Next month' }).click();
+    check(await annRow.getByText(`0 h in ${nextMonthLabel}`).isVisible(), 'next month shows Ann’s overtime for that month');
+    await page.getByRole('button', { name: 'This month', exact: true }).click();
+    check(await annRow.getByText('4 h this month · 1 waiting').isVisible(), 'This month restores the current month');
+
     // search narrows the board
     await page.getByRole('searchbox').fill('bob');
     check(await board.getByRole('row').count() === 2, 'search narrows the board to Bob', String(await board.getByRole('row').count()));
@@ -94,6 +103,7 @@ const spec = {
     await page.getByRole('heading', { name: 'Bob Beta' }).waitFor({ timeout: 8000 });
     await page.getByText(/On leave now/).waitFor({ timeout: 8000 }).catch(() => {});
     check(await page.getByText(/On leave now/).isVisible(), 'the picker switches to Bob and shows his current leave');
+    check(await page.getByText(/Next standby/).isVisible(), 'Bob’s upcoming standby day is named');
 
     // back to the board
     await page.getByRole('button', { name: /All people/ }).click();

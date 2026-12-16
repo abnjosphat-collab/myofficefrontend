@@ -3,6 +3,7 @@
 // roster status via the Shifts cell logic. Kept pure so every rule is tested without a network.
 import type { Tone } from '@/components/ui-system';
 import { summarisePerson, type CertRow, type LeaveRow, type OvertimeRow, type PersonRows, type PersonSummary, type PpeRow } from '../employees/personRecords';
+import { recordHours } from '../overtime/overtimeLogic';
 import { cellFor } from '../shifts/cellLogic';
 import { buildHolidayMap } from '../shifts/calcShifts';
 import type { LeaveRecord, ShiftAssignment } from '../shifts/types';
@@ -17,6 +18,38 @@ function plusDays(today: string, days: number): string {
 }
 
 const byExpiry = (a: { expiry: string | null }, b: { expiry: string | null }) => (a.expiry ?? '9999-12-31').localeCompare(b.expiry ?? '9999-12-31');
+
+/** The month `delta` months away from a YYYY-MM month, in the same format. */
+export function shiftMonth(monthIso: string, delta: number): string {
+  const [y, m] = monthIso.split('-').map(Number);
+  const total = y * 12 + (m - 1) + delta;
+  return `${Math.floor(total / 12)}-${String((total % 12) + 1).padStart(2, '0')}`;
+}
+
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+/** A YYYY-MM month as "December 2026". */
+export function monthLabel(monthIso: string): string {
+  const [y, m] = monthIso.split('-').map(Number);
+  return `${MONTH_NAMES[m - 1]} ${y}`;
+}
+
+/** Overtime in one month (YYYY-MM): hours from countable rows plus the waiting count in that month. */
+export function overtimeInMonth(rows: OvertimeRow[], monthIso: string): PersonSummary['overtime'] {
+  const inMonth = rows.filter(r => (r.date || '').startsWith(monthIso));
+  const countable = inMonth.filter(r => r.status !== 'rejected' && r.status !== 'cancelled');
+  const total = countable.reduce((sum, r) => sum + recordHours(r), 0);
+  return { hoursThisMonth: Math.round(total * 10) / 10, pending: inMonth.filter(r => r.status === 'pending').length };
+}
+
+/** Leave in one month (YYYY-MM): approved days starting in the month, plus the waiting count in that month. */
+export function leaveInMonth(rows: LeaveRow[], monthIso: string): PersonSummary['leave'] {
+  const inMonth = rows.filter(r => (r.start_date || '').startsWith(monthIso));
+  return {
+    daysThisYear: inMonth.filter(r => r.status === 'approved').reduce((sum, r) => sum + (r.total_days || 0), 0),
+    pending: inMonth.filter(r => r.status === 'pending').length,
+  };
+}
 
 /** One named item needing attention: an overdue record, or one due within 30 days. */
 export interface DueItem {
@@ -68,14 +101,31 @@ export interface TodayStatus {
 
 const normName = (s?: string) => (s || '').toLowerCase().trim().replace(/\s+/g, ' ');
 
+function findAssignment(employeeId: string, employeeName: string, assignments: ShiftAssignment[]): ShiftAssignment | undefined {
+  const byId = employeeId ? assignments.find(a => a.employee_id === employeeId) : undefined;
+  return byId ?? assignments.find(a => normName(a.employee_name) === normName(employeeName));
+}
+
 /** The person's Shifts cell for today, or "Not rostered today" when the roster has no assignment for them. */
 export function todayStatus(employeeId: string, employeeName: string, assignments: ShiftAssignment[], leaves: LeaveRecord[], today: string): TodayStatus {
-  const byId = employeeId ? assignments.find(a => a.employee_id === employeeId) : undefined;
-  const assignment = byId ?? assignments.find(a => normName(a.employee_name) === normName(employeeName));
+  const assignment = findAssignment(employeeId, employeeName, assignments);
   if (!assignment) return { kind: 'none', label: 'Not rostered today', tone: null, pending: false };
   const date = new Date(`${today}T00:00:00`);
   const cell = cellFor(assignment, date, today, leaves, buildHolidayMap([date]));
   return { kind: cell.kind, label: cell.label, tone: cell.tone, pending: cell.pending };
+}
+
+/** The next standby day within `withinDays` of today (today included), or null when the roster shows none. */
+export function nextStandby(employeeId: string, employeeName: string, assignments: ShiftAssignment[], leaves: LeaveRecord[], today: string, withinDays = 30): { date: string; label: string } | null {
+  const assignment = findAssignment(employeeId, employeeName, assignments);
+  if (!assignment) return null;
+  for (let offset = 0; offset <= withinDays; offset += 1) {
+    const iso = plusDays(today, offset);
+    const date = new Date(`${iso}T00:00:00`);
+    const cell = cellFor(assignment, date, iso, leaves, buildHolidayMap([date]));
+    if (cell.kind === 'standby' || cell.label.toLowerCase().includes('standby')) return { date: iso, label: cell.label };
+  }
+  return null;
 }
 
 /** Board-register row shapes (the fields the summaries read), keyed by mine number. */
@@ -86,8 +136,9 @@ export interface BoardRows {
   certs: Array<CertRow & { employee_id?: string }>;
 }
 
-/** Summarise every register for the people listed, grouped by mine number. People with no mine number are skipped. */
-export function summariseForPeople(people: readonly { employee_id?: string | null }[], rows: BoardRows, today: string): Map<string, PersonSummary> {
+/** Summarise every register for the people listed, grouped by mine number. People with no mine number are skipped.
+ *  Overtime and leave figures are scoped to `monthIso` (default: today's month); PPE and training stay upcoming-from-today. */
+export function summariseForPeople(people: readonly { employee_id?: string | null }[], rows: BoardRows, today: string, monthIso: string = today.slice(0, 7)): Map<string, PersonSummary> {
   const group = <T extends { employee_id?: string }>(list: T[]): Map<string, T[]> => {
     const grouped = new Map<string, T[]>();
     for (const row of list) {
@@ -108,7 +159,8 @@ export function summariseForPeople(people: readonly { employee_id?: string | nul
       overtime: byModule.overtime.get(id) ?? [],
       certs: byModule.certs.get(id) ?? [],
     };
-    summaries.set(id, summarisePerson(personRows, today));
+    const summary = summarisePerson(personRows, today);
+    summaries.set(id, { ...summary, overtime: overtimeInMonth(personRows.overtime, monthIso), leave: leaveInMonth(personRows.leaves, monthIso) });
   }
   return summaries;
 }
