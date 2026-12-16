@@ -2,11 +2,11 @@
 // study, see docs/handoffs/experimental-employees-upwork-study/START_HERE.md in the workspace). Synthetic
 // fixtures and local state only: zero API or Supabase requests, no production navigation entry, and the real
 // /employees register is untouched. The layout is the experiment: one prominent search strip, a single-column
-// feed of quiet rows, and details opened on demand in a side panel (desktop) or full-screen panel (mobile)
-// that preserves the list position.
+// feed of quiet rows, and details opened on demand in a slide-up sheet that occupies the lower half of the
+// screen and slides away on close, leaving the list position untouched.
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppShell } from '@/components/app-shell';
 import { Button, EmptyState, Fact, FactList, FilterField, Icon, IconButton, OptionChecklist, PageHeader, PhoneLinks, EmailLink, SearchField, Select, StatusBadge, Toolbar, cn } from '@/components/ui-system';
 import { PROTO_EMPLOYEES, type ProtoEmployee } from './fixtures';
@@ -37,6 +37,10 @@ function PrototypeContent() {
   const [sortKey, setSortKey] = useState<ProtoSortKey>('name');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  // Sheet motion: `entered` slides the sheet up on open, `closing` slides it away before it unmounts.
+  const [entered, setEntered] = useState(false);
+  const [closing, setClosing] = useState(false);
+  const closingRef = useRef(false);
   const closeRef = useRef<HTMLButtonElement | null>(null);
   const openerRef = useRef<number | null>(null);
 
@@ -47,31 +51,54 @@ function PrototypeContent() {
 
   // `selected` derives from the filtered list above, so a person filtered out loses the panel on its own;
   // the list position is never disturbed otherwise.
-  // Opening details moves focus to the panel's close control; Escape closes and returns focus to the row.
+  // Opening details slides the sheet up, moves focus to its close control and locks page scroll behind it;
+  // Escape (or the backdrop) slides it away and returns focus to the row that opened it.
   useEffect(() => {
-    if (selectedId !== null) closeRef.current?.focus();
+    if (selectedId === null) return;
+    closeRef.current?.focus();
+    const raf = requestAnimationFrame(() => setEntered(true));
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { cancelAnimationFrame(raf); document.body.style.overflow = prevOverflow; };
   }, [selectedId]);
 
-  const closePanel = (returnFocus: boolean) => {
+  const closePanel = useCallback((returnFocus: boolean) => {
+    if (closingRef.current) return;
+    closingRef.current = true;
     const opener = openerRef.current;
-    setSelectedId(null);
-    openerRef.current = null;
-    if (returnFocus && opener !== null) {
-      document.querySelector<HTMLElement>(`[data-proto-person="${opener}"]`)?.focus();
-    }
-  };
+    setClosing(true);
+    window.setTimeout(() => {
+      setSelectedId(null);
+      setClosing(false);
+      closingRef.current = false;
+      setEntered(false);
+      openerRef.current = null;
+      if (returnFocus && opener !== null) {
+        document.querySelector<HTMLElement>(`[data-proto-person="${opener}"]`)?.focus();
+      }
+    }, 220);
+  }, []);
 
   useEffect(() => {
     if (selectedId === null) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closePanel(true); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [selectedId]);
+  }, [selectedId, closePanel]);
 
-  const openPerson = (p: ProtoEmployee) => { openerRef.current = p.id; setSelectedId(p.id); };
+  const openPerson = (p: ProtoEmployee) => {
+    openerRef.current = p.id;
+    setClosing(false);
+    closingRef.current = false;
+    setEntered(false);
+    setSelectedId(p.id);
+  };
   const reset = () => {
     setFilters({ query: '', sections: new Set<string>(), status: PROTO_DEFAULT_FILTERS.status });
     setSelectedId(null);
+    setClosing(false);
+    closingRef.current = false;
+    setEntered(false);
     openerRef.current = null;
   };
   const set = (patch: Partial<ProtoFilters>) => setFilters(prev => ({ ...prev, ...patch }));
@@ -119,7 +146,7 @@ function PrototypeContent() {
         />
       </Toolbar>
 
-      <div className={cn('grid gap-4', selected && 'lg:grid-cols-[minmax(0,1fr)_minmax(320px,380px)]')}>
+      <div>
         <section aria-label="People" className="min-w-0 overflow-hidden rounded-card border border-line bg-surface shadow-card">
           <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 pt-4 sm:px-5">
             <h2 className="font-sans text-label font-semibold text-ink">People</h2>
@@ -164,12 +191,19 @@ function PrototypeContent() {
         </section>
 
         {selected && (
-          <aside
-            aria-label={fullName(selected)}
-            className="max-lg:fixed max-lg:inset-0 max-lg:z-50 max-lg:overflow-y-auto max-lg:bg-surface max-lg:p-4 lg:sticky lg:top-6 lg:self-start"
-          >
-            <section className="rounded-card border border-line bg-surface shadow-card max-lg:border-0 max-lg:shadow-none">
-              <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 px-4 pt-4 sm:px-5">
+          <>
+            <div
+              aria-hidden="true"
+              onClick={() => closePanel(true)}
+              className={cn('fixed inset-0 z-40 bg-ink/30 transition-opacity duration-200', closing || !entered ? 'opacity-0' : 'opacity-100')}
+            />
+            <aside aria-label={fullName(selected)} className="fixed inset-x-0 bottom-0 z-50 flex justify-center">
+              <section className={cn(
+                'flex max-h-[72dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-card border border-b-0 border-line bg-surface shadow-card transition-transform duration-300 ease-standard motion-reduce:transition-none',
+                closing || !entered ? 'translate-y-full' : 'translate-y-0',
+              )}>
+              <div aria-hidden="true" className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-line" />
+              <header className="flex shrink-0 flex-wrap items-start justify-between gap-x-4 gap-y-2 px-4 pt-3 sm:px-5">
                 <div className="min-w-0">
                   <h2 className="font-sans text-label font-semibold text-ink">{fullName(selected)}</h2>
                   <p className="mt-0.5 font-sans text-body-sm text-ink-muted">{selected.designation}</p>
@@ -179,8 +213,8 @@ function PrototypeContent() {
                   <IconButton ref={closeRef} icon="close" variant="ghost" label={`Close ${fullName(selected)}`} onClick={() => closePanel(true)} />
                 </div>
               </header>
-              <div className="px-4 pb-4 pt-3 sm:px-5 sm:pb-5">
-                <FactList columns={1} aria-label={`Details for ${fullName(selected)}`}>
+              <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-5 pt-3 sm:px-5">
+                <FactList columns={2} aria-label={`Details for ${fullName(selected)}`}>
                   <Fact label="Mine number"><span className="font-mono">{selected.employeeId}</span></Fact>
                   <Fact label="Designation">{selected.designation}</Fact>
                   <Fact label="Section">{selected.section}</Fact>
@@ -194,8 +228,9 @@ function PrototypeContent() {
                   {selected.status === 'archived' && <Fact label="Status">Archived</Fact>}
                 </FactList>
               </div>
-            </section>
-          </aside>
+              </section>
+            </aside>
+          </>
         )}
       </div>
     </div>

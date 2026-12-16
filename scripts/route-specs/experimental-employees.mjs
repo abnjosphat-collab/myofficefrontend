@@ -74,7 +74,7 @@ const spec = {
     const panel = page.getByRole('complementary', { name: 'Rutendo Sibanda' });
     await panel.getByText('Pat Foreman').waitFor({ timeout: 8000 });
     const box = await panel.boundingBox();
-    check(box !== null && box.x <= 1 && box.width >= 380, 'details open full-screen on a phone', JSON.stringify(box));
+    check(box !== null && box.x <= 1 && box.width >= 380, 'details open as a bottom sheet on a phone', JSON.stringify(box));
     await shot(page, 'person@390');
   },
 };
