@@ -2,8 +2,8 @@
 // study, see docs/handoffs/experimental-employees-upwork-study/START_HERE.md in the workspace). Synthetic
 // fixtures and local state only: zero API or Supabase requests, no production navigation entry, and the real
 // /employees register is untouched. The layout is the experiment: one prominent search strip, a single-column
-// feed of quiet rows, and details opened on demand in a slide-up sheet that occupies the lower half of the
-// screen and slides away on close, leaving the list position untouched.
+// feed of quiet rows, and details opened on demand in a panel that stretches in from the right edge to
+// occupy the right half of the screen (full width on a phone), then slides away to the right on close.
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -197,13 +197,12 @@ function PrototypeContent() {
               onClick={() => closePanel(true)}
               className={cn('fixed inset-0 z-40 bg-ink/30 transition-opacity duration-200', closing || !entered ? 'opacity-0' : 'opacity-100')}
             />
-            <aside aria-label={fullName(selected)} className="fixed inset-x-0 bottom-0 z-50 flex justify-center">
+            <aside aria-label={fullName(selected)} className="fixed inset-y-0 right-0 z-50">
               <section className={cn(
-                'flex max-h-[72dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-card border border-b-0 border-line bg-surface shadow-card transition-transform duration-300 ease-standard motion-reduce:transition-none',
-                closing || !entered ? 'translate-y-full' : 'translate-y-0',
+                'flex h-full w-screen flex-col overflow-hidden rounded-l-card border border-r-0 border-line bg-surface shadow-card transition-transform duration-300 ease-standard motion-reduce:transition-none sm:w-[50vw]',
+                closing || !entered ? 'translate-x-full' : 'translate-x-0',
               )}>
-              <div aria-hidden="true" className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-line" />
-              <header className="flex shrink-0 flex-wrap items-start justify-between gap-x-4 gap-y-2 px-4 pt-3 sm:px-5">
+              <header className="flex shrink-0 flex-wrap items-start justify-between gap-x-4 gap-y-2 px-4 pt-4 sm:px-5">
                 <div className="min-w-0">
                   <h2 className="font-sans text-label font-semibold text-ink">{fullName(selected)}</h2>
                   <p className="mt-0.5 font-sans text-body-sm text-ink-muted">{selected.designation}</p>
