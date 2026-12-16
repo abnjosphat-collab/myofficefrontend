@@ -352,7 +352,7 @@ function NoticeboardContent() {
         <MetricTile compact label="Total notices" detail={scope} value={notices.length} loading={pending} unavailable={unavailable} />
         <MetricTile compact label="Active" tone="success" detail={scope} value={notices.filter(n => n.status === 'Active').length} loading={pending} unavailable={unavailable} selected={filters.status === 'Active'} onClick={() => setFilter('status', filters.status === 'Active' ? ALL : 'Active')} />
         <MetricTile compact label="Pinned" detail={scope} value={notices.filter(n => n.is_pinned).length} loading={pending} unavailable={unavailable} selected={filters.is_pinned === true} onClick={() => setFilter('is_pinned', filters.is_pinned === true ? null : true)} />
-        <MetricTile compact label="Expired" tone="danger" detail={scope} value={expiredNotices.length} loading={pending} unavailable={unavailable} selected={hideExpired === false && false} />
+        <MetricTile compact label="Expired" tone="danger" detail={scope} value={expiredNotices.length} loading={pending} unavailable={unavailable} />
       </MetricGrid>
 
       {byPriority.length > 0 && <ChartPanel title="Priority breakdown" summary={`Notices by priority: ${byPriority.map(r => `${r.name} ${r.value}`).join(', ')}.`}><Distribution rows={byPriority} /></ChartPanel>}
