@@ -122,8 +122,8 @@ function SopLibraryContent() {
         </TabsList>
         <TabsContent value={scope} className="flex flex-col gap-4">
       <Toolbar
-        filtered={hasFilters}
-        activeCount={(owner !== ALL ? 1 : 0) + (review !== ALL ? 1 : 0)}
+        filtered={!showArchive && hasFilters}
+        activeCount={showArchive ? 0 : (owner !== ALL ? 1 : 0) + (review !== ALL ? 1 : 0)}
         moreFilters={!showArchive ? (
           <>
             <FilterField label="Owner"><Select aria-label="Filter by owner" value={owner} onValueChange={setOwner} options={[{ value: ALL, label: 'All owners' }, ...owners.map(o => ({ value: o, label: o }))]} /></FilterField>
