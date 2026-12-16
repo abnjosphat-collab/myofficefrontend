@@ -53,6 +53,32 @@ describe('RecordCard selection', () => {
     expect(slot?.className).toContain('min-h-6');
   });
 
+  it('statusPlacement below puts the status in its own row under the identity, above the facts', () => {
+    render(
+      <RecordCard
+        title="Pump A" subtitle="Fitter" statusPlacement="below" onOpen={() => {}} openLabel="Open Pump A"
+        status={<span>Overdue</span>} facts={[{ label: 'Items', value: '3' }]}
+      />,
+    );
+    const slot = screen.getByText('Overdue').closest('div');
+    // a direct row of the card column, not the header slot beside the identity
+    expect(slot?.parentElement?.className).toContain('flex-col');
+    expect(slot?.className).toContain('flex-wrap');
+    expect(slot?.className).toContain('min-h-6');
+    expect(screen.getByText('Fitter').compareDocumentPosition(slot!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByText('Items').compareDocumentPosition(slot!) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+  });
+
+  it('statusPlacement below with no status keeps a desktop-only spacer so facts align without a mobile gap', () => {
+    const { container } = render(
+      <RecordCard title="Pump A" statusPlacement="below" facts={[{ label: 'Items', value: '3' }]} />,
+    );
+    const spacer = container.querySelector('div[aria-hidden="true"]');
+    expect(spacer?.className).toContain('hidden');
+    expect(spacer?.className).toContain('sm:block');
+    expect(spacer?.className).toContain('sm:min-h-6');
+  });
+
   it('the open button still works alongside the checkbox', () => {
     const onOpen = vi.fn();
     render(
