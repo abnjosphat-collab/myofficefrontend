@@ -1,5 +1,7 @@
 // components/shared/SuggestField.tsx — PredictiveInput (typeahead from this user's input
 // history) inside a UI-system <Field>: binds the Field's label/description/error to the input.
+// This is the canonical free-text-with-history field (ListInput seeds it with the
+// shared server list); Combobox is the separate picker for fixed option lists.
 'use client';
 
 import { controlClasses, useFieldProps } from '@/components/ui-system';
