@@ -78,7 +78,11 @@ export function RecordCard({ eyebrow, title, subtitle, status, facts, meta, acti
           </h3>
           {subtitle && <p className="mt-0.5 font-sans text-body-sm text-ink-muted [overflow-wrap:anywhere]">{subtitle}</p>}
         </div>
-        {status && <div className="relative z-10 flex max-w-full flex-wrap gap-1.5">{status}</div>}
+        {/* The status slot has one consistent place and height whatever it holds. On an openable
+            card the badges themselves let clicks fall through to the stretched open button, so the
+            whole card — badges included — opens the record; a real control placed in the slot
+            (button/link) keeps its own click above the open target. */}
+        {status && <div className={cn('relative z-10 flex min-h-6 max-w-full flex-wrap items-start gap-1.5', interactive && 'pointer-events-none [&_a]:pointer-events-auto [&_button]:pointer-events-auto')}>{status}</div>}
       </div>
       {facts && facts.length > 0 && (
         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 font-sans text-body-sm">

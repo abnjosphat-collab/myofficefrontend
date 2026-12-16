@@ -2,6 +2,7 @@
 // offers its actions in a menu: view, edit, mark not required (or active again), archive (or restore), add to the order list, delete.
 'use client';
 
+import Link from 'next/link';
 import { Button, Dialog, EmptyState, IconButton, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger, StatusBadge, Fact, FactList, DetailActions, ZoomLink } from '@/components/ui-system';
 import { fmtDate } from '@/components/shared/utils';
 import { formatMineNumber } from '@/lib/registerMatch';
@@ -60,14 +61,16 @@ function EarlierIssueList({ history, ppeType, label }: { history: PPEIssueHistor
   );
 }
 
-export function EmployeePPEDetail({ employee, onClose, onIssue, actions, readOnly = false }: { employee: EmployeeWithPPE | null; onClose: () => void; onIssue: (e: EmployeeWithPPE) => void; actions: ItemActions; readOnly?: boolean }) {
+export function EmployeePPEDetail({ employee, onClose, onIssue, actions, readOnly = false, personnelHref, onArchiveAll }: { employee: EmployeeWithPPE | null; onClose: () => void; onIssue: (e: EmployeeWithPPE) => void; actions: ItemActions; readOnly?: boolean; personnelHref?: string; onArchiveAll?: (e: EmployeeWithPPE) => void }) {
   const e = employee;
   // One continuing record per item, newest issue first; standing badges still flag what is overdue or due soon.
   const items = e ? [...e.records].sort((a, b) => (b.issue_date ?? '').localeCompare(a.issue_date ?? '') || (a.expiry_date ?? '9999').localeCompare(b.expiry_date ?? '9999')) : [];
+  const archivable = items.filter(r => r.status !== 'archived').length;
+  const personnelLink = personnelHref ? <Button asChild variant="secondary" icon="employees"><Link href={personnelHref}>View personnel profile</Link></Button> : null;
   return (
     <Dialog
       open={!!e} onOpenChange={o => { if (!o) onClose(); }} size="lg" zoomId={e ? `ppe:holder:${e.employee_id}` : undefined} title={e?.employee_name ?? 'Employee'} description={e ? [formatMineNumber(e.employee_id), e.position, e.section ? normalizeSection(e.section) : ''].filter(Boolean).join(', ') : undefined}
-      footer={e && (readOnly ? (<DetailActions onClose={onClose} />) : (<DetailActions onClose={onClose}><ZoomLink zoomId="ppe:new" inline><Button variant="primary" icon="plus" onClick={() => onIssue(e)}>Issue PPE</Button></ZoomLink></DetailActions>))}
+      footer={e && (readOnly ? (<DetailActions onClose={onClose}>{personnelLink}</DetailActions>) : (<DetailActions onClose={onClose}>{personnelLink}<ZoomLink zoomId="ppe:new" inline><Button variant="primary" icon="plus" onClick={() => onIssue(e)}>Issue PPE</Button></ZoomLink></DetailActions>))}
     >
       {e && (
         <>
@@ -95,6 +98,11 @@ export function EmployeePPEDetail({ employee, onClose, onIssue, actions, readOnl
             </li>
           ))}
           </ul>
+          {!readOnly && onArchiveAll && archivable > 0 && (
+            <div className="mt-3 flex justify-end">
+              <Button variant="ghost" icon="archive" onClick={() => onArchiveAll(e)}>Archive all items</Button>
+            </div>
+          )}
         </>)}
         </>
       )}

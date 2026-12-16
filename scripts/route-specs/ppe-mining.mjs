@@ -36,7 +36,9 @@ const spec = {
   },
   async ready(page, calls, { check, shot }) {
     check(await page.getByText('Mining register').isVisible(), 'the Mining register badge shows');
-    check(await page.getByRole('button', { name: /^People\s*3/ }).isVisible(), 'all three Mining people are counted (one with no PPE yet)');
+    await page.getByRole('button', { name: /^PPE status/ }).click();
+    check(await page.getByRole('menu').getByText('3 people').isVisible(), 'all three Mining people are counted in the status dropdown (one with no PPE yet)');
+    await page.keyboard.press('Escape');
     await shot(page, 'mining-register@1440');
 
     // the Issue Log lists the newest movement first, with the opening record badged and its quantity unknown

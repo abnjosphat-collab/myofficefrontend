@@ -3,13 +3,12 @@
 'use client';
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
 import { AppShell } from '@/components/app-shell';
 import {
-  Button, DataRegion, EmptyState, IconButton, MetricGrid, MetricTile, MotionList, MotionListItem, Notice, PageHeader, RecordCard, SearchField, Segmented, Select, StatusBadge, Tabs, TabsContent, TabsList, TabsTrigger, UpdatedCaption,
-  deriveDataStatus, isTransientStatus, useConfirm, MoreMenu, type MoreMenuItem,
+  Button, DataRegion, EmptyState, IconButton, Menu, MenuContent, MenuItem, MenuTrigger, MotionList, MotionListItem, Notice, PageHeader, RecordCard, SearchField, Segmented, Select, StatusBadge, Tabs, TabsContent, TabsList, TabsTrigger, UpdatedCaption,
+  deriveDataStatus, isTransientStatus, useConfirm, MoreMenu,
   LoadingPulse, ZoomLink, ViewToggle, VIEW_CARDS_TABLE, useViewPreference,
 } from '@/components/ui-system';
 import { useAuth } from '@/lib/auth-context';
@@ -210,22 +209,13 @@ function PPEContent() {
   const archiveAll = async (h: EmployeeWithPPE) => {
     const ids = h.records.filter(r => r.status !== 'archived').map(r => String(r.id));
     if (!ids.length) return;
+    if (!await confirm({ title: `Archive all ${ids.length} ${ids.length === 1 ? 'item' : 'items'} for ${h.employee_name}?`, message: `${ids.length} eligible ${ids.length === 1 ? 'item' : 'items'} held by ${h.employee_name} will be archived. Each item can be restored on its own afterwards.`, confirmLabel: 'Archive all items' })) return;
     const results = await Promise.allSettled(ids.map(id => setPPEStatus(id, 'archived')));
     const ok = results.filter(r => r.status === 'fulfilled').length;
     const first = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');
     if (ok) toast.success(`${ok} ${ok === 1 ? 'item' : 'items'} archived.`);
     if (first) toast.error(`${ids.length - ok} could not be archived: ${(first.reason as Error).message}`);
     await recs.refetch();
-  };
-  const deleteAll = (h: EmployeeWithPPE) => {
-    const ids = h.records.map(r => String(r.id));
-    if (!ids.length) return;
-    void confirmBulkDelete({
-      title: `Delete all ${ids.length} PPE ${ids.length === 1 ? 'record' : 'records'} for ${h.employee_name}?`,
-      message: `${summariseNames(h.records.map(r => typeName(r.ppe_type)))}. This cannot be undone.`,
-      ids, run: id => deletePPERecord(String(id)), singular: 'PPE record', plural: 'PPE records',
-      after: () => { setHolderId(null); recs.refetch(); },
-    });
   };
   const addToOrder = (entries: OrderListEntry[]) => { const addable = entries.filter(e => !covered.has(e.record_id)); const fresh = addable.filter(e => !order.has(e.record_id)).length; order.addMany(addable); toast.success(fresh ? `${fresh} ${fresh === 1 ? 'item' : 'items'} added to the order list.` : 'Already on the order list.'); };
   const keepManual = (ids: string[]) => { ids.forEach(id => order.update(id, { kind: 'line', source: 'manual' })); };
@@ -256,13 +246,6 @@ function PPEContent() {
     reload();
   };
 
-  const cardMenuItems = (h: EmployeeWithPPE): MoreMenuItem[] => {
-    const archivable = h.records.filter(r => r.status !== 'archived').length;
-    return [
-      { label: `Archive all ${archivable} ${archivable === 1 ? 'item' : 'items'}`, icon: 'archive', disabled: archivable === 0, onSelect: () => archiveAll(h) },
-      { label: `Delete all ${h.records.length} ${h.records.length === 1 ? 'item' : 'items'}`, icon: 'delete', onSelect: () => deleteAll(h) },
-    ];
-  };
   const badges = (h: EmployeeWithPPE) => {
     if (h.records.length === 0) return <StatusBadge tone="neutral">No PPE issued yet</StatusBadge>;
     const o = h.records.filter(r => standing(r) === 'overdue').length; const s = h.records.filter(r => standing(r) === 'soon').length;
@@ -305,12 +288,35 @@ function PPEContent() {
         </div>
       )}
 
-      <MetricGrid compact>
-        <MetricTile compact label="People" value={stats.employees} selected={tab === 'employees' && f.view === 'all'} onClick={() => { setTab('employees'); set({ view: 'all' }); }} {...tile} />
-        <MetricTile compact label="Active items" value={stats.active} selected={tab === 'employees' && f.view === 'active'} onClick={() => { setTab('employees'); set({ view: 'active' }); }} {...tile} />
-        <MetricTile compact label="Expiring soon" tone={stats.soon ? 'warning' : 'default'} value={stats.soon} detail={recs.loaded ? `${stats.employeesSoon} ${stats.employeesSoon === 1 ? 'person' : 'people'}` : undefined} selected={tab === 'employees' && f.view === 'soon'} onClick={() => { setTab('employees'); set({ view: 'soon' }); }} {...tile} />
-        <MetricTile compact label="Overdue" tone={stats.overdue ? 'danger' : 'default'} value={stats.overdue} detail={recs.loaded ? `${stats.employeesOverdue} ${stats.employeesOverdue === 1 ? 'person' : 'people'}` : undefined} selected={tab === 'employees' && f.view === 'overdue'} onClick={() => { setTab('employees'); set({ view: 'overdue' }); }} {...tile} />
-      </MetricGrid>
+      {/* One compact status dropdown instead of four tiles: the counts keep the tiles' old
+          filter shortcuts as menu rows, scoped to the current department register (stats). */}
+      <div className="flex flex-wrap items-center gap-3">
+        <Menu>
+          <MenuTrigger asChild>
+            <Button variant="secondary" icon="analytics" iconAfter="chevron-down" className="max-sm:w-full" pending={tile.loading} disabled={tile.unavailable && !tile.loading} aria-label={recs.loaded && stats.overdue > 0 ? `PPE status, ${stats.overdue} overdue` : 'PPE status'}>
+              {recs.loaded && stats.overdue > 0 ? `PPE status · ${stats.overdue} overdue` : 'PPE status'}
+            </Button>
+          </MenuTrigger>
+          <MenuContent align="start" className="min-w-72">
+            {([
+              { view: 'all', label: 'People', detail: `${stats.employees} ${stats.employees === 1 ? 'person' : 'people'}`, tone: false },
+              { view: 'active', label: 'Active items', detail: `${stats.active} ${stats.active === 1 ? 'item' : 'items'}`, tone: false },
+              { view: 'soon', label: 'Expiring soon', detail: `${stats.soon} ${stats.soon === 1 ? 'item' : 'items'} across ${stats.employeesSoon} ${stats.employeesSoon === 1 ? 'person' : 'people'}`, tone: stats.soon > 0 },
+              { view: 'overdue', label: 'Overdue', detail: `${stats.overdue} ${stats.overdue === 1 ? 'item' : 'items'} across ${stats.employeesOverdue} ${stats.employeesOverdue === 1 ? 'person' : 'people'}`, tone: stats.overdue > 0 },
+            ] as const).map(row => {
+              const active = tab === 'employees' && f.view === row.view;
+              return (
+                <MenuItem key={row.view} icon={active ? 'check' : undefined} aria-current={active ? 'true' : undefined} onSelect={() => { setTab('employees'); set({ view: row.view }); }}>
+                  <span className="flex w-full items-center justify-between gap-6">
+                    <span className={active ? 'font-medium' : undefined}>{row.label}</span>
+                    <span className={`tabular ${row.tone ? 'font-medium text-danger' : 'text-ink-muted'}`}>{row.detail}</span>
+                  </span>
+                </MenuItem>
+              );
+            })}
+          </MenuContent>
+        </Menu>
+      </div>
 
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList aria-label="PPE sections">
@@ -352,11 +358,11 @@ function PPEContent() {
             <MotionList as="ul" calmKey={listCalm} className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-label="Employees">
               {shown.map(h => (
                 <MotionListItem as="li" key={ppePersonKey(h) || h.records[0]?.id} ref={h === personTarget ? personRef : undefined} className="relative">
-                  <ZoomLink zoomId={`ppe:holder:${ppePersonKey(h)}`}>
+                  <ZoomLink zoomId={`ppe:holder:${ppePersonKey(h)}`} className="h-full">
                   <RecordCard
                     eyebrow={formatMineNumber(h.employee_id)} title={h.employee_name} subtitle={h.position || undefined} openLabel={`Open the PPE held by ${h.employee_name}`} onOpen={() => setHolderId(ppePersonKey(h))} selected={h === personTarget} status={<>{badges(h)}<RegisterFlag match={h.employee_db_id && !h.unmatched ? 'linked' : register.matchOf(h)} />{h.archived === true && <StatusBadge tone="neutral">Archived</StatusBadge>}</>}
                     facts={[...(h.records.length > 0 ? [{ label: 'Items', value: `${h.records.filter(r => r.status === 'active').length} active of ${h.records.length}` }] : []), ...(() => { const last = h.records.filter(r => r.issue_date).sort((a, b) => (b.issue_date ?? '').localeCompare(a.issue_date ?? ''))[0]; return last ? [{ label: 'Last issued', value: fmtDate(last.issue_date || '') }] : []; })(), ...(h.section ? [{ label: 'Section', value: normalizeSection(h.section) }] : []), ...(h.records.some(r => r.premature_failure === true) ? [{ label: 'Premature failures', value: h.records.filter(r => r.premature_failure === true).map(r => typeName(r.ppe_type)).join(', ') }] : [])]}
-                    action={<div className="flex items-center gap-1"><Button asChild size="sm" variant="ghost" icon="employees"><Link href={`/employees?highlight=${encodeURIComponent(h.employee_id || h.employee_name)}${miningView ? '&department=Mining' : ''}`}>Personnel</Link></Button>{h.archived !== true && h.records.length > 0 && (<MoreMenu label={`More actions for ${h.employee_name}`} items={cardMenuItems(h)} />)}{h.archived !== true && <ZoomLink zoomId="ppe:new" inline><IconButton icon="plus" size="sm" variant="ghost" label={`Add PPE for ${h.employee_name}`} onClick={() => openIssue(h)} /></ZoomLink>}</div>}
+                    action={h.archived !== true ? <ZoomLink zoomId="ppe:new" inline><IconButton icon="plus" size="sm" variant="ghost" label={`Add PPE for ${h.employee_name}`} onClick={() => openIssue(h)} /></ZoomLink> : undefined}
                   />
                   </ZoomLink>
                 </MotionListItem>
@@ -410,7 +416,7 @@ function PPEContent() {
         </TabsContent>
       </Tabs>
 
-      <EmployeePPEDetail employee={holder} onClose={() => setHolderId(null)} onIssue={openIssue} actions={actions} readOnly={holder?.archived === true} />
+      <EmployeePPEDetail employee={holder} onClose={() => setHolderId(null)} onIssue={openIssue} actions={actions} readOnly={holder?.archived === true} personnelHref={holder ? `/employees?highlight=${encodeURIComponent(holder.employee_id || holder.employee_name)}${miningView ? '&department=Mining' : ''}` : undefined} onArchiveAll={archiveAll} />
       <PPEItemDetail item={item} onClose={() => setItemId(null)} onEdit={openEdit} readOnly={itemReadOnly} />
       <PPEIssueForm open={!!form} record={form?.record ?? null} prefill={form?.prefill ?? null} employee={form?.employee ?? null} matrix={matrix.matrix} onOpenChange={o => { if (!o) setForm(null); }} onSave={save} department={dept.param} />
       <PPEBulkIssueForm open={bulkOpen} records={records} matrix={matrix.matrix} onOpenChange={setBulkOpen} onCreated={reload} department={dept.param} createOne={bulkCreateOne} />

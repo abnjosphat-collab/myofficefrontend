@@ -40,6 +40,19 @@ describe('RecordCard selection', () => {
     expect(hit?.className).toContain('z-10');
   });
 
+  it('badges let clicks fall through to the open target, in a fixed-height slot', () => {
+    render(
+      <RecordCard
+        title="Pump A" onOpen={() => {}} openLabel="Open Pump A"
+        status={<span>Overdue</span>}
+      />,
+    );
+    const slot = screen.getByText('Overdue').closest('div');
+    expect(slot?.className).toContain('pointer-events-none');
+    expect(slot?.className).toContain('[&_button]:pointer-events-auto');
+    expect(slot?.className).toContain('min-h-6');
+  });
+
   it('the open button still works alongside the checkbox', () => {
     const onOpen = vi.fn();
     render(
