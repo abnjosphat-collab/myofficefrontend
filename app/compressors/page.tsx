@@ -9,7 +9,7 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import Link from 'next/link';
 import { AppShell } from '@/components/app-shell';
-import { Button, DataRegion, Disclosure, EmptyState, Icon, IconButton, Input, MetricGrid, MetricTile, MotionList, MotionListItem, Presence, Select, SlidingIndicator, ZoomLink, deriveDataStatus, isTransientStatus, buttonVariants, useSlidingIndicator } from '@/components/ui-system';
+import { Button, DataRegion, Disclosure, EmptyState, Icon, IconButton, Input, MetricGrid, MetricTile, MotionList, MotionListItem, Presence, Segmented, Select, ZoomLink, deriveDataStatus, isTransientStatus, buttonVariants } from '@/components/ui-system';
 import { useLookupList } from '@/hooks/useLookups';
 import { formatDate, formatWeekday } from '@/lib/format';
 import { AnalyticsTab } from './AnalyticsTab';
@@ -59,8 +59,6 @@ function CompressorFloor() {
   const compressors = register.items;
   const lookupLocations = useLookupList('location');
   const [view, setView] = useState<View>('floor');
-  const viewNavRef = useRef<HTMLDivElement>(null);
-  const viewPill = useSlidingIndicator(viewNavRef, { selector: '[aria-pressed="true"]', activeKey: view });
   const [layout, setLayout] = useState<'pods' | 'list'>('pods');
   const [location, setLocation] = useState(ALL);
   const [statusF, setStatusF] = useState(ALL);
@@ -131,16 +129,12 @@ function CompressorFloor() {
       {/* View switch: the floor is the job; the rest are references */}
       <nav aria-label="Compressor views" className="flex flex-wrap items-center justify-between gap-3">
         {/* Scrolls sideways within its own width on a narrow screen rather than widening the page. */}
-        <div ref={viewNavRef} className="relative flex max-w-full gap-1 overflow-x-auto rounded-lg bg-surface-muted p-1 shadow-[inset_0_1px_3px_color-mix(in_srgb,var(--mo-ink)_12%,transparent)] [scrollbar-width:none]">
-          <SlidingIndicator rect={viewPill} variant="pill" className="rounded-control bg-surface-raised shadow-[0_4px_12px_-6px_color-mix(in_srgb,var(--mo-ink)_40%,transparent)]" />
-          {([['floor', 'Floor'], ['month', 'Month'], ['services', 'Services'], ['analytics', 'Analytics'], ['fleet', 'Fleet']] as const).map(([v, label]) => (
-            <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}
-              className={`relative z-10 shrink-0 rounded-control px-4 py-1.5 font-sans text-body-sm font-medium text-ink-muted transition-colors aria-pressed:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus ${viewPill ? '' : 'aria-pressed:bg-surface-raised aria-pressed:shadow-[0_4px_12px_-6px_color-mix(in_srgb,var(--mo-ink)_40%,transparent)]'}`}>
-
-              {label}
-            </button>
-          ))}
-        </div>
+        <Segmented<View>
+          label="Compressor views"
+          value={view}
+          onValueChange={setView}
+          options={([['floor', 'Floor'], ['month', 'Month'], ['services', 'Services'], ['analytics', 'Analytics'], ['fleet', 'Fleet']] as const).map(([value, label]) => ({ value, label }))}
+        />
         {(view === 'floor' || view === 'month') && (
           <div className="flex flex-wrap items-center gap-2">
             <Select className="w-44" aria-label="Location" value={location} onValueChange={setLocation} options={[{ value: ALL, label: 'All locations' }, ...locations.map(l => ({ value: l, label: l }))]} />
