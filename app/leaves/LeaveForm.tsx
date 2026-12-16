@@ -57,7 +57,7 @@ export function LeaveForm({ open, leave, leaves, onOpenChange, onSave }: {
   const bad = {
     employee: !form.employee_name?.trim(), start: !form.start_date, end: !form.end_date,
     order: !!form.start_date && !!form.end_date && form.end_date < form.start_date,
-    reason: !form.reason?.trim(), phone: !!phoneError,
+    reason: !form.reason?.trim(), phone: !form.contact_number?.trim() || !!phoneError,
   };
   const err = (isBad: boolean, text: string) => (touched && isBad ? text : undefined);
   const overlapRef = useRef<HTMLDivElement>(null);
