@@ -9,7 +9,7 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import Link from 'next/link';
 import { AppShell } from '@/components/app-shell';
-import { Button, DataRegion, Disclosure, EmptyState, Icon, IconButton, Input, MetricGrid, MetricTile, MotionList, MotionListItem, Presence, Segmented, Select, ZoomLink, deriveDataStatus, isTransientStatus, buttonVariants } from '@/components/ui-system';
+import { Button, DataRegion, Disclosure, EmptyState, Icon, IconButton, Input, MetricGrid, MetricTile, MotionList, MotionListItem, PageHeader, Presence, Segmented, Select, ZoomLink, deriveDataStatus, isTransientStatus } from '@/components/ui-system';
 import { useLookupList } from '@/hooks/useLookups';
 import { formatDate, formatWeekday } from '@/lib/format';
 import { AnalyticsTab } from './AnalyticsTab';
@@ -19,7 +19,6 @@ import { localDateString } from './calcCompressors';
 import { STATUS_META, hours } from './meta';
 import type { Compressor } from './types';
 import { useCompressorsData } from './useCompressorsData';
-import { AnimatedText } from '@/components/shared/floor/motion';
 import { DownloadButton } from '@/components/shared/DownloadButton';
 import { exportFilename } from '@/lib/exportUtils';
 import { REGISTER_COLUMNS, SERVICES_COLUMNS, registerRows, servicesFromRegister } from './exports';
@@ -104,17 +103,17 @@ function CompressorFloor() {
   return (
     <div className="relative isolate flex min-h-[calc(100dvh-140px)] flex-col gap-6">
       {/* Header: the place, the day, the one primary action */}
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <AnimatedText as="h1" text="Compressors" className="font-display text-display text-ink" />
-        </div>
-        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-          <Input type="date" aria-label="Reading date" className="w-40" value={date} onChange={e => e.target.value && setDate(e.target.value)} />
-          {!isToday && <Button onClick={() => setDate(localDateString(new Date()))}>Today</Button>}
-          {compressors.length > 0 && <DownloadButton data={registerRows(compressors, recorded)} columns={REGISTER_COLUMNS} filename={exportFilename('Compressor_Register')} title="Compressor register" subtitle={`Readings for ${dayLabel(date)}`} />}
-          <Link href="/equipment" className={buttonVariants({ variant: 'primary' }) + ' max-sm:w-full'}><Icon name="plus" size="sm" />Add in Equipment register</Link>
-        </div>
-      </header>
+      <PageHeader
+        title="Compressors"
+        actions={(
+          <>
+            <Input type="date" aria-label="Reading date" className="w-40" value={date} onChange={e => e.target.value && setDate(e.target.value)} />
+            {!isToday && <Button onClick={() => setDate(localDateString(new Date()))}>Today</Button>}
+            {compressors.length > 0 && <DownloadButton data={registerRows(compressors, recorded)} columns={REGISTER_COLUMNS} filename={exportFilename('Compressor_Register')} title="Compressor register" subtitle={`Readings for ${dayLabel(date)}`} />}
+            <Button asChild variant="primary"><Link href="/equipment"><Icon name="plus" size="sm" />Add in Equipment register</Link></Button>
+          </>
+        )}
+      />
 
       {/* Today, as one quiet row of figures (the app's shared chips). The status chips filter the floor. */}
       <MetricGrid compact>
@@ -158,7 +157,7 @@ function CompressorFloor() {
                 onRetry={() => d.refresh()}
                 empty={compressors.length
                   ? <EmptyState icon="search" title="No compressors match" description="Try another location or status." action={<Button onClick={() => { setLocation(ALL); setStatusF(ALL); }}>Show all</Button>} />
-                  : <EmptyState icon="compressor" title="No compressors registered" description="Compressors are added in the Equipment register (category Compressors) and appear here." action={<Link href="/equipment" className={buttonVariants({ variant: 'primary' })}><Icon name="plus" size="sm" />Add in Equipment register</Link>} />}
+                  : <EmptyState icon="compressor" title="No compressors registered" description="Compressors are added in the Equipment register (category Compressors) and appear here." action={<Button asChild variant="primary"><Link href="/equipment"><Icon name="plus" size="sm" />Add in Equipment register</Link></Button>} />}
               >
                 {layout === 'pods'
                   ? <UnitGrid shown={shown} recorded={recorded} justSaved={justSaved} kicks={kicks} calmKey={`${location}|${statusF}`} onOpen={setOpenId} />
