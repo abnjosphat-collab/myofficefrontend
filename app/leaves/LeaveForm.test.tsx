@@ -29,6 +29,20 @@ describe('LeaveForm contact verdict', () => {
     expect(await screen.findByText(/is not a valid phone number/)).toBeInTheDocument();
     expect(onSave).not.toHaveBeenCalled();
   });
+
+  it('refuses a missing contact number and saves nothing', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn(async () => {});
+    const missing = { ...base, contact_number: '' };
+    render(
+      <ConfirmProvider>
+        <LeaveForm open leave={missing} leaves={[base]} onOpenChange={() => {}} onSave={onSave} />
+      </ConfirmProvider>,
+    );
+    await user.click(screen.getByRole('button', { name: 'Update request' }));
+    expect(await screen.findByText('Enter a contact number.')).toBeInTheDocument();
+    expect(onSave).not.toHaveBeenCalled();
+  });
 });
 
 describe('LeaveForm overlap', () => {

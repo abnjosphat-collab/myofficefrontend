@@ -10,7 +10,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import {
-  Button, DataTable, EXPORT_CHECK_MS, EmptyState, ExportButton, LoadingPulse, MetricGrid,
+  Button, Checkbox, DataTable, EXPORT_CHECK_MS, EmptyState, ExportButton, Input, LoadingPulse, MetricGrid,
   MetricTile, Notice, useActionFeedback, type Column,
 } from '@/components/ui-system';
 import type { EmployeeLookup } from '@/hooks/useLookups';
@@ -125,13 +125,13 @@ export function SummariesView({ records, register, otLoaded }: { records: OTReco
             calendar months touched. Whole hours; one sheet per department.
           </p>
           <div className="mt-2 flex flex-wrap items-center gap-3">
-            <label className="flex items-center gap-2 font-sans text-body-sm text-ink">
+            <label htmlFor="ot-summary-from" className="flex items-center gap-2 font-sans text-body-sm text-ink">
               From
-              <input type="date" value={from} max={to} onChange={e => setFrom(e.target.value)} className="rounded border border-ink-muted px-2 py-1 font-sans text-body-sm" />
+              <Input id="ot-summary-from" type="date" className="w-40" value={from} max={to} onChange={e => setFrom(e.target.value)} />
             </label>
-            <label className="flex items-center gap-2 font-sans text-body-sm text-ink">
+            <label htmlFor="ot-summary-to" className="flex items-center gap-2 font-sans text-body-sm text-ink">
               To
-              <input type="date" value={to} min={from} onChange={e => setTo(e.target.value)} className="rounded border border-ink-muted px-2 py-1 font-sans text-body-sm" />
+              <Input id="ot-summary-to" type="date" className="w-40" value={to} min={from} onChange={e => setTo(e.target.value)} />
             </label>
             <Button size="sm" variant="primary" disabled={generating || !otLoaded} onClick={() => void generate()}>
               {generating ? 'Generating…' : computed ? 'Regenerate' : 'Generate'}
@@ -140,10 +140,7 @@ export function SummariesView({ records, register, otLoaded }: { records: OTReco
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
             {departments.map(d => (
-              <label key={d} className="flex items-center gap-1 font-sans text-body-sm text-ink">
-                <input type="checkbox" checked={!excludedDepts.includes(d)} onChange={() => toggleDept(d)} />
-                {d}
-              </label>
+              <Checkbox key={d} checked={!excludedDepts.includes(d)} onChange={() => toggleDept(d)} label={d} />
             ))}
           </div>
         </div>

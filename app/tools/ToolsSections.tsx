@@ -2,7 +2,7 @@
 // failed state, never a misleading empty one), then shows the section.
 'use client';
 
-import { Button, DataTable, DestinationSearch, EmptyState, LoadingPulse, Notice, ZoomLink } from '@/components/ui-system';
+import { Button, DataTable, EmptyState, LoadingPulse, Notice, ZoomLink } from '@/components/ui-system';
 import { ToolsAccountAccess } from './ToolsAuth';
 import { ToolsAnalytics } from './ToolsAnalytics';
 import { ToolsCompliance } from './ToolsCompliance';
@@ -33,14 +33,6 @@ export function ToolsSections({ w }: { w: ToolsWorkspace }) {
     if (currentAccount && !sourceState.tools.loaded && !sourceState.tools.error) return <LoadingPulse label="Loading the overview" />;
     return (
       <div className="flex flex-col gap-5">
-      {/* The same workspace search as the sidebar, here at the top of the overview, so it is one step away even when the sidebar is folded. */}
-      <div className="w-full max-w-xs">
-      <DestinationSearch
-        value={w.search} onValueChange={w.setSearch} results={w.workspaceSearchResults}
-        onChoose={result => { const original = w.workspaceSearchResults.find(item => item.id === result.id); if (original) w.chooseSearchResult(original); }}
-        placeholder="Search…" label="Search the Tools workspace"
-      />
-      </div>
       <ToolsHomepage
         stats={w.homeStats as HomepageStat[]} attention={w.homeAttention as HomepageAttention[]}
         movements={w.activity.slice(0, 5).map(event => ({ id: event.id, title: event.title, detail: event.detail, time: event.time }))}

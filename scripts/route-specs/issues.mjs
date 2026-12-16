@@ -18,6 +18,7 @@ const spec = {
   data: {
     '/api/issues': request => (request.method() === 'POST' ? (failCreate ? { __status: 422, body: { detail: 'Quantity rejected (fixture)' } } : { id: 99, stock: [{ stock_code: 'BRG-1', before: 3, after: 1, short_by: 0 }], stock_warnings: ['SEAL-9: only 1 in stock, so it is now 0 (1 short).'] }) : ISSUES),
     'DELETE /api/issues/2': { ok: true, stock: [{ stock_code: 'SEAL-9', before: 10, after: 14, short_by: 0 }], stock_warnings: [] },
+    'PATCH /api/issues/1': (request) => ({ ok: true, stock: [], stock_warnings: [], ...request.postDataJSON() }),
     '/api/issues/stats/summary': { total: 3, today: 0, this_week: 1, unique_recipients: 3 },
     '/api/spares': SPARES,
     '/api/employees': [{ id: 1, employee_id: 'E1', first_name: 'Ann', last_name: 'Alpha', department: 'Mining' }],
@@ -73,12 +74,24 @@ const spec = {
     check(await detail.getByText('Bearing 6204').isVisible() && await detail.getByText('Grease').isVisible(), 'the detail lists every item');
     await shot(page, 'detail@1440');
     await detail.getByRole('button', { name: 'Close' }).first().click();
-    await page.getByRole('button', { name: /^Delete the issue to Ben Beta/ }).click();
+
+    // edit: the row's edit button opens the issue with its items, saving sends PATCH
+    await page.getByRole('button', { name: /^Edit issue to Ann Alpha/ }).click();
+    const edit = page.getByRole('dialog', { name: /Edit issue to Ann Alpha/ });
+    await edit.waitFor({ timeout: 5000 });
+    check((await edit.getByLabel('Quantity, item 1').inputValue()) === '2', 'the edit form opens with the issued quantities');
+    await edit.getByLabel('Quantity, item 1').fill('3');
+    await edit.getByRole('button', { name: 'Save changes' }).click();
+    await edit.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
+    const patch = calls.filter(c => c.method === 'PATCH' && c.pathname === '/api/issues/1').pop();
+    check(patch?.body.recipient_name === 'Ann Alpha' && patch.body.items[0].qty === 3 && patch.body.items[0].stock_code === 'BRG-1', 'saving the edit sends the corrected items', JSON.stringify(patch?.body).slice(0, 160));
+
+    await page.getByRole('button', { name: /^Delete issue to Ben Beta/ }).click();
     const c1 = page.getByRole('alertdialog');
     await c1.waitFor({ timeout: 5000 });
     await c1.getByRole('button', { name: 'Cancel' }).click();
     check(!calls.some(c => c.method === 'DELETE'), 'cancelling the confirmation deletes nothing');
-    await page.getByRole('button', { name: /^Delete the issue to Ben Beta/ }).click();
+    await page.getByRole('button', { name: /^Delete issue to Ben Beta/ }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
     await page.waitForTimeout(600);
     check(calls.some(c => c.method === 'DELETE' && c.pathname === '/api/issues/2'), 'confirming sends the delete');

@@ -9,13 +9,14 @@
 // the same access permissions as the rest of the page.
 'use client';
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import {
   Button, DataTable, EXPORT_CHECK_MS, EmptyState, ExportButton, LoadingPulse, MetricGrid,
   MetricTile, Notice, StatusBadge, useActionFeedback, type Column,
 } from '@/components/ui-system';
 import type { EmployeeLookup } from '@/hooks/useLookups';
+import { FileField } from '@/components/shared/FileField';
 import { adhocTotals, budgetTotals, buildEngineeringRoster, buildSplitBudgetRows, toBudgetEmployees, type BudgetRow } from './budgetReport';
 import { ENGINEERING_TEMPLATE_ROSTER } from './engineeringRoster';
 import { downloadSplitBudgetReport } from './exportBudgetReport';
@@ -78,7 +79,6 @@ export function BudgetView({ records, register, otLoaded }: { records: OTRecord[
   const [bookError, setBookError] = useState<string | null>(null);
   const [parsing, setParsing] = useState(false);
   const [serverMiss, setServerMiss] = useState(false);
-  const fileRef = useRef<HTMLInputElement>(null);
   const fb = useActionFeedback(EXPORT_CHECK_MS);
 
   const employees = useMemo(() => toBudgetEmployees(register), [register]);
@@ -182,11 +182,6 @@ export function BudgetView({ records, register, otLoaded }: { records: OTRecord[
           </p>
           )}
           <div className="mt-2 flex flex-wrap items-center gap-2">
-            <input
-              ref={fileRef} type="file" accept=".xlsx" className="hidden"
-              aria-label="Upload monthly NEC timesheet book"
-              onChange={e => { void onFile(e.target.files?.[0]); e.target.value = ''; }}
-            />
             {parsing ? (
               <span className="font-sans text-body-sm text-ink-muted">Reading shift book…</span>
             ) : book ? (
@@ -197,9 +192,7 @@ export function BudgetView({ records, register, otLoaded }: { records: OTRecord[
               <span className="font-sans text-body-sm text-ink-muted">Reading the shift book from this machine…</span>
             )}
             {(serverMiss || bookError) && !book && (
-              <Button size="sm" variant="secondary" disabled={parsing} onClick={() => fileRef.current?.click()}>
-                Upload shift book instead
-              </Button>
+              <FileField size="sm" buttonVariant="secondary" disabled={parsing} accept=".xlsx" ariaLabel="Upload monthly NEC timesheet book" label="Upload shift book instead" onFiles={files => { void onFile(files?.[0]); }} />
             )}
           </div>
         </div>

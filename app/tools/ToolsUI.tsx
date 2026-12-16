@@ -1,7 +1,8 @@
 'use client';
 
-import { createContext, useCallback, useId, useState, type FormEvent, type ReactNode } from 'react';
+import { createContext, useCallback, useState, type FormEvent, type ReactNode } from 'react';
 import { Button, Dialog as SharedDialog, Icon, IconButton, MarkDirtyProvider, useDismissGuard } from '@/components/ui-system';
+import { FileField } from '@/components/shared/FileField';
 import { attachmentError, type Evidence } from './prototype';
 
 export type FontChoice = 'inter' | 'manrope' | 'jakarta';
@@ -30,7 +31,7 @@ export function ToolsDialog({ open, onClose, title, description, wide = false, d
 
 export type AddEvidence = (files: File[]) => Evidence[];
 export function EvidencePicker({ value, onChange, addFiles, toolPhoto = false }: { value: Evidence[]; onChange: (files: Evidence[]) => void; addFiles: AddEvidence; toolPhoto?: boolean }) {
-  const inputId = useId();
+
   const [error, setError] = useState('');
   function receive(files: File[]) {
     if (value.length + files.length > 6) { setError('Keep up to 6 attachments per record.'); return; }
@@ -44,16 +45,18 @@ export function EvidencePicker({ value, onChange, addFiles, toolPhoto = false }:
         <span className="font-sans text-label font-medium text-ink">{toolPhoto ? 'Tool photograph & records' : 'Photos & documents'}</span>
         <span className="font-sans text-caption text-ink-muted">Optional</span>
       </div>
-      <label htmlFor={inputId} className="focus-within:ring-2 focus-within:ring-focus flex cursor-pointer items-center gap-3 rounded-card border border-dashed border-line px-4 py-3 transition-colors hover:border-action hover:bg-surface-subtle">
+      <FileField multiple accept="image/jpeg,image/png,image/webp,image/gif,image/avif,application/pdf" ariaLabel="Attach photos or PDF" onFiles={files => receive(Array.from(files || []))}>
+      {({ open }) => (
+      <button type="button" onClick={open} className="focus-ring flex w-full cursor-pointer items-center gap-3 rounded-card border border-dashed border-line px-4 py-3 text-left transition-colors hover:border-action hover:bg-surface-subtle">
         <Icon name={toolPhoto ? 'image' : 'upload'} size="md" />
         <span className="min-w-0 flex-1">
           <strong className="block font-sans text-body-sm font-medium text-ink">{toolPhoto ? 'Add a tool photograph or PDF' : 'Add photos or a PDF'}</strong>
           <small className="block font-sans text-caption text-ink-muted">{toolPhoto ? 'The first image becomes the register photo · ' : ''}Up to 6 files · original-quality photos</small>
         </span>
         <Icon name="plus" size="sm" />
-        <input id={inputId} className="sr-only" aria-label="Attach photos or PDF" type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif,image/avif,application/pdf"
-          onChange={e => { receive(Array.from(e.target.files || [])); e.target.value = ''; }} />
-      </label>
+      </button>
+      )}
+      </FileField>
       {value.length > 0 && (
         <ul className="flex flex-col gap-1">
           {value.map(file => (

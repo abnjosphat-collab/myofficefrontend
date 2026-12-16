@@ -176,6 +176,7 @@ function LeavesContent() {
         <MetricTile compact label="Requests" value={stats.total} selected={f.status === 'all'} onClick={() => set({ status: 'all' })} {...tile} />
         <MetricTile compact label="Pending" tone={stats.pending ? 'warning' : 'default'} value={stats.pending} selected={f.status === 'pending'} onClick={() => set({ status: f.status === 'pending' ? 'all' : 'pending' })} {...tile} />
         <MetricTile compact label="Approved" tone="success" value={stats.approved} detail={`${stats.approvalRate}% of decided`} selected={f.status === 'approved'} onClick={() => set({ status: f.status === 'approved' ? 'all' : 'approved' })} {...tile} />
+        <MetricTile compact label="Rejected" tone="danger" value={stats.rejected} selected={f.status === 'rejected'} onClick={() => set({ status: f.status === 'rejected' ? 'all' : 'rejected' })} {...tile} />
         <MetricTile compact label="On leave now" value={stats.on_leave_now} {...tile} />
         <MetricTile compact label="Days requested" value={stats.total_days_requested} detail={`${stats.average_days} on average`} {...tile} />
       </MetricGrid>
@@ -205,7 +206,6 @@ function LeavesContent() {
           >
             <SearchField value={f.search} onValueChange={v => set({ search: v })} placeholder="Search employee, ID, position or department" wrapperClassName="min-w-56 max-w-sm flex-1 max-md:max-w-none max-md:basis-full" />
             <Select className="w-44" aria-label="Filter by leave type" value={f.type} onValueChange={v => set({ type: v })} options={[{ value: 'all', label: 'All leave types' }, ...Object.entries(LEAVE_TYPES).map(([k, t]) => ({ value: k, label: t.name }))]} />
-            <Select className="w-36" aria-label="Filter by status" value={f.status} onValueChange={v => set({ status: v })} options={[{ value: 'all', label: 'All statuses' }, { value: 'pending', label: 'Pending' }, { value: 'approved', label: 'Approved' }, { value: 'rejected', label: 'Rejected' }]} />
           </Toolbar>
 
           {view === 'table' && selected.size > 0 && (

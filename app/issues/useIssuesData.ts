@@ -18,4 +18,5 @@ export function useIssuesData() {
 }
 
 export const createIssue = (payload: object) => api.post<StockIssue & StockMovement>('/api/issues', payload);
+export const updateIssue = (id: number, payload: object) => api.patch<StockMovement>(`/api/issues/${id}`, payload);
 export const deleteIssue = (id: number) => api.delete<StockMovement>(`/api/issues/${id}`);

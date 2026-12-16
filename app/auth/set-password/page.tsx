@@ -8,6 +8,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { Button, Field, Input, Notice, useRefusedSubmit } from '@/components/ui-system';
 import { AuthCard, AuthPage } from '@/components/app-shell/auth/AuthLayout';
+import { PasswordVisibilityButton } from '@/components/shared/PasswordVisibilityButton';
 
 function SetPasswordForm() {
   const router = useRouter();
@@ -48,7 +49,7 @@ function SetPasswordForm() {
           <Field label="New password" error={fieldErrors.password}>
             <div className="relative">
               <Input type={showPassword ? 'text' : 'password'} className="pr-16" autoComplete="new-password" value={password} onChange={e => { setPassword(e.target.value); setFieldErrors(f => ({ ...f, password: undefined })); }} />
-              <button type="button" aria-pressed={showPassword} onClick={() => setShowPassword(s => !s)} className="focus-ring absolute inset-y-0 right-0 rounded-control px-3 font-sans text-caption font-medium text-ink-muted hover:text-ink">{showPassword ? 'Hide' : 'Show'}</button>
+              <PasswordVisibilityButton shown={showPassword} onToggle={() => setShowPassword(s => !s)} />
             </div>
           </Field>
           <Field label="Confirm password" error={fieldErrors.confirm}><Input type="password" autoComplete="new-password" value={confirm} onChange={e => { setConfirm(e.target.value); setFieldErrors(f => ({ ...f, confirm: undefined })); }} /></Field>

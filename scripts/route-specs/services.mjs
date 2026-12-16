@@ -36,6 +36,7 @@ const spec = {
     'DELETE /api/services/s2': {},
     'DELETE /api/services/s4': { __status: 403, body: { detail: 'Manager role required (fixture)' } },
     '/api/services/s1/attachments': request => (request.method() === 'POST' ? { id: 'a2' } : failAttachments ? { __status: 404, body: { detail: 'Storage unavailable (fixture)' } } : ATTACHMENTS),
+    '/api/services/s3/attachments': request => (failAttachments ? { __status: 404, body: { detail: 'Storage unavailable (fixture)' } } : []),
     'POST /api/services/ocr': { description: 'Valve service', supplier: 'Acme', requisition_number: 'R-55', date: null, grv_number: 'G1' },
   },
   async ready(page, calls, { check, shot }) {
@@ -113,11 +114,16 @@ const spec = {
     await d.getByLabel('File to attach').setInputFiles({ name: 'invoice.pdf', mimeType: 'application/pdf', buffer: Buffer.from('x') });
     await page.waitForTimeout(500);
     check(calls.some(c => c.method === 'POST' && c.pathname === '/api/services/s1/attachments'), 'attaching a file uploads it');
+    // A first load that fails must say so (a remount inside the reuse window serves the cached list
+    // instead, by design), so fail a record whose attachments were never loaded.
     failAttachments = true;
-    await d.getByRole('tab', { name: 'Approvals' }).click();
-    await d.getByRole('tab', { name: 'Attachments' }).click();
-    await d.getByText(/could not be loaded/).first().waitFor({ timeout: 5000 }).catch(() => {});
-    check(await d.getByText(/could not be loaded/).first().isVisible() && !(await d.getByText('No attachments yet').isVisible().catch(() => false)), 'a failed attachment load says so and is not shown as "no attachments"');
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Open Crusher relining' }).click();
+    const d3 = dialog('Crusher relining');
+    await d3.waitFor({ timeout: 5000 });
+    await d3.getByRole('tab', { name: 'Attachments' }).click();
+    await d3.getByText(/could not be loaded/).first().waitFor({ timeout: 5000 }).catch(() => {});
+    check(await d3.getByText(/could not be loaded/).first().isVisible() && !(await d3.getByText('No attachments yet').isVisible().catch(() => false)), 'a failed attachment load says so and is not shown as "no attachments"');
     failAttachments = false;
     await page.keyboard.press('Escape');
 

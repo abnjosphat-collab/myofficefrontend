@@ -5,6 +5,7 @@ import mammoth from 'mammoth';
 import type { Employee, Tool } from './prototype';
 import { defaultEquipmentKind } from './prototype';
 import { Button, DataTable, FieldGroup, Icon, Segmented } from '@/components/ui-system';
+import { FileField } from '@/components/shared/FileField';
 
 type Target='equipment'|'employees'; type Row=Record<string,string>;
 const aliases:Record<string,string>={'tool id':'register_number','equipment id':'register_number','register number':'register_number','employee number':'employee_number','employee no':'employee_number','tool':'name','equipment':'name','make/model':'make_model','model':'make_model','serial number':'serial_number','serial':'serial_number','location':'storage_location','storage location':'storage_location','job title':'job_title'};
@@ -24,12 +25,15 @@ export function ToolsImport({onApply,onCancel}:{onApply:(target:Target,tools:Too
       <FieldGroup label="Import into">
         <Segmented label="Import into" value={target} onValueChange={next => { setTarget(next); setRows([]); }} options={[{ value: 'equipment', label: 'Tools' }, { value: 'employees', label: 'Employees' }]} />
       </FieldGroup>
-      <label className="focus-within:ring-2 focus-within:ring-focus flex cursor-pointer flex-col items-center gap-1 rounded-card border border-dashed border-line px-4 py-8 text-center transition-colors hover:border-action hover:bg-surface-subtle">
+      <FileField accept=".xlsx,.xlsm,.csv,.docx" ariaLabel="Choose register file" onFiles={files => void pick(files?.[0])}>
+      {({ open }) => (
+      <button type="button" onClick={open} className="focus-ring flex w-full cursor-pointer flex-col items-center gap-1 rounded-card border border-dashed border-line px-4 py-8 text-center transition-colors hover:border-action hover:bg-surface-subtle">
         <Icon name="upload" size="lg" />
         <strong className="font-sans text-body-sm font-medium text-ink">{name || 'Choose a register file'}</strong>
         <span className="font-sans text-caption text-ink-muted">XLSX, XLSM, CSV or a Word table</span>
-        <input aria-label="Choose register file" className="sr-only" type="file" accept=".xlsx,.xlsm,.csv,.docx" onChange={event => void pick(event.target.files?.[0])} />
-      </label>
+      </button>
+      )}
+      </FileField>
       {error && <p role="alert" className="font-sans text-body-sm font-medium text-danger">{error}</p>}
       {rows.length > 0 && (
         <>

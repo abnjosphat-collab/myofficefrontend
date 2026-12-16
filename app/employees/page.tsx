@@ -35,7 +35,7 @@ const SORTS: { value: SortField; label: string }[] = [
   { value: 'first_name', label: 'Name' }, { value: 'employee_id', label: 'Mine number' }, { value: 'designation', label: 'Designation' }, { value: 'section', label: 'Section' }, { value: 'date_of_engagement', label: 'Engagement date' },
 ];
 const SHOW = [{ value: 'active', label: 'Active staff' }, { value: 'archived', label: 'Archived staff' }, { value: 'all', label: 'Everyone' }];
-const ETYPES = [{ value: ALL, label: 'All types' }, { value: 'NEC', label: 'NEC' }, { value: 'SALARIED', label: 'Salaried' }];
+
 const CLASSES = [{ value: ALL, label: 'All classes' }, ...CLASS_OPTIONS.map(c => ({ value: c as string, label: c }))];
 const SECTIONS = [{ value: ALL, label: 'All sections' }, ...SECTION_ORDER.map(s => ({ value: s, label: s })), { value: 'Unassigned', label: 'Unassigned' }];
 const PAGE_SIZE = 50;
@@ -177,7 +177,7 @@ function EmployeesContent() {
         <MetricTile label="Artisans" compact value={stats.artisans} selected={artisansOnly(f)} onClick={() => set({ role: artisansOnly(f) ? ALL : ARTISAN_FILTER_VALUE })} {...tile} />
         <MetricTile label="NEC" compact value={stats.nec} selected={f.etype === 'NEC'} onClick={() => set({ etype: f.etype === 'NEC' ? ALL : 'NEC' })} {...tile} />
         <MetricTile label="Salaried" compact value={stats.salaried} selected={f.etype === 'SALARIED'} onClick={() => set({ etype: f.etype === 'SALARIED' ? ALL : 'SALARIED' })} {...tile} />
-        <MetricTile label="Permanent" compact value={stats.permanent} selected={f.cls === 'Permanent'} onClick={() => set({ cls: f.cls === 'Permanent' ? ALL : 'Permanent' })} {...tile} />
+        <MetricTile label="Permanent" compact value={stats.permanent} {...tile} />
       </MetricGrid>
 
       <Toolbar
@@ -199,7 +199,6 @@ function EmployeesContent() {
         )}
         moreFilters={(
           <>
-            <FilterField label="Employment type"><Select aria-label="Employment type" value={f.etype} onValueChange={v => set({ etype: v })} options={ETYPES} /></FilterField>
             <FilterField label="Employee class"><Select aria-label="Employee class" value={f.cls} onValueChange={v => set({ cls: v })} options={CLASSES} /></FilterField>
             <FilterField label="Show"><Select aria-label="Show" value={f.show} onValueChange={v => set({ show: v as RosterFilters['show'] })} options={SHOW} /></FilterField>
           </>

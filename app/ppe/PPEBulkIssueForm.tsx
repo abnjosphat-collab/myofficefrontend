@@ -6,7 +6,7 @@
 
 import { useMemo, useState } from 'react';
 import { Field, FormDialog, Input, Notice, PeopleChecklist, Select, Textarea, type PickedPerson } from '@/components/ui-system';
-import { PersonInput } from '@/components/shared/PersonInput';
+import { PersonNameInput } from '@/components/ui-system';
 import { useEmployees } from '@/hooks/useLookups';
 import { todayLocal } from '@/lib/dates';
 import { normalizeDesignation } from '@/lib/employeeCatalog';
@@ -76,7 +76,7 @@ export function PPEBulkIssueForm({ open, records, matrix, onOpenChange, onCreate
           <Field label="PPE type" required><Select aria-label="PPE type" value={form.ppe_type} onValueChange={v => set({ ppe_type: v, size: oneSizeFor(v) ?? (oneSize ? '' : form.size) })} options={TYPE_OPTIONS} /></Field>
           <Field label="Item or brand" required error={err('item_name')}><Input value={form.item_name} onChange={e => set({ item_name: e.target.value })} placeholder="Brand and model" /></Field>
           <Field label="Size" optional><Input value={effective.size} readOnly={!!oneSize} onChange={e => set({ size: e.target.value })} placeholder="L, 8, XL" /></Field>
-          <Field label="Issued by" optional><PersonInput value={form.issued_by} onChange={v => set({ issued_by: v })} placeholder="Type to search employees" /></Field>
+          <Field label="Issued by" optional><PersonNameInput value={form.issued_by} onChange={v => set({ issued_by: v })} placeholder="Type to search employees" /></Field>
           <Field label="Issue date" required error={err('issue_date')}><Input type="date" value={form.issue_date} onChange={e => set({ issue_date: e.target.value })} /></Field>
           <Field label="Expiry date" optional error={err('expiry_date')} description={!touchedExpiry && computed !== undefined ? (matrix[form.ppe_type] > 0 ? `Worked out from the matrix: ${matrix[form.ppe_type]} months. Type a date to override.` : 'This type does not expire.') : 'Typed by hand.'}>
             <Input type="date" value={expiry} onChange={e => { setTouchedExpiry(true); set({ expiry_date: e.target.value }); }} />

@@ -9,7 +9,8 @@ import { todayLocal } from '@/lib/dates';
 import { formatDate } from '@/lib/format';
 import { statusTone } from '@/lib/status';
 import { DownloadButton, type DLColumn } from '@/components/shared/DownloadButton';
-import { PersonInput } from '@/components/shared/PersonInput';
+import { FileField } from '@/components/shared/FileField';
+import { PersonNameInput } from '@/components/ui-system';
 import { Button, Card, Checkbox, DataRegion, DataTable, EmptyState, Field, FormDialog, IconButton, Input, MetricGrid, MetricTile, Notice, PageHeader, Progress, SearchField, Select, StatusBadge, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, Toolbar, UpdatedCaption, sortRows, type Column, type SortState, type Tone, ZoomLink, BulkBar, useBulkSelection, rowId } from '@/components/ui-system';
 import { useBulkDelete } from '@/lib/useBulkDelete';
 import type { DataStatus } from '@/components/ui-system';
@@ -109,7 +110,7 @@ function CertificationDialog({ cert, open, onOpenChange, onSaved }: { cert: Cert
   return (
     <FormDialog open={open} onOpenChange={onOpenChange} title={cert ? 'Edit certification' : 'Add certification'} description="Employee name, employee ID, certification and expiry date are required." submitLabel={cert ? 'Save changes' : 'Save certification'} onSubmit={submit} size="lg" zoomId={cert ? undefined : 'training:new'}>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Field label="Employee name" required error={missing(form.employee_name, 'Enter the employee name.')}><PersonInput value={form.employee_name} onChange={v => set({ employee_name: v, designation: '', section: '' })} onPick={e => set({ employee_name: [e.first_name, e.last_name].filter(Boolean).join(' ') || String((e.full_name ?? e.name) ?? ''), employee_id: String(e.employee_id ?? ''), ...(e.department ? { department: String(e.department) } : {}), designation: String(e.designation ?? e.position ?? ''), section: String(e.section ?? '') })} /></Field>
+        <Field label="Employee name" required error={missing(form.employee_name, 'Enter the employee name.')}><PersonNameInput value={form.employee_name} onChange={v => set({ employee_name: v, designation: '', section: '' })} onPick={e => set({ employee_name: [e.first_name, e.last_name].filter(Boolean).join(' ') || String((e.full_name ?? e.name) ?? ''), employee_id: String(e.employee_id ?? ''), ...(e.department ? { department: String(e.department) } : {}), designation: String(e.designation ?? e.position ?? ''), section: String(e.section ?? '') })} /></Field>
         <Field label="Employee ID" required error={missing(form.employee_id, 'Enter the employee ID.')}><Input value={form.employee_id} onChange={e => set({ employee_id: e.target.value, designation: '', section: '' })} placeholder="For example, E001" /></Field>
         {match ? (
           <div className="rounded-control border border-line-subtle bg-surface-subtle p-3 sm:col-span-2" aria-live="polite">
@@ -140,7 +141,7 @@ function CertificationDialog({ cert, open, onOpenChange, onSaved }: { cert: Cert
         )}
         <div className="flex flex-col gap-4 sm:col-span-2">
           <Field label="Certificate document" optional description={cert?.certificate_url && !form.certificate_file ? 'A file is already attached. Choosing a new one replaces it.' : 'The individual certificate for this person (PDF or image). A group attendance sheet is not a certificate.'}>
-            <Input type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={e => set({ certificate_file: e.target.files?.[0] ?? null })} className="h-auto py-2 file:mr-3 file:rounded-control file:border-0 file:bg-surface-muted file:px-3 file:py-1.5 file:font-sans file:text-label file:text-ink" />
+            <FileField variant="field" accept=".pdf,.jpg,.jpeg,.png" onFiles={files => set({ certificate_file: files?.[0] ?? null })} />
           </Field>
           <Checkbox label="Refresher" description="A required refresher for this certification." checked={advanced} onChange={e => setAdvanced(e.target.checked)} />
         </div>

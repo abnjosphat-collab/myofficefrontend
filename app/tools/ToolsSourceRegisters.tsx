@@ -3,7 +3,8 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import { Button, EmptyState, Field, Icon, Input, Notice, Select, Textarea } from '@/components/ui-system';
+import { Button, EmptyState, Field, Icon, Notice, Select, Textarea } from '@/components/ui-system';
+import { FileField } from '@/components/shared/FileField';
 import { fileProblem } from '@/lib/files';
 import { formatDateTime } from '@/lib/format';
 
@@ -37,7 +38,7 @@ export function SourceRegisterForm({ departments, onSave, onCancel }: { departme
       <Notice title="Keep the original register">The source file is stored permanently and privately so it can be reviewed when updating the live register.</Notice>
       <Field label="Department"><Select aria-label="Source register department" value={department} onValueChange={setDepartment} options={departments.map(value => ({ value, label: value }))} /></Field>
       <Field label="Register file" description="PDF, Excel, CSV, Word, OpenDocument or a clear image. Maximum 50 MB." error={fileError || undefined}>
-        <Input aria-label="Register file" type="file" accept=".pdf,.xlsx,.xlsm,.xls,.csv,.docx,.doc,.ods,.odt,.jpg,.jpeg,.png,.webp" onChange={event => { setFile(event.target.files?.[0] || null); setFileError(''); }} />
+        <FileField variant="field" ariaLabel="Register file" accept=".pdf,.xlsx,.xlsm,.xls,.csv,.docx,.doc,.ods,.odt,.jpg,.jpeg,.png,.webp" onFiles={files => { setFile(files?.[0] || null); setFileError(''); }} />
       </Field>
       <Field label="Notes" optional><Textarea rows={3} value={notes} onChange={event => setNotes(event.target.value)} placeholder="For example: Engineering opening register, received from the mechanical workshop." /></Field>
       {!file && !saving && <p className="font-sans text-caption text-ink-muted">Choose a register file to upload it.</p>}

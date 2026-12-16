@@ -7,7 +7,7 @@ import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { Checkbox, Combobox, Field, FormDialog, Input, Select, Textarea } from '@/components/ui-system';
 import { ListInput } from '@/components/shared/ListInput';
-import { PersonInput } from '@/components/shared/PersonInput';
+import { PersonNameInput } from '@/components/ui-system';
 import { RecentChoices, rememberChoice } from '@/components/shared/RecentChoices';
 import { SparesEditor, type SpareLine } from '@/components/shared/SparesEditor';
 import { useEquipment } from '@/hooks/useLookups';
@@ -71,7 +71,7 @@ export function BreakdownForm({ open, record, onOpenChange, onSave }: { open: bo
         <section aria-labelledby="bf-who" className="flex flex-col gap-3">
           <h3 id="bf-who" className={h2}>Who attended, and when</h3>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field label="Artisan" required error={err('artisan_name')}><PersonInput value={f.artisan_name} onChange={v => set({ artisan_name: v })} placeholder="Type to search employees" /></Field>
+            <Field label="Artisan" required error={err('artisan_name')}><PersonNameInput value={f.artisan_name} onChange={v => set({ artisan_name: v })} placeholder="Type to search employees" /></Field>
             <Field label="Department" required error={err('department')}><Input value={f.department} onChange={e => set({ department: e.target.value })} /></Field>
             <Field label="Breakdown started" optional><Input type="time" value={f.breakdown_start} onChange={e => set({ breakdown_start: e.target.value })} /></Field>
             <Field label="Breakdown ended" optional error={err('breakdown_end')}><Input type="time" value={f.breakdown_end} onChange={e => set({ breakdown_end: e.target.value })} /></Field>

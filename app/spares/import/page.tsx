@@ -1,11 +1,12 @@
 // app/spares/import/page.tsx — import spares from a spreadsheet: upload, check the column mapping, import, result.
 'use client';
 
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import { AppShell } from '@/components/app-shell';
 import { Button, DataTable, Field, Icon, MetricGrid, MetricTile, Notice, PageHeader, Select, StatusBadge, cn, useConfirm, type Column, LoadingPulse } from '@/components/ui-system';
+import { FileField } from '@/components/shared/FileField';
 import { api } from '@/lib/apiClient';
 import { fileProblem } from '@/lib/files';
 
@@ -53,7 +54,7 @@ function Steps({ current }: { current: number }) {
 
 function SpareImportContent() {
   const confirm = useConfirm();
-  const fileRef = useRef<HTMLInputElement>(null);
+
   const [dragging, setDragging] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -81,7 +82,7 @@ function SpareImportContent() {
       setInfer(data);
       setMapping({ stock_code: data.inferred.stock_code || '', description: data.inferred.description || '', unit_price: data.inferred.unit_price || '' });
     } catch (e) { setUploadError((e as Error).message); setFileName(''); }
-    finally { setUploading(false); if (fileRef.current) fileRef.current.value = ''; }
+    finally { setUploading(false); }
   }, []);
 
   const reset = () => { setInfer(null); setFileName(''); setResult(null); setUploadError(null); setImportError(null); setMapping({ stock_code: '', description: '', unit_price: '' }); };
@@ -127,12 +128,14 @@ function SpareImportContent() {
       {step === 0 && (
         <div className="flex flex-col gap-4">
           {uploadError && <Notice tone="danger" title="The file could not be read">{uploadError}</Notice>}
+          <FileField accept=".xlsx,.xls,.csv,.tsv" ariaLabel="Spares file" onFiles={files => { const f = files?.[0]; if (f) handleFile(f); }}>
+          {({ open }) => (
           <button
             type="button" disabled={uploading} aria-busy={uploading}
             aria-label="Upload a spares file. Drop a file here or press Enter to browse."
             onDragOver={e => { e.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)}
             onDrop={e => { e.preventDefault(); setDragging(false); const f = e.dataTransfer.files[0]; if (f) handleFile(f); }}
-            onClick={() => fileRef.current?.click()}
+            onClick={open}
             className={cn('focus-ring flex w-full cursor-pointer select-none flex-col items-center justify-center gap-3 rounded-card border-2 border-dashed px-6 py-16 text-center transition-colors disabled:cursor-wait', dragging ? 'border-action bg-action-soft' : 'border-line-control bg-surface hover:bg-surface-subtle')}
           >
             {uploading ? (<LoadingPulse compact label={`Reading ${fileName || 'the file'}`} />) : (
@@ -142,7 +145,8 @@ function SpareImportContent() {
               </>
             )}
           </button>
-          <input ref={fileRef} type="file" accept=".xlsx,.xls,.csv,.tsv" aria-label="Spares file" className="hidden" onChange={e => { const f = e.target.files?.[0]; if (f) handleFile(f); }} />
+          )}
+          </FileField>
           <Notice tone="info" title="How the columns are found">The server looks at the column headings and at the values in each column. Bold rows in an Excel sheet are read as category headings. You can correct any column on the next step.</Notice>
         </div>
       )}

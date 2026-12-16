@@ -147,7 +147,7 @@ function BreakdownsContent() {
 
       <Toolbar
         filtered={filtered} onClear={clear}
-        activeCount={[f.type !== ALL, f.department !== ALL, f.location !== ALL, f.from !== '', f.to !== ''].filter(Boolean).length}
+        activeCount={[f.type !== ALL, f.department !== ALL, f.location !== ALL, f.from !== '', f.to !== '', f.status !== ALL && f.status !== OPEN, f.priority !== ALL && f.priority !== 'critical'].filter(Boolean).length}
         trailing={tab === 'records' ? (
           <>
             <Select aria-label="Sort by" className="w-36" value={sort} onValueChange={v => setSort(v as SortKey)} options={SORTS} />
@@ -158,6 +158,8 @@ function BreakdownsContent() {
         ) : undefined}
         moreFilters={(
           <>
+            <FilterField label="Status"><Select aria-label="Status" value={f.status} onValueChange={v => set({ status: v })} options={[{ value: ALL, label: 'Any status' }, { value: OPEN, label: 'Open' }, ...STATUSES.map(m => ({ value: m.value, label: m.label }))]} /></FilterField>
+            <FilterField label="Priority"><Select aria-label="Priority" value={f.priority} onValueChange={v => set({ priority: v })} options={opts('Any priority', PRIORITIES)} /></FilterField>
             <FilterField label="Kind of fault"><Select aria-label="Kind of fault" value={f.type} onValueChange={v => set({ type: v })} options={opts('Any kind', TYPES)} /></FilterField>
             {departments.length > 1 && <FilterField label="Department"><Select aria-label="Department" value={f.department} onValueChange={v => set({ department: v })} options={[{ value: ALL, label: 'Any department' }, ...departments.map(d => ({ value: d, label: d }))]} /></FilterField>}
             <FilterField label="Location"><Select aria-label="Location" value={f.location} onValueChange={v => set({ location: v })} options={[{ value: ALL, label: 'Any location' }, ...locations.map(l => ({ value: l, label: l }))]} /></FilterField>
@@ -169,8 +171,6 @@ function BreakdownsContent() {
         )}
       >
         <SearchField value={f.search} onValueChange={search => set({ search })} placeholder="Search machine, artisan, place or notes" wrapperClassName="min-w-48 max-w-sm flex-1 max-md:max-w-none max-md:basis-full" />
-        <Select aria-label="Status" className="w-40" value={f.status} onValueChange={v => set({ status: v })} options={[{ value: ALL, label: 'Any status' }, { value: OPEN, label: 'Open' }, ...STATUSES.map(m => ({ value: m.value, label: m.label }))]} />
-        <Select aria-label="Priority" className="w-36" value={f.priority} onValueChange={v => set({ priority: v })} options={opts('Any priority', PRIORITIES)} />
       </Toolbar>
 
       <Tabs value={tab} onValueChange={setTab}>

@@ -6,6 +6,7 @@
 
 import { useRef, useState } from 'react';
 import { Button, Field, FormDialog, Icon, IconButton, Input, Spinner, StatusBadge, cn } from '@/components/ui-system';
+import { FileField } from '@/components/shared/FileField';
 import { useAuth } from '@/lib/auth-context';
 import { dialogKey, useResetOnOpen } from '@/lib/useResetOnOpen';
 import { FolderPicker } from './FolderPicker';
@@ -33,7 +34,7 @@ export function UploadDialog({ open, flat, defaultFolderId, initialFiles, tagSug
   const [done, setDone] = useState(0);
   const [total, setTotal] = useState(0);
   const [busy, setBusy] = useState(false);
-  const input = useRef<HTMLInputElement>(null);
+
   const abort = useRef<AbortController | null>(null);
   const stopAsked = useRef(false);
   useResetOnOpen(dialogKey(open, defaultFolderId ?? 'unfiled'), () => {
@@ -99,8 +100,10 @@ export function UploadDialog({ open, flat, defaultFolderId, initialFiles, tagSug
       dirty={files.some(f => !f.uploaded) || folderId !== defaultFolderId || tags.length > 0 || files.some(f => f.name !== f.file.name)}
     >
       <div className="flex flex-col gap-4">
+        <FileField multiple accept={UPLOAD_ACCEPT} ariaLabel="Files to upload" onFiles={add}>
+        {({ open }) => (
         <button
-          type="button" aria-label="Choose files to upload" onClick={() => input.current?.click()}
+          type="button" aria-label="Choose files to upload" onClick={open}
           onDragOver={e => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
           onDrop={e => { e.preventDefault(); setOver(false); add(e.dataTransfer.files); }}
           className={cn('focus-ring flex flex-col items-center gap-1 rounded-card border-2 border-dashed px-4 py-8 text-center transition-colors', over ? 'border-action bg-action-soft' : 'border-line-control bg-surface-subtle hover:border-action')}
@@ -109,7 +112,8 @@ export function UploadDialog({ open, flat, defaultFolderId, initialFiles, tagSug
           <span className="font-sans text-label font-medium text-ink">Choose files, drop them here, or paste a picture</span>
           <span className="font-sans text-caption text-ink-muted">Documents, spreadsheets, PDFs, images, audio, video, drawings and emails. Up to {formatSize(MAX_UPLOAD_BYTES)} each.</span>
         </button>
-        <input ref={input} type="file" multiple hidden accept={UPLOAD_ACCEPT} aria-label="Files to upload" onChange={e => { add(e.target.files); e.target.value = ''; }} />
+        )}
+        </FileField>
 
         {files.length > 0 && (
           <ul className="flex max-h-72 flex-col gap-2 overflow-y-auto pr-1" aria-label="Files to upload">

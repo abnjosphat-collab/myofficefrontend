@@ -11,13 +11,13 @@ const spec = {
   route: '/job-cards',
   h1: 'Job cards',
   data: {
-    '/api/job-cards': () => CARDS,
+    '/api/job-cards': (request) => (request.method() === 'POST' ? { id: '4', ...request.postDataJSON() } : CARDS),
     'PATCH /api/job-cards/1': (request) => { patches.push(request.postDataJSON()); return patchMode === 'fail' ? { __status: 500, body: { detail: 'Job card service rejected the save' } } : { ...CARDS[0], ...request.postDataJSON() }; },
   },
   async ready(page, calls, { check, shot }) {
     const table = page.getByRole('table', { name: 'Job cards' });
     check(await table.getByRole('row').count() === 4, 'header plus three job cards');
-    check(await page.getByRole('button', { name: /New job card/i }).count() === 0, 'no dead "New job card" button');
+    check(await page.getByRole('button', { name: /New job card/i }).count() === 1, 'the New job card button is on the header');
     check(await table.getByText('weird_status').isVisible() && await table.getByText('urgent-ish').isVisible(), 'a malformed status/priority still renders a labelled badge');
     check(await page.getByRole('button', { name: 'Completed (1)' }).isVisible(), 'filter buttons show counts');
     await page.getByRole('button', { name: 'Completed (1)' }).click();
@@ -26,6 +26,17 @@ const spec = {
     await page.getByLabel('Search job number, title or equipment').fill('conveyor');
     check(await table.getByRole('row').count() === 2, 'search matches equipment name');
     await page.getByLabel('Search job number, title or equipment').fill('');
+
+    // Create: the header button opens a working form that sends the next JC number
+    await page.getByRole('button', { name: 'New job card' }).click();
+    const create = page.getByRole('dialog', { name: 'New job card' });
+    await create.waitFor({ timeout: 5000 });
+    check(await create.getByText(/JC-004/).isVisible(), 'the create form shows the next job number');
+    await create.getByLabel(/Title/).fill('Fit new pump');
+    await create.getByRole('button', { name: 'Create job card' }).click();
+    await create.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
+    const post = calls.filter(c => c.method === 'POST' && c.pathname === '/api/job-cards').pop();
+    check(post?.body.job_no === 'JC-004' && post.body.title === 'Fit new pump' && post.body.status === 'open', 'saving sends the next number, title and open status', JSON.stringify(post?.body).slice(0, 160));
 
     // Details dialog: tasks drive progress and the sign-off option
     await table.getByRole('row').nth(1).click();

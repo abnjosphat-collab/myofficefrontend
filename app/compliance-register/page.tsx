@@ -2,12 +2,12 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { PersonInput } from '@/components/shared/PersonInput';
+import { PersonNameInput } from '@/components/ui-system';
 import { toast } from 'sonner';
 import { AppShell } from '@/components/app-shell';
 import { useAuth } from '@/lib/auth-context';
 import { SuggestField } from '@/components/shared/SuggestField';
-import { Button, DataRegion, DataTable, EmptyState, Field, FormDialog, Input, MetricGrid, MetricTile, PageHeader, Segmented, StatusBadge, Tag, Toolbar, ZoomLink, deriveDataStatus, isTransientStatus, sortRows, type Column, type SortState, type Tone, BulkBar, useBulkSelection, rowId } from '@/components/ui-system';
+import { Button, DataRegion, DataTable, EmptyState, Field, FormDialog, Input, MetricGrid, MetricTile, PageHeader, RowActions, Segmented, StatusBadge, Tag, Toolbar, ZoomLink, deriveDataStatus, isTransientStatus, sortRows, useConfirm, type Column, type SortState, type Tone, BulkBar, useBulkSelection, rowId } from '@/components/ui-system';
 import { useModuleData } from '@/lib/useModuleData';
 import { daysUntil } from '@/lib/dates';
 import { formatDate } from '@/lib/format';
@@ -63,21 +63,25 @@ const COLUMNS: Column<ComplianceItem>[] = [
   { id: 'responsible', header: 'Responsible', sortable: true, hideBelow: 'md', cell: i => i.responsible },
 ];
 
-function AddItemDialog({ open, onOpenChange, onCreate }: { open: boolean; onOpenChange: (open: boolean) => void; onCreate: (form: typeof EMPTY_FORM) => Promise<void> }) {
-  const [form, setForm] = useState(EMPTY_FORM);
+function ComplianceItemDialog({ open, item, onOpenChange, onSubmit }: { open: boolean; item: ComplianceItem | null; onOpenChange: (open: boolean) => void; onSubmit: (form: typeof EMPTY_FORM) => Promise<void> }) {
+  // Mounted fresh per open (keyed by the caller), so state initialises from the item being edited.
+  const [form, setForm] = useState(() => item ? {
+    equipment_name: item.equipment_name, inspection_type: item.inspection_type, regulatory_body: item.regulatory_body,
+    certificate_no: item.certificate_no, expiry_date: item.expiry_date, responsible: item.responsible, notes: item.notes,
+  } : EMPTY_FORM);
   const [touched, setTouched] = useState(false);
   const set = (patch: Partial<typeof EMPTY_FORM>) => setForm(current => ({ ...current, ...patch }));
 
   const submit = async () => {
     setTouched(true);
     if (!form.equipment_name.trim() || !form.expiry_date) return false;
-    await onCreate(form);
+    await onSubmit(form);
     setForm(EMPTY_FORM);
     setTouched(false);
   };
 
   return (
-    <FormDialog open={open} onOpenChange={onOpenChange} title="Add compliance item" description="Equipment name and expiry date are required." submitLabel="Add to register" onSubmit={submit} zoomId="compliance-register:new">
+    <FormDialog open={open} onOpenChange={onOpenChange} title={item ? `Edit ${item.equipment_name}` : 'Add compliance item'} description="Equipment name and expiry date are required." submitLabel={item ? 'Save changes' : 'Add to register'} onSubmit={submit} zoomId="compliance-register:new">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="Equipment name" required error={touched && !form.equipment_name.trim() ? 'Enter the equipment name.' : undefined}>
           <Input value={form.equipment_name} onChange={event => set({ equipment_name: event.target.value })} />
@@ -92,17 +96,25 @@ function AddItemDialog({ open, onOpenChange, onCreate }: { open: boolean; onOpen
         <Field label="Expiry date" required error={touched && !form.expiry_date ? 'Choose the expiry date.' : undefined}>
           <Input type="date" value={form.expiry_date} onChange={event => set({ expiry_date: event.target.value })} />
         </Field>
-        <Field label="Responsible person"><PersonInput value={form.responsible} onChange={v => set({ responsible: v })} /></Field>
+        <Field label="Responsible person"><PersonNameInput value={form.responsible} onChange={v => set({ responsible: v })} /></Field>
       </div>
     </FormDialog>
   );
 }
 
 function ComplianceRegisterContent() {
+  const confirm = useConfirm();
   const { scope } = useAuth();
-  const { data: records, loading, error, create, refetch } = useModuleData<ComplianceItem>('compliance');
+  const { data: records, loading, error, create, update, remove, refetch } = useModuleData<ComplianceItem>('compliance');
   const [filter, setFilter] = useState<Status | 'all'>('all');
   const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<ComplianceItem | null>(null);
+
+  const removeItem = async (item: ComplianceItem) => {
+    if (!await confirm({ title: `Delete ${item.equipment_name}?`, message: 'The compliance item is removed from the register. This cannot be undone.', confirmLabel: 'Delete', destructive: true })) return;
+    try { await remove(item.id); toast.success(`${item.equipment_name} was deleted.`); }
+    catch (e) { toast.error(`The item was not deleted: ${(e as Error).message}`); }
+  };
   const [sort, setSort] = useState<SortState>(null);
 
   // useModuleData reports failures as "<HTTP status>: <body>"; recover the status so 401/403 and
@@ -117,9 +129,14 @@ function ComplianceRegisterContent() {
   const pending = loading && !loaded;
   const unavailable = !loaded && !loading;
 
-  const createItem = async (form: typeof EMPTY_FORM) => {
-    await create(form);
-    toast.success(`${form.equipment_name} was added to the register.`);
+  const submitItem = async (form: typeof EMPTY_FORM) => {
+    if (editing) {
+      await update(editing.id, form);
+      toast.success(`${form.equipment_name} was updated.`);
+    } else {
+      await create(form);
+      toast.success(`${form.equipment_name} was added to the register.`);
+    }
     refetch();
   };
 
@@ -158,7 +175,11 @@ function ComplianceRegisterContent() {
         <Segmented label="Status" value={filter} onValueChange={setFilter} options={FILTERS} />
       </Toolbar>
 
-      <BulkBar {...bulk.bar} actions={<><DownloadButton size="sm" label="Download selected" data={bulk.chosen as unknown as Record<string, unknown>[]} columns={exportColumns} filename={exportFilename('Compliance_Register')} title="Statutory Compliance Register" statusColumn="status" statusColor={(_v, row) => EXPORT_TONE_HEX[STATUS_META[row.status as Status]?.tone ?? 'neutral']} /></>} />
+      <BulkBar {...bulk.bar} actions={<><DownloadButton size="sm" label="Download selected" data={bulk.chosen as unknown as Record<string, unknown>[]} columns={exportColumns} filename={exportFilename('Compliance_Register')} title="Statutory Compliance Register" statusColumn="status" statusColor={(_v, row) => EXPORT_TONE_HEX[STATUS_META[row.status as Status]?.tone ?? 'neutral']} /><Button size="sm" variant="danger" icon="delete" onClick={async () => {
+        if (!await confirm({ title: `Delete ${bulk.chosen.length} ${bulk.chosen.length === 1 ? 'item' : 'items'}?`, message: 'They are removed from the register. This cannot be undone.', confirmLabel: 'Delete', destructive: true })) return;
+        try { for (const item of bulk.chosen) await remove(item.id); toast.success(`${bulk.chosen.length} ${bulk.chosen.length === 1 ? 'item' : 'items'} deleted.`); bulk.clear(); }
+        catch (e) { toast.error(`Some items were not deleted: ${(e as Error).message}`); }
+      }}>Delete selected</Button></>} />
       <DataRegion
         status={status}
         subject="compliance items"
@@ -168,10 +189,10 @@ function ComplianceRegisterContent() {
           ? <EmptyState icon="search" title={`No ${STATUS_META[filter as Status].label.toLowerCase()} items`} description="Choose a different status to see other items." action={<Button onClick={() => setFilter('all')}>Show all</Button>} />
           : scope ? <EmptyState icon="compliance" title={`No ${scope} items registered yet`} description="Add the first certificate or inspection to start tracking expiry dates." action={<ZoomLink zoomId="compliance-register:new" className="inline-block"><Button variant="primary" icon="plus" onClick={() => setAdding(true)}>Add item</Button></ZoomLink>} /> : <EmptyState icon="compliance" title="Nothing registered yet" description="Add the first certificate or inspection to start tracking expiry dates." action={<ZoomLink zoomId="compliance-register:new" className="inline-block"><Button variant="primary" icon="plus" onClick={() => setAdding(true)}>Add item</Button></ZoomLink>} />}
       >
-        <DataTable {...bulk.table} rowSelectLabel={r => `Select ${r.equipment_name}`} stillKey={listCalm} caption="Statutory compliance items" rows={rows} columns={COLUMNS} getRowId={i => String(i.id)} sort={sort} onSortChange={setSort} />
+        <DataTable {...bulk.table} rowSelectLabel={r => `Select ${r.equipment_name}`} stillKey={listCalm} caption="Statutory compliance items" rows={rows} columns={COLUMNS} getRowId={i => String(i.id)} sort={sort} onSortChange={setSort} rowActions={i => <RowActions subject={i.equipment_name} onEdit={() => setEditing(i)} onDelete={() => void removeItem(i)} />} />
       </DataRegion>
 
-      <AddItemDialog open={adding} onOpenChange={setAdding} onCreate={createItem} />
+      <ComplianceItemDialog key={editing?.id ?? 'new'} open={adding || editing !== null} item={editing} onOpenChange={o => { if (!o) { setAdding(false); setEditing(null); } }} onSubmit={submitItem} />
     </div>
   );
 }

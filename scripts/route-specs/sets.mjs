@@ -47,9 +47,10 @@ const spec = {
     await (await definition).saveAs('C:/tmp/shots-tools-rainsuit/set-definition.xlsx');
     check(true, 'the set definition downloads as a file');
 
-    // Add a set: paste rows from Excel, preview what was added, validation first.
+    // Add a set: paste rows from Excel, preview what was added, validation first. (In Actions: Issue tools is the register's one primary.)
     await page.getByRole('button', { name: 'Tools', exact: true }).first().click();
-    await page.getByRole('button', { name: 'Add a set' }).click();
+    await page.getByRole('button', { name: 'Actions' }).click();
+    await page.getByRole('menuitem', { name: 'Add a set' }).click();
     const add = page.getByRole('dialog', { name: 'Add a set' });
     await add.waitFor();
     await add.getByLabel('Paste from Excel').fill('Spanner 13mm\t13\t2\nTorque wrench\t\t1\n\t\t\nBad row\tx\tmany');
@@ -62,7 +63,8 @@ const spec = {
     await add.getByRole('button', { name: 'Cancel' }).click();
 
     // Issue a set: type, people with a counted button, results with links.
-    await page.getByRole('button', { name: 'Issue a set' }).click();
+    await page.getByRole('button', { name: 'Actions' }).click();
+    await page.getByRole('menuitem', { name: 'Issue a set' }).click();
     const issue = page.getByRole('dialog', { name: 'Issue a set' });
     await issue.waitFor();
     check(await issue.getByRole('combobox', { name: 'Set type' }).isVisible(), 'the issue dialog offers the set type');

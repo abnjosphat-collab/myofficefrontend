@@ -5,11 +5,11 @@ import { AppShell } from '@/components/app-shell';
 import { useAuth } from '@/lib/auth-context';
 import { ApprovalGate } from '@/components/shared/ApprovalGate';
 import { useModuleData } from '@/lib/useModuleData';
-import { Button, Checkbox, DataRegion, DataTable, EmptyState, Fact, FactList, Field, FormDialog, Input, PageHeader, Progress, Segmented, SearchField, Select, StatusBadge, Textarea, Toolbar, deriveDataStatus, isTransientStatus, type Column, type Tone, BulkBar, useBulkSelection, rowId } from '@/components/ui-system';
+import { Button, Checkbox, DataRegion, DataTable, EmptyState, Fact, FactList, Field, FormDialog, Input, PageHeader, PersonNameInput, Progress, Segmented, SearchField, Select, StatusBadge, Textarea, Toolbar, deriveDataStatus, isTransientStatus, type Column, type Tone, BulkBar, useBulkSelection, rowId } from '@/components/ui-system';
 import { DownloadButton, type DLColumn } from '@/components/shared/DownloadButton';
 import { exportFilename } from '@/lib/exportUtils';
 import { formatDate } from '@/lib/format';
-import type { JobCard, JCStatus, Priority } from './types';
+import type { JobCard, JCStatus, JCType, Priority } from './types';
 import { EXPORT_TONE_HEX, priorityTone, statusTone } from '@/lib/status';
 
 const PRIORITY: Record<Priority, { tone: Tone; label: string }> = {
@@ -145,10 +145,75 @@ export function JobCardDetail({ jc, onClose, onSave }: { jc: JobCard; onClose: (
 
 type Filter = JCStatus | 'all';
 
+const JOB_TYPES: { value: JCType; label: string }[] = [
+  { value: 'corrective', label: 'Corrective' }, { value: 'preventive', label: 'Preventive' },
+  { value: 'predictive', label: 'Predictive' }, { value: 'shutdown', label: 'Shutdown' }, { value: 'project', label: 'Project' },
+];
+
+/** Next JC-### number after the highest one already on the register. */
+const nextJobNo = (records: JobCard[]) => {
+  const max = records.reduce((m, r) => {
+    const n = Number(/^JC-(\d+)$/.exec(r.job_no || '')?.[1]);
+    return Number.isFinite(n) ? Math.max(m, n) : m;
+  }, 0);
+  return `JC-${String(max + 1).padStart(3, '0')}`;
+};
+
+const EMPTY_CREATE = { title: '', equipment_name: '', type: 'corrective' as JCType, priority: 'medium' as Priority, section: '', assigned_to: '', supervisor: '', scheduled_date: '', description: '', notes: '' };
+
+function NewJobCardDialog({ open, jobNo, onOpenChange, onCreate }: { open: boolean; jobNo: string; onOpenChange: (open: boolean) => void; onCreate: (form: typeof EMPTY_CREATE) => Promise<void> }) {
+  const [form, setForm] = useState(EMPTY_CREATE);
+  const [touched, setTouched] = useState(false);
+  const set = (patch: Partial<typeof EMPTY_CREATE>) => setForm(current => ({ ...current, ...patch }));
+
+  const submit = async () => {
+    setTouched(true);
+    if (!form.title.trim()) return false;
+    await onCreate(form);
+    setForm(EMPTY_CREATE);
+    setTouched(false);
+  };
+
+  return (
+    <FormDialog open={open} onOpenChange={onOpenChange} title="New job card" description={`${jobNo} · a title is required; everything else can be filled in later.`} submitLabel="Create job card" onSubmit={submit}>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <Field label="Title" required className="sm:col-span-2" error={touched && !form.title.trim() ? 'Enter the job title.' : undefined}>
+          <Input value={form.title} onChange={event => set({ title: event.target.value })} placeholder="For example, Replace conveyor belt" />
+        </Field>
+        <Field label="Equipment"><Input value={form.equipment_name} onChange={event => set({ equipment_name: event.target.value })} /></Field>
+        <Field label="Section"><Input value={form.section} onChange={event => set({ section: event.target.value })} /></Field>
+        <Field label="Type">
+          <Select aria-label="Job card type" value={form.type} onValueChange={type => set({ type: type as JCType })} options={JOB_TYPES} />
+        </Field>
+        <Field label="Priority">
+          <Select aria-label="Job card priority" value={form.priority} onValueChange={priority => set({ priority: priority as Priority })} options={(Object.keys(PRIORITY) as Priority[]).map(p => ({ value: p, label: PRIORITY[p].label }))} />
+        </Field>
+        <Field label="Assigned to" optional><PersonNameInput value={form.assigned_to} onChange={v => set({ assigned_to: v })} placeholder="Type to search employees" /></Field>
+        <Field label="Supervisor" optional><PersonNameInput value={form.supervisor} onChange={v => set({ supervisor: v })} placeholder="Type to search employees" /></Field>
+        <Field label="Scheduled date" optional><Input type="date" value={form.scheduled_date} onChange={event => set({ scheduled_date: event.target.value })} /></Field>
+        <Field label="Description" optional className="sm:col-span-2">
+          <Textarea rows={3} value={form.description} onChange={event => set({ description: event.target.value })} />
+        </Field>
+        <Field label="Notes" optional className="sm:col-span-2">
+          <Textarea rows={2} value={form.notes} onChange={event => set({ notes: event.target.value })} />
+        </Field>
+      </div>
+    </FormDialog>
+  );
+}
+
 function JobCardsContent() {
   const { scope } = useAuth();
-  const { data: records, loading, error, refetch, update } = useModuleData<JobCard>('job-cards');
+  const { data: records, loading, error, refetch, create, update } = useModuleData<JobCard>('job-cards');
   const [selected, setSelected] = useState<JobCard | null>(null);
+  const [adding, setAdding] = useState(false);
+
+  const createCard = async (form: typeof EMPTY_CREATE) => {
+    const jobNo = nextJobNo(records);
+    await create({ ...form, job_no: jobNo, status: 'open', tasks: [], parts_used: [], labour_hours: 0 });
+    toast.success(`${jobNo} was created.`);
+    refetch();
+  };
   const [filter, setFilter] = useState<Filter>('all');
   const [search, setSearch] = useState('');
   const listCalm = JSON.stringify([search, filter]);
@@ -180,6 +245,7 @@ function JobCardsContent() {
         breadcrumbs={[{ label: 'Operations and maintenance' }, { label: 'Job cards' }]}
         title="Job cards"
         description={scope ? `Work order and job card management. \u2014 showing ${scope} only.` : 'Work order and job card management.'}
+        actions={<Button variant="primary" icon="plus" onClick={() => setAdding(true)}>New job card</Button>}
       />
 
       <Toolbar
@@ -206,12 +272,13 @@ function JobCardsContent() {
         onRetry={() => refetch()}
         empty={filter !== 'all' || search
           ? <EmptyState icon="search" title="No job cards match" description="Try a different search or status." action={<Button onClick={() => { setFilter('all'); setSearch(''); }}>Clear filters</Button>} />
-          : scope ? <EmptyState icon="task" title={`No ${scope} job cards yet`} description="Job cards will appear here once they are created." /> : <EmptyState icon="task" title="No job cards yet" description="Job cards will appear here once they are created." />}
+          : scope ? <EmptyState icon="task" title={`No ${scope} job cards yet`} description="Create the first job card to start the register." action={<Button variant="primary" icon="plus" onClick={() => setAdding(true)}>New job card</Button>} /> : <EmptyState icon="task" title="No job cards yet" description="Create the first job card to start the register." action={<Button variant="primary" icon="plus" onClick={() => setAdding(true)}>New job card</Button>} />}
       >
         <DataTable {...bulk.table} rowSelectLabel={r => `Select job card ${r.id}`} stillKey={listCalm} caption="Job cards" rows={filtered} columns={COLUMNS} getRowId={jc => String(jc.id)} onRowActivate={setSelected} rowActions={jc => <Button size="sm" variant="ghost" onClick={() => setSelected(jc)} aria-label={`View job card ${jc.job_no}: ${jc.title}`}>View</Button>} />
       </DataRegion>
 
       {selected && <JobCardDetail key={selected.id} jc={selected} onClose={() => setSelected(null)} onSave={async updated => { await update(updated.id, { ...updated, expected_updated_at: selected?.updated_at }); refetch(); }} />}
+      {adding && <NewJobCardDialog open={adding} jobNo={nextJobNo(records)} onOpenChange={setAdding} onCreate={createCard} />}
     </div>
   );
 }

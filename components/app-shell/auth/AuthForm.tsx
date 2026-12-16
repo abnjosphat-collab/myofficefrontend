@@ -9,6 +9,7 @@ import { Button, Field, Input, Notice, useRefusedSubmit } from '@/components/ui-
 import { useAuth } from '@/lib/auth-context';
 import { api } from '@/lib/apiClient';
 import { isEmailLike } from '@/lib/email';
+import { PasswordVisibilityButton } from '@/components/shared/PasswordVisibilityButton';
 
 function GoogleIcon() {
   return (
@@ -87,7 +88,7 @@ export function AuthForm({ defaultMode = 'login', onClose, redirectTo }: {
         <Field label="Password" error={fieldErrors.password}>
           <div className="relative">
             <Input type={showPassword ? 'text' : 'password'} className="pr-16" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} placeholder={mode === 'login' ? 'Enter your password' : 'Choose a password (6 or more characters)'} value={password} onChange={e => setPassword(e.target.value)} />
-            <button type="button" aria-pressed={showPassword} onClick={() => setShowPassword(s => !s)} className="focus-ring absolute inset-y-0 right-0 rounded-control px-3 font-sans text-caption font-medium text-ink-muted hover:text-ink">{showPassword ? 'Hide' : 'Show'}</button>
+            <PasswordVisibilityButton shown={showPassword} onToggle={() => setShowPassword(s => !s)} />
           </div>
         </Field>
         {error && <Notice tone="danger" title={mode === 'login' ? 'Could not sign in' : 'Could not create the account'}>{error}</Notice>}
@@ -95,9 +96,9 @@ export function AuthForm({ defaultMode = 'login', onClose, redirectTo }: {
           ? <p role="status" className="-mt-1 text-right font-sans text-caption text-ink-muted">Request sent — your administrator will email you a reset link.</p>
           : <p className="-mt-1 text-right font-sans text-caption"><button type="button" disabled={resetBusy} onClick={() => void askForReset()} className="focus-ring rounded-sm text-ink-muted underline underline-offset-2 hover:text-ink">{resetBusy ? 'Sending the request…' : 'Forgot your password?'}</button></p>
         )}
-        <div className="flex justify-center gap-3 pt-1">
-          <Button type={mode === 'login' ? 'submit' : 'button'} variant={mode === 'login' ? 'primary' : 'secondary'} pending={loading && mode === 'login'} onClick={mode === 'login' ? undefined : () => { setMode('login'); setError(''); setFieldErrors({}); }}>{loading && mode === 'login' ? 'Signing in…' : 'Sign in'}</Button>
-          <Button type={mode === 'signup' ? 'submit' : 'button'} variant={mode === 'signup' ? 'primary' : 'secondary'} pending={loading && mode === 'signup'} onClick={mode === 'signup' ? undefined : () => { setMode('signup'); setError(''); setFieldErrors({}); }}>{loading && mode === 'signup' ? 'Creating your account…' : 'Create account'}</Button>
+        <div className="flex flex-col items-center gap-2 pt-1">
+          <Button type="submit" variant="primary" fullWidth pending={loading}>{loading ? (mode === 'login' ? 'Signing in…' : 'Creating your account…') : (mode === 'login' ? 'Sign in' : 'Create account')}</Button>
+          <button type="button" onClick={() => { setMode(mode === 'login' ? 'signup' : 'login'); setError(''); setFieldErrors({}); }} className="focus-ring rounded-sm font-sans text-body-sm text-ink-muted underline underline-offset-2 hover:text-ink">{mode === 'login' ? 'Create account' : 'Sign in'}</button>
         </div>
       </form>
     </div>

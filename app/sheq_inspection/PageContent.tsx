@@ -2,7 +2,7 @@
 'use client';
 
 import { Suspense, useMemo, useState } from 'react';
-import { PersonInput } from '@/components/shared/PersonInput';
+import { PersonNameInput } from '@/components/ui-system';
 import { toast } from 'sonner';
 import { AppShell } from '@/components/app-shell';
 import { useAuth } from '@/lib/auth-context';
@@ -118,7 +118,7 @@ function InspectionDialog({ inspection, open, onOpenChange, onSaved }: { inspect
           <div className="sm:col-span-2"><Field label="Inspection title" required error={touched && !form.title.trim() ? 'Enter a title.' : undefined}><Input value={form.title} onChange={e => set({ title: e.target.value })} placeholder="For example, Monthly safety audit" /></Field></div>
           <div className="sm:col-span-2">
             <Field label="Inspector(s)" required description="Separate several names with commas." error={touched && !form.inspectors.trim() ? 'Enter the inspector’s name.' : undefined}>
-              <PersonInput multiple value={form.inspectors} onChange={setInspectors} placeholder="Type inspector names" />
+              <PersonNameInput multiple value={form.inspectors} onChange={setInspectors} placeholder="Type inspector names" />
             </Field>
           </div>
           <Field label="Location" required error={touched && !form.place.trim() ? 'Enter the location.' : undefined}>
@@ -152,8 +152,8 @@ function InspectionDialog({ inspection, open, onOpenChange, onSaved }: { inspect
 
         <section aria-labelledby="si-signoff" className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <h3 id="si-signoff" className="font-display text-section font-semibold text-ink sm:col-span-2">Sign-off</h3>
-          <Field label="Head of department" optional><PersonInput value={form.hodName} onChange={v => set({ hodName: v })} placeholder="Select or type a name" /></Field>
-          <Field label="SHEQ official" optional><PersonInput value={form.sheqOfficialName} onChange={v => set({ sheqOfficialName: v })} placeholder="Select or type a name" /></Field>
+          <Field label="Head of department" optional><PersonNameInput value={form.hodName} onChange={v => set({ hodName: v })} placeholder="Select or type a name" /></Field>
+          <Field label="SHEQ official" optional><PersonNameInput value={form.sheqOfficialName} onChange={v => set({ sheqOfficialName: v })} placeholder="Select or type a name" /></Field>
           <p className="font-sans text-caption text-ink-muted sm:col-span-2">Signatures are captured after submission or approval.</p>
         </section>
       </div>

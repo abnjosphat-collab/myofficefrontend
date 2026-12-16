@@ -4,12 +4,12 @@
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { AppShell } from '@/components/app-shell';
-import { Button, DataRegion, DataTable, Dialog, EmptyState, Field, FormDialog, Input, MetricGrid, MetricTile, MotionList, MotionListItem, PageHeader, Progress, Rating, RecordCard, Segmented, Select, StatusBadge, Tag, Toolbar, ViewToggle, VIEW_CARDS_TABLE, ZoomLink, deriveDataStatus, isTransientStatus, sortRows, useViewPreference, type Column, type SortState, Fact, FactList, BulkBar, useBulkSelection, rowId } from '@/components/ui-system';
+import { Button, DataRegion, DataTable, DetailActions, Dialog, EmptyState, Field, FormDialog, Input, MetricGrid, MetricTile, MotionList, MotionListItem, PageHeader, Progress, Rating, RecordCard, RowActions, Segmented, Select, StatusBadge, Tag, Toolbar, ViewToggle, VIEW_CARDS_TABLE, ZoomLink, deriveDataStatus, isTransientStatus, sortRows, useConfirm, useViewPreference, type Column, type SortState, Fact, FactList, BulkBar, useBulkSelection, rowId } from '@/components/ui-system';
 import { statusTone } from '@/lib/status';
 import { DownloadButton, type DLColumn } from '@/components/shared/DownloadButton';
 import { exportFilename } from '@/lib/exportUtils';
 import type { Contractor, CStatus, Job } from './types';
-import { useContractorsData, createContractor } from './useContractorsData';
+import { useContractorsData, createContractor, updateContractor, deleteContractor } from './useContractorsData';
 
 const TRADES = ['Mechanical', 'Electrical', 'Civil', 'OEM Specialist', 'Instrumentation', 'Scaffolding'];
 const EMPTY_FORM = { company: '', trade: 'Mechanical', contact: '', phone: '', contractExpiry: '', insuranceExpiry: '' };
@@ -47,9 +47,9 @@ function JobsList({ jobs }: { jobs: Job[] }) {
   );
 }
 
-function ContractorDetails({ contractor, onClose }: { contractor: Contractor | null; onClose: () => void }) {
+function ContractorDetails({ contractor, onClose, onEdit, onDelete }: { contractor: Contractor | null; onClose: () => void; onEdit: (c: Contractor) => void; onDelete: (c: Contractor) => void }) {
   return (
-    <Dialog open={contractor !== null} onOpenChange={open => { if (!open) onClose(); }} title={contractor?.company ?? 'Contractor'} description={contractor ? [contractor.trade, contractor.contact].filter(Boolean).join(' · ') : undefined} size="md" zoomId={contractor ? `contractors:rec:${contractor.id}` : undefined}>
+    <Dialog open={contractor !== null} onOpenChange={open => { if (!open) onClose(); }} title={contractor?.company ?? 'Contractor'} description={contractor ? [contractor.trade, contractor.contact].filter(Boolean).join(' · ') : undefined} size="md" zoomId={contractor ? `contractors:rec:${contractor.id}` : undefined} footer={contractor && <DetailActions onEdit={() => onEdit(contractor)} onDelete={() => onDelete(contractor)} onClose={onClose} />}>
       {contractor && (
         <div className="flex flex-col gap-5">
           <FactList>
@@ -119,24 +119,34 @@ const exportColumns: DLColumn[] = [
   { key: 'jobs', label: 'Active Jobs', width: 12, format: v => String((v as unknown[])?.length ?? 0) },
 ];
 
-function AddContractorDialog({ open, onOpenChange, onCreated }: { open: boolean; onOpenChange: (open: boolean) => void; onCreated: () => void }) {
-  const [form, setForm] = useState(EMPTY_FORM);
+function ContractorFormDialog({ open, contractor, onOpenChange, onSaved }: { open: boolean; contractor: Contractor | null; onOpenChange: (open: boolean) => void; onSaved: () => void }) {
+  // Mounted fresh per open (keyed by the caller), so state initialises from the contractor being edited.
+  const [form, setForm] = useState(() => contractor ? {
+    company: contractor.company, trade: contractor.trade || 'Mechanical', contact: contractor.contact,
+    phone: contractor.phone, contractExpiry: contractor.contractExpiry, insuranceExpiry: contractor.insuranceExpiry,
+  } : EMPTY_FORM);
   const [needsCompany, setNeedsCompany] = useState(false);
   const set = (patch: Partial<typeof EMPTY_FORM>) => setForm(current => ({ ...current, ...patch }));
 
   const submit = async () => {
     if (!form.company.trim()) { setNeedsCompany(true); return false; }
-    await createContractor({
+    const body = {
       company_name: form.company, trade: form.trade, contact_name: form.contact, phone: form.phone,
-      contract_end: form.contractExpiry || null, insurance_expiry: form.insuranceExpiry || null, status: 'active', performance_rating: 3,
-    });
-    toast.success(`${form.company} was added.`);
+      contract_end: form.contractExpiry || null, insurance_expiry: form.insuranceExpiry || null,
+    };
+    if (contractor) {
+      await updateContractor(contractor.id, body);
+      toast.success(`${form.company} was updated.`);
+    } else {
+      await createContractor({ ...body, status: 'active', performance_rating: 3 });
+      toast.success(`${form.company} was added.`);
+    }
     setForm(EMPTY_FORM);
-    onCreated();
+    onSaved();
   };
 
   return (
-    <FormDialog open={open} onOpenChange={onOpenChange} title="Add contractor" description="New contractors start as active with a rating of 3." submitLabel="Save contractor" onSubmit={submit} zoomId="contractors:new">
+    <FormDialog open={open} onOpenChange={onOpenChange} title={contractor ? `Edit ${contractor.company}` : 'Add contractor'} description={contractor ? 'Status and rating stay as they are.' : 'New contractors start as active with a rating of 3.'} submitLabel={contractor ? 'Save changes' : 'Save contractor'} onSubmit={submit} zoomId="contractors:new">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="Company name" required error={needsCompany ? 'Enter the company name.' : undefined}>
           <Input value={form.company} onChange={event => { set({ company: event.target.value }); setNeedsCompany(false); }} autoComplete="organization" />
@@ -154,13 +164,25 @@ function AddContractorDialog({ open, onOpenChange, onCreated }: { open: boolean;
 }
 
 function ContractorsContent() {
+  const confirm = useConfirm();
   const { contractors, loading, loaded, error, errorStatus, fetchContractors } = useContractorsData();
   const [tradeFilter, setTradeFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState<'all' | CStatus>('all');
   const [view, setView] = useViewPreference('contractors', VIEW_CARDS_TABLE);
   const [sort, setSort] = useState<SortState>(null);
   const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<Contractor | null>(null);
   const [openId, setOpenId] = useState<number | null>(null);
+
+  const remove = async (c: Contractor) => {
+    if (!await confirm({ title: `Delete ${c.company}?`, message: 'The contractor and its job history are removed from the register. This cannot be undone.', confirmLabel: 'Delete', destructive: true })) return;
+    try {
+      await deleteContractor(c.id);
+      toast.success(`${c.company} was deleted.`);
+      if (openId === c.id) setOpenId(null);
+      await fetchContractors();
+    } catch (e) { toast.error(`The contractor was not deleted: ${(e as Error).message}`); }
+  };
 
   const displayed = useMemo(
     () => contractors.filter(c => tradeFilter === 'all' || c.trade === tradeFilter).filter(c => statusFilter === 'all' || c.status === statusFilter),
@@ -230,7 +252,11 @@ function ContractorsContent() {
         <Segmented label="Status" value={statusFilter} onValueChange={setStatusFilter} options={STATUS_OPTIONS} />
       </Toolbar>
 
-      <BulkBar {...bulk.bar} actions={<><DownloadButton size="sm" label="Download selected" data={bulk.chosen as unknown as Record<string, unknown>[]} columns={exportColumns} filename={exportFilename('Contractors')} title="Contractors" statusColumn="status" statusColor={(_v, row) => (row.status === 'active' ? '34d399' : '94a3b8')} /></>} />
+      <BulkBar {...bulk.bar} actions={<><DownloadButton size="sm" label="Download selected" data={bulk.chosen as unknown as Record<string, unknown>[]} columns={exportColumns} filename={exportFilename('Contractors')} title="Contractors" statusColumn="status" statusColor={(_v, row) => (row.status === 'active' ? '34d399' : '94a3b8')} /><Button size="sm" variant="danger" icon="delete" onClick={async () => {
+        if (!await confirm({ title: `Delete ${bulk.chosen.length} ${bulk.chosen.length === 1 ? 'contractor' : 'contractors'}?`, message: 'They are removed from the register. This cannot be undone.', confirmLabel: 'Delete', destructive: true })) return;
+        try { await Promise.all(bulk.chosen.map(c => deleteContractor(c.id))); toast.success(`${bulk.chosen.length} ${bulk.chosen.length === 1 ? 'contractor' : 'contractors'} deleted.`); bulk.clear(); await fetchContractors(); }
+        catch (e) { toast.error(`Some contractors were not deleted: ${(e as Error).message}`); }
+      }}>Delete selected</Button></>} />
       <DataRegion
         status={status}
         subject="contractors"
@@ -267,13 +293,13 @@ function ContractorsContent() {
             onSortChange={setSort}
             stillKey={JSON.stringify([listCalm, sort])}
             onRowActivate={c => setOpenId(c.id)}
-            rowActions={c => <Button size="sm" variant="ghost" onClick={() => setOpenId(c.id)}>Details</Button>}
+            rowActions={c => <RowActions subject={c.company} onEdit={() => setEditing(c)} onDelete={() => void remove(c)} />}
           />
         )}
       </DataRegion>
 
-      <ContractorDetails contractor={open} onClose={() => setOpenId(null)} />
-      <AddContractorDialog open={adding} onOpenChange={setAdding} onCreated={fetchContractors} />
+      <ContractorDetails contractor={open} onClose={() => setOpenId(null)} onEdit={c => { setOpenId(null); setEditing(c); }} onDelete={c => void remove(c)} />
+      <ContractorFormDialog key={editing?.id ?? 'new'} open={adding || editing !== null} contractor={editing} onOpenChange={o => { if (!o) { setAdding(false); setEditing(null); } }} onSaved={fetchContractors} />
     </div>
   );
 }

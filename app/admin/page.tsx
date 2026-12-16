@@ -286,7 +286,6 @@ function Directory({ caller }: { caller: UserProfile }) {
         onClear={() => { setSearch(''); setRoleF(ALL); }}
       >
         <SearchField value={search} onValueChange={setSearch} placeholder="Search name or email" wrapperClassName="min-w-56 max-w-sm flex-1 max-md:max-w-none max-md:basis-full" />
-        <Select className="w-44" aria-label="Filter by role" value={roleF} onValueChange={setRoleF} options={[{ value: ALL, label: 'All roles' }, ...ROLES.map(r => ({ value: r, label: ROLE_LABELS[r] }))]} />
       </Toolbar>
 
       <DataRegion

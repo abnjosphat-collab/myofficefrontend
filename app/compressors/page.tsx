@@ -9,7 +9,7 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import Link from 'next/link';
 import { AppShell } from '@/components/app-shell';
-import { Button, DataRegion, Disclosure, EmptyState, Icon, IconButton, Input, MetricGrid, MetricTile, MotionList, MotionListItem, Presence, Select, SlidingIndicator, ZoomLink, deriveDataStatus, isTransientStatus, buttonVariants, useSlidingIndicator } from '@/components/ui-system';
+import { Button, DataRegion, Disclosure, EmptyState, Icon, IconButton, Input, MetricGrid, MetricTile, MotionList, MotionListItem, PageHeader, Presence, Segmented, Select, ZoomLink, deriveDataStatus, isTransientStatus } from '@/components/ui-system';
 import { useLookupList } from '@/hooks/useLookups';
 import { formatDate, formatWeekday } from '@/lib/format';
 import { AnalyticsTab } from './AnalyticsTab';
@@ -19,7 +19,6 @@ import { localDateString } from './calcCompressors';
 import { STATUS_META, hours } from './meta';
 import type { Compressor } from './types';
 import { useCompressorsData } from './useCompressorsData';
-import { AnimatedText } from '@/components/shared/floor/motion';
 import { DownloadButton } from '@/components/shared/DownloadButton';
 import { exportFilename } from '@/lib/exportUtils';
 import { REGISTER_COLUMNS, SERVICES_COLUMNS, registerRows, servicesFromRegister } from './exports';
@@ -59,8 +58,6 @@ function CompressorFloor() {
   const compressors = register.items;
   const lookupLocations = useLookupList('location');
   const [view, setView] = useState<View>('floor');
-  const viewNavRef = useRef<HTMLDivElement>(null);
-  const viewPill = useSlidingIndicator(viewNavRef, { selector: '[aria-pressed="true"]', activeKey: view });
   const [layout, setLayout] = useState<'pods' | 'list'>('pods');
   const [location, setLocation] = useState(ALL);
   const [statusF, setStatusF] = useState(ALL);
@@ -106,17 +103,17 @@ function CompressorFloor() {
   return (
     <div className="relative isolate flex min-h-[calc(100dvh-140px)] flex-col gap-6">
       {/* Header: the place, the day, the one primary action */}
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <AnimatedText as="h1" text="Compressors" className="font-display text-display text-ink" />
-        </div>
-        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-          <Input type="date" aria-label="Reading date" className="w-40" value={date} onChange={e => e.target.value && setDate(e.target.value)} />
-          {!isToday && <Button onClick={() => setDate(localDateString(new Date()))}>Today</Button>}
-          {compressors.length > 0 && <DownloadButton data={registerRows(compressors, recorded)} columns={REGISTER_COLUMNS} filename={exportFilename('Compressor_Register')} title="Compressor register" subtitle={`Readings for ${dayLabel(date)}`} />}
-          <Link href="/equipment" className={buttonVariants({ variant: 'primary' }) + ' max-sm:w-full'}><Icon name="plus" size="sm" />Add in Equipment register</Link>
-        </div>
-      </header>
+      <PageHeader
+        title="Compressors"
+        actions={(
+          <>
+            <Input type="date" aria-label="Reading date" className="w-40" value={date} onChange={e => e.target.value && setDate(e.target.value)} />
+            {!isToday && <Button onClick={() => setDate(localDateString(new Date()))}>Today</Button>}
+            {compressors.length > 0 && <DownloadButton data={registerRows(compressors, recorded)} columns={REGISTER_COLUMNS} filename={exportFilename('Compressor_Register')} title="Compressor register" subtitle={`Readings for ${dayLabel(date)}`} />}
+            <Button asChild variant="primary"><Link href="/equipment"><Icon name="plus" size="sm" />Add in Equipment register</Link></Button>
+          </>
+        )}
+      />
 
       {/* Today, as one quiet row of figures (the app's shared chips). The status chips filter the floor. */}
       <MetricGrid compact>
@@ -131,16 +128,12 @@ function CompressorFloor() {
       {/* View switch: the floor is the job; the rest are references */}
       <nav aria-label="Compressor views" className="flex flex-wrap items-center justify-between gap-3">
         {/* Scrolls sideways within its own width on a narrow screen rather than widening the page. */}
-        <div ref={viewNavRef} className="relative flex max-w-full gap-1 overflow-x-auto rounded-lg bg-surface-muted p-1 shadow-[inset_0_1px_3px_color-mix(in_srgb,var(--mo-ink)_12%,transparent)] [scrollbar-width:none]">
-          <SlidingIndicator rect={viewPill} variant="pill" className="rounded-control bg-surface-raised shadow-[0_4px_12px_-6px_color-mix(in_srgb,var(--mo-ink)_40%,transparent)]" />
-          {([['floor', 'Floor'], ['month', 'Month'], ['services', 'Services'], ['analytics', 'Analytics'], ['fleet', 'Fleet']] as const).map(([v, label]) => (
-            <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}
-              className={`relative z-10 shrink-0 rounded-control px-4 py-1.5 font-sans text-body-sm font-medium text-ink-muted transition-colors aria-pressed:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus ${viewPill ? '' : 'aria-pressed:bg-surface-raised aria-pressed:shadow-[0_4px_12px_-6px_color-mix(in_srgb,var(--mo-ink)_40%,transparent)]'}`}>
-
-              {label}
-            </button>
-          ))}
-        </div>
+        <Segmented<View>
+          label="Compressor views"
+          value={view}
+          onValueChange={setView}
+          options={([['floor', 'Floor'], ['month', 'Month'], ['services', 'Services'], ['analytics', 'Analytics'], ['fleet', 'Fleet']] as const).map(([value, label]) => ({ value, label }))}
+        />
         {(view === 'floor' || view === 'month') && (
           <div className="flex flex-wrap items-center gap-2">
             <Select className="w-44" aria-label="Location" value={location} onValueChange={setLocation} options={[{ value: ALL, label: 'All locations' }, ...locations.map(l => ({ value: l, label: l }))]} />
@@ -164,7 +157,7 @@ function CompressorFloor() {
                 onRetry={() => d.refresh()}
                 empty={compressors.length
                   ? <EmptyState icon="search" title="No compressors match" description="Try another location or status." action={<Button onClick={() => { setLocation(ALL); setStatusF(ALL); }}>Show all</Button>} />
-                  : <EmptyState icon="compressor" title="No compressors registered" description="Compressors are added in the Equipment register (category Compressors) and appear here." action={<Link href="/equipment" className={buttonVariants({ variant: 'primary' })}><Icon name="plus" size="sm" />Add in Equipment register</Link>} />}
+                  : <EmptyState icon="compressor" title="No compressors registered" description="Compressors are added in the Equipment register (category Compressors) and appear here." action={<Button asChild variant="primary"><Link href="/equipment"><Icon name="plus" size="sm" />Add in Equipment register</Link></Button>} />}
               >
                 {layout === 'pods'
                   ? <UnitGrid shown={shown} recorded={recorded} justSaved={justSaved} kicks={kicks} calmKey={`${location}|${statusF}`} onOpen={setOpenId} />
