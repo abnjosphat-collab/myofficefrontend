@@ -201,8 +201,12 @@ const spec = {
     const qcd = dialog('Done: WO-00002');
     await qcd.waitFor({ timeout: 5000 });
     check(await qcd.getByLabel('Problem').isVisible() && await qcd.getByLabel(/^Cause/).isVisible() && await qcd.getByLabel('Action taken').isVisible(), 'Done from the detail opens the fast close, with Problem/Cause/Action for a breakdown');
-    const problemOpts = await qcd.getByLabel('Problem').evaluate(el => Array.from((document.getElementById(el.getAttribute('list'))?.querySelectorAll('option') ?? [])).map(o => o.value));
-    check(problemOpts.includes('Bearing failure'), 'the Problem field offers the managed list', problemOpts.join(','));
+    await qcd.getByLabel('Problem').fill('Bear');
+    const problemOption = page.getByRole('option').first();
+    let problemOffered = false;
+    try { await problemOption.waitFor({ timeout: 3000 }); problemOffered = (await problemOption.textContent())?.trim() === 'Bearing failure'; } catch { /* reported below */ }
+    check(problemOffered, 'the Problem field offers the managed list');
+    await qcd.getByLabel('Problem').fill('');
     await qcd.getByLabel(/Work done/).fill('Bearing replaced.');
     await qcd.getByLabel(/^Cause/).fill('Wear & tear');
     await qcd.getByLabel('Action taken').fill('Replaced component');
