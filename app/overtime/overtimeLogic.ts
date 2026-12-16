@@ -38,7 +38,7 @@ export function filterRecords(records: OTRecord[], f: OTFilters, order: 'asc' | 
 export function summarise(records: OTRecord[]) {
   const hours = records.reduce((s, r) => s + recordHours(r), 0);
   return {
-    total: records.length, pending: records.filter(r => r.status === 'pending').length, approved: records.filter(r => r.status === 'approved').length,
+    total: records.length, pending: records.filter(r => r.status === 'pending').length, approved: records.filter(r => r.status === 'approved').length, rejected: records.filter(r => r.status === 'rejected').length,
     hours: round1(hours), employees: new Set(records.map(idOf)).size, avgHours: records.length ? round1(hours / records.length) : 0,
   };
 }

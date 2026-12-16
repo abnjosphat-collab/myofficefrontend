@@ -321,6 +321,7 @@ function OvertimeContent() {
         <MetricTile compact label="Requests" value={stats.total} selected={filters.status === ALL} onClick={() => set({ status: ALL })} {...tile} />
         <MetricTile compact label="Pending" tone={stats.pending ? 'warning' : 'default'} value={stats.pending} selected={filters.status === 'pending'} onClick={() => set({ status: filters.status === 'pending' ? ALL : 'pending' })} {...tile} />
         <MetricTile compact label="Approved" tone="success" value={stats.approved} selected={filters.status === 'approved'} onClick={() => set({ status: filters.status === 'approved' ? ALL : 'approved' })} {...tile} />
+        <MetricTile compact label="Rejected" tone="danger" value={stats.rejected} selected={filters.status === 'rejected'} onClick={() => set({ status: filters.status === 'rejected' ? ALL : 'rejected' })} {...tile} />
         <MetricTile compact label="Total hours" value={`${Math.round(stats.hours)}h`} {...tile} />
       </MetricGrid>
 
@@ -337,7 +338,7 @@ function OvertimeContent() {
           <Toolbar
             filtered={filtered}
             onClear={clear}
-            activeCount={[filters.from, filters.to].filter(Boolean).length}
+            activeCount={[...[filters.from, filters.to].filter(Boolean), ...(filters.status === 'paid' || filters.status === 'cancelled' ? ['status'] : [])].length}
             trailing={(<>
               <Select aria-label="Order" className="w-36" value={order} onValueChange={v => { setOrder(v as 'asc' | 'desc'); setSort(null); }} options={ORDER} />
               {engineering.length > 0 && <DownloadButton data={engineering as unknown as Record<string, unknown>[]} columns={EXPORT_COLUMNS} filename={exportFilename('overtime_records')} title="Engineering Cost Centre Overtime Records" subtitle="Overtime charged to other departments is excluded." formats={['excel']} />}
@@ -347,11 +348,11 @@ function OvertimeContent() {
               <>
               <FilterField label="From date"><Input type="date" aria-label="From date" value={filters.from} onChange={e => set({ from: e.target.value })} /></FilterField>
               <FilterField label="To date"><Input type="date" aria-label="To date" value={filters.to} onChange={e => set({ to: e.target.value })} /></FilterField>
+              <FilterField label="Status"><Select aria-label="Status" value={filters.status} onValueChange={v => set({ status: v })} options={STATUS_OPTIONS} /></FilterField>
               </>
             )}
           >
             <SearchField value={filters.search} onValueChange={search => set({ search })} placeholder="Search requests" wrapperClassName="min-w-48 max-w-sm flex-1 max-md:max-w-none max-md:basis-full" />
-            <Select aria-label="Status" className="w-36" value={filters.status} onValueChange={v => set({ status: v })} options={STATUS_OPTIONS} />
             <Select aria-label="Type" className="w-36" value={filters.type} onValueChange={v => set({ type: v })} options={TYPE_OPTIONS} />
           </Toolbar>
           <div className="flex flex-wrap items-start gap-3">
