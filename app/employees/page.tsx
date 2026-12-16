@@ -56,7 +56,7 @@ function EmployeesContent() {
   const [f, setF] = useState<RosterFilters>({ ...NO_FILTERS, search: urlSearch });
   const [seenUrl, setSeenUrl] = useState(urlSearch);
   if (urlSearch !== seenUrl) { setSeenUrl(urlSearch); if (urlSearch) setF(prev => ({ ...prev, search: urlSearch })); }
-  const [view, setView] = useViewPreference('employees', VIEW_CARDS_TABLE);
+  const [view, setView] = useViewPreference('employees', VIEW_CARDS_TABLE, 'table');
   const [sortBy, setSortBy] = useState<SortField>('first_name');
   const [sortDir, setSortDir] = useState<SortDir>('asc');
   const [page, setPage] = useState(1);
@@ -118,7 +118,7 @@ function EmployeesContent() {
     </>
   );
   const card = (e: Employee, withSection: boolean) => (
-    <ZoomLink zoomId={`employees:rec:${e.id}`}>
+    <ZoomLink zoomId={`employees:rec:${e.id}`} className="h-full">
     <RecordCard
       eyebrow={formatMineNumber(e.employee_id)} title={fullName(e)} subtitle={normalizeDesignation(e.designation) || 'No designation'} openLabel={`Open ${fullName(e)}`} onOpen={() => setViewingId(e.id)}
       status={badges(e, withSection)}

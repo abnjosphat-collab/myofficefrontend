@@ -1,4 +1,4 @@
-﻿// /employees: the personnel register (cards grouped by section and trade, table, filters, archived), detail, add/edit, delete,
+﻿// /employees: the personnel register (table first, cards grouped by section and trade on request, filters, archived), detail, add/edit, delete,
 // the organised roster export, the registry download and the roster clean-up. Mock shapes mirror the real router.
 const emp = (id, over = {}) => ({ id, employee_id: `C${id}`, first_name: 'Ann', last_name: 'Alpha', id_number: `ID-${id}`, email: '', phone: '', address: '', date_of_engagement: '2020-03-01', designation: 'Fitter', employee_class: 'Permanent', employment_type: 'NEC', supervisor: '', section: 'Mechanical', department: '', grade: '', qualifications: [], offences: ['Late 2025'], awards_recognition: [], other_positions: [], previous_employer: '', archived: false, ...over });
 const EMPLOYEES = [
@@ -25,9 +25,15 @@ const spec = {
   async ready(page, calls, { check, shot }) {
     const dialog = name => page.getByRole('dialog', { name });
     const open = page.getByRole('button', { name: /^Open / });
-    check(await open.filter({ hasText: /./ }).count() >= 0 && await page.getByRole('heading', { name: /^Mechanical/ }).isVisible() && await page.getByRole('heading', { name: /^Electrical/ }).isVisible(), 'the people are grouped under their sections');
-    check(await page.getByRole('button', { name: 'Open Ann Alpha' }).isVisible() && await page.getByRole('button', { name: 'Open Eve Epsilon' }).isVisible(), 'a legacy record with almost nothing on it renders');
+    check(await page.getByRole('table', { name: 'Personnel' }).getByRole('row').count() === 6, 'the register opens as a table');
+    check(await page.getByRole('table', { name: 'Personnel' }).getByText('Eve Epsilon').isVisible(), 'a legacy record with almost nothing on it renders');
     check(!(await page.getByRole('button', { name: 'Open Dee Delta' }).isVisible().catch(() => false)), 'archived people are hidden from the active roster');
+    await shot(page, 'table-first@1440');
+    await page.getByRole('button', { name: 'Card view' }).click();
+    check(await open.filter({ hasText: /./ }).count() >= 0 && await page.getByRole('heading', { name: /^Mechanical/ }).isVisible() && await page.getByRole('heading', { name: /^Electrical/ }).isVisible(), 'cards group the people under their sections when chosen');
+    check(await page.getByRole('button', { name: 'Open Ann Alpha' }).isVisible() && await page.getByRole('button', { name: 'Open Eve Epsilon' }).isVisible(), 'every active person has a card');
+    const cardHeights = await page.getByRole('list', { name: 'Fitter in Mechanical' }).getByRole('listitem').evaluateAll(els => els.map(el => el.getBoundingClientRect().height));
+    check(cardHeights.length >= 2 && Math.max(...cardHeights) - Math.min(...cardHeights) <= 1, 'cards in a row are equally tall', cardHeights.join(', '));
     check(await page.getByRole('link', { name: 'Call +263 77 1111 111' }).first().getAttribute('href') === 'tel:+263771111111', 'the card phone number dials that number');
     await shot(page, 'cards@1440');
 
@@ -68,6 +74,8 @@ const spec = {
     check((await det.textContent()).includes('+263 77 1111 111 / +263 71 2222 222'), 'a plain slash sits between the two number links');
     check(await det.getByRole('link', { name: 'Email ann@example.test' }).getAttribute('href') === 'mailto:ann@example.test', 'the detail email opens the composer for that address');
     check(await det.getByRole('link', { name: 'PPE', exact: true }).getAttribute('href') === '/ppe?person=C1', 'the detail links to the person on the PPE page');
+    check(await det.getByRole('link', { name: 'Dashboard', exact: true }).getAttribute('href') === '/employee-dashboard?person=C1', 'the detail links to the person on the Employee dashboard');
+    check(!(await det.getByText('Across MyOffice').isVisible().catch(() => false)), 'the detail carries no cross-module summary block');
     await shot(page, 'detail@1440');
     await det.getByRole('button', { name: 'Edit', exact: true }).click();
 
@@ -167,6 +175,6 @@ const spec = {
     body: b => b.employee_id === 'C77' && b.first_name === 'Gus' && b.designation === 'Fitter Class 1' && b.section === 'Mechanical' && b.employment_type === 'NEC' && b.date_of_engagement === null && b.archived === false,
   },
   empty: { data: { '/api/employees': [] }, text: 'No employees yet' },
-  failing: { paths: ['/api/employees'], text: 'Personnel could not be loaded', notShown: ['No employees yet'], async recovered(page, { check }) { check(await page.getByRole('button', { name: /^Open / }).first().isVisible(), 'Try again loads the register'); } },
+  failing: { paths: ['/api/employees'], text: 'Personnel could not be loaded', notShown: ['No employees yet'], async recovered(page, { check }) { check(await page.getByRole('table', { name: 'Personnel' }).isVisible(), 'Try again loads the register'); } },
 };
 export default spec;
