@@ -1,7 +1,7 @@
 // app/employee-dashboard/calcDashboard.test.ts — the dashboard's pure rules: naming due PPE/training items,
 // the leave span around today, today's roster status in the Shifts cell's words, and board grouping by person.
 import { describe, expect, it } from 'vitest';
-import { duePpeItems, dueTrainingItems, leaveSpan, summariseForPeople, todayStatus } from './calcDashboard';
+import { duePpeItems, dueTrainingItems, leaveInMonth, leaveSpan, monthLabel, nextStandby, overtimeInMonth, shiftMonth, summariseForPeople, todayStatus } from './calcDashboard';
 import type { LeaveRecord, ShiftAssignment } from '../shifts/types';
 
 const TODAY = '2026-10-29';
@@ -98,7 +98,63 @@ describe('summariseForPeople', () => {
       TODAY,
     );
     expect([...summaries.keys()].sort()).toEqual(['C100', 'C200']);
-    expect(summaries.get('C100')).toMatchObject({ ppe: { held: 1, dueSoon: 1 }, leave: { daysThisYear: 5 }, training: { expired: 1 } });
+    // default month scope is today's month (October): C100's March leave reads 0 there, October overtime reads full
+    expect(summaries.get('C100')).toMatchObject({ ppe: { held: 1, dueSoon: 1 }, leave: { daysThisYear: 0 }, training: { expired: 1 } });
     expect(summaries.get('C200')).toMatchObject({ ppe: { held: 1, expired: 1 }, overtime: { hoursThisMonth: 3 } });
+  });
+});
+
+describe('month scoping', () => {
+  it('shifts months across year boundaries and labels them', () => {
+    expect(shiftMonth('2026-12', 1)).toBe('2027-01');
+    expect(shiftMonth('2026-01', -1)).toBe('2025-12');
+    expect(shiftMonth('2026-10', -2)).toBe('2026-08');
+    expect(monthLabel('2026-12')).toBe('December 2026');
+  });
+  it('counts overtime hours and waiting only inside the selected month', () => {
+    const rows = [
+      { status: 'approved', date: '2026-10-03', hours: 2.5 },
+      { status: 'pending', date: '2026-10-04', hours: 1.5 },
+      { status: 'approved', date: '2026-09-03', hours: 9 },
+      { status: 'rejected', date: '2026-10-05', hours: 7 },
+    ];
+    expect(overtimeInMonth(rows, '2026-10')).toEqual({ hoursThisMonth: 4, pending: 1 });
+    expect(overtimeInMonth(rows, '2026-09')).toEqual({ hoursThisMonth: 9, pending: 0 });
+    expect(overtimeInMonth(rows, '2026-11')).toEqual({ hoursThisMonth: 0, pending: 0 });
+  });
+  it('counts approved leave days and waiting only inside the selected month', () => {
+    const rows = [
+      { status: 'approved', start_date: '2026-03-02', total_days: 5 },
+      { status: 'pending', start_date: '2026-03-20', total_days: 2 },
+      { status: 'approved', start_date: '2026-10-05', total_days: 3 },
+    ];
+    expect(leaveInMonth(rows, '2026-03')).toEqual({ daysThisYear: 5, pending: 1 });
+    expect(leaveInMonth(rows, '2026-10')).toEqual({ daysThisYear: 3, pending: 0 });
+  });
+  it('summariseForPeople scopes overtime and leave to the chosen month, everything else to today', () => {
+    const summaries = summariseForPeople(
+      [{ employee_id: 'C100' }],
+      {
+        ppe: [{ employee_id: 'C100', status: 'expired', expiry_date: '2026-01-01' }],
+        leaves: [{ employee_id: 'C100', status: 'approved', start_date: '2026-03-02', total_days: 5 }],
+        overtime: [{ employee_id: 'C100', status: 'approved', date: '2026-10-03', hours: 3 }],
+        certs: [],
+      },
+      TODAY,
+      '2026-03',
+    );
+    expect(summaries.get('C100')).toMatchObject({ overtime: { hoursThisMonth: 0 }, leave: { daysThisYear: 5 }, ppe: { expired: 1 } });
+  });
+});
+
+describe('nextStandby', () => {
+  it('finds the next standby day, skipping days covered by leave', () => {
+    const standby = assignment({ shift_type: 'standby' });
+    const leave = leaveRow({ start_date: '2026-10-02', end_date: '2026-10-04' });
+    expect(nextStandby('C100', 'Ann Alpha', [standby], [leave], '2026-10-02')).toEqual({ date: '2026-10-05', label: 'Standby' });
+  });
+  it('reads null when no standby day falls within the window', () => {
+    expect(nextStandby('C100', 'Ann Alpha', [assignment()], [], '2026-10-02')).toBeNull();
+    expect(nextStandby('C999', 'Nobody Here', [assignment()], [], '2026-10-02')).toBeNull();
   });
 });
