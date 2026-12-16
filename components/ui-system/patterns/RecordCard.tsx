@@ -11,6 +11,8 @@ export interface RecordCardProps {
   subtitle?: ReactNode;
   /** Status badge(s) — meaning is carried by label + tone. */
   status?: ReactNode;
+  /** Where the status sits: 'header' beside the identity (the shared default), or 'below' as its own left-aligned row directly under the identity, above the facts. Below, one badge starts in the same slot as two at every width; with no status a desktop-only spacer keeps the facts aligned with neighbouring cards and stays out of the single-column mobile layout. */
+  statusPlacement?: 'header' | 'below';
   /** Key/value facts rendered as a compact definition list. */
   facts?: ReadonlyArray<{ label: string; value: ReactNode }>;
   /** Footer: assignee, location, due date. */
@@ -32,15 +34,19 @@ export interface RecordCardProps {
 }
 
 /**
- * The one record card: eyebrow → title/subtitle → status → facts → meta → action.
+ * The one record card: eyebrow → title/subtitle → status (header slot, or its own row below the identity) → facts → meta → action.
  *
  * Whole-card activation uses the "stretched button" pattern: the title is a native
  * <button> whose ::after covers the card, so keyboard, touch and screen readers get
  * one correct control, and nested actions stay valid sibling controls (a role=button
  * wrapper around other buttons is invalid ARIA). Stationary: no lift or tilt.
  */
-export function RecordCard({ eyebrow, title, subtitle, status, facts, meta, action, selected, selectable, onSelectedChange, selectLabel, onOpen, openLabel, className }: RecordCardProps) {
+export function RecordCard({ eyebrow, title, subtitle, status, statusPlacement = 'header', facts, meta, action, selected, selectable, onSelectedChange, selectLabel, onOpen, openLabel, className }: RecordCardProps) {
   const interactive = Boolean(onOpen);
+  const belowStatus = statusPlacement === 'below';
+  // One consistent status slot/row wherever it sits. On an openable card the badges let clicks
+  // fall through to the stretched open button; a real control in the slot keeps its own click.
+  const statusSlot = cn('relative z-10 flex min-h-6 max-w-full flex-wrap items-start gap-1.5', interactive && 'pointer-events-none [&_a]:pointer-events-auto [&_button]:pointer-events-auto');
   return (
     <div
       className={cn(
@@ -78,12 +84,14 @@ export function RecordCard({ eyebrow, title, subtitle, status, facts, meta, acti
           </h3>
           {subtitle && <p className="mt-0.5 font-sans text-body-sm text-ink-muted [overflow-wrap:anywhere]">{subtitle}</p>}
         </div>
-        {/* The status slot has one consistent place and height whatever it holds. On an openable
-            card the badges themselves let clicks fall through to the stretched open button, so the
-            whole card — badges included — opens the record; a real control placed in the slot
-            (button/link) keeps its own click above the open target. */}
-        {status && <div className={cn('relative z-10 flex min-h-6 max-w-full flex-wrap items-start gap-1.5', interactive && 'pointer-events-none [&_a]:pointer-events-auto [&_button]:pointer-events-auto')}>{status}</div>}
+        {status && !belowStatus && <div className={statusSlot}>{status}</div>}
       </div>
+      {/* Below placement: the dedicated row under the identity, so one badge and two start in the
+          same slot at every width (the header slot wraps under the subtitle only when it runs out
+          of room). No status at all keeps a desktop-only spacer — facts stay level with
+          neighbouring cards there, and the single-column mobile layout gains no empty gap. */}
+      {belowStatus && status && <div className={statusSlot}>{status}</div>}
+      {belowStatus && !status && <div aria-hidden="true" className="hidden sm:block sm:min-h-6" />}
       {facts && facts.length > 0 && (
         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 font-sans text-body-sm">
           {facts.map(fact => (
