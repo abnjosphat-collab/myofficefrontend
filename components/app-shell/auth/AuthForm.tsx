@@ -95,9 +95,9 @@ export function AuthForm({ defaultMode = 'login', onClose, redirectTo }: {
           ? <p role="status" className="-mt-1 text-right font-sans text-caption text-ink-muted">Request sent — your administrator will email you a reset link.</p>
           : <p className="-mt-1 text-right font-sans text-caption"><button type="button" disabled={resetBusy} onClick={() => void askForReset()} className="focus-ring rounded-sm text-ink-muted underline underline-offset-2 hover:text-ink">{resetBusy ? 'Sending the request…' : 'Forgot your password?'}</button></p>
         )}
-        <div className="flex justify-center gap-3 pt-1">
-          <Button type={mode === 'login' ? 'submit' : 'button'} variant={mode === 'login' ? 'primary' : 'secondary'} pending={loading && mode === 'login'} onClick={mode === 'login' ? undefined : () => { setMode('login'); setError(''); setFieldErrors({}); }}>{loading && mode === 'login' ? 'Signing in…' : 'Sign in'}</Button>
-          <Button type={mode === 'signup' ? 'submit' : 'button'} variant={mode === 'signup' ? 'primary' : 'secondary'} pending={loading && mode === 'signup'} onClick={mode === 'signup' ? undefined : () => { setMode('signup'); setError(''); setFieldErrors({}); }}>{loading && mode === 'signup' ? 'Creating your account…' : 'Create account'}</Button>
+        <div className="flex flex-col items-center gap-2 pt-1">
+          <Button type="submit" variant="primary" fullWidth pending={loading}>{loading ? (mode === 'login' ? 'Signing in…' : 'Creating your account…') : (mode === 'login' ? 'Sign in' : 'Create account')}</Button>
+          <button type="button" onClick={() => { setMode(mode === 'login' ? 'signup' : 'login'); setError(''); setFieldErrors({}); }} className="focus-ring rounded-sm font-sans text-body-sm text-ink-muted underline underline-offset-2 hover:text-ink">{mode === 'login' ? 'Create account' : 'Sign in'}</button>
         </div>
       </form>
     </div>
