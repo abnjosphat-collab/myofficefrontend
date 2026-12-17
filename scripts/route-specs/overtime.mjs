@@ -15,7 +15,7 @@ const RECORDS = [
 ];
 const EMPLOYEES = [
   { id: 11, employee_id: 'C1', first_name: 'Jane', last_name: 'Doe', designation: 'Fitter', department: 'Mining', section: 'Mechanical', phone: '0771111111' },
-  { id: 12, employee_id: 'C2', first_name: 'Bo', last_name: 'Ng', designation: 'Electrician', department: 'Mining', section: 'Electrical', phone: '0772222222' },
+  { id: 12, employee_id: 'C2', first_name: 'Bo', last_name: 'Ng', designation: 'Electrician', department: 'Mining', section: 'Electrical', phone: '0772222222', employment_type: 'NEC' },
   { id: 15, employee_id: 'C5', first_name: 'Eve', last_name: 'Epsilon', designation: 'Welder', department: 'Plant', section: 'Civil', phone: '0775555555' },
   { id: 16, employee_id: 'C6', first_name: 'Fay', last_name: 'Zeta', designation: 'Fitter', department: 'Plant', section: 'Mechanical', phone: '0776666666' },
 ];
@@ -121,20 +121,24 @@ const spec = {
     const stats = page.getByRole('region', { name: 'Quick stats for Bo Ng' });
     check(await stats.getByText('4.0h').first().isVisible() && await stats.getByText('Planned', { exact: true }).isVisible(), 'the pick shows quick stats for that person');
 
-    // monthly overtime download: calendar month (loaded range) as PDF, NEC cycle ending this month as Excel
+    // monthly overtime download: Bo Ng is NEC on the register, so his cycle opens automatically on the
+    // NEC 13th–12th period (ending on the 12th) — no switch click needed. The buttons say "this person"
+    // so the slip cannot be confused with the toolbar's all-overtime Excel.
     const monthly = page.getByRole('region', { name: 'Monthly overtime download' });
     check(await monthly.isVisible(), 'the picked person gets the monthly overtime download');
+    check(await monthly.getByText(/– 12 /).first().isVisible(), 'an NEC employee opens automatically on the 13th-to-12th cycle', await monthly.innerText());
+    check(await page.getByRole('button', { name: 'All overtime (Excel)' }).isVisible(), 'the toolbar download says it covers all overtime');
     const [pdfDl] = await Promise.all([
       page.waitForEvent('download', { timeout: 15000 }),
-      monthly.getByRole('button', { name: 'PDF' }).click(),
+      monthly.getByRole('button', { name: /PDF · this person/ }).click(),
     ]);
-    check(pdfDl.suggestedFilename().endsWith('.pdf') && pdfDl.suggestedFilename().includes('C2'), 'the calendar-month PDF downloads for Bo Ng', pdfDl.suggestedFilename());
+    check(pdfDl.suggestedFilename().endsWith('.pdf') && pdfDl.suggestedFilename().includes('C2'), 'the NEC-cycle PDF downloads for Bo Ng', pdfDl.suggestedFilename());
     await monthly.getByRole('group', { name: 'Overtime cycle' }).getByRole('button', { name: /NEC/ }).click();
     await monthly.getByLabel('Month').fill(`${new Date().getFullYear()}-${pad(new Date().getMonth() + 1)}`);
     check(await monthly.getByText(/NEC cycle \(13th–12th\)|to the 12th|–/).first().isVisible(), 'the NEC cycle names its 13th-to-12th period');
     const [xlsDl] = await Promise.all([
       page.waitForEvent('download', { timeout: 15000 }),
-      monthly.getByRole('button', { name: 'Excel' }).click(),
+      monthly.getByRole('button', { name: /Excel · this person/ }).click(),
     ]);
     check(xlsDl.suggestedFilename().endsWith('.xlsx') && xlsDl.suggestedFilename().includes('C2'), 'the NEC-cycle Excel downloads for Bo Ng', xlsDl.suggestedFilename());
     await page.getByRole('button', { name: 'Clear filters' }).click();

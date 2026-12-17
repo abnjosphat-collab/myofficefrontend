@@ -117,6 +117,12 @@ describe('DownloadButton trigger', () => {
     cleanup();
   });
 
+  it('a single format honours a custom label, so a register-wide export can say so', () => {
+    render(<DownloadButton data={data} columns={columns} filename="test" formats={['excel']} label="All overtime (Excel)" />);
+    expect(screen.getByRole('button', { name: /All overtime \(Excel\)/ }).textContent).toContain('All overtime (Excel)');
+    cleanup();
+  });
+
   it('iconOnly renders an icon trigger named Download, for dense table row actions', () => {
     render(<DownloadButton data={data} columns={columns} filename="test" iconOnly />);
     expect(screen.getByRole('button', { name: 'Download' })).toBeInTheDocument();

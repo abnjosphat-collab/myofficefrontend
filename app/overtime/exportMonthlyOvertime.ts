@@ -1,6 +1,8 @@
 // app/overtime/exportMonthlyOvertime.ts — the downloadable monthly overtime slip (Excel workbook and PDF
-// one-pager) built from a MonthlyOvertimeSummary. Follows the house export patterns: ExcelJS with the brand
-// styling, jsPDF + autoTable for the printable copy.
+// one-pager) built from a MonthlyOvertimeSummary. Deliberately minimalist (owner, 16 Dec 2026): the person
+// and period up top, then one row per entry — date, day, start, end, hours, reason — and the grand total.
+// No rate/type/planning/status columns, no status counts, no signature or footer lines. Follows the house
+// export patterns: ExcelJS with the brand styling, jsPDF + autoTable for the printable copy.
 import type ExcelJS from 'exceljs';
 import type { jsPDF } from 'jspdf';
 import { formatDate, formatWeekday } from '@/lib/format';
@@ -10,28 +12,17 @@ import { monthlyOvertimeFilename, type MonthlyOvertimeSummary } from './monthlyO
 const FONT = 'Calibri';
 const BORDER = { style: 'thin' as const, color: { argb: 'FF94A3B8' } };
 const CELL_BORDER = { top: BORDER, left: BORDER, bottom: BORDER, right: BORDER };
-const HEADERS = ['Date', 'Day', 'Start', 'End', 'Hours', 'Rate', 'Type', 'Planning', 'Status', 'Reason'];
+const HEADERS = ['Date', 'Day', 'Start', 'End', 'Hours', 'Reason'];
 const fmtHours = (n: number): string => (n || 0).toFixed(2);
 
-function statusLine(s: MonthlyOvertimeSummary): string {
-  const parts = [
-    `${s.totals.count} ${s.totals.count === 1 ? 'entry' : 'entries'}`,
-    `${s.totals.pending} pending`,
-    `${s.totals.approved} approved`,
-    `${s.totals.paid} paid`,
-  ];
-  if (s.totals.otherStatus > 0) parts.push(`${s.totals.otherStatus} other status`);
-  if (s.excludedCount > 0) parts.push(`${s.excludedCount} rejected/cancelled excluded`);
-  return parts.join(' · ');
-}
-
-/** Build the slip workbook: title, person/period/totals block, one row per entry, totals and signature lines. */
+/** Build the slip workbook: title, person/period block, one row per entry, and the grand total row. */
 export async function buildMonthlyOvertimeWorkbook(summary: MonthlyOvertimeSummary): Promise<ExcelJS.Workbook> {
   const { default: ExcelJs } = await import('exceljs');
   const wb = new ExcelJs.Workbook();
   wb.creator = 'Ozech MyOffice';
   wb.created = new Date();
-  const ws = wb.addWorksheet('Monthly Overtime', { views: [{ state: 'frozen', ySplit: 8 }] });
+  const hdrRowNum = 6;
+  const ws = wb.addWorksheet('Monthly Overtime', { views: [{ state: 'frozen', ySplit: hdrRowNum }] });
   const COLS = HEADERS.length;
 
   ws.mergeCells(1, 1, 1, COLS);
@@ -45,8 +36,6 @@ export async function buildMonthlyOvertimeWorkbook(summary: MonthlyOvertimeSumma
     ['Employee', summary.person.name],
     ['Mine No.', summary.person.employeeId || '—'],
     ['Period', `${summary.period.label} (${summary.period.cycleLabel})`],
-    ['Total hours', `${fmtHours(summary.totals.hours)}h  ·  1.5× ${fmtHours(summary.totals.ot15)}h  ·  2.0× ${fmtHours(summary.totals.ot20)}h${summary.totals.unclassified > 0 ? `  ·  Unclassified ${fmtHours(summary.totals.unclassified)}h` : ''}`],
-    ['Entries', statusLine(summary)],
   ];
   info.forEach(([label, value], i) => {
     const row = ws.getRow(2 + i);
@@ -63,7 +52,6 @@ export async function buildMonthlyOvertimeWorkbook(summary: MonthlyOvertimeSumma
     valueCell.border = CELL_BORDER;
   });
 
-  const hdrRowNum = 8;
   const hdr = ws.getRow(hdrRowNum);
   hdr.values = HEADERS;
   hdr.height = 24;
@@ -82,10 +70,6 @@ export async function buildMonthlyOvertimeWorkbook(summary: MonthlyOvertimeSumma
       e.record.start_time ?? '',
       e.record.end_time ?? '',
       e.hours,
-      e.rateLabel,
-      e.typeLabel,
-      e.planningLabel,
-      e.statusLabel,
       e.reason,
     ];
     row.height = 16;
@@ -98,12 +82,12 @@ export async function buildMonthlyOvertimeWorkbook(summary: MonthlyOvertimeSumma
     });
     row.getCell(5).numFmt = '0.00';
     row.getCell(5).alignment = { horizontal: 'right', vertical: 'middle' };
-    row.getCell(10).alignment = { horizontal: 'left', vertical: 'middle', wrapText: true };
+    row.getCell(6).alignment = { horizontal: 'left', vertical: 'middle', wrapText: true };
   });
 
   const totalsRowNum = hdrRowNum + 1 + summary.entries.length;
   const totalsRow = ws.getRow(totalsRowNum);
-  totalsRow.values = ['TOTAL', '', '', '', summary.totals.hours, '', '', '', '', summary.entries.length ? statusLine(summary) : 'No overtime entries in this period.'];
+  totalsRow.values = ['TOTAL', '', '', '', summary.totals.hours, summary.entries.length ? '' : 'No overtime entries in this period.'];
   totalsRow.eachCell({ includeEmpty: true }, c => {
     c.font = { name: FONT, bold: true, size: 9, color: { argb: EXPORT_BRAND_ARGB } };
     c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE4EEF5' } };
@@ -111,9 +95,9 @@ export async function buildMonthlyOvertimeWorkbook(summary: MonthlyOvertimeSumma
     c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
   });
   totalsRow.getCell(5).numFmt = '0.00';
-  totalsRow.getCell(10).alignment = { horizontal: 'left', vertical: 'middle', wrapText: true };
+  totalsRow.getCell(6).alignment = { horizontal: 'left', vertical: 'middle', wrapText: true };
 
-  [12, 7, 8, 8, 8, 12, 16, 11, 11, 38].forEach((w, i) => { ws.getColumn(i + 1).width = w; });
+  [12, 7, 8, 8, 8, 46].forEach((w, i) => { ws.getColumn(i + 1).width = w; });
   ws.autoFilter = { from: { row: hdrRowNum, column: 1 }, to: { row: hdrRowNum, column: COLS } };
   return wb;
 }
@@ -138,11 +122,9 @@ export async function buildMonthlyOvertimePdf(summary: MonthlyOvertimeSummary): 
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(60, 60, 60);
   doc.text(`${summary.period.label}  (${summary.period.cycleLabel})`, 10, 26);
-  doc.text(`Total ${fmtHours(summary.totals.hours)}h  ·  1.5× ${fmtHours(summary.totals.ot15)}h  ·  2.0× ${fmtHours(summary.totals.ot20)}h${summary.totals.unclassified > 0 ? `  ·  Unclassified ${fmtHours(summary.totals.unclassified)}h` : ''}`, 10, 31);
-  doc.text(statusLine(summary), 10, 36);
 
   autoTable(doc, {
-    startY: 40,
+    startY: 31,
     head: [HEADERS],
     body: summary.entries.map(e => [
       formatDate(e.date),
@@ -150,32 +132,16 @@ export async function buildMonthlyOvertimePdf(summary: MonthlyOvertimeSummary): 
       e.record.start_time ?? '',
       e.record.end_time ?? '',
       fmtHours(e.hours),
-      e.rateLabel,
-      e.typeLabel,
-      e.planningLabel,
-      e.statusLabel,
       e.reason,
     ]),
-    foot: [['TOTAL', '', '', '', fmtHours(summary.totals.hours), '', '', '', '', summary.entries.length ? '' : 'No overtime entries in this period.']],
-    styles: { fontSize: 8, cellPadding: 1.2, lineColor: [148, 163, 184], lineWidth: 0.1 },
+    foot: [['TOTAL', '', '', '', fmtHours(summary.totals.hours), summary.entries.length ? '' : 'No overtime entries in this period.']],
+    styles: { fontSize: 9, cellPadding: 1.4, lineColor: [148, 163, 184], lineWidth: 0.1 },
     headStyles: { fillColor: EXPORT_BRAND_RGB, textColor: 255, fontStyle: 'bold', halign: 'center' },
     footStyles: { fillColor: [228, 238, 245], textColor: EXPORT_BRAND_RGB, fontStyle: 'bold', halign: 'center' },
     alternateRowStyles: { fillColor: [246, 249, 251] },
-    columnStyles: { 4: { halign: 'right' }, 9: { cellWidth: 42, halign: 'left' } },
+    columnStyles: { 4: { halign: 'right' }, 5: { halign: 'left' } },
   });
 
-  let y = ((doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? 40) + 10;
-  doc.setFontSize(9);
-  doc.setTextColor(...EXPORT_BRAND_RGB);
-  doc.text('Employee signature:', 10, y);
-  doc.text('Supervisor / Foreman:', 110, y);
-  doc.setDrawColor(148, 163, 184);
-  doc.line(10, y + 6, 95, y + 6);
-  doc.line(110, y + 6, 195, y + 6);
-  y += 14;
-  doc.setFontSize(7);
-  doc.setTextColor(120, 130, 140);
-  doc.text('Generated from MyOffice Overtime. Rejected and cancelled requests are excluded and counted above.', 10, y);
   return doc;
 }
 
