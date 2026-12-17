@@ -35,6 +35,33 @@ describe('EmployeePPEDetail', () => {
     expect(onArchiveAll).toHaveBeenCalledWith(expect.objectContaining({ employee_name: 'Ann Alpha' }));
   });
 
+  it('Earlier issues is a native disclosure with a decorative chevron: closed, then opened by its label', () => {
+    const history = [
+      { issue_date: '2025-06-01', item_name: 'MSA V-Gard', size: '', expiry_date: '2026-06-01', issued_by: 'Stores', condition: 'good', premature_failure: false, notes: '', failure_reason: '', status: 'active' },
+      { issue_date: '2025-01-01', item_name: 'MSA V-Gard', size: '', expiry_date: '2026-01-01', issued_by: 'Stores', condition: 'worn', premature_failure: false, notes: '', failure_reason: '', status: 'active' },
+    ];
+    render(
+      <EmployeePPEDetail
+        employee={employee([rec('1', { issue_history: history })])}
+        onClose={() => {}} onIssue={() => {}} actions={actions()}
+      />,
+    );
+    const summary = screen.getByText(/Earlier issues \(2\)/);
+    expect(summary.tagName).toBe('SUMMARY');
+    // The house stroke chevron replaces the filled marker: present, decorative, points right until open.
+    const icon = summary.querySelector('svg');
+    expect(icon).not.toBeNull();
+    expect(icon).toHaveAttribute('aria-hidden', 'true');
+    expect(icon?.getAttribute('class') ?? '').toContain('rotate-90');
+    const details = summary.closest('details');
+    expect(details).not.toHaveAttribute('open');
+    summary.focus();
+    expect(document.activeElement).toBe(summary);
+    fireEvent.click(summary);
+    expect(details).toHaveAttribute('open');
+    expect(screen.getByText(/1 Jan 2025/)).toBeInTheDocument();
+  });
+
   it('hides Archive all items when nothing is eligible or the detail is read-only', () => {
     const { rerender } = render(
       <EmployeePPEDetail
