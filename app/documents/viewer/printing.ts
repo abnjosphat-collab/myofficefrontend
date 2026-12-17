@@ -87,6 +87,38 @@ export async function printPdfUrl(url: string): Promise<void> {
   await printPdf(await res.blob());
 }
 
+/** One drawn Word section's authored size in CSS pixels (what docx-preview laid it out at, 96 px per inch). */
+export interface DocxSectionSize { width: number; height: number }
+
+/**
+ * Named-page print CSS for a drawn Word file, from the sections' authored sizes. Each distinct size gets a
+ * named `@page` with that exact size and no margin (the section carries its own margins as padding), so
+ * portrait and landscape sections print on their own paper instead of every page defaulting to the printer's
+ * Letter portrait and clipping the wide sections. `pageNames[i]` is the class to put on section i (the caller
+ * clones the drawing, so classes here never touch the preview). Nothing is reflowed or shrunk to fit.
+ */
+export function docxPrintCss(sections: readonly DocxSectionSize[]): { css: string; pageNames: string[] } {
+  const mm = (px: number): number => Math.round(((px * 25.4) / 96) * 10) / 10;
+  const byKey = new Map<string, string>();
+  const pageNames: string[] = [];
+  const rules: string[] = [];
+  for (const s of sections) {
+    const w = mm(s.width);
+    const h = mm(s.height);
+    const key = `${w}x${h}`;
+    let name = byKey.get(key);
+    if (!name) {
+      name = `docxpg${byKey.size}`;
+      byKey.set(key, name);
+      rules.push(`@page ${name}{size:${w}mm ${h}mm;margin:0}`);
+    }
+    pageNames.push(name);
+  }
+  const first = sections[0] ? `@page{size:${mm(sections[0].width)}mm ${mm(sections[0].height)}mm;margin:0}` : '';
+  const classRules = [...byKey.values()].map(n => `.${n}{page:${n}}`);
+  return { css: [first, ...rules, ...classRules].join(''), pageNames };
+}
+
 /** Plain text, keeping its line breaks. */
 export const printText = (text: string, title: string) =>
   printHtml(`<pre>${escapeHtml(text)}</pre>`, title, 'pre{white-space:pre-wrap;word-break:break-word;font:12px/1.5 ui-monospace,monospace}');
