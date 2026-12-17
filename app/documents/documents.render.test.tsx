@@ -146,13 +146,22 @@ describe('FileList', () => {
     expect(screen.getByText(/4\.4 Documented Information/)).toBeInTheDocument();
   });
 
-  it('opens a file when its card is clicked, and ticks it with its own checkbox', async () => {
+  it('opens a file when its card is clicked, and ticks it only in select mode', async () => {
     const onSelectedChange = vi.fn();
-    render(<FileList {...props} onSelectedChange={onSelectedChange} view="cards" items={[doc('a', 'Plan.pdf')]} />);
+    const { rerender } = render(<FileList {...props} onSelectedChange={onSelectedChange} view="cards" items={[doc('a', 'Plan.pdf')]} />);
+    // Browsing: no tick box anywhere until selecting is actually needed.
+    expect(screen.queryByRole('checkbox', { name: 'Select Plan.pdf' })).toBeNull();
+    rerender(<FileList {...props} onSelectedChange={onSelectedChange} selecting view="cards" items={[doc('a', 'Plan.pdf')]} />);
     await userEvent.click(screen.getByRole('button', { name: 'Preview Plan.pdf' }));
     expect(actions.onOpen).toHaveBeenCalledWith(expect.objectContaining({ id: 'a' }));
     await userEvent.click(screen.getByRole('checkbox', { name: 'Select Plan.pdf' }));
     expect(onSelectedChange).toHaveBeenCalledWith(new Set(['a']));
+  });
+
+  it('shows no tick boxes in the table until select mode', () => {
+    render(<FileList {...props} view="table" items={[doc('a', 'Plan.pdf')]} />);
+    expect(screen.queryByRole('checkbox', { name: 'Select all rows on this page' })).toBeNull();
+    expect(screen.queryByRole('checkbox', { name: 'Select Plan.pdf' })).toBeNull();
   });
 
   it('offers restore and delete-for-good, and not edit or move, for a trashed file; delete only to managers', async () => {

@@ -1,5 +1,5 @@
 // components/app-shell/ShellTopBar.tsx — the one top bar: brand, then notifications, settings and the account.
-// Search lives at the top of the sidebar; Feedback floats at the bottom-right. No theme / icon-style / design switches.
+// Search lives at the top of the sidebar. No theme / icon-style / design switches.
 'use client';
 
 import Link from 'next/link';

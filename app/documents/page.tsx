@@ -51,6 +51,10 @@ function DocumentsContent() {
   const [filters, setFilters] = useState<DocFilters>({ ...NO_FILTERS, q: initial.q });
   const [view, setView] = useViewPreference('documents', VIEW_CARDS_TABLE);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  // Tick boxes show only while selecting (owner, 17 Dec 2026): browsing stays clean until files must be
+  // acted on together. Leaving select mode clears the ticks.
+  const [selecting, setSelecting] = useState(false);
+  const toggleSelecting = () => { setSelecting(on => !on); setSelected(new Set()); };
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [seed, setSeed] = useState<DocumentFile | null>(null);
   const [folderTarget, setFolderTarget] = useState<FolderTarget | null>(null);
@@ -245,6 +249,8 @@ function DocumentsContent() {
                       {search.result.truncated ? `. Showing the first ${items.length}; narrow the search to see the rest.` : ''}
                       {exportProgress && ` Exporting ${exportProgress.done} of ${exportProgress.total}…`}
                     </p>
+                    <span className="flex items-center gap-2">
+                      <Button size="sm" variant={selecting ? 'primary' : 'secondary'} aria-pressed={selecting} title={selecting ? 'Finish selecting. Ticks are cleared.' : 'Show tick boxes so files can be selected together.'} onClick={toggleSelecting}>{selecting ? 'Done' : 'Select'}</Button>
                     {exportProgress ? (
                       <Button size="sm" variant="ghost" icon="close" onClick={() => exportAbort.current?.abort()}>Cancel export</Button>
                     ) : (
@@ -256,6 +262,7 @@ function DocumentsContent() {
                         Export register
                       </Button>
                     )}
+                    </span>
                   </div>
                 )}
                 <BulkBar
@@ -267,7 +274,7 @@ function DocumentsContent() {
                 />
                 <FileList
                   calmKey={listCalm} items={items} terms={search.result?.terms ?? []} view={view} state={search} subject={folderHere?.name ?? 'the library'} actions={fileActions}
-                  selected={selected} onSelectedChange={setSelected} showLocation={place.kind !== 'folder' || narrowed} isManager={isManager} emptyHint="Nothing to show here." empty={emptyState}
+                  selected={selected} onSelectedChange={setSelected} selecting={selecting} showLocation={place.kind !== 'folder' || narrowed} isManager={isManager} emptyHint="Nothing to show here." empty={emptyState}
                   quickPrint={quickPrintHere ? { onPrint: d => { void printOne(d); }, printingId } : undefined}
                 />
               </section>

@@ -178,9 +178,13 @@ const spec = {
     check(await dialog('Old policy.doc').getByRole('button', { name: 'Next file' }).isDisabled(), 'there is no next file after the last');
     await page.keyboard.press('Escape');
 
-    // table view, select, delete with undo
+    // table view, select, delete with undo. Tick boxes stay hidden until select mode is switched on.
+    check((await page.getByRole('button', { name: 'Feedback', exact: true }).count()) === 0, 'the Feedback button is not shown (its feature stays in the code for later)');
     await page.getByRole('button', { name: 'Table view' }).click();
     const table = page.getByRole('table', { name: /^Files in/ });
+    check((await table.getByRole('checkbox', { name: 'Select all rows on this page' }).count()) === 0, 'no tick boxes before select mode');
+    await page.getByRole('button', { name: 'Select', exact: true }).click();
+    check(await table.getByRole('checkbox', { name: 'Select all rows on this page' }).isVisible(), 'tick boxes appear in select mode');
     await table.getByRole('checkbox', { name: 'Select all rows on this page' }).check();
     check(await page.getByRole('region', { name: 'Actions for the selected files' }).getByText('7 selected').isVisible(), 'ticking all selects every file shown');
     await page.getByRole('button', { name: 'Delete', exact: true }).click();

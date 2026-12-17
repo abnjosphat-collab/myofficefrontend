@@ -181,7 +181,7 @@ describe('row-open guards', () => {
     };
     const onSelectedChange = vi.fn();
     render(
-      <FileList {...base} view="cards" items={[doc('a', 'Plan.pdf')]} actions={actions} selected={new Set()} onSelectedChange={onSelectedChange} />,
+      <FileList {...base} view="cards" selecting items={[doc('a', 'Plan.pdf')]} actions={actions} selected={new Set()} onSelectedChange={onSelectedChange} />,
     );
     await userEvent.click(screen.getByRole('checkbox', { name: 'Select Plan.pdf' }));
     expect(onSelectedChange).toHaveBeenCalledWith(new Set(['a']));
@@ -195,7 +195,7 @@ describe('row-open guards', () => {
     };
     const onSelectedChange = vi.fn();
     render(
-      <FileList {...base} view="table" items={[doc('a', 'Live.pdf')]} actions={actions} selected={new Set()} onSelectedChange={onSelectedChange} />,
+      <FileList {...base} view="table" selecting items={[doc('a', 'Live.pdf')]} actions={actions} selected={new Set()} onSelectedChange={onSelectedChange} />,
     );
     await userEvent.click(screen.getByRole('checkbox', { name: 'Select Live.pdf' }));
     expect(onSelectedChange).toHaveBeenCalledWith(new Set(['a']));
