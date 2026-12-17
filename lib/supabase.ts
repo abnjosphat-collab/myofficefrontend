@@ -2,6 +2,7 @@
 // which has its own connection via the backend's supabase_client.py — this file is
 // unrelated to that and only powers browser-side auth calls like sign-in/sign-up).
 import { createClient } from '@supabase/supabase-js';
+import type { ShellPreferences } from './shellPreferences';
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -67,6 +68,10 @@ export interface UserProfile {
   // Optional: older rows predate it. permissions.scope (lib/scope.ts) is the
   // account's section limit — null/absent means not limited.
   permissions?: Record<string, unknown> | null;
+  // Optional: account-stored shell customizations (lib/shellPreferences.ts) —
+  // favorites, quick actions, sidebar state — so they follow the person
+  // across browsers. Absent on rows predating the 2026-12-17 column.
+  shell_preferences?: Record<string, unknown> | null;
 }
 
 // ─── Profile helpers ──────────────────────────────────────────────────────────
@@ -112,6 +117,27 @@ export async function getProfile(userId: string): Promise<UserProfile | null> {
     .eq('id', userId)
     .single();
   return (data ?? null) as UserProfile | null;
+}
+
+/**
+ * Persist the signed-in person's shell preferences on their own profile row
+ * (RLS allows updating own non-role fields). Resolves false on failure —
+ * callers keep the browser copy authoritative locally and retry on the next
+ * change, so a failed save never blocks or reverts the customization.
+ */
+export async function saveShellPreferences(
+  userId: string,
+  preferences: ShellPreferences,
+): Promise<boolean> {
+  const { error } = await supabase
+    .from('user_profiles')
+    .update({ shell_preferences: preferences })
+    .eq('id', userId);
+  if (error) {
+    console.warn('[shell-preferences] save failed:', error.message);
+    return false;
+  }
+  return true;
 }
 
 /**
