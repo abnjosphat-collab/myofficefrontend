@@ -30,6 +30,8 @@ export interface MonthlyOvertimePeriod {
 export interface MonthlyOvertimePerson {
   employeeId: string;
   name: string;
+  /** Register employment type (`NEC`, `SALARIED`, …) when known — it picks the slip's cycle automatically. */
+  employmentType?: string;
 }
 
 /** One eligible entry on the slip, with its display labels resolved. */
@@ -108,6 +110,15 @@ export function necPeriodForDate(dateISO: string): MonthlyOvertimePeriod {
   const endY = d >= 13 ? (m === 12 ? y + 1 : y) : y;
   const endM = d >= 13 ? (m === 12 ? 1 : m + 1) : m;
   return monthlyOvertimePeriod('nec', `${endY}-${pad2(endM)}`)!;
+}
+
+/**
+ * The cycle a person's slip opens on, chosen from their register employment type: NEC employees work
+ * the 13th-to-12th NEC cycle, everyone else (artisans included, and anyone whose type is not recorded)
+ * the calendar month from the 1st to the last day.
+ */
+export function monthlyCycleForEmploymentType(employmentType?: string | null): MonthlyOvertimeCycle {
+  return String(employmentType ?? '').trim().toUpperCase() === 'NEC' ? 'nec' : 'calendar';
 }
 
 /** The month key a cycle picker should open on: this month, or the NEC cycle containing today. */

@@ -1,13 +1,15 @@
 // app/overtime/MonthlyOvertimeDownload.tsx — the per-person monthly overtime slip control shown under the
-// picked person's quick stats: choose the artisan calendar month or the NEC 13th–12th cycle, then download
-// the slip as PDF or Excel. Rows come from the already-loaded register month when it covers the chosen
-// period; otherwise one bounded date-range fetch loads just that cycle.
+// picked person's quick stats. The cycle follows the person automatically (NEC employees get the 13th–12th
+// cycle, artisans the calendar month) and can still be switched by hand; then download the slip as PDF or
+// Excel. Rows come from the already-loaded register month when it covers the chosen period; otherwise one
+// bounded date-range fetch loads just that cycle. The page keys this panel by person, so picking a new
+// person starts it on that person's own cycle.
 'use client';
 
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { Button, Input, Segmented } from '@/components/ui-system';
-import { buildMonthlyOvertimeSummary, defaultMonthKey, monthlyOvertimePeriod, type MonthlyOvertimeCycle, type MonthlyOvertimePerson } from './monthlyOvertime';
+import { buildMonthlyOvertimeSummary, defaultMonthKey, monthlyCycleForEmploymentType, monthlyOvertimePeriod, type MonthlyOvertimeCycle, type MonthlyOvertimePerson } from './monthlyOvertime';
 import { downloadMonthlyOvertimeExcel, downloadMonthlyOvertimePdf } from './exportMonthlyOvertime';
 import { fetchOT } from './useOvertimeData';
 import type { OTRecord } from './types';
@@ -24,12 +26,14 @@ interface MonthlyOvertimeDownloadProps {
 type DownloadFormat = 'pdf' | 'excel';
 
 /**
- * Monthly overtime download for the one picked person: cycle switch (calendar month or NEC 13th–12th),
- * month picker, and PDF/Excel download of that person's slip for the chosen cycle.
+ * Monthly overtime download for the one picked person: the cycle opens automatically on the person's own
+ * (NEC 13th–12th for NEC employees, calendar month otherwise) with a switch to change it, a month picker,
+ * and PDF/Excel download of that person's slip — labelled "this person" so it cannot be confused with the
+ * register-wide all-overtime Excel download in the toolbar.
  */
 export function MonthlyOvertimeDownload({ person, records, loadedFrom, loadedTo }: MonthlyOvertimeDownloadProps) {
-  const [cycle, setCycle] = useState<MonthlyOvertimeCycle>('calendar');
-  const [monthKey, setMonthKey] = useState(() => defaultMonthKey('calendar'));
+  const [cycle, setCycle] = useState<MonthlyOvertimeCycle>(() => monthlyCycleForEmploymentType(person.employmentType));
+  const [monthKey, setMonthKey] = useState(() => defaultMonthKey(monthlyCycleForEmploymentType(person.employmentType)));
   const [busy, setBusy] = useState<DownloadFormat | null>(null);
 
   const period = useMemo(() => monthlyOvertimePeriod(cycle, monthKey), [cycle, monthKey]);
@@ -79,14 +83,14 @@ export function MonthlyOvertimeDownload({ person, records, loadedFrom, loadedTo 
         onChange={e => { if (e.target.value) setMonthKey(e.target.value); }}
       />
       <span role="status" className="font-sans text-caption text-ink-muted">
-        {period ? `${period.label} · rejected/cancelled excluded` : 'Pick a month'}
+        {period ? period.label : 'Pick a month'}
       </span>
       <span className="ml-auto flex gap-2">
         <Button size="sm" variant="secondary" icon="pdf" disabled={!period || busy !== null} onClick={() => void download('pdf')}>
-          {busy === 'pdf' ? 'Preparing…' : 'PDF'}
+          {busy === 'pdf' ? 'Preparing…' : 'PDF · this person'}
         </Button>
         <Button size="sm" variant="secondary" icon="table-view" disabled={!period || busy !== null} onClick={() => void download('excel')}>
-          {busy === 'excel' ? 'Preparing…' : 'Excel'}
+          {busy === 'excel' ? 'Preparing…' : 'Excel · this person'}
         </Button>
       </span>
     </section>

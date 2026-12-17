@@ -39,7 +39,8 @@ interface DownloadButtonProps {
   /** Icon-only trigger for dense table row actions ONLY (a docs check fails it
    *  elsewhere). Page and section exports are always labelled. Default false. */
   iconOnly?: boolean;
-  /** The menu trigger's words; "Download" when not given ("Download selected" in a bulk bar). */
+  /** The trigger's words: the menu trigger with two formats, or the lone button with one. "Download"
+   *  when not given ("Download selected" in a bulk bar, "All overtime (Excel)" beside a per-person slip). */
   label?: string;
   size?: 'sm' | 'md' | 'lg';
 }
@@ -234,7 +235,7 @@ export function DownloadButton({
   if (formats.length === 1) {
     const onlyFormat = formats[0];
     const build = onlyFormat === 'excel' ? downloadExcel : downloadPDF;
-    return <ExportButton label={onlyFormat === 'excel' ? 'Download Excel' : 'Download PDF'} onPress={download(build)} pending={pending} success={success} iconOnly={iconOnly} className={className} />;
+    return <ExportButton label={label ?? (onlyFormat === 'excel' ? 'Download Excel' : 'Download PDF')} onPress={download(build)} pending={pending} success={success} iconOnly={iconOnly} className={className} />;
   }
 
   return (

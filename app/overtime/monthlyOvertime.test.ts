@@ -2,7 +2,7 @@
 // ask for (calendar month, and the NEC 13th-to-12th cycle), the entries inside them, and the workbook/PDF
 // builders that carry exactly those entries.
 import { describe, expect, it } from 'vitest';
-import { buildMonthlyOvertimeSummary, defaultMonthKey, monthlyOvertimeFilename, monthlyOvertimePeriod, necPeriodForDate } from './monthlyOvertime';
+import { buildMonthlyOvertimeSummary, defaultMonthKey, monthlyCycleForEmploymentType, monthlyOvertimeFilename, monthlyOvertimePeriod, necPeriodForDate } from './monthlyOvertime';
 import { buildMonthlyOvertimePdf, buildMonthlyOvertimeWorkbook } from './exportMonthlyOvertime';
 import type { OTRecord } from './types';
 
@@ -39,6 +39,15 @@ describe('monthlyOvertimePeriod', () => {
     expect(monthlyOvertimePeriod('calendar', '2026-13')).toBeNull();
     expect(monthlyOvertimePeriod('nec', '2026-1')).toBeNull();
     expect(monthlyOvertimePeriod('calendar', 'December')).toBeNull();
+  });
+
+  it('the cycle follows the person: NEC employees get the 13th–12th cycle, everyone else the calendar month', () => {
+    expect(monthlyCycleForEmploymentType('NEC')).toBe('nec');
+    expect(monthlyCycleForEmploymentType(' nec ')).toBe('nec');
+    expect(monthlyCycleForEmploymentType('SALARIED')).toBe('calendar');
+    expect(monthlyCycleForEmploymentType('')).toBe('calendar');
+    expect(monthlyCycleForEmploymentType(undefined)).toBe('calendar');
+    expect(monthlyCycleForEmploymentType(null)).toBe('calendar');
   });
 
   it('the NEC cycle containing a date and the default month keys follow the 13th boundary', () => {
@@ -94,10 +103,40 @@ describe('export builders', () => {
     expect(joined).not.toContain('Somebody else');
   });
 
+  it('the workbook is minimalist: date, day, start, end, hours, reason and the grand total only', async () => {
+    const wb = await buildMonthlyOvertimeWorkbook(summary);
+    const ws = wb.getWorksheet('Monthly Overtime')!;
+    const rows: string[][] = [];
+    ws.eachRow(row => rows.push(((row.values ?? []) as unknown[]).slice(1).map(v => (v === null || v === undefined ? '' : String(v)))));
+    const header = rows.find(r => r.includes('Date'))!;
+    expect(header).toEqual(['Date', 'Day', 'Start', 'End', 'Hours', 'Reason']);
+    const flat = rows.flat();
+    // The owner-ordered removals: no Entries status line, no Total-hours rate breakdown, no rate/type/planning/status columns.
+    expect(flat).not.toContain('Entries');
+    expect(flat).not.toContain('Total hours');
+    expect(flat.join('\n')).not.toMatch(/entries ·|1\.5×|2\.0×|Unclassified|pending|approved|paid/);
+    expect(flat).not.toContain('Rate');
+    expect(flat).not.toContain('Status');
+    // The grand total row carries the person's total hours for the period.
+    const totalRow = rows.find(r => r.includes('TOTAL'))!;
+    expect(totalRow[4]).toBe('9');
+  });
+
   it('the PDF builds and carries the person and total hours', async () => {
     const doc = await buildMonthlyOvertimePdf(summary);
     const text = new TextDecoder('latin1').decode(await doc.output('blob').arrayBuffer());
     expect(text).toContain('Jane Doe');
     expect(text).toContain('9.00');
+  });
+
+  it('the PDF is minimalist: no signatures, no footer note, no rate breakdown', async () => {
+    const doc = await buildMonthlyOvertimePdf(summary);
+    const text = new TextDecoder('latin1').decode(await doc.output('blob').arrayBuffer());
+    expect(text).toContain('TOTAL');
+    expect(text).not.toContain('signature');
+    expect(text).not.toContain('Generated from MyOffice');
+    expect(text).not.toContain('rejected/cancelled excluded');
+    expect(text).not.toContain('entries');
+    expect(text).toMatch(/\(Date\)|Date/);
   });
 });

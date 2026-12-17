@@ -196,8 +196,13 @@ function OvertimeContent() {
   const personStats = useMemo(() => {
     if (people.length !== 1) return null;
     const inRange = filterRecords(records, { ...NO_FILTERS, from: filters.from, to: filters.to, employeeIds: [people[0].employee_id] }, order);
-    return { person: people[0], summary: summarisePerson(inRange) };
-  }, [people, records, filters.from, filters.to, order]);
+    // The picked person's register employment type picks their monthly slip cycle automatically
+    // (NEC 13th–12th for NEC staff, calendar month otherwise); matched by mine number, name as fallback.
+    const norm = (s: string) => s.trim().replace(/\s+/g, ' ').toLowerCase();
+    const registerPerson = employees.find(e => people[0].employee_id && norm(String(e.employee_id ?? '')) === norm(people[0].employee_id))
+      ?? employees.find(e => norm(String(e.full_name || e.name || [e.first_name, e.last_name].filter(Boolean).join(' ') || '')) === norm(people[0].name));
+    return { person: people[0], summary: summarisePerson(inRange), employmentType: String(registerPerson?.employment_type ?? '') };
+  }, [people, records, filters.from, filters.to, order, employees]);
   const togglePerson = (id: string, name: string) => { if (!id) return; setPeople(p => (p.some(x => x.employee_id === id) ? [] : [{ employee_id: id, name }])); setPage(1); };
 
   const replace = (updated: OTRecord) => list.commitItems(prev => prev.map(r => (String(r.id) === String(updated.id) ? updated : r)));
@@ -365,7 +370,7 @@ function OvertimeContent() {
             onClear={clear}
             activeCount={moreActive}
             trailing={(<>
-              {engineering.length > 0 && <DownloadButton data={engineering as unknown as Record<string, unknown>[]} columns={EXPORT_COLUMNS} filename={exportFilename('overtime_records')} title="Engineering Cost Centre Overtime Records" subtitle="Overtime charged to other departments is excluded." formats={['excel']} />}
+              {engineering.length > 0 && <DownloadButton data={engineering as unknown as Record<string, unknown>[]} columns={EXPORT_COLUMNS} filename={exportFilename('overtime_records')} title="Engineering Cost Centre Overtime Records" subtitle="Overtime charged to other departments is excluded." formats={['excel']} label="All overtime (Excel)" />}
               <ViewToggle value={view} onValueChange={setView} options={VIEW_CARDS_TABLE} />
             </>)}
             moreFilters={(
@@ -392,7 +397,8 @@ function OvertimeContent() {
                 summary={personStats.summary}
               />
               <MonthlyOvertimeDownload
-                person={{ employeeId: personStats.person.employee_id, name: personStats.person.name }}
+                key={`${personStats.person.employee_id}|${personStats.person.name}|${personStats.employmentType}`}
+                person={{ employeeId: personStats.person.employee_id, name: personStats.person.name, employmentType: personStats.employmentType }}
                 records={records}
                 loadedFrom={filters.from || null}
                 loadedTo={filters.to || null}
@@ -429,8 +435,8 @@ function OvertimeContent() {
                       <RecordCard
                         eyebrow={fmtDate(r.date)} title={r.employee_name} subtitle={[r.employee_id, r.position].filter(Boolean).join(', ')} openLabel={`Open the request from ${r.employee_name}, ${fmtDate(r.date)}`} onOpen={() => setViewingId(String(r.id))}
                         statusPlacement="footer"
-                        status={<><StatusBadge tone={s.tone}>{s.label}</StatusBadge><RegisterFlag match={register.matchOf(r)} /></>}
-                        facts={[{ label: 'Type', value: <span className="flex flex-wrap gap-1"><Badges r={r} /></span> }, { label: 'Time', value: <span className="tabular">{timeSpan(r)}{h > 0 && <span className="font-semibold">, {h.toFixed(1)}h</span>}</span> }, ...(r.reason ? [{ label: 'Reason', value: <span className="line-clamp-2">{r.reason}</span> }] : [])]}
+                        status={<><StatusBadge tone={s.tone}>{s.label}</StatusBadge><Badges r={r} /><RegisterFlag match={register.matchOf(r)} /></>}
+                        facts={[{ label: 'Time', value: <span className="tabular">{timeSpan(r)}{h > 0 && <span className="font-semibold">, {h.toFixed(1)}h</span>}</span> }, ...(r.reason ? [{ label: 'Reason', value: <span className="line-clamp-2">{r.reason}</span> }] : [])]}
                         action={actionsOf(r)}
                       />
                       </ZoomLink>
