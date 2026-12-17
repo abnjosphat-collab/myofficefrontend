@@ -1,0 +1,62 @@
+// lib/shellPreferences.test.ts — account shell-preferences validation and
+// first-sync planning (apply server / upload local / dirty-wins).
+import { describe, expect, it } from 'vitest';
+import { parseShellPreferences, planInitialSync, type ShellPreferences } from './shellPreferences';
+
+describe('parseShellPreferences', () => {
+  it('keeps a valid blob intact', () => {
+    expect(parseShellPreferences({
+      favorites: ['/ppe', '/overtime'],
+      quickActions: ['/leaves'],
+      dismissedAuto: ['/tools'],
+      dismissedBuiltin: ['qa-home'],
+      sidebarCollapsed: true,
+    })).toEqual({
+      favorites: ['/ppe', '/overtime'],
+      quickActions: ['/leaves'],
+      dismissedAuto: ['/tools'],
+      dismissedBuiltin: ['qa-home'],
+      sidebarCollapsed: true,
+    });
+  });
+
+  it('returns null for absent or unrecognizable values', () => {
+    expect(parseShellPreferences(null)).toBeNull();
+    expect(parseShellPreferences(undefined)).toBeNull();
+    expect(parseShellPreferences({})).toBeNull();
+    expect(parseShellPreferences('favorites')).toBeNull();
+    expect(parseShellPreferences([['/ppe']])).toBeNull();
+    expect(parseShellPreferences({ unrelated: 1 })).toBeNull();
+  });
+
+  it('drops wrong-typed entries and dedupes lists', () => {
+    expect(parseShellPreferences({
+      favorites: ['/ppe', 42, '/ppe', null, '/leaves'],
+      sidebarCollapsed: 'yes',
+      quickActions: '/not-a-list',
+    })).toEqual({ favorites: ['/ppe', '/leaves'] });
+  });
+
+  it('keeps an explicitly empty list (a reset must be able to sync)', () => {
+    expect(parseShellPreferences({ favorites: [] })).toEqual({ favorites: [] });
+  });
+});
+
+describe('planInitialSync', () => {
+  const local: ShellPreferences = { favorites: ['/ppe'], sidebarCollapsed: false };
+
+  it('applies the account copy when the account holds preferences', () => {
+    const plan = planInitialSync({ favorites: ['/leaves'] }, local, false);
+    expect(plan).toEqual({ kind: 'apply', preferences: { favorites: ['/leaves'] } });
+  });
+
+  it('uploads this browser copy when the account holds none yet', () => {
+    expect(planInitialSync(null, local, false)).toEqual({ kind: 'upload', preferences: local });
+    expect(planInitialSync({}, local, false)).toEqual({ kind: 'upload', preferences: local });
+  });
+
+  it('uploads this browser copy when the person already changed a preference (dirty wins)', () => {
+    const plan = planInitialSync({ favorites: ['/leaves'] }, local, true);
+    expect(plan).toEqual({ kind: 'upload', preferences: local });
+  });
+});

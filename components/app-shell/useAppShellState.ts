@@ -3,8 +3,10 @@
 // app/page.tsx's HomePage component so it isn't re-created per page.
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '@/lib/auth-context';
+import { planInitialSync, type ShellPreferences } from '@/lib/shellPreferences';
+import { saveShellPreferences } from '@/lib/supabase';
 import { getEvents, recentModuleHrefs, USAGE_EVENT } from '@/lib/usage';
 import {
   CATEGORIES, ALL_MODULES_BY_HREF,
@@ -15,8 +17,19 @@ import {
   type Module, type QuickAction, type Category,
 } from './modules';
 
+/** The favorites merge applied to any incoming set (localStorage load or the
+ * account copy): drop the suspended portable-tools pin, and union in a newly
+ * featured module (Tools) the person does not already have. */
+function mergeFavoriteHrefs(saved: string[], defaultFavorites: string[]): string[] {
+  const withoutSuspended = saved.filter(href => href !== '/portable-tools');
+  return Array.from(new Set([
+    ...withoutSuspended,
+    ...defaultFavorites.filter(href => !withoutSuspended.includes(href) && href === '/tools'),
+  ]));
+}
+
 export function useAppShellState() {
-  const { isAtLeast, modules } = useAuth();
+  const { profile, isAtLeast, modules } = useAuth();
   // Role-gated categories (Finance & Accounting, manager+) and module-limited accounts (Mining: Employees + PPE only) filtered out here
   // so every derived list below (favorites, quick actions, the grid itself) can't
   // surface it to someone who shouldn't see it — computed once instead of patching
@@ -37,12 +50,36 @@ export function useAppShellState() {
   const [searchQuery, setSearchQuery] = useState('');
   const [customizeOpen, setCustomizeOpen] = useState(false);
 
+  // Account sync for the deliberate customizations (favorites, quick actions,
+  // sidebar collapsed): the localStorage writes below stay the instant cache,
+  // and the same values mirror onto the person's profile row so they follow
+  // the account across browsers. prefsRef tracks the last written value per
+  // slice; saves are debounced and fire-and-forget — a failed save simply
+  // retries on the next change and never blocks the customization.
+  const prefsRef = useRef<ShellPreferences>({});
+  const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const syncedForRef = useRef<string | null>(null);
+  const prefsDirtyRef = useRef(false);
+  const queuePrefsSync = () => {
+    prefsDirtyRef.current = true;
+    const accountId = profile?.id;
+    if (!accountId) return;
+    if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
+    syncTimerRef.current = setTimeout(() => {
+      syncTimerRef.current = null;
+      void saveShellPreferences(accountId, { ...prefsRef.current });
+    }, 600);
+  };
+  useEffect(() => () => { if (syncTimerRef.current) clearTimeout(syncTimerRef.current); }, []);
+
   // Persisted preference (a Settings-panel option) rather than pure UI state — a
   // user who collapses the sidebar expects it to stay collapsed next session.
   const setSidebarCollapsed = (value: boolean | ((prev: boolean) => boolean)) =>
     setSidebarCollapsedState(prev => {
       const next = typeof value === 'function' ? value(prev) : value;
       writeJSON(SIDEBAR_COLLAPSED_KEY, next);
+      prefsRef.current.sidebarCollapsed = next;
+      queuePrefsSync();
       return next;
     });
 
@@ -63,20 +100,78 @@ export function useAppShellState() {
     const saved = readJSON<string[]>(FAVORITES_KEY, defaultFavorites);
     // New featured modules (e.g. Tools & Equipment) should appear in the sidebar
     // Favorites list even when the user already has a persisted set.
-    const withoutSuspendedPortableTools = saved.filter(href => href !== '/portable-tools');
-    const merged = Array.from(new Set([...withoutSuspendedPortableTools, ...defaultFavorites.filter(href => !withoutSuspendedPortableTools.includes(href) && href === '/tools')]));
+    const merged = mergeFavoriteHrefs(saved, defaultFavorites);
     if (merged.length !== saved.length) writeJSON(FAVORITES_KEY, merged);
     setFavoriteHrefs(new Set(merged));
-    setQuickActionHrefs(new Set(readJSON<string[]>(MANUAL_QA_KEY, [])));
-    setDismissedAutoHrefs(new Set(readJSON<string[]>(AUTO_QA_DISMISSED_KEY, [])));
-    setDismissedBuiltinIds(new Set(readJSON<string[]>(BUILTIN_QA_DISMISSED_KEY, [])));
+    const manualQa = readJSON<string[]>(MANUAL_QA_KEY, []);
+    const dismissedAuto = readJSON<string[]>(AUTO_QA_DISMISSED_KEY, []);
+    const dismissedBuiltin = readJSON<string[]>(BUILTIN_QA_DISMISSED_KEY, []);
+    const sidebarCollapsed = readJSON<boolean>(SIDEBAR_COLLAPSED_KEY, false);
+    setQuickActionHrefs(new Set(manualQa));
+    setDismissedAutoHrefs(new Set(dismissedAuto));
+    setDismissedBuiltinIds(new Set(dismissedBuiltin));
     setUsageCounts(readJSON<Record<string, number>>(USAGE_KEY, {}));
     setRecentHrefs(recentModuleHrefs(getEvents()));
-    setSidebarCollapsedState(readJSON<boolean>(SIDEBAR_COLLAPSED_KEY, false));
+    setSidebarCollapsedState(sidebarCollapsed);
+    // Seed the account-sync snapshot with exactly what this browser loaded.
+    prefsRef.current = {
+      favorites: merged,
+      quickActions: manualQa,
+      dismissedAuto,
+      dismissedBuiltin,
+      sidebarCollapsed,
+    };
     // Deliberately mount-only (see comment above) — visibleCategories is read for its
     // value at that moment, not tracked reactively, same tradeoff as everything else here.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Once per account per session: apply the account's stored customizations
+  // here, or upload this browser's set when the account has none yet (see
+  // planInitialSync — existing favorites migrate on first sign-in). Needs the
+  // loaded profile, which carries the account copy; without one the shell
+  // simply runs on localStorage. Applies write the cache but never queue a
+  // save back, and a preference changed before the profile loaded (dirty)
+  // wins over the account copy instead of being overwritten by it.
+  useEffect(() => {
+    const accountId = profile?.id;
+    if (!accountId || syncedForRef.current === accountId) return;
+    syncedForRef.current = accountId;
+    const plan = planInitialSync(profile?.shell_preferences, prefsRef.current, prefsDirtyRef.current);
+    if (plan.kind === 'upload') {
+      void saveShellPreferences(accountId, plan.preferences);
+      return;
+    }
+    const prefs = plan.preferences;
+    if (prefs.favorites) {
+      const defaultFavorites = visibleCategories.flatMap(c => c.modules.filter(m => m.featured).map(m => m.href));
+      const merged = mergeFavoriteHrefs(prefs.favorites, defaultFavorites);
+      if (merged.length !== prefs.favorites.length) writeJSON(FAVORITES_KEY, merged);
+      setFavoriteHrefs(new Set(merged));
+      prefsRef.current.favorites = merged;
+    }
+    if (prefs.quickActions) {
+      setQuickActionHrefs(new Set(prefs.quickActions));
+      writeJSON(MANUAL_QA_KEY, prefs.quickActions);
+      prefsRef.current.quickActions = prefs.quickActions;
+    }
+    if (prefs.dismissedAuto) {
+      setDismissedAutoHrefs(new Set(prefs.dismissedAuto));
+      writeJSON(AUTO_QA_DISMISSED_KEY, prefs.dismissedAuto);
+      prefsRef.current.dismissedAuto = prefs.dismissedAuto;
+    }
+    if (prefs.dismissedBuiltin) {
+      setDismissedBuiltinIds(new Set(prefs.dismissedBuiltin));
+      writeJSON(BUILTIN_QA_DISMISSED_KEY, prefs.dismissedBuiltin);
+      prefsRef.current.dismissedBuiltin = prefs.dismissedBuiltin;
+    }
+    if (prefs.sidebarCollapsed !== undefined) {
+      setSidebarCollapsedState(prefs.sidebarCollapsed);
+      writeJSON(SIDEBAR_COLLAPSED_KEY, prefs.sidebarCollapsed);
+      prefsRef.current.sidebarCollapsed = prefs.sidebarCollapsed;
+    }
+    prefsDirtyRef.current = false;
+  }, [profile, visibleCategories]);
 
   useEffect(() => {
     // USAGE_EVENT fires synchronously on every tracked open in this tab, so Recent
@@ -102,6 +197,8 @@ export function useAppShellState() {
     const next = new Set(prev);
     if (next.has(href)) next.delete(href); else next.add(href);
     writeJSON(FAVORITES_KEY, Array.from(next));
+    prefsRef.current.favorites = Array.from(next);
+    queuePrefsSync();
     return next;
   });
   /** Bulk-add — powers the homepage's "select multiple modules, favorite them in
@@ -111,29 +208,39 @@ export function useAppShellState() {
     const next = new Set(prev);
     hrefs.forEach(h => next.add(h));
     writeJSON(FAVORITES_KEY, Array.from(next));
+    prefsRef.current.favorites = Array.from(next);
+    queuePrefsSync();
     return next;
   });
   const toggleQuickAction = (href: string) => setQuickActionHrefs(prev => {
     const next = new Set(prev);
     if (next.has(href)) next.delete(href); else next.add(href);
     writeJSON(MANUAL_QA_KEY, Array.from(next));
+    prefsRef.current.quickActions = Array.from(next);
+    queuePrefsSync();
     return next;
   });
   const dismissAutoAction = (href: string) => setDismissedAutoHrefs(prev => {
     const next = new Set(prev).add(href);
     writeJSON(AUTO_QA_DISMISSED_KEY, Array.from(next));
+    prefsRef.current.dismissedAuto = Array.from(next);
+    queuePrefsSync();
     return next;
   });
   const restoreAutoAction = (href: string) => setDismissedAutoHrefs(prev => {
     const next = new Set(prev);
     next.delete(href);
     writeJSON(AUTO_QA_DISMISSED_KEY, Array.from(next));
+    prefsRef.current.dismissedAuto = Array.from(next);
+    queuePrefsSync();
     return next;
   });
   const setBuiltinQuickActionVisible = (id: string, visible: boolean) => setDismissedBuiltinIds(prev => {
     const next = new Set(prev);
     if (visible) next.delete(id); else next.add(id);
     writeJSON(BUILTIN_QA_DISMISSED_KEY, Array.from(next));
+    prefsRef.current.dismissedBuiltin = Array.from(next);
+    queuePrefsSync();
     return next;
   });
   /** Remove any quick-action card from the homepage row (built-in, pin, or auto suggestion). */
@@ -152,8 +259,8 @@ export function useAppShellState() {
   };
 
   /** Settings-panel action: wipes favorites/quick-actions/usage back to the
-   * app's defaults. Local-only (no server-side preferences exist), so this is
-   * a straightforward, fully-reversible localStorage reset. */
+   * app's defaults — in this browser's cache and on the account (the synced
+   * slices reset through queuePrefsSync; usage history stays browser-local). */
   const resetCustomizations = () => {
     const defaultFavorites = visibleCategories.flatMap(c => c.modules.filter(m => m.featured).map(m => m.href));
     writeJSON(FAVORITES_KEY, defaultFavorites);
@@ -166,6 +273,14 @@ export function useAppShellState() {
     setDismissedAutoHrefs(new Set());
     setDismissedBuiltinIds(new Set());
     setUsageCounts({});
+    prefsRef.current = {
+      ...prefsRef.current,
+      favorites: defaultFavorites,
+      quickActions: [],
+      dismissedAuto: [],
+      dismissedBuiltin: [],
+    };
+    queuePrefsSync();
   };
 
   // Resolved against the visible catalogue so a role-gated module can never leak
