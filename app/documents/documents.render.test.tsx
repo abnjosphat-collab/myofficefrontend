@@ -17,6 +17,15 @@ import { nameForPasted, useFileDrop } from './useFileDrop';
 import { DocumentViewer, type ViewerActions } from './viewer/DocumentViewer';
 import type { DocFolder, DocumentFile } from './types';
 
+const { printExactMock } = vi.hoisted(() => ({ printExactMock: vi.fn(async () => true) }));
+vi.mock('./viewer/printing', () => ({
+  printExactRendition: printExactMock,
+  printWithoutOpening: vi.fn(async () => false),
+  printText: vi.fn(async () => {}),
+  printHtml: vi.fn(async () => {}),
+  printTable: vi.fn(async () => {}),
+  docxPrintCss: vi.fn(() => ({ css: '', pageNames: [] })),
+}));
 vi.mock('@/lib/useApiList', () => ({ useApiList: () => ({ items: [], loading: false, loaded: true, error: null, errorStatus: null, refetch: vi.fn(), setItems: vi.fn() }) }));
 vi.mock('./useDocumentsData', async importOriginal => ({ ...(await importOriginal<typeof import('./useDocumentsData')>()), seedAmsFolders: vi.fn(async () => ({ created: 80, adopted: 1, skipped: 5, total: 85 })), reindexAll: vi.fn(async (progress: (n: number) => void) => { progress(0); }) }));
 
@@ -391,5 +400,27 @@ describe('DocumentViewer', () => {
     unmount();
     view(t, [t], true);
     expect(screen.getByRole('button', { name: 'Delete for good' })).toBeInTheDocument();
+  });
+
+  it('prints a spreadsheet from its Excel view, with Exact PDF as the explicit alternative', async () => {
+    printExactMock.mockClear();
+    const d = doc('s', 'Roster.xlsx', { type: 'spreadsheet', ext: 'xlsx' });
+    view(d, [d]);
+    const dialog = screen.getByRole('dialog', { name: 'Roster.xlsx' });
+    expect(within(dialog).getByText(/Print prints the Excel view as shown/)).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Print' }));
+    expect(printExactMock).not.toHaveBeenCalled();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Exact PDF' }));
+    expect(printExactMock).toHaveBeenCalledWith(d);
+  });
+
+  it('keeps server-exact printing as the default for Word files, with no Exact PDF button', async () => {
+    printExactMock.mockClear();
+    const d = doc('w2', 'Checklist.docx', { type: 'document', ext: 'docx' });
+    view(d, [d]);
+    const dialog = screen.getByRole('dialog', { name: 'Checklist.docx' });
+    expect(within(dialog).queryByRole('button', { name: 'Exact PDF' })).toBeNull();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Print' }));
+    expect(printExactMock).toHaveBeenCalledWith(d);
   });
 });
