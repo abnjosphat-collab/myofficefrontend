@@ -1,7 +1,9 @@
 // components/app-shell/AppShell.tsx — the shared page frame for every module route, built only from
 // the UI system (components/ui-system). One appearance, one top bar (notifications and settings live
-// there), a sidebar that is a drawer below lg with search pinned at its top, and Feedback floating at
-// the bottom-right. No bottom status bar. The document scrolls; there is no inner scroll container.
+// there), a sidebar that is a drawer below lg with search pinned at its top. No bottom status bar. The
+// document scrolls; there is no inner scroll container. The floating Feedback button is not shown for now
+// (owner decision, 17 Dec 2026 — people are not expected to use it yet): ShellFeedback and saveFeedback stay
+// in the codebase untouched, so showing it again is re-mounting one component, nothing more.
 //
 // `migrated` is true for routes that already use the UI system. Routes that have not migrated yet
 // still render their own spacing and get the saved text size through CSS zoom on their content only
@@ -10,7 +12,6 @@
 
 import { useEffect, useState, type ReactNode } from 'react';
 import { AppFrame, Button, Dialog, IconButton, useAppearance } from '@/components/ui-system';
-import { ShellFeedback } from './ShellFeedback';
 import { ShellSearch } from './ShellSearch';
 import { ShellSidebar } from './ShellSidebar';
 import { ShellTopBar } from './ShellTopBar';
@@ -79,7 +80,6 @@ export function AppShell({ children, migrated = false }: { children: ReactNode; 
       >
         {legacyZoom ? <div style={{ zoom: legacyZoom }}>{children}</div> : children}
       </AppFrame>
-      <ShellFeedback />
 
       <Dialog
         open={s.customizeOpen}
