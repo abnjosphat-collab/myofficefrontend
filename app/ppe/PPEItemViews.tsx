@@ -3,7 +3,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Button, Dialog, EmptyState, IconButton, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger, StatusBadge, Fact, FactList, DetailActions, ZoomLink } from '@/components/ui-system';
+import { Button, Dialog, EmptyState, Icon, IconButton, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger, StatusBadge, Fact, FactList, DetailActions, ZoomLink } from '@/components/ui-system';
 import { fmtDate } from '@/components/shared/utils';
 import { formatMineNumber } from '@/lib/registerMatch';
 import { normalizeSection } from '@/lib/sections';
@@ -87,7 +87,10 @@ export function EmployeePPEDetail({ employee, onClose, onIssue, actions, readOnl
                 {r.failure_reason && <p className="font-sans text-caption text-ink-muted [overflow-wrap:anywhere]">What failed: {r.failure_reason}</p>}
                 {(r.issue_history?.length ?? 0) > 0 && (
                   <details className="mt-1">
-                    <summary className="cursor-pointer font-sans text-caption font-medium text-action">Earlier issues ({r.issue_history!.length})</summary>
+                    <summary className="flex cursor-pointer list-none items-center gap-1 rounded-control font-sans text-caption font-medium text-action focus-ring [&::-webkit-details-marker]:hidden">
+                      <Icon name="chevron-right" size="xs" className="shrink-0 transition-transform duration-[var(--mo-duration-base)] [details[open]_&]:rotate-90" />
+                      Earlier issues ({r.issue_history!.length})
+                    </summary>
                     <EarlierIssueList history={r.issue_history!} ppeType={r.ppe_type} label={`Earlier issues of ${r.item_name || typeName(r.ppe_type)} for ${r.employee_name}`} />
                   </details>
                 )}
