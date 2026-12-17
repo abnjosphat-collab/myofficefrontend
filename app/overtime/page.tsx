@@ -5,7 +5,7 @@
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { AppShell } from '@/components/app-shell';
-import { Button, useConfirm, DataRegion, DataTable, EmptyState, IconButton, Input, MetricGrid, MetricTile, MotionList, MotionListItem, Notice, PageHeader, Pagination, RecordCard, SearchField, Select, StatusBadge, Tabs, TabsContent, TabsList, TabsTrigger, Toolbar, UpdatedCaption, ViewToggle, VIEW_CARDS_TABLE, deriveDataStatus, isTransientStatus, pageSlice, sortRows, useViewPreference, type Column, type SortState, FilterField, LoadingPulse, ZoomLink } from '@/components/ui-system';
+import { Button, useConfirm, DataRegion, DataTable, EmptyState, IconButton, Input, Menu, MenuContent, MenuItem, MenuTrigger, MotionList, MotionListItem, Notice, PageHeader, Pagination, RecordCard, SearchField, Select, StatusBadge, Tabs, TabsContent, TabsList, TabsTrigger, Toolbar, UpdatedCaption, ViewToggle, VIEW_CARDS_TABLE, deriveDataStatus, isTransientStatus, pageSlice, sortRows, useViewPreference, type Column, type SortState, FilterField, LoadingPulse, ZoomLink } from '@/components/ui-system';
 import { ApprovalGate, type SignatureResult } from '@/components/shared/ApprovalGate';
 import { DownloadButton, type DLColumn } from '@/components/shared/DownloadButton';
 import { fmtDate } from '@/components/shared/utils';
@@ -15,6 +15,7 @@ import { toLocalISODate } from '@/lib/dates';
 import { overtimeCostCentre, recordsForEngineeringCostCentreExport } from './calcOvertime';
 import { BulkOvertimeForm } from './BulkOvertimeForm';
 import { EmployeePicks, type PickedPerson } from './EmployeePicks';
+import { MonthlyOvertimeDownload } from './MonthlyOvertimeDownload';
 import { InsightsView } from './insights/InsightsView';
 import { OTBulkEditDialog } from './OTBulkEditDialog';
 import { OvertimeDetail } from './OvertimeDetail';
@@ -182,6 +183,13 @@ function OvertimeContent() {
   };
   const status = deriveDataStatus({ loaded: list.loaded, loading: list.loading, error: list.error, errorStatus: list.errorStatus, count: matches.length, transient: isTransientStatus(list.errorStatus) });
   const tile = { loading: list.loading && !list.loaded, unavailable: !list.loaded && !list.loading };
+  const statusRows = [
+    { value: ALL, label: 'Requests', detail: `${stats.total} · ${Math.round(stats.hours)}h`, tone: false },
+    { value: 'pending', label: 'Pending', detail: `${stats.pending} waiting`, tone: stats.pending > 0 },
+    { value: 'approved', label: 'Approved', detail: `${stats.approved} approved`, tone: false },
+    { value: 'rejected', label: 'Rejected', detail: `${stats.rejected} rejected`, tone: stats.rejected > 0 },
+  ] as const;
+  const moreActive = (filters.from ? 1 : 0) + (filters.to ? 1 : 0) + (filters.status !== ALL ? 1 : 0) + (filters.type !== ALL ? 1 : 0);
   const clear = () => { setFilters(NO_FILTERS); setPeople([]); setUnmatchedOnly(false); setSelected(new Set()); setPage(1); };
   const monthChoices = useMemo(() => [{ value: '', label: 'All months' }, ...months.map(m => ({ value: m.key, label: m.label }))], [months]);
   const chooseMonth = (key: string) => { const m = months.find(x => x.key === key); set(m ? { from: m.from, to: m.to } : { from: '', to: '' }); };
@@ -317,13 +325,30 @@ function OvertimeContent() {
         <Notice tone="warning" title={deepNotice} action={<Button size="sm" variant="ghost" aria-label="Dismiss notification message" onClick={() => setDeepNotice(null)}>Dismiss</Button>} />
       )}
 
-      <MetricGrid compact>
-        <MetricTile compact label="Requests" value={stats.total} selected={filters.status === ALL} onClick={() => set({ status: ALL })} {...tile} />
-        <MetricTile compact label="Pending" tone={stats.pending ? 'warning' : 'default'} value={stats.pending} selected={filters.status === 'pending'} onClick={() => set({ status: filters.status === 'pending' ? ALL : 'pending' })} {...tile} />
-        <MetricTile compact label="Approved" tone="success" value={stats.approved} selected={filters.status === 'approved'} onClick={() => set({ status: filters.status === 'approved' ? ALL : 'approved' })} {...tile} />
-        <MetricTile compact label="Rejected" tone="danger" value={stats.rejected} selected={filters.status === 'rejected'} onClick={() => set({ status: filters.status === 'rejected' ? ALL : 'rejected' })} {...tile} />
-        <MetricTile compact label="Total hours" value={`${Math.round(stats.hours)}h`} {...tile} />
-      </MetricGrid>
+      {/* One compact status dropdown instead of five tiles (the PPE pattern): the counts keep the
+          tiles' old filter shortcuts as menu rows. */}
+      <div className="flex flex-wrap items-center gap-3">
+        <Menu>
+          <MenuTrigger asChild>
+            <Button variant="secondary" icon="analytics" iconAfter="chevron-down" className="max-sm:w-full" pending={tile.loading} disabled={tile.unavailable && !tile.loading} aria-label={stats.pending > 0 ? `Overtime status, ${stats.pending} pending` : 'Overtime status'}>
+              {stats.pending > 0 ? `Overtime status · ${stats.pending} pending` : 'Overtime status'}
+            </Button>
+          </MenuTrigger>
+          <MenuContent align="start" className="min-w-72">
+            {statusRows.map(row => {
+              const active = filters.status === row.value;
+              return (
+                <MenuItem key={row.value} icon={active ? 'check' : undefined} aria-current={active ? 'true' : undefined} onSelect={() => { setTab('records'); set({ status: row.value }); }}>
+                  <span className="flex w-full items-center justify-between gap-6">
+                    <span className={active ? 'font-medium' : undefined}>{row.label}</span>
+                    <span className={`tabular ${row.tone ? 'font-medium text-danger' : 'text-ink-muted'}`}>{row.detail}</span>
+                  </span>
+                </MenuItem>
+              );
+            })}
+          </MenuContent>
+        </Menu>
+      </div>
 
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList aria-label="Overtime sections">
@@ -338,9 +363,8 @@ function OvertimeContent() {
           <Toolbar
             filtered={filtered}
             onClear={clear}
-            activeCount={[...[filters.from, filters.to].filter(Boolean), ...(filters.status === 'paid' || filters.status === 'cancelled' ? ['status'] : [])].length}
+            activeCount={moreActive}
             trailing={(<>
-              <Select aria-label="Order" className="w-36" value={order} onValueChange={v => { setOrder(v as 'asc' | 'desc'); setSort(null); }} options={ORDER} />
               {engineering.length > 0 && <DownloadButton data={engineering as unknown as Record<string, unknown>[]} columns={EXPORT_COLUMNS} filename={exportFilename('overtime_records')} title="Engineering Cost Centre Overtime Records" subtitle="Overtime charged to other departments is excluded." formats={['excel']} />}
               <ViewToggle value={view} onValueChange={setView} options={VIEW_CARDS_TABLE} />
             </>)}
@@ -349,26 +373,31 @@ function OvertimeContent() {
               <FilterField label="From date"><Input type="date" aria-label="From date" value={filters.from} onChange={e => set({ from: e.target.value })} /></FilterField>
               <FilterField label="To date"><Input type="date" aria-label="To date" value={filters.to} onChange={e => set({ to: e.target.value })} /></FilterField>
               <FilterField label="Status"><Select aria-label="Status" value={filters.status} onValueChange={v => set({ status: v })} options={STATUS_OPTIONS} /></FilterField>
+              <FilterField label="Type"><Select aria-label="Type" value={filters.type} onValueChange={v => set({ type: v })} options={TYPE_OPTIONS} /></FilterField>
+              <FilterField label="Order"><Select aria-label="Order" value={order} onValueChange={v => { setOrder(v as 'asc' | 'desc'); setSort(null); }} options={ORDER} /></FilterField>
               </>
             )}
           >
             <SearchField value={filters.search} onValueChange={search => set({ search })} placeholder="Search requests" wrapperClassName="min-w-48 max-w-sm flex-1 max-md:max-w-none max-md:basis-full" />
-            <Select aria-label="Type" className="w-36" value={filters.type} onValueChange={v => set({ type: v })} options={TYPE_OPTIONS} />
-          </Toolbar>
-          <div className="flex flex-wrap items-start gap-3">
             {months.length > 0 && (
-              <FilterField label="Month">
-                <Select aria-label="Filter by month" className="w-44" value={activeMonth ?? ''} onValueChange={chooseMonth} options={monthChoices} />
-              </FilterField>
+              <Select aria-label="Filter by month" className="w-44" value={activeMonth ?? ''} onValueChange={chooseMonth} options={monthChoices} />
             )}
-            <div className="max-w-md flex-1 basis-64"><EmployeePicks single includeWithoutMineNumber label="Employee" value={people} onChange={p => { setPeople(p.slice(0, 1)); setPage(1); }} hint="Show only this person's overtime." /></div>
-          </div>
+            <div className="min-w-52 max-w-md flex-1 basis-64"><EmployeePicks single includeWithoutMineNumber label="Employee" value={people} onChange={p => { setPeople(p.slice(0, 1)); setPage(1); }} hint="Show only this person's overtime." /></div>
+          </Toolbar>
           {personStats && (
-            <PersonStatsStrip
-              name={personStats.person.name}
-              range={activeMonth ? months.find(m => m.key === activeMonth)?.label ?? '' : [filters.from, filters.to].filter(Boolean).join(' to ') || 'All dates'}
-              summary={personStats.summary}
-            />
+            <>
+              <PersonStatsStrip
+                name={personStats.person.name}
+                range={activeMonth ? months.find(m => m.key === activeMonth)?.label ?? '' : [filters.from, filters.to].filter(Boolean).join(' to ') || 'All dates'}
+                summary={personStats.summary}
+              />
+              <MonthlyOvertimeDownload
+                person={{ employeeId: personStats.person.employee_id, name: personStats.person.name }}
+                records={records}
+                loadedFrom={filters.from || null}
+                loadedTo={filters.to || null}
+              />
+            </>
           )}
 
           {selected.size > 0 && (
@@ -395,12 +424,13 @@ function OvertimeContent() {
                 {visible.map(r => {
                   const s = statusMeta(r.status); const h = recordHours(r);
                   return (
-                    <MotionListItem as="li" key={String(r.id)} className="relative">
-                      <ZoomLink zoomId={`overtime:rec:${r.id}`}>
+                    <MotionListItem as="li" key={String(r.id)} className="relative h-full">
+                      <ZoomLink zoomId={`overtime:rec:${r.id}`} className="h-full">
                       <RecordCard
                         eyebrow={fmtDate(r.date)} title={r.employee_name} subtitle={[r.employee_id, r.position].filter(Boolean).join(', ')} openLabel={`Open the request from ${r.employee_name}, ${fmtDate(r.date)}`} onOpen={() => setViewingId(String(r.id))}
+                        statusPlacement="footer"
                         status={<><StatusBadge tone={s.tone}>{s.label}</StatusBadge><RegisterFlag match={register.matchOf(r)} /></>}
-                        facts={[{ label: 'Type', value: <span className="flex flex-wrap gap-1"><Badges r={r} /></span> }, { label: 'Time', value: <span className="tabular">{timeSpan(r)}{h > 0 && <span className="font-semibold">, {h.toFixed(1)}h</span>}</span> }, { label: 'Cost centre', value: overtimeCostCentre(r) }, ...(r.reason ? [{ label: 'Reason', value: <span className="line-clamp-2">{r.reason}</span> }] : [])]}
+                        facts={[{ label: 'Type', value: <span className="flex flex-wrap gap-1"><Badges r={r} /></span> }, { label: 'Time', value: <span className="tabular">{timeSpan(r)}{h > 0 && <span className="font-semibold">, {h.toFixed(1)}h</span>}</span> }, ...(r.reason ? [{ label: 'Reason', value: <span className="line-clamp-2">{r.reason}</span> }] : [])]}
                         action={actionsOf(r)}
                       />
                       </ZoomLink>

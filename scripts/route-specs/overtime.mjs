@@ -63,8 +63,10 @@ const spec = {
     check(await page.getByRole('button', { name: /^Delete \d+ unmatched/ }).isVisible(), 'the register notice offers to delete the unmatched requests');
     await shot(page, 'cards@1440');
 
-    await page.getByRole('button', { name: /^Pending\s*\d/ }).click();
-    check(await cards.count() === 3, 'the Pending tile filters the register');
+    await page.getByRole('button', { name: /Overtime status.*\d+ pending/ }).click();
+    await page.getByRole('menuitem', { name: /Pending/ }).click();
+    for (let i = 0; i < 25 && (await cards.count()) !== 3; i += 1) await page.waitForTimeout(200);
+    check(await cards.count() === 3, 'the status menu Pending row filters the register');
     await page.getByRole('button', { name: 'Clear filters' }).click();
     await page.getByRole('searchbox').fill('burnet');
     for (let i = 0; i < 25 && (await cards.count()) !== 1; i += 1) await page.waitForTimeout(200);
@@ -118,6 +120,23 @@ const spec = {
     check(await page.getByRole('combobox', { name: 'Employee' }).count() === 0, 'only one employee can be filtered at a time');
     const stats = page.getByRole('region', { name: 'Quick stats for Bo Ng' });
     check(await stats.getByText('4.0h').first().isVisible() && await stats.getByText('Planned', { exact: true }).isVisible(), 'the pick shows quick stats for that person');
+
+    // monthly overtime download: calendar month (loaded range) as PDF, NEC cycle ending this month as Excel
+    const monthly = page.getByRole('region', { name: 'Monthly overtime download' });
+    check(await monthly.isVisible(), 'the picked person gets the monthly overtime download');
+    const [pdfDl] = await Promise.all([
+      page.waitForEvent('download', { timeout: 15000 }),
+      monthly.getByRole('button', { name: 'PDF' }).click(),
+    ]);
+    check(pdfDl.suggestedFilename().endsWith('.pdf') && pdfDl.suggestedFilename().includes('C2'), 'the calendar-month PDF downloads for Bo Ng', pdfDl.suggestedFilename());
+    await monthly.getByRole('group', { name: 'Overtime cycle' }).getByRole('button', { name: /NEC/ }).click();
+    await monthly.getByLabel('Month').fill(`${new Date().getFullYear()}-${pad(new Date().getMonth() + 1)}`);
+    check(await monthly.getByText(/NEC cycle \(13th–12th\)|to the 12th|–/).first().isVisible(), 'the NEC cycle names its 13th-to-12th period');
+    const [xlsDl] = await Promise.all([
+      page.waitForEvent('download', { timeout: 15000 }),
+      monthly.getByRole('button', { name: 'Excel' }).click(),
+    ]);
+    check(xlsDl.suggestedFilename().endsWith('.xlsx') && xlsDl.suggestedFilename().includes('C2'), 'the NEC-cycle Excel downloads for Bo Ng', xlsDl.suggestedFilename());
     await page.getByRole('button', { name: 'Clear filters' }).click();
 
     // detail
