@@ -5,7 +5,7 @@
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { AppShell } from '@/components/app-shell';
-import { Button, useConfirm, DataRegion, DataTable, EmptyState, IconButton, Input, Menu, MenuContent, MenuItem, MenuTrigger, MotionList, MotionListItem, Notice, PageHeader, Pagination, RecordCard, SearchField, Select, StatusBadge, Tabs, TabsContent, TabsList, TabsTrigger, Toolbar, UpdatedCaption, ViewToggle, VIEW_CARDS_TABLE, deriveDataStatus, isTransientStatus, pageSlice, sortRows, useViewPreference, type Column, type SortState, FilterField, LoadingPulse, ZoomLink } from '@/components/ui-system';
+import { Button, useConfirm, DataRegion, DataTable, EmptyState, IconButton, Input, Menu, MenuContent, MenuItem, MenuTrigger, MotionList, MotionListItem, Notice, PageHeader, Pagination, RecordCard, SearchField, Select, StatusBadge, Tabs, TabsContent, TabsList, TabsTrigger, Toolbar, UpdatedCaption, ViewToggle, VIEW_CARDS_TABLE, deriveDataStatus, isTransientStatus, lookupName, pageSlice, sortRows, useViewPreference, type Column, type SortState, FilterField, LoadingPulse, ZoomLink } from '@/components/ui-system';
 import { ApprovalGate, type SignatureResult } from '@/components/shared/ApprovalGate';
 import { DownloadButton, type DLColumn } from '@/components/shared/DownloadButton';
 import { fmtDate } from '@/components/shared/utils';
@@ -38,6 +38,7 @@ import { useRecordDeepLink } from '@/lib/useRecordDeepLink';
 import { isUnconfirmedMutation, UnconfirmedMutationError } from '@/lib/mutationOutcome';
 import { mergeConfirmedOT } from './useOvertimeData';
 import { readStatusParam } from '@/lib/useDeepLink';
+import { normalizeTimesheetEmployeeCode } from '../timesheets/employeeCode';
 
 const EXPORT_COLUMNS: DLColumn[] = [
   { key: 'employee_name', label: 'Employee', width: 20 }, { key: 'employee_id', label: 'ID', width: 20 }, { key: 'position', label: 'Position', width: 20 },
@@ -197,10 +198,12 @@ function OvertimeContent() {
     if (people.length !== 1) return null;
     const inRange = filterRecords(records, { ...NO_FILTERS, from: filters.from, to: filters.to, employeeIds: [people[0].employee_id] }, order);
     // The picked person's register employment type picks their monthly slip cycle automatically
-    // (NEC 13th–12th for NEC staff, calendar month otherwise); matched by mine number, name as fallback.
+    // (NEC 13th–12th for NEC staff, calendar month otherwise): matched by normalised mine number
+    // (C1 and C0001 are the same person), then by the picker's own display name.
     const norm = (s: string) => s.trim().replace(/\s+/g, ' ').toLowerCase();
-    const registerPerson = employees.find(e => people[0].employee_id && norm(String(e.employee_id ?? '')) === norm(people[0].employee_id))
-      ?? employees.find(e => norm(String(e.full_name || e.name || [e.first_name, e.last_name].filter(Boolean).join(' ') || '')) === norm(people[0].name));
+    const pickedCode = normalizeTimesheetEmployeeCode(people[0].employee_id);
+    const registerPerson = (pickedCode ? employees.find(e => normalizeTimesheetEmployeeCode(String(e.employee_id ?? '')) === pickedCode) : undefined)
+      ?? employees.find(e => norm(lookupName(e)) === norm(people[0].name));
     return { person: people[0], summary: summarisePerson(inRange), employmentType: String(registerPerson?.employment_type ?? '') };
   }, [people, records, filters.from, filters.to, order, employees]);
   const togglePerson = (id: string, name: string) => { if (!id) return; setPeople(p => (p.some(x => x.employee_id === id) ? [] : [{ employee_id: id, name }])); setPage(1); };

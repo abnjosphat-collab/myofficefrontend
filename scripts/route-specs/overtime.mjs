@@ -128,6 +128,18 @@ const spec = {
     check(await monthly.isVisible(), 'the picked person gets the monthly overtime download');
     check(await monthly.getByText(/– 12 /).first().isVisible(), 'an NEC employee opens automatically on the 13th-to-12th cycle', await monthly.innerText());
     check(await page.getByRole('button', { name: 'All overtime (Excel)' }).isVisible(), 'the toolbar download says it covers all overtime');
+    // prev/next period stepping walks the NEC cycles (13th–12th) one month at a time, both ways.
+    const periodText = async () => (await monthly.getByRole('status').innerText()).trim();
+    const autoPeriod = await periodText();
+    await monthly.getByRole('button', { name: 'Previous period' }).click();
+    const prevPeriod = await periodText();
+    check(prevPeriod !== autoPeriod && /13 [A-Z][a-z]{2} \d{4} – 12 [A-Z][a-z]{2} \d{4}/.test(prevPeriod), 'Previous period steps to the earlier 13th–12th cycle', `${autoPeriod} -> ${prevPeriod}`);
+    await monthly.getByRole('button', { name: 'Previous period' }).click();
+    const prev2Period = await periodText();
+    check(prev2Period !== prevPeriod && /13 [A-Z][a-z]{2} \d{4} – 12 [A-Z][a-z]{2} \d{4}/.test(prev2Period), 'Previous period steps back again', prev2Period);
+    await monthly.getByRole('button', { name: 'Next period' }).click();
+    await monthly.getByRole('button', { name: 'Next period' }).click();
+    check((await periodText()) === autoPeriod, 'Next period twice returns to the automatic period', await periodText());
     const [pdfDl] = await Promise.all([
       page.waitForEvent('download', { timeout: 15000 }),
       monthly.getByRole('button', { name: /PDF · this person/ }).click(),

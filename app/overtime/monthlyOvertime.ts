@@ -115,10 +115,25 @@ export function necPeriodForDate(dateISO: string): MonthlyOvertimePeriod {
 /**
  * The cycle a person's slip opens on, chosen from their register employment type: NEC employees work
  * the 13th-to-12th NEC cycle, everyone else (artisans included, and anyone whose type is not recorded)
- * the calendar month from the 1st to the last day.
+ * the calendar month from the 1st to the last day. Any NEC wording counts ("NEC Casual" as well as
+ * "NEC") — the register's free-text type column is not spelled one way everywhere.
  */
 export function monthlyCycleForEmploymentType(employmentType?: string | null): MonthlyOvertimeCycle {
-  return String(employmentType ?? '').trim().toUpperCase() === 'NEC' ? 'nec' : 'calendar';
+  return /\bNEC\b/.test(String(employmentType ?? '').trim().toUpperCase()) ? 'nec' : 'calendar';
+}
+
+/**
+ * Move a `YYYY-MM` month key by whole months (the prev/next period steppers), or null for a malformed
+ * key. Stepping the key moves the period within the same cycle: for NEC, one key back from the cycle
+ * ending 12 Jan 2027 is the cycle 13 Nov–12 Dec 2026.
+ */
+export function shiftMonthKey(monthKey: string, deltaMonths: number): string | null {
+  const parsed = parseMonthKey(monthKey);
+  if (!parsed || !Number.isFinite(deltaMonths)) return null;
+  const total = parsed.y * 12 + (parsed.m - 1) + Math.trunc(deltaMonths);
+  const y = Math.floor(total / 12);
+  const m = (total % 12) + 1;
+  return `${y}-${pad2(m)}`;
 }
 
 /** The month key a cycle picker should open on: this month, or the NEC cycle containing today. */
