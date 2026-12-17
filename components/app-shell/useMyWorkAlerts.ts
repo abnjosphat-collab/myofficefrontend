@@ -49,8 +49,8 @@ function isOverdueMine(row: MyWorkRow, now: number): boolean {
   return !isTerminalWorkOrder(row.status) && !!row.due_date && new Date(row.due_date).getTime() < now;
 }
 
-/** Pure — the bell items, backlog total and shown count from one answer. Exported for tests. */
-export function buildMyWorkItems(raw: unknown, identities: Set<string>): { items: ActivityItem[]; total: number; shown: number } {
+/** Pure — the bell items, backlog total, shown count and every backlog id from one answer. Exported for tests. */
+export function buildMyWorkItems(raw: unknown, identities: Set<string>): { items: ActivityItem[]; total: number; shown: number; backlogIds: string[] } {
   const rows = Array.isArray(raw) ? (raw as MyWorkRow[]) : [];
   const now = Date.now();
   // Open jobs only, always (no identity needed for that). The name match
@@ -71,7 +71,7 @@ export function buildMyWorkItems(raw: unknown, identities: Set<string>): { items
       group: 'mywork',
     };
   }).filter(i => i.timestamp > 0);
-  return { items, total: mine.length, shown: items.length };
+  return { items, total: mine.length, shown: items.length, backlogIds: mine.map(w => `wo-mine-${w.id}`) };
 }
 
 const MY_WORK_REFRESH_MS = 15_000;
@@ -82,7 +82,7 @@ export function useMyWorkAlerts() {
   const scope = useContext(ApiListScope);
   const read = useCallback((maxAge: number) =>
     readShellData(scope, MYWORK_URL, maxAge, () => fetchOrNull<unknown>(MYWORK_URL)).catch(() => null), [scope]);
-  const [loaded, setLoaded] = useState<{ items: ActivityItem[]; total: number; shown: number } | null>(null);
+  const [loaded, setLoaded] = useState<{ items: ActivityItem[]; total: number; shown: number; backlogIds: string[] } | null>(null);
   const [failed, setFailed] = useState(false);
   const [seenScope, setSeenScope] = useState(scope);
   if (seenScope !== scope) {
@@ -104,7 +104,7 @@ export function useMyWorkAlerts() {
       // first time; from the second failure in a row the bell says so.
       if (!quiet || ++quietFails.current >= 2) {
         setFailed(true);
-        if (!quiet) setLoaded({ items: [], total: 0, shown: 0 });
+        if (!quiet) setLoaded({ items: [], total: 0, shown: 0, backlogIds: [] });
       }
       return;
     }
@@ -123,7 +123,7 @@ export function useMyWorkAlerts() {
     void (async () => {
       const raw = await read(MY_WORK_REFRESH_MS);
       if (cancelled) return;
-      if (raw === null) { setFailed(true); setLoaded({ items: [], total: 0, shown: 0 }); return; }
+      if (raw === null) { setFailed(true); setLoaded({ items: [], total: 0, shown: 0, backlogIds: [] }); return; }
       // The profile can lag the session by a render: fall back to the
       // session's own name/email so the first answer still matches.
       const meta = (user?.user_metadata ?? {}) as Record<string, unknown>;
@@ -134,8 +134,8 @@ export function useMyWorkAlerts() {
     return () => { cancelled = true; };
   }, [authLoading, signedIn, profile?.full_name, user, read]);
 
-  if (!signedIn) return { alerts: [] as ActivityItem[], loading: false, failed: false, total: { total: 0, shown: 0 }, sources: [] as SourceResult[], reloadSource: load };
-  const { items, total, shown } = loaded ?? { items: [] as ActivityItem[], total: 0, shown: 0 };
+  if (!signedIn) return { alerts: [] as ActivityItem[], loading: false, failed: false, total: { total: 0, shown: 0 }, backlogIds: [] as string[], sources: [] as SourceResult[], reloadSource: load };
+  const { items, total, shown, backlogIds } = loaded ?? { items: [] as ActivityItem[], total: 0, shown: 0, backlogIds: [] as string[] };
   const sources: SourceResult[] = loaded === null && !failed ? [] : [{ source: MYWORK_SOURCE, label: MYWORK_LABEL, ok: !failed }];
-  return { alerts: items, loading: loaded === null && !failed, failed, total: { total, shown }, sources, reloadSource: load };
+  return { alerts: items, loading: loaded === null && !failed, failed, total: { total, shown }, backlogIds, sources, reloadSource: load };
 }

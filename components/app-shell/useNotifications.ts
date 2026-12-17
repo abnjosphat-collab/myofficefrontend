@@ -137,6 +137,22 @@ export interface Notification extends ActivityItem {
 export type BellGroup = OpGroup | 'mywork' | 'notices';
 export type BellTotals = Record<BellGroup, GroupTotal>;
 
+/** Pure — how many of a group's backlog ids are still unseen. Exact, because the
+ *  producers carry every backlog id, not just the slice shown in the panel. */
+export function countUnseen(ids: readonly string[] | undefined, seen: ReadonlySet<string>): number {
+  if (!ids) return 0;
+  let n = 0;
+  for (const id of ids) if (!seen.has(id)) n += 1;
+  return n;
+}
+
+/** Groups whose every backlog row is critical: any unseen id there makes the bell urgent. */
+const CRITICAL_GROUPS: readonly BellGroup[] = ['sheq', 'workorders', 'tasks'];
+
+const EMPTY_OP_BACKLOG: Record<OpGroup, string[]> = {
+  pw: [], leave: [], overtime: [], sheq: [], workorders: [], signoff: [], tasks: [], feedback: [],
+};
+
 /** Share read status; syncs the account's server reads once per page load and retries queued saves on focus. */
 export function useNotificationReadState() {
   const seenRaw = useSyncExternalStore(subscribeSeen, readSeenRaw, () => '');
@@ -156,9 +172,11 @@ export function useNotificationReadState() {
 
 export function useNotifications() {
   const { activity, loading: activityLoading, activityFailed, sources: dashSources, reloadSource: reloadDash } = useDashboardData();
-  const { alerts, loading: alertsLoading, failed: alertsFailed, totals: opTotals, sources: opSources, reloadSource: reloadOp } = useOperationalAlerts();
+  const { alerts, loading: alertsLoading, failed: alertsFailed, totals: opTotals, backlogIdsByGroup: opBacklogRaw, sources: opSources, reloadSource: reloadOp } = useOperationalAlerts();
   const { alerts: noticeAlerts, loading: noticeLoading, failed: noticeFailed, sources: noticeSources, reload: reloadNotices } = useNoticeAlerts();
-  const { alerts: myWorkAlerts, loading: myWorkLoading, failed: myWorkFailed, total: myWorkTotal, sources: myWorkSources, reloadSource: reloadMyWork } = useMyWorkAlerts();
+  const { alerts: myWorkAlerts, loading: myWorkLoading, failed: myWorkFailed, total: myWorkTotal, backlogIds: myBacklogRaw, sources: myWorkSources, reloadSource: reloadMyWork } = useMyWorkAlerts();
+  const opBacklog = opBacklogRaw ?? EMPTY_OP_BACKLOG;
+  const myBacklog = useMemo(() => myBacklogRaw ?? [], [myBacklogRaw]);
   /** True when any source could not be loaded, so an empty list is not mistaken for "nothing to report". */
   const failed = activityFailed || alertsFailed || noticeFailed || myWorkFailed;
   const loading = activityLoading || alertsLoading || noticeLoading || myWorkLoading;
@@ -175,7 +193,38 @@ export function useNotifications() {
     [merged, seenSet],
   );
 
-  const unreadCount = useMemo(() => notifications.filter(n => n.unread).length, [notifications]);
+  // True unread per group, over the whole backlog — not just the slice the
+  // panel shows. Notices load whole, so theirs is the loaded unread count.
+  const groupUnread = useMemo<Record<BellGroup, number>>(() => {
+    const out = {} as Record<BellGroup, number>;
+    // Exact over the backlog when its ids are carried; a producer that
+    // supplies none (failed source, older payload) falls back to the loaded
+    // unread count rather than pretending the group is fully read.
+    const loadedUnread = (g: BellGroup) => notifications.filter(n => n.group === g && n.unread).length;
+    for (const g of OP_GROUPS) {
+      const ids = opBacklog[g];
+      out[g] = ids && ids.length > 0 ? countUnseen(ids, seenSet) : loadedUnread(g);
+    }
+    out.mywork = myBacklog.length > 0 ? countUnseen(myBacklog, seenSet) : loadedUnread('mywork');
+    out.notices = noticeAlerts.filter(n => !seenSet.has(n.id)).length;
+    return out;
+  }, [opBacklog, myBacklog, noticeAlerts, seenSet, notifications]);
+
+  const tailUnread = useMemo(
+    () => notifications.filter(n => n.unread && (n.group === 'activity' || !n.group)).length,
+    [notifications],
+  );
+
+  const unreadCount = useMemo(
+    () => tailUnread + Object.values(groupUnread).reduce((sum, n) => sum + n, 0),
+    [groupUnread, tailUnread],
+  );
+
+  /** Urgent when a loaded critical row is unread, or unseen backlog remains in a critical group. */
+  const urgentUnread = useMemo(
+    () => notifications.some(n => n.unread && n.status === 'critical') || CRITICAL_GROUPS.some(g => (groupUnread[g] ?? 0) > 0),
+    [notifications, groupUnread],
+  );
 
   // Notices are never sliced, so their total is what arrived; the backlog
   // sources report the count behind their slice from useOperationalAlerts.
@@ -185,9 +234,16 @@ export function useNotifications() {
     notices: { total: noticeAlerts.length, shown: noticeAlerts.length },
   }), [opTotals, noticeAlerts, myWorkTotal]);
 
+  // Loaded rows plus every backlog id behind the slices, so Mark all read
+  // honestly empties the badge instead of leaving unshown rows unread.
+  // (The seen/pending stores cap at the server's newest-500 retention.)
   const markAllRead = useCallback(() => {
-    markRead(merged.map(a => a.id));
-  }, [merged, markRead]);
+    markRead([
+      ...merged.map(a => a.id),
+      ...OP_GROUPS.flatMap(g => opBacklog[g] ?? []),
+      ...myBacklog,
+    ]);
+  }, [merged, markRead, opBacklog, myBacklog]);
 
   /** Every asked source that did not answer, in feed order: the bell warning names these. */
   const failedSources = useMemo<SourceResult[]>(
@@ -206,5 +262,5 @@ export function useNotifications() {
     if ((OP_GROUPS as readonly string[]).includes(source)) reloadOp(source as OpGroup);
   }, [reloadOp, reloadDash, reloadNotices, reloadMyWork]);
 
-  return { notifications, unreadCount, loading, failed, markAllRead, markRead, totals, failedSources, retry };
+  return { notifications, unreadCount, groupUnread, urgentUnread, loading, failed, markAllRead, markRead, totals, failedSources, retry };
 }

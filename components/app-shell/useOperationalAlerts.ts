@@ -57,6 +57,15 @@ function toItem(id: string, action: string, module: string, icon: LucideIcon, is
   return { id, action, module, icon, time: timeAgo(iso), timestamp: new Date(iso || 0).getTime(), status, user, href, actionLabel, group };
 }
 
+/** Stable per feedback event: timestamp plus a content hash. An arrival-order
+ * index would shift every read mark whenever newer feedback lands. */
+function feedbackId(f: FeedbackBellRow): string {
+  const text = `${f.page}|${f.text}|${f.userEmail ?? ''}`;
+  let h = 5381;
+  for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) >>> 0;
+  return `feedback-${f.ts}-${h.toString(16)}`;
+}
+
 const OP_URLS: Record<OpGroup, string> = {
   pw: `${API_BASE}/api/admin/password-reset-requests?status=pending`,
   leave: `${API_BASE}/api/leaves?status=pending`,
@@ -98,8 +107,8 @@ export function opSources(raw: OpRaw, askAdmin: boolean): SourceResult[] {
     .map(group => ({ source: group, label: OP_LABELS[group], ok: raw[group] !== null }));
 }
 
-/** Pure — alerts + totals from one answer per source. Shared by the initial load and per-source retries. */
-export function buildOpAlerts(raw: OpRaw): { alerts: ActivityItem[]; failed: boolean; totals: OpTotals } {
+/** Pure — alerts + totals + every backlog id (unsliced) from one answer per source. Shared by the initial load and per-source retries. */
+export function buildOpAlerts(raw: OpRaw): { alerts: ActivityItem[]; failed: boolean; totals: OpTotals; backlogIdsByGroup: Record<OpGroup, string[]> } {
   const pwRequests = raw.pw as PwRequestRow[] | null;
   const leaves = raw.leave as LeaveRow[] | null;
   const overtime = raw.overtime as OvertimeRow[] | null;
@@ -163,10 +172,10 @@ export function buildOpAlerts(raw: OpRaw): { alerts: ActivityItem[]; failed: boo
     'Events & Tasks', ListTodo, te.due_date, 'critical', `/tasks-events?open=${te.id}`, 'tasks', (te.responsible_people || [])[0],
   ));
 
-  const feedbackItems: ActivityItem[] = backlog.feedback.slice(0, 5).map((f, i) => {
+  const feedbackItems: ActivityItem[] = backlog.feedback.slice(0, 5).map(f => {
     const snippet = f.text.length > 90 ? `${f.text.slice(0, 90).trimEnd()}…` : f.text;
     return toItem(
-      `feedback-${f.ts}-${i}`, `Feedback on ${f.page || 'the app'}${snippet ? ` — ${snippet}` : ''}`,
+      feedbackId(f), `Feedback on ${f.page || 'the app'}${snippet ? ` — ${snippet}` : ''}`,
       'Feedback', MessageSquare, new Date(f.ts).toISOString(), 'pending', '/usage-analyzer#feedback', 'feedback', f.userEmail ?? undefined,
     );
   });
@@ -189,8 +198,26 @@ export function buildOpAlerts(raw: OpRaw): { alerts: ActivityItem[]; failed: boo
     feedback: { total: backlog.feedback.length, shown: alive(feedbackItems) },
   };
 
-  return { alerts: merged, failed, totals };
+  // Every backlog id, not just the slice shown: the bell's unread count and
+  // Mark-all-read must cover the rows behind the slice exactly, or the badge
+  // understates and unshown rows can never be marked read from the bell.
+  const backlogIdsByGroup: Record<OpGroup, string[]> = {
+    pw: backlog.pw.map(p => `pw-${p.id}`),
+    leave: backlog.leave.map(l => `leave-${l.id}`),
+    overtime: backlog.overtime.map(o => `ot-${o.id}`),
+    sheq: backlog.sheq.map(s => `sheq-${s.id}`),
+    workorders: backlog.workorders.map(w => `wo-overdue-${w.id}`),
+    signoff: backlog.signoff.map(w => `wo-signoff-${w.id}`),
+    tasks: backlog.tasks.map(te => `te-overdue-${te.id}`),
+    feedback: backlog.feedback.map(feedbackId),
+  };
+
+  return { alerts: merged, failed, totals, backlogIdsByGroup };
 }
+
+const EMPTY_BACKLOG_IDS: Record<OpGroup, string[]> = {
+  pw: [], leave: [], overtime: [], sheq: [], workorders: [], signoff: [], tasks: [], feedback: [],
+};
 
 const APPROVAL_REFRESH_MS = 120_000;
 
@@ -201,7 +228,7 @@ export function useOperationalAlerts() {
   const { isAtLeast } = useAuth();
   const canView = isAtLeast('manager');
   const isAdmin = isAtLeast('admin');
-  const [loaded, setLoaded] = useState<{ alerts: ActivityItem[]; failed: boolean; totals: OpTotals } | null>(null);
+  const [loaded, setLoaded] = useState<{ alerts: ActivityItem[]; failed: boolean; totals: OpTotals; backlogIdsByGroup: Record<OpGroup, string[]> } | null>(null);
   const [sources, setSources] = useState<SourceResult[]>([]);
   const [seenScope, setSeenScope] = useState(scope);
   if (seenScope !== scope) {
@@ -280,7 +307,7 @@ export function useOperationalAlerts() {
     return () => { cancelled = true; dataRef.current = null; };
   }, [canView, isAdmin, applyRaw, read]);
 
-  if (!canView) return { alerts: [] as ActivityItem[], loading: false, failed: false, totals: EMPTY_TOTALS, sources: [] as SourceResult[], reloadSource };
-  const { alerts, failed, totals } = loaded ?? { alerts: [] as ActivityItem[], failed: false, totals: EMPTY_TOTALS };
-  return { alerts, loading: loaded === null, failed, totals, sources, reloadSource };
+  if (!canView) return { alerts: [] as ActivityItem[], loading: false, failed: false, totals: EMPTY_TOTALS, backlogIdsByGroup: EMPTY_BACKLOG_IDS, sources: [] as SourceResult[], reloadSource };
+  const { alerts, failed, totals, backlogIdsByGroup } = loaded ?? { alerts: [] as ActivityItem[], failed: false, totals: EMPTY_TOTALS, backlogIdsByGroup: EMPTY_BACKLOG_IDS };
+  return { alerts, loading: loaded === null, failed, totals, backlogIdsByGroup, sources, reloadSource };
 }
