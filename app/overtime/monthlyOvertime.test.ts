@@ -2,7 +2,7 @@
 // ask for (calendar month, and the NEC 13th-to-12th cycle), the entries inside them, and the workbook/PDF
 // builders that carry exactly those entries.
 import { describe, expect, it } from 'vitest';
-import { buildMonthlyOvertimeSummary, defaultMonthKey, monthlyCycleForEmploymentType, monthlyOvertimeFilename, monthlyOvertimePeriod, necPeriodForDate } from './monthlyOvertime';
+import { buildMonthlyOvertimeSummary, defaultMonthKey, monthlyCycleForEmploymentType, monthlyOvertimeFilename, monthlyOvertimePeriod, necPeriodForDate, shiftMonthKey } from './monthlyOvertime';
 import { buildMonthlyOvertimePdf, buildMonthlyOvertimeWorkbook } from './exportMonthlyOvertime';
 import type { OTRecord } from './types';
 
@@ -48,6 +48,22 @@ describe('monthlyOvertimePeriod', () => {
     expect(monthlyCycleForEmploymentType('')).toBe('calendar');
     expect(monthlyCycleForEmploymentType(undefined)).toBe('calendar');
     expect(monthlyCycleForEmploymentType(null)).toBe('calendar');
+    // Register wording varies in the wild; any NEC wording still means the NEC cycle.
+    expect(monthlyCycleForEmploymentType('NEC Casual')).toBe('nec');
+    expect(monthlyCycleForEmploymentType('Casual NEC')).toBe('nec');
+  });
+
+  it('stepping the month key crosses year boundaries and rejects malformed keys', () => {
+    expect(shiftMonthKey('2026-12', 1)).toBe('2027-01');
+    expect(shiftMonthKey('2027-01', -1)).toBe('2026-12');
+    expect(shiftMonthKey('2026-12', -1)).toBe('2026-11');
+    expect(shiftMonthKey('2026-01', -2)).toBe('2025-11');
+    expect(shiftMonthKey('2026-13', 1)).toBeNull();
+    expect(shiftMonthKey('December', -1)).toBeNull();
+    // The periods the steppers walk between, for both cycles.
+    expect(monthlyOvertimePeriod('nec', shiftMonthKey('2027-01', -1)!)).toMatchObject({ from: '2026-11-13', to: '2026-12-12' });
+    expect(monthlyOvertimePeriod('nec', shiftMonthKey('2027-01', 1)!)).toMatchObject({ from: '2027-01-13', to: '2027-02-12' });
+    expect(monthlyOvertimePeriod('calendar', shiftMonthKey('2026-12', 1)!)).toMatchObject({ from: '2027-01-01', to: '2027-01-31' });
   });
 
   it('the NEC cycle containing a date and the default month keys follow the 13th boundary', () => {
@@ -69,6 +85,21 @@ describe('buildMonthlyOvertimeSummary', () => {
     expect(s.totals.planned).toBe(7);
     expect(s.totals.unplanned).toBe(2);
     expect(s.excludedCount).toBe(1);
+  });
+
+  it('the NEC cycle containing 13 Dec excludes that person’s early-December entries (the Togara report)', () => {
+    const necPeriod = monthlyOvertimePeriod('nec', '2027-01')!; // 13 Dec 2026 – 12 Jan 2027
+    const rows = [
+      rec({ id: 11, date: '2026-12-08' }),
+      rec({ id: 12, date: '2026-12-09' }),
+      rec({ id: 13, date: '2026-12-11' }),
+      rec({ id: 14, date: '2026-12-13' }),
+      rec({ id: 15, date: '2027-01-05' }),
+      rec({ id: 16, date: '2027-01-12' }),
+      rec({ id: 17, date: '2027-01-13' }),
+    ];
+    const s = buildMonthlyOvertimeSummary(rows, person, necPeriod);
+    expect(s.entries.map(e => e.record.id)).toEqual([14, 15, 16]);
   });
 
   it('matches mine numbers by normalised code, not by raw string', () => {

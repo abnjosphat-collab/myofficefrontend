@@ -1,6 +1,7 @@
 // app/overtime/MonthlyOvertimeDownload.tsx — the per-person monthly overtime slip control shown under the
 // picked person's quick stats. The cycle follows the person automatically (NEC employees get the 13th–12th
-// cycle, artisans the calendar month) and can still be switched by hand; then download the slip as PDF or
+// cycle, artisans the calendar month) and can still be switched by hand; prev/next steppers walk the
+// periods within the cycle; then download the slip as PDF or
 // Excel. Rows come from the already-loaded register month when it covers the chosen period; otherwise one
 // bounded date-range fetch loads just that cycle. The page keys this panel by person, so picking a new
 // person starts it on that person's own cycle.
@@ -8,8 +9,8 @@
 
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { Button, Input, Segmented } from '@/components/ui-system';
-import { buildMonthlyOvertimeSummary, defaultMonthKey, monthlyCycleForEmploymentType, monthlyOvertimePeriod, type MonthlyOvertimeCycle, type MonthlyOvertimePerson } from './monthlyOvertime';
+import { Button, IconButton, Input, Segmented } from '@/components/ui-system';
+import { buildMonthlyOvertimeSummary, defaultMonthKey, monthlyCycleForEmploymentType, monthlyOvertimePeriod, shiftMonthKey, type MonthlyOvertimeCycle, type MonthlyOvertimePerson } from './monthlyOvertime';
 import { downloadMonthlyOvertimeExcel, downloadMonthlyOvertimePdf } from './exportMonthlyOvertime';
 import { fetchOT } from './useOvertimeData';
 import type { OTRecord } from './types';
@@ -41,6 +42,13 @@ export function MonthlyOvertimeDownload({ person, records, loadedFrom, loadedTo 
   const switchCycle = (next: MonthlyOvertimeCycle) => {
     setCycle(next);
     setMonthKey(defaultMonthKey(next));
+  };
+
+  // Prev/next period within the same cycle (e.g. NEC 13 Nov–12 Dec, then 13 Oct–12 Nov). Stepping only
+  // moves the picker — rows are fetched on download, so walking periods costs no extra requests.
+  const stepPeriod = (delta: number) => {
+    const next = shiftMonthKey(monthKey, delta);
+    if (next) setMonthKey(next);
   };
 
   const loadRows = async (): Promise<OTRecord[]> => {
@@ -78,10 +86,14 @@ export function MonthlyOvertimeDownload({ person, records, loadedFrom, loadedTo 
           { value: 'nec', label: 'NEC 13th–12th' },
         ]}
       />
-      <Input
-        type="month" aria-label="Month" className="w-40" value={monthKey}
-        onChange={e => { if (e.target.value) setMonthKey(e.target.value); }}
-      />
+      <span className="flex items-center gap-1">
+        <IconButton icon="chevron-left" size="sm" variant="ghost" label="Previous period" disabled={!period || busy !== null} onClick={() => stepPeriod(-1)} />
+        <Input
+          type="month" aria-label="Month" className="w-40" value={monthKey}
+          onChange={e => { if (e.target.value) setMonthKey(e.target.value); }}
+        />
+        <IconButton icon="chevron-right" size="sm" variant="ghost" label="Next period" disabled={!period || busy !== null} onClick={() => stepPeriod(1)} />
+      </span>
       <span role="status" className="font-sans text-caption text-ink-muted">
         {period ? period.label : 'Pick a month'}
       </span>
