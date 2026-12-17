@@ -382,6 +382,15 @@ export function removeChip(f: DocFilters, id: string): DocFilters {
 /** Toggle one value in a list filter. */
 export const toggled = (list: readonly string[], value: string): string[] => (list.includes(value) ? list.filter(v => v !== value) : [...list, value]);
 
+/** Recent searches kept on this device (newest first), so a search just run is one tap away again. */
+export const RECENT_SEARCH_MAX = 6;
+export function pushRecentSearch(list: readonly string[], q: string): string[] {
+  const term = q.trim();
+  if (!term) return [...list];
+  const lower = term.toLowerCase();
+  return [term, ...list.filter(s => s.trim().toLowerCase() !== lower)].slice(0, RECENT_SEARCH_MAX);
+}
+
 // ── Showing a match ──────────────────────────────────────────────────────────────────────────────────────────────────
 /** `text` cut into pieces, each marked as a match of one of the search words or not, so a result can show why it was found. */
 export function highlightParts(text: string, terms: readonly string[]): { text: string; hit: boolean }[] {

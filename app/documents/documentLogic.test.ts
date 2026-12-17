@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   activityLabel, buildTree, canPrint, dateRange, descendantIds, downloadName, effectiveSort, extOf, filterChips, fileTypeOf, filterTagSuggestions, flattenTree,
   folderFromRow, folderTrail, fromRow, hasFilters, highlightParts, isNarrowed, matchFolders, neighbours, NO_FILTERS, parseUploadReceipt, pathLabel, previewKind,
-  printRoute, removeChip, searchPath, shortLocation, takesPrintCopy, toggled, unfinishedUploads, uploadProblem,
+  printRoute, pushRecentSearch, removeChip, searchPath, shortLocation, takesPrintCopy, toggled, unfinishedUploads, uploadProblem,
 } from './documentLogic';
 import type { DocFilters, DocFolder } from './types';
 
@@ -13,6 +13,20 @@ const filters = (patch: Partial<DocFilters> = {}): DocFilters => ({ ...NO_FILTER
 const query = (path: string) => Object.fromEntries(new URL(path, 'http://x').searchParams);
 const folder = (id: string, name: string, parentId: string | null = null, sortOrder = 1000): DocFolder =>
   ({ id, name, parentId, sortOrder, seeded: false, quickPrint: false, description: '', createdBy: '', fileCount: 0, totalCount: 0 });
+
+describe('recent searches', () => {
+  it('keeps the newest first, dedupes ignoring case and trims', () => {
+    expect(pushRecentSearch([], '  pump  ')).toEqual(['pump']);
+    expect(pushRecentSearch(['pump', 'valve'], 'Valve')).toEqual(['Valve', 'pump']);
+    expect(pushRecentSearch(['pump'], '   ')).toEqual(['pump']);
+  });
+
+  it('caps the list so it stays a handful', () => {
+    let list: string[] = [];
+    for (const q of ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']) list = pushRecentSearch(list, q);
+    expect(list).toEqual(['h', 'g', 'f', 'e', 'd', 'c']);
+  });
+});
 
 describe('kinds of file', () => {
   it('reads the extension, and none for names without one', () => {

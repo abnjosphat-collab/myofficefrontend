@@ -32,7 +32,7 @@
 | `/condition-monitoring` | Migrated | Yes | No | Yes, 2026-10-03 | Readings register; a reading of 0 is stored as 0. |
 | `/contractors` | Migrated | Yes | No | Yes, 2026-10-03 | Cards by trade, table, details dialog, add flow; failed create keeps input. |
 | `/dev/motion` | Migrated | Yes | 1 | Yes, 2026-10-28 | Motion gallery (B3): every motion piece and matrix row with a simulated reduce-motion switch. Signed-in admin only via lib/roles.ts; never in the nav. |
-| `/documents` | Migrated | Yes | 7 | Yes, 2026-10-04 | Hub pattern. Files saved at a category's top level are now listed; bulk delete confirms; deleting a folder is refused while it holds files (the server deletes only the folder row). |
+| `/documents` | Migrated | Yes | 7 | Yes, 2026-12-17 | Hub pattern rebuilt onto the register patterns (single sidebar, Toolbar, footer card pills). Files saved at a category's top level are listed; bulk delete confirms; deleting a folder is refused while it holds files. Open questions carried from the analysis: private signed delivery vs public URLs, trash retention, full relevance ranking before the search limit, and browser-by-browser print verification are deferred decisions, not silently assumed. |
 | `/drivers` | Migrated | Yes | No | Yes, 2026-10-03 | Cards by department, table, add/edit/delete. |
 | `/employee-dashboard` | Migrated | Yes | 1 | Yes, 2026-12-16 | New module: whole-register board (today, leave, overtime, PPE, training) plus per-person view with named due items; the Personnel detail links here instead of summarising other modules inline. |
 | `/employees` | Migrated | Yes | 9 | Yes, 2026-10-22 | Register pattern with section and trade groups. The form is one scrolling form (the old four tabs hid errors on other tabs). |

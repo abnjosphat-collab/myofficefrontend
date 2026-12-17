@@ -61,7 +61,7 @@ function OfficeOnly({ doc }: { doc: DocumentFile }) {
   return (
     <div className="flex flex-col items-center gap-3 p-6 text-center">
       <Icon name={typeMeta(doc.type).icon} size="xl" className="text-ink-muted" />
-      <p className="max-w-md font-sans text-body-sm text-ink-muted">.{doc.ext} files cannot be drawn in this page. Download it, or open it in Microsoft&apos;s online viewer, which receives the file&apos;s web address to show it.</p>
+      <p className="max-w-md font-sans text-body-sm text-ink-muted">.{doc.ext} files cannot be drawn in this page. Press Print below and the server prepares its exact PDF pages where it can; otherwise download it, or open it in Microsoft&apos;s online viewer, which receives the file&apos;s web address to show it.</p>
       <Button icon="external" disabled={!doc.url} onClick={() => window.open(viewer, '_blank', 'noopener,noreferrer')}>Preview with Microsoft Office online</Button>
     </div>
   );
@@ -86,8 +86,18 @@ export function ViewerBody({ doc, kind, printRef }: { doc: DocumentFile; kind: P
     case 'video': return <video controls preload="metadata" src={src} className="max-h-[66dvh] w-full rounded-control bg-black" aria-label={doc.name} />;
     /* eslint-enable jsx-a11y/media-has-caption */
     case 'text': return <TextView doc={doc} printRef={printRef} />;
-    case 'docx': return <DocxView doc={doc} printRef={printRef} />;
-    case 'sheet': return <SheetView doc={doc} printRef={printRef} />;
+    case 'docx': return (
+      <div className="flex flex-col gap-2">
+        <p className="font-sans text-caption text-ink-muted">Preview drawn here — minor differences from Word are possible. Print prepares the exact pages.</p>
+        <DocxView doc={doc} printRef={printRef} />
+      </div>
+    );
+    case 'sheet': return (
+      <div className="flex flex-col gap-2">
+        <p className="font-sans text-caption text-ink-muted">Preview of values only — formatting is not reproduced. Print prepares the exact pages.</p>
+        <SheetView doc={doc} printRef={printRef} />
+      </div>
+    );
     case 'office': return <OfficeOnly doc={doc} />;
     default:
       return (

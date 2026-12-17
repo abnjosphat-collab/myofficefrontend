@@ -119,11 +119,12 @@ export function FileList({ items, terms, view, state, subject, actions: a, selec
             {visible.map(d => {
               const m = typeMeta(d.type);
               return (
-                <MotionListItem as="li" key={d.id} className="relative">
+                <MotionListItem as="li" key={d.id} className="relative h-full">
                   <Checkbox className="absolute left-3.5 top-3.5 z-10" aria-label={`Select ${d.name}`} checked={selected.has(d.id)} onChange={e => toggleOne(d.id, e.target.checked)} />
-                  <ZoomLink zoomId={`documents:rec:${d.id}`}>
+                  <ZoomLink zoomId={`documents:rec:${d.id}`} className="block h-full">
                   <RecordCard
                     eyebrow={<span className="pl-7">{m.label}</span>} title={<Marked text={d.name} terms={terms} />} openLabel={`Preview ${d.name}`} onOpen={() => a.onOpen(d)} selected={selected.has(d.id)}
+                    statusPlacement="footer"
                     subtitle={d.originalName && d.originalName !== d.name ? d.originalName : undefined}
                     status={<span className="inline-flex flex-wrap gap-1">{quickPrint && <PrintCopyBadge doc={d} />}{d.foundInside && <StatusBadge tone="info">Found inside</StatusBadge>}{d.starred && <StatusBadge tone="warning">Starred</StatusBadge>}</span>}
                     facts={[

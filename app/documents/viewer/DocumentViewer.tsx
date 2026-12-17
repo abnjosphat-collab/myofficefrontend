@@ -14,7 +14,7 @@ import { saveFile, openInNewTab } from './download';
 import type { PrintHandle } from './OfficeViewers';
 import { PrintCopyPanel } from './PrintCopyPanel';
 import { RenditionNote } from './RenditionNote';
-import { printWithoutOpening } from './printing';
+import { printExactRendition, printWithoutOpening } from './printing';
 import { ViewerBody } from './ViewerBody';
 
 export interface ViewerActions {
@@ -76,9 +76,13 @@ export function DocumentViewer({ doc, list, onNavigate, onClose, actions, isMana
   const print = async () => {
     setBusy('print');
     try {
-      // The print copy, a PDF or a picture print as they are; anything else prints the page's drawing of it.
+      // The print copy, a PDF or a picture print as they are. A Word or Excel file with no print copy asks the
+      // server for its exact PDF pages next; only when the server cannot render it does Print fall back to the
+      // page's own drawing of the file.
       if (await printWithoutOpening(doc, route)) return;
+      if (takesPrintCopy(doc) && !doc.printCopyUrl && await printExactRendition(doc)) return;
       if (printRef.current) await printRef.current();
+      else if (route === 'none') toast.info('This file cannot be printed exactly here. Use Open to print it from its own application.');
       else toast.info('The file is still opening. Try again in a moment.');
     } catch (e) {
       toast.error(`${doc.name} could not be printed: ${reason(e)}. Use Open to print it from its own tab.`);
@@ -103,7 +107,7 @@ export function DocumentViewer({ doc, list, onNavigate, onClose, actions, isMana
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Button icon="external" disabled={!doc.url} onClick={() => openInNewTab(doc)}>Open</Button>
-            <Button variant="primary" icon="print" disabled={!doc.url || route === 'none' || busy !== null} pending={busy === 'print'} title={route === 'none' ? 'This kind of file cannot be printed from the page. Use Open.' : undefined} onClick={print}>Print</Button>
+            <Button variant="primary" icon="print" disabled={!doc.url || (route === 'none' && !takesPrintCopy(doc)) || busy !== null} pending={busy === 'print'} title={route === 'none' && !takesPrintCopy(doc) ? 'This kind of file cannot be printed from the page. Use Open.' : undefined} onClick={print}>Print</Button>
             <Button icon="download" disabled={!doc.url || busy !== null} pending={busy === 'download'} onClick={download}>Download</Button>
           </div>
         </div>

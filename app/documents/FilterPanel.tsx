@@ -2,7 +2,8 @@
 // and whether to match names only. Options come from what is actually in the library (with counts), so nothing offered is empty.
 'use client';
 
-import { Button, Checkbox, Field, Input, Select, cn } from '@/components/ui-system';
+import { useState } from 'react';
+import { Button, Checkbox, Field, Input, SearchField, Select, cn } from '@/components/ui-system';
 import { DATE_PRESETS, SIZE_PRESETS, TYPE_ORDER, hasFilters, toggled, typeMeta } from './documentLogic';
 import type { DatePreset, DocFilters, Facets, SizePreset } from './types';
 
@@ -26,9 +27,21 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
 export function FilterPanel({ filters, facets, inFolder, onChange, onClear }: {
   filters: DocFilters; facets: Facets; inFolder: boolean; onChange: (patch: Partial<DocFilters>) => void; onClear: () => void;
 }) {
+  const [extQuery, setExtQuery] = useState('');
+  const [tagQuery, setTagQuery] = useState('');
   const kinds = TYPE_ORDER.filter(t => (facets.types[t] ?? 0) > 0 || filters.types.includes(t));
-  const exts = facets.exts.slice(0, 12);
-  const tags = facets.tags.slice(0, 16);
+  // Every facet is reachable: the boxes below filter the full list in memory (no new requests), selected
+  // values always stay visible, and anything past the cap is counted out loud instead of silently sliced.
+  const FACET_CAP = 40;
+  const facetWindow = <T,>(all: readonly T[], chosen: readonly string[], keyOf: (x: T) => string, query: string): { shown: T[]; more: number } => {
+    const needle = query.trim().toLowerCase();
+    const picked = all.filter(x => chosen.includes(keyOf(x)));
+    const rest = all.filter(x => !chosen.includes(keyOf(x)) && (!needle || keyOf(x).toLowerCase().includes(needle)));
+    const shown = [...picked, ...rest].slice(0, FACET_CAP);
+    return { shown, more: picked.length + rest.length - shown.length };
+  };
+  const extWindow = facetWindow(facets.exts, filters.exts, e => e.ext, extQuery);
+  const tagWindow = facetWindow(facets.tags, filters.tags, t => t.tag, tagQuery);
   const uploaders = [{ value: ANYONE, label: 'Anyone' }, ...facets.uploaders.map(u => ({ value: u.name, label: `${u.name} (${u.count})` }))];
 
   return (
@@ -40,19 +53,23 @@ export function FilterPanel({ filters, facets, inFolder, onChange, onClear }: {
         </div>
       </Group>
 
-      {exts.length > 0 && (
+      {facets.exts.length > 0 && (
         <Group title="Extension">
+          {facets.exts.length > 12 && <SearchField value={extQuery} onValueChange={setExtQuery} label="Filter extensions" placeholder="Filter extensions" wrapperClassName="w-full" />}
           <div className="flex flex-wrap gap-1.5">
-            {exts.map(e => <Chip key={e.ext} pressed={filters.exts.includes(e.ext)} count={e.count} onClick={() => onChange({ exts: toggled(filters.exts, e.ext) })}>.{e.ext}</Chip>)}
+            {extWindow.shown.map(e => <Chip key={e.ext} pressed={filters.exts.includes(e.ext)} count={e.count} onClick={() => onChange({ exts: toggled(filters.exts, e.ext) })}>.{e.ext}</Chip>)}
           </div>
+          {extWindow.more > 0 && <p className="font-sans text-caption text-ink-muted">…and {extWindow.more} more — keep typing to narrow.</p>}
         </Group>
       )}
 
-      {tags.length > 0 && (
+      {facets.tags.length > 0 && (
         <Group title="Tags">
+          {facets.tags.length > 16 && <SearchField value={tagQuery} onValueChange={setTagQuery} label="Filter tags" placeholder="Filter tags" wrapperClassName="w-full" />}
           <div className="flex flex-wrap gap-1.5">
-            {tags.map(t => <Chip key={t.tag} pressed={filters.tags.includes(t.tag)} count={t.count} onClick={() => onChange({ tags: toggled(filters.tags, t.tag) })}>{t.tag}</Chip>)}
+            {tagWindow.shown.map(t => <Chip key={t.tag} pressed={filters.tags.includes(t.tag)} count={t.count} onClick={() => onChange({ tags: toggled(filters.tags, t.tag) })}>{t.tag}</Chip>)}
           </div>
+          {tagWindow.more > 0 && <p className="font-sans text-caption text-ink-muted">…and {tagWindow.more} more — keep typing to narrow.</p>}
         </Group>
       )}
 
