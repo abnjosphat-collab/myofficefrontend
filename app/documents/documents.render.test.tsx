@@ -333,14 +333,15 @@ describe('DocumentViewer', () => {
     expect(onNavigate).toHaveBeenLastCalledWith('a');
   });
 
-  it('offers older Office files through Microsoft\'s viewer only when asked, and cannot print them here', async () => {
+  it('offers older Office files through Microsoft\'s viewer only when asked, and can print them via the server rendition', async () => {
     const open = vi.spyOn(window, 'open').mockReturnValue(null);
     const d = doc('o', 'Old.doc', { type: 'document', ext: 'doc' });
     view(d, [d]);
     expect(open).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: /Microsoft Office online/ }));
     expect(open).toHaveBeenCalledWith(expect.stringContaining('view.officeapps.live.com'), '_blank', 'noopener,noreferrer');
-    expect(screen.getByRole('button', { name: 'Print' })).toBeDisabled();
+    // Print prepares the exact PDF on the server for these; it is no longer a dead end.
+    expect(screen.getByRole('button', { name: 'Print' })).toBeEnabled();
     open.mockRestore();
   });
 

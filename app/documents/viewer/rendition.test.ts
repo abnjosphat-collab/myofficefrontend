@@ -1,6 +1,5 @@
-// app/documents/viewer/rendition.test.ts — the rendition endpoint shape: every state,
-// the old-backend absence, and the labels the viewer shows.
-import { renderHook, waitFor } from '@testing-library/react';
+// app/documents/viewer/rendition.test.ts — the rendition contract: the server renders synchronously on POST and
+// answers {state, rendition_url}; an old backend without the endpoint reads as absent, never as a failure.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const getSession = vi.fn();
@@ -8,10 +7,7 @@ vi.mock('@/lib/supabase', () => ({
   supabase: { auth: { getSession: () => getSession() } },
 }));
 
-import {
-  RENDITION_LABEL, fetchRendition, isRenditionEndpointMissing, isTerminalRendition,
-  renditionUrl, useRendition,
-} from './rendition';
+import { RENDITION_LABEL, isRenditionEndpointMissing, renditionUrl, requestRendition } from './rendition';
 
 function stubFetch(handler: (url: string, init?: RequestInit) => Response | Promise<Response>) {
   vi.stubGlobal('fetch', (url: string, init?: RequestInit) => handler(String(url), init));
@@ -36,91 +32,53 @@ describe('isRenditionEndpointMissing', () => {
   });
 });
 
-describe('fetchRendition', () => {
+describe('requestRendition', () => {
   beforeEach(() => {
     getSession.mockReset();
     getSession.mockResolvedValue({ data: { session: null } });
   });
 
-  it.each(['queued', 'preparing', 'ready', 'unsupported', 'password', 'failed'] as const)('reads the %s state', async state => {
-    stubFetch(() => json({ status: state }));
-    await expect(fetchRendition('d1')).resolves.toEqual({ present: true, state, detail: undefined });
+  it('asks by POST (the server renders on the ask, synchronously)', async () => {
+    let method: string | undefined;
+    stubFetch((_url, init) => { method = init?.method; return json({ state: 'unsupported' }); });
+    await requestRendition('d1');
+    expect(method).toBe('POST');
   });
 
-  it('reads the alternate `state` key', async () => {
-    stubFetch(() => json({ state: 'preparing' }));
-    await expect(fetchRendition('d1')).resolves.toMatchObject({ present: true, state: 'preparing' });
+  it('reads a ready rendition with its PDF address', async () => {
+    stubFetch(() => json({ state: 'ready', rendition_url: 'https://files.test/r.pdf', rendition_size: 42 }));
+    await expect(requestRendition('d1')).resolves.toEqual({ present: true, state: 'ready', url: 'https://files.test/r.pdf', detail: undefined });
   });
 
-  it('keeps the server detail beside the state', async () => {
-    stubFetch(() => json({ status: 'failed', detail: 'converter crashed' }));
-    await expect(fetchRendition('d1')).resolves.toEqual({ present: true, state: 'failed', detail: 'converter crashed' });
+  it.each(['unsupported', 'failed'] as const)('reads the %s state', async state => {
+    stubFetch(() => json({ state, detail: 'server words' }));
+    await expect(requestRendition('d1')).resolves.toEqual({ present: true, state, url: undefined, detail: 'server words' });
   });
 
-  it('reads an unknown state as failed with the server words attached', async () => {
-    stubFetch(() => json({ status: 'mystery' }));
-    const info = await fetchRendition('d1');
-    expect(info).toEqual({ present: true, state: 'failed', detail: 'The server answered “mystery”.' });
+  it('reads the backend password_required state as password', async () => {
+    stubFetch(() => json({ state: 'password_required' }));
+    await expect(requestRendition('d1')).resolves.toMatchObject({ present: true, state: 'password' });
+  });
+
+  it('reads an unknown state as failed in a shape this page does not read', async () => {
+    stubFetch(() => json({ state: 'mystery' }));
+    await expect(requestRendition('d1')).resolves.toEqual({ present: true, state: 'failed', url: undefined, detail: 'The server answered in a shape this page does not read.' });
   });
 
   it('treats the old backend as absent and keeps the manual-copy behavior', async () => {
-    stubFetch(() => new Response('no such route', { status: 404 }));
-    await expect(fetchRendition('d1')).resolves.toEqual({ present: false });
+    stubFetch(() => new Response('no such route', { status: 405 }));
+    await expect(requestRendition('d1')).resolves.toEqual({ present: false });
   });
 
   it('throws on a real failure so the caller decides', async () => {
     stubFetch(() => new Response('denied', { status: 403 }));
-    await expect(fetchRendition('d1')).rejects.toThrow('the server said 403');
-  });
-});
-
-describe('isTerminalRendition', () => {
-  it('keeps polling only while queued or preparing', () => {
-    expect(isTerminalRendition('queued')).toBe(false);
-    expect(isTerminalRendition('preparing')).toBe(false);
-    expect((['ready', 'unsupported', 'password', 'failed'] as const).every(isTerminalRendition)).toBe(true);
+    await expect(requestRendition('d1')).rejects.toThrow('the server said 403');
   });
 });
 
 describe('RENDITION_LABEL', () => {
   it('names every state the viewer can show', () => {
-    expect(Object.keys(RENDITION_LABEL).sort()).toEqual(['failed', 'password', 'preparing', 'queued', 'ready', 'unsupported']);
+    expect(Object.keys(RENDITION_LABEL).sort()).toEqual(['failed', 'password', 'ready', 'unsupported']);
     expect(Object.values(RENDITION_LABEL).every(v => v.length > 0)).toBe(true);
-  });
-});
-
-describe('useRendition', () => {
-  beforeEach(() => {
-    getSession.mockReset();
-    getSession.mockResolvedValue({ data: { session: null } });
-  });
-
-  it('polls a transient state until it turns terminal, then stops asking', async () => {
-    const calls: string[] = [];
-    stubFetch(url => {
-      calls.push(url);
-      return json({ status: calls.length < 3 ? 'preparing' : 'ready' });
-    });
-    const { result } = renderHook(() => useRendition('d1', true, 5));
-    await waitFor(() => expect(result.current.info?.state).toBe('ready'));
-    const settled = calls.length;
-    await new Promise(resolve => setTimeout(resolve, 30));
-    expect(calls.length).toBe(settled);
-  });
-
-  it('shows nothing on an old backend', async () => {
-    stubFetch(() => new Response('no such route', { status: 404 }));
-    const { result } = renderHook(() => useRendition('d1', true, 5));
-    await waitFor(() => expect(result.current.loading).toBe(false));
-    expect(result.current.info).toBeNull();
-  });
-
-  it('stays idle without a document', async () => {
-    const calls: string[] = [];
-    stubFetch(url => { calls.push(url); return json({ status: 'ready' }); });
-    const { result } = renderHook(() => useRendition(null, true, 5));
-    expect(result.current).toEqual({ info: null, loading: false });
-    await new Promise(resolve => setTimeout(resolve, 15));
-    expect(calls).toHaveLength(0);
   });
 });

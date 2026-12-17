@@ -84,18 +84,14 @@ const spec = {
     const sent = async re => { for (let i = 0; i < 60 && !re.test(lastSearch()); i += 1) await page.waitForTimeout(100); };
     const tree = page.getByRole('navigation', { name: 'Folders' });
 
-    // the front door: views, tree, the files, and the two set-up jobs
+    // the front door: views, tree, the files, and the two set-up jobs. One sidebar only (the ERP shell's):
+    // the folder tree opens from the Folders button, never as a second rail beside the shell's.
+    check(await page.getByRole('button', { name: 'Folders', exact: true }).isVisible(), 'one sidebar only: folders open from the Folders button');
+    await page.getByRole('button', { name: 'Folders', exact: true }).click();
     check(await tree.getByRole('button', { name: /^All files/ }).isVisible() && await tree.getByRole('button', { name: /^Trash/ }).isVisible(), 'the views are listed: all files, recent, starred, unfiled, trash');
     check(await tree.getByRole('button', { name: /^4\. Support/ }).isVisible(), 'the AMS folders show in the tree');
+    await page.keyboard.press('Escape');
     check(await page.getByRole('button', { name: 'Preview Pump SOP.docx' }).isVisible(), 'files are listed');
-    const rail = await page.evaluate(() => Math.round(document.querySelector('aside')?.getBoundingClientRect().width ?? -1));
-    check(rail < 100, 'the shell sidebar rests as a rail: the folder tree is the navigation', `${rail}px`);
-    await page.getByRole('button', { name: /expand sidebar/i }).click();
-    await page.waitForTimeout(400);
-    const wide = await page.evaluate(() => Math.round(document.querySelector('aside')?.getBoundingClientRect().width ?? -1));
-    check(wide > 150, 'the person can still expand it', `${wide}px`);
-    await page.getByRole('button', { name: /collapse sidebar/i }).click();
-    await page.waitForTimeout(400);
     check(await page.getByText('The Asset Management System folders are not all set up').isVisible(), 'managers are told the AMS folders are not all set up');
     await shot(page, 'home@1440');
     await page.getByRole('button', { name: 'Set up the AMS folders' }).click();
@@ -106,6 +102,7 @@ const spec = {
     check(calls.some(c => c.method === 'POST' && c.pathname === '/api/documents/reindex'), 'files added earlier can be read for text search');
 
     // browsing: a folder lists its own files and shows its subfolders as cards
+    await page.getByRole('button', { name: 'Folders', exact: true }).click();
     await tree.getByRole('button', { name: /^4\. Support/ }).click();
     await page.getByRole('button', { name: 'Open folder 4.4 Documented Information' }).waitFor({ timeout: 5000 });
     check(/folder_id=s4/.test(lastSearch()) && /recursive=false/.test(lastSearch()), 'a folder lists only its own files', lastSearch());
@@ -177,7 +174,7 @@ const spec = {
     await dialog('Toolbox talk.txt').getByRole('button', { name: 'Next file' }).click();
     check(await dialog('Safety briefing.mp3').locator('audio').count() === 1, 'audio gets a player');
     await dialog('Safety briefing.mp3').getByRole('button', { name: 'Next file' }).click();
-    check(await dialog('Old policy.doc').getByRole('button', { name: /Microsoft Office online/ }).isVisible() && await dialog('Old policy.doc').getByRole('button', { name: 'Print' }).isDisabled(), 'an older Office file offers the online viewer and says it cannot print here');
+    check(await dialog('Old policy.doc').getByRole('button', { name: /Microsoft Office online/ }).isVisible() && await dialog('Old policy.doc').getByRole('button', { name: 'Print' }).isEnabled(), 'an older Office file offers the online viewer and can print via the server rendition');
     check(await dialog('Old policy.doc').getByRole('button', { name: 'Next file' }).isDisabled(), 'there is no next file after the last');
     await page.keyboard.press('Escape');
 
@@ -243,6 +240,7 @@ const spec = {
     await up.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
 
     // trash
+    await page.getByRole('button', { name: 'Folders', exact: true }).click();
     await tree.getByRole('button', { name: /^Trash/ }).click();
     await page.getByRole('button', { name: 'Preview Old budget.xlsx' }).waitFor({ timeout: 5000 });
     check(/trashed=true/.test(lastSearch()), 'the trash lists deleted files', lastSearch());
@@ -253,8 +251,8 @@ const spec = {
   },
 
   async mobile(page, { check }) {
-    check(await page.getByRole('button', { name: 'Browse folders' }).isVisible(), 'on a phone the folder tree opens from a button');
-    await page.getByRole('button', { name: 'Browse folders' }).click();
+    check(await page.getByRole('button', { name: 'Folders', exact: true }).isVisible(), 'on a phone the folder tree opens from a button');
+    await page.getByRole('button', { name: 'Folders', exact: true }).click();
     check(await page.getByRole('dialog', { name: 'Folders' }).getByRole('button', { name: /^4\. Support/ }).isVisible(), 'the tree is in the drawer');
     await page.keyboard.press('Escape');
   },

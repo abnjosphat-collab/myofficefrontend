@@ -5,7 +5,7 @@
 
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { AppShell, useRouteSidebarCollapsed } from '@/components/app-shell';
+import { AppShell } from '@/components/app-shell';
 import { Button, Drawer, EmptyState, Notice, PageHeader, VIEW_CARDS_TABLE, ZoomLink, useViewPreference } from '@/components/ui-system';
 import { api } from '@/lib/apiClient';
 import { useAuth } from '@/lib/auth-context';
@@ -27,7 +27,7 @@ import { useDocumentSearch, useOverview } from './useDocumentsData';
 import { useFileDrop } from './useFileDrop';
 import { useLibraryActions } from './useLibraryActions';
 import { DocumentViewer } from './viewer/DocumentViewer';
-import { printWithoutOpening } from './viewer/printing';
+import { printExactRendition, printWithoutOpening } from './viewer/printing';
 
 const EMPTY_FOLDERS: DocFolder[] = [];
 
@@ -41,8 +41,8 @@ function fromLink(): { place: Place; q: string } {
 }
 
 function DocumentsContent() {
-  // The folder tree is the navigation here; the shell sidebar would be a second one.
-  useRouteSidebarCollapsed();
+  // One sidebar only: the ERP shell's. Folders are reached from the Folders button (a drawer at every
+  // width), never a second permanent rail beside the shell's.
   const { isAtLeast, scope } = useAuth();
   const isManager = isAtLeast('manager');
   const overview = useOverview();
@@ -142,12 +142,15 @@ function DocumentsContent() {
   const open = (d: DocumentFile) => { setSeed(d); setPreviewId(d.id); };
   const quickPrintHere = !!folderHere?.quickPrint && !narrowed;
   const failedToPrint = (d: DocumentFile, e: unknown) => toast.error(`${d.name} could not be printed: ${e instanceof Error ? e.message : 'something went wrong'}.`);
-  // One click: the print copy, a PDF or a picture goes straight to the printer. A Word or Excel paper with no print copy opens
-  // first, because the page must draw it; the viewer says how to add its PDF for exact pages.
+  // One click: the print copy, a PDF or a picture goes straight to the printer; a Word or Excel paper asks the
+  // server for its exact PDF pages. Only a file the server cannot render (or an old backend) opens in the viewer,
+  // where Print draws it in the page.
+  const printDirect = async (d: DocumentFile): Promise<boolean> =>
+    (await printWithoutOpening(d, printRoute(d))) || (await printExactRendition(d));
   const printOne = async (d: DocumentFile) => {
     setPrintingId(d.id);
     try {
-      if (!(await printWithoutOpening(d, printRoute(d)))) {
+      if (!(await printDirect(d))) {
         open(d);
         toast.info(`${d.name} has no print copy, so it opened here: press Print. Add its PDF for the exact pages.`);
       }
@@ -158,10 +161,10 @@ function DocumentsContent() {
     const skipped: string[] = [];
     try {
       for (const d of docs) {
-        try { if (!(await printWithoutOpening(d, printRoute(d)))) skipped.push(d.name); } catch (e) { failedToPrint(d, e); }
+        try { if (!(await printDirect(d))) skipped.push(d.name); } catch (e) { failedToPrint(d, e); }
       }
     } finally { setPrintingId(null); }
-    if (skipped.length) toast.info(`${skipped.length} without a print copy ${skipped.length === 1 ? 'was' : 'were'} not printed: ${skipped.slice(0, 3).join(', ')}${skipped.length > 3 ? '…' : ''}. Open each to print it, or add its PDF.`);
+    if (skipped.length) toast.info(`${skipped.length} ${skipped.length === 1 ? 'file was' : 'files were'} not printed exactly: ${skipped.slice(0, 3).join(', ')}${skipped.length > 3 ? '…' : ''}. Open each to print it, or add its PDF.`);
   };
   const showFolder = (d: DocumentFile) => { if (d.folderId) { go({ kind: 'folder', id: d.folderId }); } };
   const fileActions: FileActions = {
@@ -205,10 +208,7 @@ function DocumentsContent() {
       ) : overview.error && !overview.overview ? (
         <Notice tone="danger" title="The library could not be loaded" action={<Button size="sm" icon="refresh" onClick={() => { void overview.refetch(); }}>Try again</Button>}>{overview.error}</Notice>
       ) : (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[17rem_minmax(0,1fr)]">
-          <aside className="hidden lg:block"><div className="sticky top-4 max-h-[calc(100dvh-7rem)] overflow-y-auto pr-1">{treeNav}</div></aside>
-          <div className="flex min-w-0 flex-col gap-4">
-            <div className="lg:hidden"><Button icon="folder" onClick={() => setTreeOpen(true)}>Browse folders</Button></div>
+        <div className="flex min-w-0 flex-col gap-4">
             {place.kind === 'home' && !narrowed && !scope && <SetupBanner isManager={isManager} amsMissing={overview.overview?.amsMissing ?? 0} unindexed={counts.unindexed} onChanged={() => { void refresh(); }} />}
             <LocationHeader
               place={place} folders={folders} isManager={isManager} onGo={go}
@@ -224,7 +224,7 @@ function DocumentsContent() {
                 <Button size="sm" variant="secondary" icon="clock" onClick={() => go({ kind: 'recent' })}>Recently added</Button>
               </section>
             )}
-            <SearchBar place={place} filters={filters} facets={facets} view={view} onViewChange={setView} onChange={change} pending={search.pending} />
+            <SearchBar place={place} filters={filters} facets={facets} view={view} onViewChange={setView} onChange={change} pending={search.pending} onBrowseFolders={() => setTreeOpen(true)} />
 
             {!narrowed && subfolders.length > 0 && (
               <section aria-labelledby="folders-h" className="flex flex-col gap-2">
@@ -272,7 +272,6 @@ function DocumentsContent() {
                 />
               </section>
             )}
-          </div>
         </div>
       )}
 

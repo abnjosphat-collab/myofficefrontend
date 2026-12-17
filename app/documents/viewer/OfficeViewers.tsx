@@ -92,7 +92,10 @@ export function SheetView({ doc, printRef }: { doc: Pick<DocumentFile, 'id' | 'u
   const mine = read?.url === url ? read : null;
   const sheet = mine?.sheets?.[chosen];
   useEffect(() => {
-    printRef.current = sheet ? () => printTable(sheet.rows, `${name}: ${sheet.name}`) : null;
+    printRef.current = sheet ? () => printTable(sheet.rows, `${name}: ${sheet.name}`,
+      sheet.cut
+        ? `Sheet “${sheet.name}” — the first ${MAX_ROWS} rows as previewed; values only, formatting is not reproduced.`
+        : `Sheet “${sheet.name}” — values only; formatting is not reproduced.`) : null;
     return () => { printRef.current = null; };
   }, [sheet, name, printRef]);
 

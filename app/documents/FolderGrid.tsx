@@ -13,7 +13,7 @@ export function FolderGrid({ folders, isManager, onOpen, onNewSub, onRename, onM
   return (
     <MotionList as="ul" calmKey={calmKey} className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-label="Folders here">
       {folders.map(f => (
-        <MotionListItem as="li" key={f.id} className="relative">
+        <MotionListItem as="li" key={f.id} className="relative h-full">
           <RecordCard
             title={<span className="inline-flex items-center gap-2"><Icon name="folder" size="md" className="shrink-0 text-ink-muted" />{f.name}</span>}
             openLabel={`Open folder ${f.name}`} onOpen={() => onOpen(f)} subtitle={f.description || undefined}
