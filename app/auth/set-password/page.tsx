@@ -9,11 +9,12 @@ import { supabase } from '@/lib/supabase';
 import { Button, Field, Input, Notice, useRefusedSubmit } from '@/components/ui-system';
 import { AuthCard, AuthPage } from '@/components/app-shell/auth/AuthLayout';
 import { PasswordVisibilityButton } from '@/components/shared/PasswordVisibilityButton';
+import { safeNextPath } from '@/lib/authRedirect';
 
 function SetPasswordForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const next = searchParams.get('next') ?? '/';
+  const next = safeNextPath(searchParams.get('next'));
 
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');

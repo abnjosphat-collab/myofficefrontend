@@ -10,19 +10,25 @@
 // the homepage instead of the set-password screen it was supposed to show first).
 'use client';
 
-import { Suspense, useEffect } from 'react';
+import { Suspense, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
-import { LoadingPulse } from '@/components/ui-system';
-import { AuthPage } from '@/components/app-shell/auth/AuthLayout';
+import { safeNextPath } from '@/lib/authRedirect';
+import { Button, LoadingPulse, Notice } from '@/components/ui-system';
+import { AuthCard, AuthPage } from '@/components/app-shell/auth/AuthLayout';
 
 function CallbackHandler() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     const code = searchParams.get('code');
-    const next = searchParams.get('next') ?? '/';
+    const next = safeNextPath(searchParams.get('next'));
+    // A failed exchange used to redirect silently to '/', so an expired
+    // invite link looked like a successful sign-in. Fail visibly instead.
+    const fail = (message: string) => { console.error('[auth/callback]', message); setFailed(true); };
 
     // Invite/recovery links land here with a session but no password set (invite)
     // or an old password the user wants to replace (recovery) — send them to set
@@ -41,7 +47,7 @@ function CallbackHandler() {
       // GlobalMfaGate (mounted at the root, so it's already on this page too)
       // takes over automatically.
       supabase.auth.exchangeCodeForSession(code).then(({ error }) => {
-        if (error) { console.error('[auth/callback]', error.message); router.replace('/'); return; }
+        if (error) { fail(error.message); return; }
         routeAfterAuth(searchParams.get('type'));
       });
       return;
@@ -56,14 +62,27 @@ function CallbackHandler() {
     const refreshToken = hashParams.get('refresh_token');
     if (accessToken && refreshToken) {
       supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken }).then(({ error }) => {
-        if (error) { console.error('[auth/callback]', error.message); router.replace('/'); return; }
+        if (error) { fail(error.message); return; }
         routeAfterAuth(hashParams.get('type'));
       });
       return;
     }
 
-    router.replace('/');
+    fail('no auth code or tokens in the URL');
   }, [router, searchParams]);
+
+  if (failed) {
+    return (
+      <AuthPage>
+        <AuthCard title="Sign-in link problem" description="This link has expired, was already used, or is incomplete.">
+          <div className="flex flex-col gap-3.5">
+            <Notice tone="danger" title="Could not sign you in">Your sign-in link did not complete. Open a fresh link from your email, or sign in with your email and password instead.</Notice>
+            <Button variant="primary" fullWidth asChild><Link href="/login">Go to sign in</Link></Button>
+          </div>
+        </AuthCard>
+      </AuthPage>
+    );
+  }
 
   return (
     <AuthPage>
