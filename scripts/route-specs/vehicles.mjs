@@ -55,6 +55,9 @@ const spec = {
     await detail.getByText(/000 km/).first().waitFor({ timeout: 5000 }).catch(() => {});
     check(await detail.getByText(/000 km/).first().isVisible(), 'detail shows the odometer reading');
     check(await detail.getByText('10,000 km service').isVisible(), 'detail shows the service history');
+    // Let the dialog's fade/zoom settle: an immediate shot catches the panel
+    // mid-fade with the page showing through (capture artifact, not layout).
+    await page.waitForTimeout(700);
     await shot(page, 'ready@1440');
     await page.keyboard.press('Escape');
   },
