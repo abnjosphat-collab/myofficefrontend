@@ -60,11 +60,14 @@ export function JobCardDetail({ jc, onClose, onSave, onDelete }: { jc: JobCard; 
   const progress = data.tasks.length ? Math.round((data.tasks.filter(x => x.done).length / data.tasks.length) * 100) : 0;
   const allDone = data.tasks.length > 0 && data.tasks.every(x => x.done);
   const toggleTask = (id: string) => setData(prev => ({ ...prev, tasks: prev.tasks.map(x => (x.id === id ? { ...x, done: !x.done } : x)) }));
+  const [deleting, setDeleting] = useState(false);
   const remove = async () => {
-    if (!onDelete) return;
+    if (!onDelete || deleting) return;
     if (!await confirm({ title: `Delete ${data.job_no}?`, message: 'The job card is deleted. This cannot be undone.', confirmLabel: 'Delete', destructive: true })) return;
+    setDeleting(true);
     try { await onDelete(data); toast.success(`${data.job_no} was deleted.`); onClose(); }
     catch (e) { toast.error(`The job card was not deleted: ${(e as Error).message}`); }
+    finally { setDeleting(false); }
   };
 
   return (
@@ -133,7 +136,7 @@ export function JobCardDetail({ jc, onClose, onSave, onDelete }: { jc: JobCard; 
         )}
         {onDelete ? (
           <div className="flex justify-start border-t border-line-subtle pt-4">
-            <Button variant="danger" onClick={() => void remove()}>Delete job card</Button>
+            <Button variant="danger" pending={deleting} onClick={() => void remove()}>Delete job card</Button>
           </div>
         ) : null}
       </FormDialog>

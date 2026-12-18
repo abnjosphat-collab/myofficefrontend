@@ -69,7 +69,7 @@ function SetChecklistSection({ w, head, manage, onStartCheck }: { w: ToolsWorksp
           <div className="min-w-0 flex-1"><Field label="Piece name" required><Input aria-label="Piece name" value={name} onChange={event => setName(event.target.value)} placeholder="Spanner" /></Field></div>
           <div className="w-20"><Field label="Size" optional><Input aria-label="Piece size" value={size} onChange={event => setSize(event.target.value)} placeholder="14" /></Field></div>
           <div className="w-16"><Field label="Qty" required><Input aria-label="Piece quantity" type="number" min={1} value={qty} onChange={event => setQty(event.target.value)} /></Field></div>
-          <Button size="sm" disabled={adding || !name.trim()} onClick={() => void add()}>{adding ? 'Adding...' : 'Add'}</Button>
+          <Button size="sm" pending={adding} disabled={!name.trim()} onClick={() => void add()}>Add</Button>
         </div>
       )}
     </div>
