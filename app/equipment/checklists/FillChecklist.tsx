@@ -48,6 +48,7 @@ export function FillChecklist({ templateId, vehicleId, vehicleLabel, onDone, onC
         const draft = rows[0];
         const full = await getRecord(draft.id).catch(() => null);
         if (!live) return;
+        if (!full) { setLoadError('Today’s saved draft could not be loaded. Go back and try again.'); return; }
         setRecordId(draft.id);
         setPerformedBy(full?.performed_by || '');
         setJobCard(full?.job_card_ref || '');
@@ -57,7 +58,7 @@ export function FillChecklist({ templateId, vehicleId, vehicleLabel, onDone, onC
           setAnswers(Object.fromEntries(full.results.map(r => [r.item_id, { outcome: r.outcome, note: r.note || '' }])));
         }
       })
-      .catch(() => {});
+      .catch(e => { if (live) setLoadError(`Today’s draft could not be checked (${(e as Error).message}). Go back and try again.`); });
     return () => { live = false; };
   }, [templateId]);
 

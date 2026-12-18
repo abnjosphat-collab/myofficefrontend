@@ -1,7 +1,7 @@
 // app/employees/exportRoster.ts — the roster as a workbook or a PDF, organised by section, by trade, or by section and then trade (the
 // same grouping the register shows, because both come from roster.ts). Excel gets a sheet per group and a labelled row per trade; the
 // PDF a page per group.
-import { EXPORT_BRAND_ARGB, EXPORT_BRAND_RGB, exportFilename } from '@/lib/exportUtils';
+import { EXPORT_BRAND_ARGB, EXPORT_BRAND_RGB, exportFilename, saveExcelWorkbook } from '@/lib/exportUtils';
 import type { Row, Worksheet } from 'exceljs';
 import { formatDate } from '@/lib/format';
 import { normalizeDesignation } from '@/lib/employeeCatalog';
@@ -87,7 +87,6 @@ export function previewGroups(employees: Employee[], by: ExportGroupBy): { label
 
 export async function exportRosterExcel(employees: Employee[], by: ExportGroupBy): Promise<void> {
   const ExcelJS = (await import('exceljs')).default;
-  const { saveAs } = await import('file-saver');
   const wb = new ExcelJS.Workbook();
   let dataRowIndex = 0;
   const addSheet = (label: string) => {
@@ -119,8 +118,7 @@ export async function exportRosterExcel(employees: Employee[], by: ExportGroupBy
       g.rows.forEach(e => addEmployeeRow(ws, e));
     }
   }
-  const buf = await wb.xlsx.writeBuffer();
-  saveAs(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `${exportFilename(exportStub(by))}.xlsx`);
+  await saveExcelWorkbook(wb, `${exportFilename(exportStub(by))}.xlsx`);
 }
 
 export async function exportRosterPdf(employees: Employee[], by: ExportGroupBy): Promise<void> {

@@ -1,7 +1,7 @@
 // app/compliance-register/types.ts — the statutory compliance register's data
 // model. Split out of page.tsx as part of the standing "decompose on touch"
 // convention. No data-layer file here: this page already fetches via the shared
-// useModuleData<ComplianceItem>('compliance') hook (lib/useModuleData.ts).
+// useApiList<ComplianceItem>('/api/compliance') hook (lib/useApiList.ts).
 
 export type Status = 'current' | 'due_soon' | 'overdue';
 
