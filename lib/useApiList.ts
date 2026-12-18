@@ -11,7 +11,7 @@ import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '@/lib/apiClient';
 import { getAllPages, type PagedOptions } from '@/lib/paged';
 import { isTransientError, retryDelay } from '@/lib/transientRetry';
-import { useAutoRefresh } from '@/lib/useAutoRefresh';
+import { useAutoRefresh, type AutoRefreshReason } from '@/lib/useAutoRefresh';
 import { apiListGeneration, forgetInFlight, freshList, invalidateApiLists, listCacheKey, loadApiList, PAGE_CACHE_MAX_AGE_MS, staleList } from '@/lib/apiListCache';
 import { ApiListScope } from '@/lib/apiListScope';
 
@@ -195,8 +195,10 @@ export function useApiList<Raw = unknown, T = Raw>(path: string, map?: (raw: Raw
   useEffect(() => { void doFetch(false, true); }, [doFetch]);
 
   const every = typeof refreshOpt === 'object' ? refreshOpt.every : undefined;
-  const quietRefetch = useCallback(() => {
-    if (every === undefined && cacheKey && freshList(cacheKey, maxAgeMs)) return;
+  const quietRefetch = useCallback((reason?: AutoRefreshReason) => {
+    // A reconnect revalidates even inside the reuse age: the network state changed, so a fresh
+    // snapshot must not turn the reconnect tick (and the failure it would surface) into a no-op.
+    if (reason !== 'online' && every === undefined && cacheKey && freshList(cacheKey, maxAgeMs)) return;
     return doFetch(true);
   }, [doFetch, every, cacheKey, maxAgeMs]);
   useAutoRefresh(quietRefetch, {

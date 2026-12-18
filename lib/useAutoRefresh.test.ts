@@ -85,6 +85,31 @@ describe('useAutoRefresh', () => {
     expect(refetch).not.toHaveBeenCalled();
   });
 
+  it('tells the refetch why it fired', () => {
+    const refetch = vi.fn();
+    renderHook(() => useAutoRefresh(refetch));
+    act(() => { window.dispatchEvent(new Event('online')); });
+    expect(refetch).toHaveBeenCalledWith('online');
+    act(() => { vi.advanceTimersByTime(AUTO_REFRESH_EVERY_MS); });
+    expect(refetch).toHaveBeenLastCalledWith('tick');
+  });
+
+  it('replays a reconnect that arrived while a refetch was pending, exactly once', async () => {
+    let resolve!: () => void;
+    const refetch = vi.fn(() => new Promise<void>(r => { resolve = r; }));
+    renderHook(() => useAutoRefresh(refetch));
+    act(() => { vi.advanceTimersByTime(AUTO_REFRESH_EVERY_MS); });
+    expect(refetch).toHaveBeenCalledTimes(1);
+    act(() => { window.dispatchEvent(new Event('online')); });
+    act(() => { window.dispatchEvent(new Event('online')); });
+    expect(refetch).toHaveBeenCalledTimes(1);
+    await act(async () => { resolve(); });
+    expect(refetch).toHaveBeenCalledTimes(2);
+    expect(refetch).toHaveBeenLastCalledWith('online');
+    await act(async () => { resolve(); });
+    expect(refetch).toHaveBeenCalledTimes(2);
+  });
+
   it('never fires while its own refetch is still pending', async () => {
     let resolve!: () => void;
     const refetch = vi.fn(() => new Promise<void>(r => { resolve = r; }));
