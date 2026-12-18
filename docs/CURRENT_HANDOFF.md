@@ -1032,3 +1032,29 @@ Tech Edge Winder training & Certification register: national-ID display, surface
 ## 10k. Wave 4 ledger: /training and /availabilities re-verified (18 Dec 2026)
 
 - The last two stale entries (2026-10-03) are re-dated to 2026-12-18 with the Wave 3 re-verification scope recorded, now that both specs pass every check on a local production build (�?"10h). Ledger regenerated (67 routes, 58 migrated, 67 browser verified); `docs:check` green. Merged as PR #82 (`113ecb6`); its deployment statuses show the same Vercel rate limit as �?"10j (one project pending, one rate-limited) �?" external blocker, not a code failure. Rollback: revert `113ecb6`.
+
+## 10l. Job-cards + compliance-register onto useApiList; delete path; useModuleData retired (18 Dec 2026)
+
+- Both `useModuleData` consumers migrate to the shared `useApiList` + `apiClient`: the hook reported failures as `"<status>: <body>"` strings the pages regex-parsed back into `errorStatus`; the list hook reports `loaded`/`error`/`errorStatus` directly into the same `deriveDataStatus`/`DataRegion` states. Create/update/remove go through `api.post`/`api.patch`/`api.delete` with `commitItems` optimistic updates (same prepend/replace/filter behaviour), and post-save refetch is awaited before dialogs close (the first spec run caught the optimistic prepend racing the following row click; the awaited refetch settles deterministically).
+- JobCardDetail gains the missing delete path: destructive "Delete job card" button with the shared confirm, success toast and close-on-delete; a refused delete toasts the server message with the dialog kept open. `onDelete` is optional, so existing detail tests/renderings are unaffected.
+- `lib/useModuleData.ts` and its test are deleted (no remaining consumers). Mutation failure messages now come from the shared API client (parsed server detail) instead of raw response-body text.
+- Gates: `tsc` clean; JobCardDetail suite passed; `docs:check` green; production build green; `/job-cards` + `/compliance-register` specs ALL CHECKS PASSED. Merged as PR #83 (`5557124`). Deployment: `myofficefrontend` completed successfully; `myoffice` reported the Vercel rate limit at check time (external). Rollback: revert `5557124`.
+
+## 10m. Contractors bulk-delete on the shared pattern; artisan Filters badge (18 Dec 2026)
+
+- `/contractors`: "Delete selected" hand-rolled `Promise.all`, so one refusal rejected the batch after earlier deletes had landed, and the list never refreshed on failure. It now uses shared `useBulkDelete`: all-settled execution, accurate per-count success/failure toasts naming the first refusal reason, button disabled while deleting, register always refetched afterwards. The single-contractor delete was already honest and is unchanged.
+- `/artisan-timesheets`: the saved-timesheets Toolbar badge counted only the month filter while filtered/clear-all considered employee + year + month. `activeCount` now counts all three, matching the visible state.
+- Gates: `tsc` clean (one id-type fix: `Number(id)` into `deleteContractor`); contractors + artisan suites 87 passed; production build green; both route specs ALL CHECKS PASSED. Merged as PR #84 (`e241490`); both production deployments report success. Rollback: revert `e241490`.
+
+## 10n. Packet: leaves/overtime right-side details, one status control, footer status (18 Dec 2026)
+
+- Overtime has exactly one status control: the Filters-popover Status select is removed; the compact "Overtime status �?" N pending" dropdown above the tabs (counts as menu rows, switches to Records) is the sole control. `activeCount` already counted status, so the Filters badge stays truthful. The now-unused `STATUS_OPTIONS`/`STATUS_LABELS` import is removed and the one-control-per-filter rule is recorded at the menu.
+- Detail views slide from the right: `OvertimeDetail` and `LeaveDetails` gain `placement="right"` (max-w-lg); footer actions wrap inside the narrower panel without overlap. Forms keep the centred FormDialog everywhere.
+- Leaves RecordCards gain `statusPlacement="footer"`, matching PPE/overtime cards.
+- Gates: leaves + overtime suites 188 passed; production build green; both route specs ALL CHECKS PASSED; screenshots inspected (footer pills on leaves cards; clean right panels with intact footers on both details; single overtime status dropdown). Merged as PR #85 (`e363988`) after a local import-conflict resolution with Wave 2a (`normalizeWeeklyName` kept, `STATUS_LABELS` dropped); both production deployments report success. Rollback: revert `e363988`.
+
+## 10o. Packet (PPE): shared Toolbar filter rows; holder/item details from the right (18 Dec 2026)
+
+- The employees tab's two hand-rolled filter rows become one shared `Toolbar`: Search + Section + Show primary (collapsing behind the Toolbar phone Filters toggle), archived toggle and cards/table ViewToggle in `trailing`, and the standard filtered �?" Clear filters behaviour with the identical reset handler. The due-items Section row uses a `Toolbar` too.
+- Holder detail and item detail gain `placement="right"`. Deliberately unchanged: the replacement-matrix dialog and order-line dialogs (edit/choose/add) stay centred �?" they are editors/pickers, not record details, and the audit flagged only the `PPEItemViews` pair.
+- Gates: PPE suites 212 passed; production build green; `/ppe` spec ALL CHECKS PASSED; screenshots inspected (single Toolbar row; holder detail right panel with history and footer intact). This closes the five-route packet. Merged as PR #86 (`8470af1`); both production deployments report success. Rollback: revert `8470af1`.
