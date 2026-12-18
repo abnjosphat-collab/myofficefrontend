@@ -6,7 +6,7 @@
 'use client';
 
 import { toast } from 'sonner';
-import { EXPORT_BRAND_ARGB, EXPORT_BRAND_RGB, excelColumnLetter, exportFilename, styleExcelHeaderRow } from '@/lib/exportUtils';
+import { EXPORT_BRAND_ARGB, EXPORT_BRAND_RGB, excelColumnLetter, exportFilename, saveExcelWorkbook, styleExcelHeaderRow } from '@/lib/exportUtils';
 import { formatDate } from '@/lib/format';
 import type { BudgetCalendar, BudgetResult, BudgetSettings } from './budgetCalc';
 
@@ -196,10 +196,8 @@ export function buildBudgetWorkbook(ExcelJS: Xlsx, result: BudgetResult, calenda
 export async function downloadBudgetXlsx(result: BudgetResult, calendar: BudgetCalendar, settings: BudgetSettings, meta: BudgetDownloadMeta): Promise<boolean> {
   try {
     const ExcelJS = (await import('exceljs')).default;
-    const { saveAs } = await import('file-saver');
     const wb = buildBudgetWorkbook(ExcelJS, result, calendar, settings, meta);
-    const buf = await wb.xlsx.writeBuffer();
-    saveAs(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `${exportFilename(`PPE_Budget_${meta.year}`)}.xlsx`);
+    await saveExcelWorkbook(wb, `${exportFilename(`PPE_Budget_${meta.year}`)}.xlsx`);
     toast.success('Budget Excel downloaded.');
     return true;
   } catch (err) {
