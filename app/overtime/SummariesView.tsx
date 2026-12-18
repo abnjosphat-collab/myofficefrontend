@@ -133,8 +133,8 @@ export function SummariesView({ records, register, otLoaded }: { records: OTReco
               To
               <Input id="ot-summary-to" type="date" className="w-40" value={to} min={from} onChange={e => setTo(e.target.value)} />
             </label>
-            <Button size="sm" variant="primary" disabled={generating || !otLoaded} onClick={() => void generate()}>
-              {generating ? 'Generating…' : computed ? 'Regenerate' : 'Generate'}
+            <Button size="sm" variant="primary" pending={generating} disabled={!otLoaded} onClick={() => void generate()}>
+              {computed ? 'Regenerate' : 'Generate'}
             </Button>
             {computed && <ExportButton label="Download Excel" onPress={download} pending={fb.pending} success={fb.success} />}
           </div>
@@ -151,7 +151,7 @@ export function SummariesView({ records, register, otLoaded }: { records: OTReco
       ) : error || !computed ? (
         <Notice
           tone="danger" title="The summary could not be generated"
-          action={<Button size="sm" variant="secondary" onClick={() => void generate()}>Retry</Button>}
+          action={<Button size="sm" variant="secondary" pending={generating} onClick={() => void generate()}>Retry</Button>}
         >
           <p className="font-sans text-body-sm">{error ?? 'Pick a period and press Generate.'}</p>
         </Notice>

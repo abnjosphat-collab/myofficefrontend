@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import { AppShell } from '@/components/app-shell';
 import { Button, DataRegion, DataTable, Distribution, EmptyState, IconButton, Input, MetricGrid, MetricTile, MotionList, MotionListItem, Notice, PageHeader, Panel, RecordCard, SearchField, Select, StatusBadge, Tabs, TabsContent, TabsList, TabsTrigger, Toolbar, UpdatedCaption, ViewToggle, VIEW_CARDS_TABLE, deriveDataStatus, isTransientStatus, useConfirm, useViewPreference, type Column, FilterField, LoadingPulse, RowActions, ZoomLink } from '@/components/ui-system';
 import { ApprovalGate } from '@/components/shared/ApprovalGate';
-import { DownloadButton, type DLColumn } from '@/components/shared/DownloadButton';
+import { downloadLeavesExcel } from './exportLeaves';
 import { fmtDate, fmtDateTime } from '@/components/shared/utils';
 import { todayLocal } from '@/lib/dates';
 import { LeaveDetails } from './LeaveDetails';
@@ -16,7 +16,6 @@ import { daysText, statusMeta } from './leaveMeta';
 import { LEAVE_TYPES, typeOf } from './leaveTypes';
 import type { Leave } from './types';
 import { bulkSetLeaveStatus, createLeave, deleteLeave, fetchLeaveById, setLeaveStatus, updateLeave, useLeaves } from './useLeavesData';
-import { formatDate } from '@/lib/format';
 import { useConfirmDelete } from '@/lib/useConfirmDelete';
 import { summariseNames, useBulkDelete } from '@/lib/useBulkDelete';
 import { RegisterFlag, RegisterNotice, useRegisterCheck } from '@/components/shared/RegisterCheck';
@@ -29,13 +28,7 @@ const SORTS = [
   { value: 'date-desc', label: 'Newest first' }, { value: 'date-asc', label: 'Oldest first' }, { value: 'days-desc', label: 'Most days' },
   { value: 'days-asc', label: 'Fewest days' }, { value: 'name-asc', label: 'Name A to Z' }, { value: 'name-desc', label: 'Name Z to A' },
 ];
-const EXPORT: DLColumn[] = [
-  { key: 'employee_name', label: 'Employee', width: 18 }, { key: 'employee_id', label: 'Employee ID', width: 14 }, { key: 'department', label: 'Department', width: 18, format: v => (v as string) ?? '' },
-  { key: 'position', label: 'Position', width: 18, format: v => (v as string) ?? '' }, { key: 'leave_type', label: 'Leave type', width: 18, format: v => typeOf(v as string).name },
-  { key: 'start_date', label: 'Start date', width: 14 }, { key: 'end_date', label: 'End date', width: 14 }, { key: 'total_days', label: 'Days', width: 8, format: v => daysText(v as number) },
-  { key: 'status', label: 'Status', width: 12, format: v => statusMeta(v as string).label }, { key: 'reason', label: 'Reason', width: 30 }, { key: 'contact_number', label: 'Contact', width: 16 },
-  { key: 'handover_to', label: 'Handover to', width: 18 }, { key: 'applied_date', label: 'Applied', width: 14, format: v => (v ? formatDate(new Date(v as string)) : '') },
-];
+
 
 const StatusTag = ({ status }: { status: string }) => { const m = statusMeta(status); return <StatusBadge tone={m.tone} icon={m.icon}>{m.label}</StatusBadge>; };
 const TypeTag = ({ type }: { type: string }) => { const t = typeOf(type); return <StatusBadge tone={t.tone} icon={t.icon}>{t.shortName}</StatusBadge>; };
@@ -57,6 +50,7 @@ function LeavesContent() {
   const [selecting, setSelecting] = useState(false);
   const toggleSelecting = () => { if (selecting) setSelected(new Set()); setSelecting(v => !v); };
   const [bulk, setBulk] = useState<'approved' | 'rejected' | null>(null);
+  const [exporting, setExporting] = useState(false);
   const register = useRegisterCheck();
   const [unmatchedOnly, setUnmatchedOnly] = useState(false);
   const set = (patch: Partial<LeaveFilters>) => setF(p => ({ ...p, ...patch }));
@@ -197,7 +191,7 @@ function LeavesContent() {
             activeCount={[f.from, f.to].filter(Boolean).length}
             trailing={(<>
               <Select className="w-36" aria-label="Sort order" value={f.sort} onValueChange={v => set({ sort: v })} options={SORTS} />
-              {filtered.length > 0 && <DownloadButton data={filtered as unknown as Record<string, unknown>[]} columns={EXPORT} filename={['Leaves', f.search || null, f.status !== 'all' ? f.status : null, f.type !== 'all' ? f.type : null].filter(Boolean).join('_')} title="Leave Records" subtitle={[f.search && `Employee: ${f.search}`, f.status !== 'all' && `Status: ${f.status}`].filter(Boolean).join(' | ') || 'All records'} formats={['excel']} />}
+              {filtered.length > 0 && <Button icon="download" pending={exporting} onClick={() => { setExporting(true); void downloadLeavesExcel(filtered, [f.search && `Employee: ${f.search}`, f.status !== 'all' && `Status: ${f.status}`].filter(Boolean).join(' | ') || 'All records', ['Leaves', f.search || null, f.status !== 'all' ? f.status : null, f.type !== 'all' ? f.type : null].filter(Boolean).join('_')).finally(() => setExporting(false)); }}>Download Excel</Button>}
               <ViewToggle value={view} onValueChange={setView} options={VIEW_CARDS_TABLE} />
             </>)}
             moreFilters={(

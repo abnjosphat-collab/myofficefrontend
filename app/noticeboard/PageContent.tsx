@@ -5,7 +5,7 @@ import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { AppShell } from '@/components/app-shell';
 import { useAuth } from '@/lib/auth-context';
-import { Button, Checkbox, DataRegion, DataTable, Dialog, EXPORT_CHECK_MS, EmptyState, Field, FormDialog, Icon, IconButton, Input, MetricGrid, MetricTile, MotionList, MotionListItem, Notice as NoticeBanner, PageHeader, RecordCard, SearchField, Select, StatusBadge, Textarea, Toolbar, ViewToggle, VIEW_CARDS_TABLE, deriveDataStatus, isTransientStatus, sortRows, useConfirm, useViewPreference, type Column, type IconMeaning, type SortState, type Tone, FilterField, Fact, FactList, FactSection, DetailActions, RowActions, ZoomLink, BulkBar, useBulkSelection, rowId } from '@/components/ui-system';
+import { Button, Checkbox, DataRegion, DataTable, Dialog, EXPORT_CHECK_MS, EmptyState, Field, FormDialog, Icon, IconButton, Input, MetricGrid, MetricTile, MotionList, MotionListItem, Notice as NoticeBanner, PageHeader, RecordCard, SearchField, Select, Spinner, StatusBadge, Textarea, Toolbar, ViewToggle, VIEW_CARDS_TABLE, deriveDataStatus, isTransientStatus, sortRows, useConfirm, useViewPreference, type Column, type IconMeaning, type SortState, type Tone, FilterField, Fact, FactList, FactSection, DetailActions, RowActions, ZoomLink, BulkBar, useBulkSelection, rowId } from '@/components/ui-system';
 import { useBulkDelete } from '@/lib/useBulkDelete';
 import { DownloadButton, type DLColumn } from '@/components/shared/DownloadButton';
 import { FileField } from '@/components/shared/FileField';
@@ -122,7 +122,7 @@ export function NoticeDialog({ notice, open, onOpenChange, onSaved }: { notice?:
           <Field label={`Attachments${form.attachments.length ? ` (${form.attachments.length})` : ''}`} optional description="Several files can be added, in more than one go.">
             <FileField variant="field" multiple accept={NOTICE_ATTACHMENT_ACCEPT} disabled={uploading} onFiles={upload} />
           </Field>
-          {uploading && <p role="status" className="mt-2 font-sans text-caption text-ink-muted">Uploading…</p>}
+          {uploading && <p role="status" className="mt-2 flex items-center gap-2 font-sans text-caption text-ink-muted"><Spinner className="size-3.5" />Uploading…</p>}
           {uploadError && <p role="alert" className="mt-2 font-sans text-caption text-danger">{uploadError}</p>}
           {form.attachments.length > 0 && (
             <ul className="mt-2 flex flex-col gap-1.5">

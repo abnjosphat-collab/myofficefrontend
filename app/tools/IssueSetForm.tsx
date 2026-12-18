@@ -4,7 +4,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { Button, Checkbox, Field, FieldGroup, Input, Notice, SearchField, Segmented, Select, Textarea } from '@/components/ui-system';
+import { Button, Checkbox, Field, FieldGroup, Input, Notice, SearchField, Segmented, Select, Spinner, Textarea } from '@/components/ui-system';
 import type { Employee, Tool } from './prototype';
 import type { IssueSetsResponse, ServerSetType, ServerSetTypeLine } from './useToolsWorkspace';
 import { PIECE_CONDITIONS } from './setTypes';
@@ -180,7 +180,7 @@ export function IssueSetForm({ setTypes, employees, tools, setTypeLines, initial
                           options={PIECE_CONDITIONS.map(value => ({ value, label: value }))} />
                       </li>
                     ))}
-                    {!lines.length && <li className="font-sans text-body-sm text-ink-muted">Lines are loading…</li>}
+                    {!lines.length && <li role="status" className="flex items-center gap-2 font-sans text-body-sm text-ink-muted"><Spinner className="size-3.5" />Loading lines…</li>}
                   </ul>
                 )}
               </div>
