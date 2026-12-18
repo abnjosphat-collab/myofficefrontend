@@ -81,8 +81,8 @@ describe('buildMyWorkItems', () => {
   });
 
   it('reads a non-list answer as an empty backlog', () => {
-    expect(buildMyWorkItems(null, me)).toEqual({ items: [], total: 0, shown: 0 });
-    expect(buildMyWorkItems({}, me)).toEqual({ items: [], total: 0, shown: 0 });
+    expect(buildMyWorkItems(null, me)).toEqual({ items: [], total: 0, shown: 0, backlogIds: [] });
+    expect(buildMyWorkItems({}, me)).toEqual({ items: [], total: 0, shown: 0, backlogIds: [] });
   });
 });
 
