@@ -7,7 +7,7 @@ import { useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
 import { AppShell } from '@/components/app-shell';
 import {
-  Button, DataRegion, EmptyState, IconButton, Menu, MenuContent, MenuItem, MenuTrigger, MotionList, MotionListItem, Notice, PageHeader, RecordCard, SearchField, Segmented, Select, StatusBadge, Tabs, TabsContent, TabsList, TabsTrigger, UpdatedCaption,
+  Button, DataRegion, EmptyState, IconButton, Menu, MenuContent, MenuItem, MenuTrigger, MotionList, MotionListItem, Notice, PageHeader, RecordCard, SearchField, Segmented, Select, StatusBadge, Tabs, TabsContent, TabsList, TabsTrigger, Toolbar, UpdatedCaption,
   deriveDataStatus, isTransientStatus, useConfirm, MoreMenu,
   LoadingPulse, ZoomLink, ViewToggle, VIEW_CARDS_TABLE, useViewPreference,
 } from '@/components/ui-system';
@@ -331,17 +331,18 @@ function PPEContent() {
         </TabsList>
 
         <TabsContent value="employees" className="mt-4 flex flex-col gap-4">
-          <div className="flex flex-wrap items-center gap-3">
+          <Toolbar
+            filtered={filtered}
+            onClear={() => { setF(NO_EMPLOYEE_FILTERS); setUnmatchedOnly(false); }}
+            trailing={<>
+              {archivedCount > 0 && <Button size="sm" variant="ghost" icon="archive" aria-pressed={showArchived} onClick={() => setShowArchived(v => !v)}>{showArchived ? 'Hide archived' : `Show archived (${archivedCount})`}</Button>}
+              <ViewToggle value={viewMode} onValueChange={setViewMode} options={VIEW_CARDS_TABLE} />
+            </>}
+          >
             <SearchField value={f.search} onValueChange={search => set({ search })} placeholder="Search name, ID or position" wrapperClassName="min-w-48 max-w-sm flex-1" />
             {!scope && (<Select aria-label="Section" className="w-44" value={f.section} onValueChange={v => set({ section: v })} options={[{ value: ALL, label: 'All sections' }, ...sections.map(([s, n]) => ({ value: s, label: `${s} (${n})` }))]} />)}
-            {filtered && <Button variant="ghost" icon="close" onClick={() => { setF(NO_EMPLOYEE_FILTERS); setUnmatchedOnly(false); }}>Clear filters</Button>}
-            {archivedCount > 0 && <Button size="sm" variant="ghost" icon="archive" aria-pressed={showArchived} onClick={() => setShowArchived(v => !v)}>{showArchived ? 'Hide archived' : `Show archived (${archivedCount})`}</Button>}
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
             <Select aria-label="Show" className="w-56" value={showValue} onValueChange={v => set({ view: v as EmployeeView })} options={showOptions} />
-            <span className="flex-1" />
-            <ViewToggle value={viewMode} onValueChange={setViewMode} options={VIEW_CARDS_TABLE} />
-          </div>
+          </Toolbar>
           <RegisterNotice count={unmatchedRecordIds.length} noun="PPE record" only={unmatchedOnly} onToggle={() => setUnmatchedOnly(v => !v)} onDeleteAll={unmatchedRecordIds.length > 0 ? { count: unmatchedRecordIds.length, pending: deleting, run: removeUnmatched } : undefined} />
           <DataRegion
             status={status} subject="PPE records" error={recs.error} onRetry={reload}
@@ -373,7 +374,7 @@ function PPEContent() {
         </TabsContent>
 
         <TabsContent value="due" className="mt-4 flex flex-col gap-3">
-          {!scope && (<div className="flex flex-wrap items-center gap-3"><Select aria-label="Section" className="w-44" value={f.section} onValueChange={v => set({ section: v })} options={[{ value: ALL, label: 'All sections' }, ...dueSections.map(([s, n]) => ({ value: s, label: `${s} (${n})` }))]} /></div>)}
+          {!scope && (<Toolbar><Select aria-label="Section" className="w-44" value={f.section} onValueChange={v => set({ section: v })} options={[{ value: ALL, label: 'All sections' }, ...dueSections.map(([s, n]) => ({ value: s, label: `${s} (${n})` }))]} /></Toolbar>)}
           {recs.loaded ? <DueItems records={sectionRecords} counts={{ overdue: scoped.overdue, soon: scoped.soon }} actions={actions} onBulkNotRequired={bulkNotRequired} onAddToOrder={addToOrder} sectionActive={scope ? true : f.section !== ALL} scopeName={scope ?? null} typeFilter={typeFilter} typeOptions={typeOpts} onTypeFilterChange={patchTypeFilter} /> : (recs.error ? <p className="font-sans text-body-sm text-ink-muted">The PPE records could not be loaded; see the Employees tab.</p> : <LoadingPulse compact label="Loading PPE records" />)}
         </TabsContent>
 
