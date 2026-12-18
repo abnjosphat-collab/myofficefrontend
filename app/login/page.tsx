@@ -28,7 +28,7 @@ function LoginContent() {
   }, [loading, user, next, router]);
 
   return (
-    <AuthPage back>
+    <AuthPage>
       <AuthCard title="Welcome back" description="Sign in to access MyOffice.">
         <AuthForm defaultMode="login" redirectTo={next} />
       </AuthCard>
