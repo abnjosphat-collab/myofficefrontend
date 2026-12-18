@@ -36,7 +36,7 @@ describe('fetchOT', () => {
 
   it('stops a stalled request so the page can offer Retry', async () => {
     vi.mocked(api.get).mockImplementation(() => new Promise(() => {}));
-    await expect(fetchOT(5)).rejects.toThrow('taking too long');
+    await expect(fetchOT(5)).rejects.toThrow('taking a while');
   });
 });
 

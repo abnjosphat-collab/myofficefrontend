@@ -14,7 +14,7 @@ export function isTransientError(error: unknown): boolean {
 export const retryDelay = (attempt: number): number => Math.min(1000 * 2 ** Math.min(attempt, 4), 15_000);
 
 /** A request the page gave up waiting for (it was aborted): the service is slow, so this counts as transient (HTTP 408). */
-export const timeoutError = (what: string): ApiError => new ApiError(`${what} are taking too long to load. Please retry.`, 408);
+export const timeoutError = (what: string): ApiError => new ApiError(`${what} are taking a while to load. We will keep trying.`, 408);
 
 /**
  * Run a read until it answers: a failure waiting can fix (see isTransientError) is retried with the growing delay, anything else is thrown
