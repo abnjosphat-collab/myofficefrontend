@@ -10,7 +10,7 @@ import { AppShell } from '@/components/app-shell';
 import { useAuth } from '@/lib/auth-context';
 import {
   Button, BulkBar, DataRegion, DataTable, EmptyState, IconButton, MetricGrid, MetricTile, MotionList, MotionListItem, Notice, PageHeader, Pagination, Progress, RecordCard, SearchField, Select, StatusBadge, Tabs, TabsContent, TabsList, TabsTrigger,
-  Toolbar, UpdatedCaption, ViewToggle, VIEW_CARDS_TABLE, ZoomLink, deriveDataStatus, isTransientStatus, pageSlice, pruneSelection, toggleOne, useConfirm, useViewPreference, type Column,
+  Toolbar, UpdatedCaption, ViewToggle, VIEW_CARDS_TABLE, ZoomLink, deriveDataStatus, isTransientStatus, pageSlice, useBulkSelection, useConfirm, useViewPreference, type Column,
   LoadingPulse,
 } from '@/components/ui-system';
 import { DownloadButton, type DLColumn } from '@/components/shared/DownloadButton';
@@ -23,7 +23,7 @@ import { GuideView } from './GuideView';
 import { AttentionPanel } from './AttentionPanel';
 import { AnalyticsView } from './AnalyticsView';
 import { QuickCloseDialog, type QuickCloseRequest } from './QuickCloseDialog';
-import { NO_FILTERS, bulkCloseRefusal, countByStatus, countHiddenSelected, filterOrders, isAwaitingSignoff, isClosable, isFiltered, isOverdue, type OrderFilters, type SortKey } from './helpers';
+import { NO_FILTERS, bulkCloseRefusal, countByStatus, filterOrders, isAwaitingSignoff, isClosable, isFiltered, isOverdue, type OrderFilters, type SortKey } from './helpers';
 import { PRIORITY, classificationLabel, priorityMeta, statusMeta } from './meta';
 import { ScheduleForm } from './ScheduleForm';
 import { SchedulesView } from './SchedulesView';
@@ -61,7 +61,7 @@ function MaintenanceContent() {
   const params = useSearchParams();
   const [f, setF] = useState<OrderFilters>(() => ({ ...NO_FILTERS, search: params?.get('q')?.trim() ?? '' }));
   const [page, setPage] = useState(1);
-  const [selected, setSelected] = useState<Set<string>>(new Set());
+
   const [formFor, setFormFor] = useState<{ order: WorkOrder | null } | null>(null);
   const [schedFor, setSchedFor] = useState<{ schedule: MaintenanceSchedule | null } | null>(null);
   const [viewingId, setViewingId] = useState<string | null>(null);
@@ -92,12 +92,10 @@ function MaintenanceContent() {
   const status = deriveDataStatus({ loaded: orders.loaded, loading: orders.loading, error: orders.error, errorStatus: orders.errorStatus, count: rows.length, transient: isTransientStatus(orders.errorStatus) });
   const tile = { loading: orders.loading && !orders.loaded, unavailable: !orders.loaded && !orders.loading };
   const clear = () => { setF(NO_FILTERS); setPage(1); };
-  const chosen = useMemo(() => items.filter(w => selected.has(String(w.id))), [items, selected]);
-  // Ids that no longer exist (after a delete or refetch) drop out of the live set;
-  // filter changes never prune — hidden selections stay and are counted.
-  const live = useMemo(() => pruneSelection(selected, items.map(w => String(w.id))), [selected, items]);
-  const shownIds = useMemo(() => new Set(rows.map(w => String(w.id))), [rows]);
-  const hiddenCount = countHiddenSelected(live, shownIds);
+  // Selection lives in the shared hook (select mode gates the tick boxes; ids that no longer
+  // exist drop out, filter changes never prune — hidden selections stay and are counted).
+  const bulk = useBulkSelection(items, rows, w => String(w.id));
+  const chosen = bulk.chosen;
   const merge = (updated?: WorkOrder) => { if (updated) orders.setItems(prev => prev.map(w => (String(w.id) === String(updated.id) ? { ...w, ...updated } : w))); else void orders.refetch(); };
   // Bell deep link (?open=<id>): land on the work order.
   const [deepNotice, setDeepNotice] = useState<string | null>(null);
@@ -127,7 +125,7 @@ function MaintenanceContent() {
     } catch (e) {
       toast.error(`The work orders were not deleted: ${(e as Error).message}`);
     }
-    setSelected(new Set());
+    bulk.clear();
     await orders.refetch();
   };
 
@@ -203,12 +201,7 @@ function MaintenanceContent() {
             {(Object.keys(PRIORITY) as WorkOrderPriority[]).map(p => { const on = f.priorities.includes(p); return <Button key={p} size="sm" variant={on ? 'primary' : 'secondary'} aria-pressed={on} onClick={() => set({ priorities: on ? f.priorities.filter(x => x !== p) : [...f.priorities, p] })}>{PRIORITY[p].label}</Button>; })}
           </div>
           <BulkBar
-            visible={live.size > 0}
-              selectedCount={live.size}
-              hiddenCount={hiddenCount}
-              shownCount={rows.length}
-              onSelectAllShown={() => setSelected(prev => new Set([...prev, ...rows.map(w => String(w.id))]))}
-              onClear={() => setSelected(new Set())}
+            {...bulk.bar}
               actions={(
                 <>
                   <Button size="sm" variant="primary" icon="check" disabled={chosen.every(w => bulkCloseRefusal(w))} onClick={() => setClosing({ kind: 'bulk', orders: chosen })}>Mark done</Button>
@@ -232,7 +225,7 @@ function MaintenanceContent() {
                       <ZoomLink zoomId={`maintenance:order:${w.id}`}>
                       <RecordCard
                         eyebrow={`#${w.work_order_number}`} title={w.equipment_info} subtitle={w.job_request_details || undefined} openLabel={`Open work order ${w.work_order_number}, ${w.equipment_info}`} onOpen={() => setViewingId(String(w.id))}
-                        selectable selected={selected.has(String(w.id))} onSelectedChange={() => setSelected(prev => toggleOne(String(w.id), prev))} selectLabel={`Select work order ${w.work_order_number}`}
+                        {...bulk.card(w, `Select work order ${w.work_order_number}`)}
                         status={badges(w)}
                         facts={[{ label: 'Assigned', value: w.allocated_to || w.artisan_name || 'Unassigned' }, { label: 'Priority', value: p.label }, ...(w.due_date ? [{ label: 'Due', value: <span className={isOverdue(w) ? 'font-semibold text-danger' : ''}>{fmtDate(w.due_date)}</span> }] : []), ...(classificationLabel(w) ? [{ label: 'Class', value: classificationLabel(w) }] : [])]}
                         meta={<div className="w-full min-w-40"><Progress value={w.progress ?? 0} label={`${w.equipment_info} progress`} /></div>}
@@ -244,7 +237,7 @@ function MaintenanceContent() {
                 })}
               </MotionList>
             ) : (
-              <DataTable caption="Work orders" rows={visible} columns={COLUMNS} getRowId={w => String(w.id)} selected={selected} onSelectedChange={setSelected} onRowActivate={w => setViewingId(String(w.id))} rowZoomId={w => `maintenance:order:${w.id}`} rowActions={actionsOf} stillKey={listCalm} />
+              <DataTable {...bulk.table} caption="Work orders" rows={visible} columns={COLUMNS} getRowId={w => String(w.id)} onRowActivate={w => setViewingId(String(w.id))} rowZoomId={w => `maintenance:order:${w.id}`} rowActions={actionsOf} stillKey={listCalm} />
             )}
             {rows.length > PAGE_SIZE && <Pagination page={page} pageSize={PAGE_SIZE} total={rows.length} onPageChange={setPage} />}
           </DataRegion>
@@ -273,7 +266,7 @@ function MaintenanceContent() {
           const names = new Map(items.map(w => [String(w.id), w.work_order_number]));
           if (result.closed.length) toast.success(`${result.closed.length} ${result.closed.length === 1 ? 'work order' : 'work orders'} closed.`);
           if (result.skipped.length) toast.warning(`${result.skipped.length} not closed: ${result.skipped.map(s => `${names.get(String(s.id)) ?? `#${s.id}`}: ${s.reason}`).join(' ')}`);
-          setSelected(new Set()); setClosing(null); void orders.refetch();
+          bulk.clear(); setClosing(null); void orders.refetch();
         }}
       />
       <WorkOrderForm open={!!formFor} order={formFor?.order ?? null} allOrders={items} onOpenChange={o => { if (!o) setFormFor(null); }} onChanged={merge} />

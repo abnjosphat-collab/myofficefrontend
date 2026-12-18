@@ -109,6 +109,7 @@ function EmployeesContent() {
       <IconButton icon="delete" size="sm" variant="ghost" label={`Delete ${fullName(e)}`} onClick={() => remove(e)} />
     </span>
   );
+  const bulk = useBulkSelection(employees, matches, rowId);
   const badges = (e: Employee, withSection: boolean) => (
     <>
       {e.archived && <StatusBadge tone="neutral">Archived</StatusBadge>}
@@ -120,7 +121,7 @@ function EmployeesContent() {
   const card = (e: Employee, withSection: boolean) => (
     <ZoomLink zoomId={`employees:rec:${e.id}`} className="h-full">
     <RecordCard
-      eyebrow={formatMineNumber(e.employee_id)} title={fullName(e)} subtitle={normalizeDesignation(e.designation) || 'No designation'} openLabel={`Open ${fullName(e)}`} onOpen={() => setViewingId(e.id)}
+      eyebrow={formatMineNumber(e.employee_id)} title={fullName(e)} subtitle={normalizeDesignation(e.designation) || 'No designation'} openLabel={`Open ${fullName(e)}`} onOpen={() => setViewingId(e.id)} {...bulk.card(e, `Select ${fullName(e)}`)}
       status={badges(e, withSection)}
       facts={[...(e.phone ? [{ label: 'Phone', value: <PhoneLinks value={e.phone} /> }] : []), ...(e.supervisor ? [{ label: 'Supervisor', value: e.supervisor }] : [])]}
       action={actionsOf(e)}
@@ -135,8 +136,8 @@ function EmployeesContent() {
     { id: 'class', header: 'Class', cell: e => (e.employee_class ? <StatusBadge tone={CLASS_TONE[e.employee_class] ?? 'neutral'}>{e.employee_class}</StatusBadge> : <span className="text-ink-muted">Unclassified</span>) },
   ];
 
-  const bulk = useBulkSelection(employees, matches, rowId);
   const { confirmBulkDelete, deleting } = useBulkDelete();
+  // (bulk declared above the card renderer)
   const removeMany = () => void confirmBulkDelete({
     title: `Delete ${bulk.chosen.length} ${bulk.chosen.length === 1 ? 'person' : 'people'}?`,
     message: 'They go to Recently deleted, where a manager can put each one back exactly as it was.',

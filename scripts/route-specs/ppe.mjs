@@ -253,6 +253,8 @@ const spec = {
     await shot(page, 'due@1440');
     check(await page.getByRole('tab', { name: /^Order list\s*1$/ }).isVisible(), 'the overdue on-register item is on the basket on its own (the off-register one never joins automatically)');
     const postsBefore = calls.filter(c => c.method === 'POST' && c.pathname === '/api/ppe-order-list').length;
+    check((await due.getByRole('checkbox').count()) === 0, 'no tick boxes before select mode');
+    await page.getByRole('button', { name: 'Select', exact: true }).click();
     await due.getByRole('checkbox').nth(1).check();
     await page.getByRole('button', { name: 'Add to the order list' }).click();
     await page.getByText('Already on the order list.').waitFor({ timeout: 5000 });

@@ -46,6 +46,9 @@ function LeavesContent() {
   const [editing, setEditing] = useState<Leave | null>(null);
   const [viewingId, setViewingId] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  // Tick boxes appear only in select mode (owner, 18 Dec 2026); Done exits and clears.
+  const [selecting, setSelecting] = useState(false);
+  const toggleSelecting = () => { if (selecting) setSelected(new Set()); setSelecting(v => !v); };
   const [bulk, setBulk] = useState<'approved' | 'rejected' | null>(null);
   const [exporting, setExporting] = useState(false);
   const register = useRegisterCheck();
@@ -202,14 +205,17 @@ function LeavesContent() {
             <Select className="w-44" aria-label="Filter by leave type" value={f.type} onValueChange={v => set({ type: v })} options={[{ value: 'all', label: 'All leave types' }, ...Object.entries(LEAVE_TYPES).map(([k, t]) => ({ value: k, label: t.name }))]} />
           </Toolbar>
 
-          {view === 'table' && selected.size > 0 && (
+          {view === 'table' && (selecting ? (
             <div className="flex flex-wrap items-center gap-2 rounded-control border border-line bg-action-soft/50 px-4 py-2.5" role="region" aria-label="Bulk actions">
               <span className="font-sans text-label font-semibold text-ink">{selected.size} selected, {selectedPending.length} pending</span>
               <Button size="sm" icon="success" disabled={selectedPending.length === 0} onClick={() => setBulk('approved')}>Approve</Button>
               <Button size="sm" icon="close" disabled={selectedPending.length === 0} onClick={() => setBulk('rejected')}>Reject</Button>
-              <Button size="sm" variant="ghost" className="ml-auto" onClick={() => setSelected(new Set())}>Clear selection</Button>
+              <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>Clear selection</Button>
+              <Button size="sm" variant="ghost" className="ml-auto" aria-pressed={selecting} onClick={toggleSelecting}>Done</Button>
             </div>
-          )}
+          ) : (
+            <div className="flex justify-end"><Button size="sm" variant="secondary" aria-pressed={false} onClick={toggleSelecting}>Select</Button></div>
+          ))}
 
           <RegisterNotice count={unmatched.length} noun="leave request" only={unmatchedOnly} onToggle={() => setUnmatchedOnly(v => !v)} onDeleteAll={deletableUnmatched.length > 0 ? { count: deletableUnmatched.length, pending: deleting, run: removeUnmatched } : undefined} />
 
@@ -248,7 +254,7 @@ function LeavesContent() {
             ) : (
               <DataTable
                 caption="Leave requests" rows={filtered} columns={COLUMNS} getRowId={l => l.id} stillKey={listCalm}
-                selected={selected} onSelectedChange={setSelected} onRowActivate={l => setViewingId(l.id)}
+                selected={selecting ? selected : undefined} onSelectedChange={selecting ? setSelected : undefined} onRowActivate={l => setViewingId(l.id)}
                 rowActions={l => (
                   <RowActions subject={`the leave request for ${l.employee_name}`} onEdit={() => openForm(l)} onDelete={() => remove(l)} />
                 )}
