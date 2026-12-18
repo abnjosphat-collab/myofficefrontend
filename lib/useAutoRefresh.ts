@@ -30,7 +30,11 @@ export interface AutoRefreshOptions {
 export const AUTO_REFRESH_EVERY_MS = 60_000;
 export const AUTO_REFRESH_VISIBLE_AFTER_MS = 30_000;
 
-export function useAutoRefresh(refetch: () => void | Promise<unknown>, options: AutoRefreshOptions = {}): void {
+/** Why a background refresh fired. A reconnect is the one tick that must not be lost: with no
+ *  polling interval behind it, dropping it would leave stale rows until some unrelated event. */
+export type AutoRefreshReason = 'online' | 'visible' | 'tick' | 'focus';
+
+export function useAutoRefresh(refetch: (reason: AutoRefreshReason) => void | Promise<unknown>, options: AutoRefreshOptions = {}): void {
   const enabled = options.enabled ?? true;
   const every = options.every ?? AUTO_REFRESH_EVERY_MS;
   const poll = options.poll ?? true;
@@ -41,34 +45,42 @@ export function useAutoRefresh(refetch: () => void | Promise<unknown>, options: 
   });
 
   const selfPending = useRef(false);
+  /** A reconnect that arrived while a refresh was pending: replayed once that refresh settles. */
+  const pendingOnline = useRef(false);
   const hiddenAt = useRef(0);
 
   useEffect(() => {
     if (!enabled || typeof window === 'undefined' || typeof document === 'undefined') return;
-    const tryRefresh = () => {
+    const tryRefresh = (reason: AutoRefreshReason) => {
       const o = latest.current;
-      if (!o.enabled || selfPending.current) return;
+      if (!o.enabled) return;
       const loading = typeof o.isLoading === 'function' ? o.isLoading() : o.isLoading;
-      if (loading) return;
-      if (o.isMutating ? o.isMutating() : isMutationInFlight()) return;
+      if (selfPending.current || loading || (o.isMutating ? o.isMutating() : isMutationInFlight())) {
+        if (reason === 'online') pendingOnline.current = true;
+        return;
+      }
       selfPending.current = true;
+      const settled = () => {
+        selfPending.current = false;
+        if (pendingOnline.current) { pendingOnline.current = false; tryRefresh('online'); }
+      };
       try {
-        const r = o.refetch() as Promise<unknown> | void;
+        const r = o.refetch(reason) as Promise<unknown> | void;
         if (r && typeof r.finally === 'function') {
-          r.finally(() => { selfPending.current = false; }).catch(() => {});
+          r.finally(settled).catch(() => {});
         } else {
-          selfPending.current = false;
+          settled();
         }
       } catch {
-        selfPending.current = false;
+        settled();
       }
     };
-    const onTick = () => { if (!document.hidden) tryRefresh(); };
+    const onTick = () => { if (!document.hidden) tryRefresh('tick'); };
     const onVisibility = () => {
       if (document.hidden) { hiddenAt.current = Date.now(); return; }
-      if (Date.now() - hiddenAt.current >= latest.current.visibleAfterMs) tryRefresh();
+      if (Date.now() - hiddenAt.current >= latest.current.visibleAfterMs) tryRefresh('visible');
     };
-    const onOnline = () => tryRefresh();
+    const onOnline = () => tryRefresh('online');
     const timer = poll ? setInterval(onTick, every) : null;
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('online', onOnline);
