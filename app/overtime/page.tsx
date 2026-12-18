@@ -22,7 +22,7 @@ import { OvertimeDetail } from './OvertimeDetail';
 import { BudgetView } from './BudgetView';
 import { SummariesView } from './SummariesView';
 import { OvertimeForm } from './OvertimeForm';
-import { NO_FILTERS, filterRecords, isFiltered, monthOptions, recordHours, similarRecords, summarise, summarisePerson, timeSpan, type OTFilters } from './overtimeLogic';
+import { NO_FILTERS, filterRecords, isFiltered, monthOptions, normalizeWeeklyName, recordHours, similarRecords, summarise, summarisePerson, timeSpan, type OTFilters } from './overtimeLogic';
 import { STATUS_LABELS, TYPE_LABELS, payoutMeta, planningMeta, statusMeta, typeMeta } from './overtimeMeta';
 import { OT_TYPES, STATUSES, type OTRecord } from './types';
 import { WeeklySummary } from './WeeklySummary';
@@ -200,10 +200,9 @@ function OvertimeContent() {
     // The picked person's register employment type picks their monthly slip cycle automatically
     // (NEC 13th–12th for NEC staff, calendar month otherwise): matched by normalised mine number
     // (C1 and C0001 are the same person), then by the picker's own display name.
-    const norm = (s: string) => s.trim().replace(/\s+/g, ' ').toLowerCase();
     const pickedCode = normalizeTimesheetEmployeeCode(people[0].employee_id);
     const registerPerson = (pickedCode ? employees.find(e => normalizeTimesheetEmployeeCode(String(e.employee_id ?? '')) === pickedCode) : undefined)
-      ?? employees.find(e => norm(lookupName(e)) === norm(people[0].name));
+      ?? employees.find(e => normalizeWeeklyName(lookupName(e)) === normalizeWeeklyName(people[0].name));
     return { person: people[0], summary: summarisePerson(inRange), employmentType: String(registerPerson?.employment_type ?? '') };
   }, [people, records, filters.from, filters.to, order, employees]);
   const togglePerson = (id: string, name: string) => { if (!id) return; setPeople(p => (p.some(x => x.employee_id === id) ? [] : [{ employee_id: id, name }])); setPage(1); };

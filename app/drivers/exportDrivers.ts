@@ -3,13 +3,12 @@
 import { toast } from 'sonner';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import { EXPORT_BRAND_RGB, styleExcelHeaderRow, exportFilename } from '@/lib/exportUtils';
+import { EXPORT_PDF_HEAD_STYLES, pdfBrandBand, pdfPageFooter, saveExcelWorkbook, styleExcelHeaderRow, exportFilename } from '@/lib/exportUtils';
 import type { Driver } from './types';
 import { formatDate, formatDateTime } from '@/lib/format';
 
 export async function exportExcel(drivers: Driver[]) {
   const ExcelJS = (await import('exceljs')).default;
-  const { saveAs } = await import('file-saver');
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet('Authorised Drivers');
   ws.columns = [
@@ -27,24 +26,13 @@ export async function exportExcel(drivers: Driver[]) {
     dept: d.department || '', class: d.license_class || '',
     expiry: d.license_expiry || '', status: d.status, notes: d.notes || '',
   }));
-  const buf = await wb.xlsx.writeBuffer();
-  saveAs(
-    new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
-    `${exportFilename('Authorised_Drivers')}.xlsx`,
-  );
+  await saveExcelWorkbook(wb, `${exportFilename('Authorised_Drivers')}.xlsx`);
   toast.success('Excel downloaded');
 }
 
 export function exportPDF(drivers: Driver[], filterLabel: string) {
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
-  const pageW = doc.internal.pageSize.getWidth();
-  doc.setFillColor(...EXPORT_BRAND_RGB);
-  doc.rect(0, 0, pageW, 22, 'F');
-  doc.setTextColor(255, 255, 255);
-  doc.setFontSize(14); doc.setFont('helvetica', 'bold');
-  doc.text('Authorised Drivers Registry', 14, 9);
-  doc.setFontSize(8); doc.setFont('helvetica', 'normal');
-  doc.text(`Generated: ${formatDateTime(new Date())}  ·  ${filterLabel}  ·  ${drivers.length} driver${drivers.length !== 1 ? 's' : ''}`, 14, 16);
+  pdfBrandBand(doc, 'Authorised Drivers Registry', `Generated: ${formatDateTime(new Date())}  ·  ${filterLabel}  ·  ${drivers.length} driver${drivers.length !== 1 ? 's' : ''}`);
 
   const phonePositions: { x: number; y: number; w: number; h: number; tel: string }[] = [];
   const body = drivers.map(d => [
@@ -57,7 +45,7 @@ export function exportPDF(drivers: Driver[], filterLabel: string) {
     head: [['Full Name', 'Phone Number(s)', 'Department', 'Licence Class', 'Expiry', 'Status', 'Notes']],
     body,
     styles: { fontSize: 8.5, cellPadding: { top: 3, right: 4, bottom: 3, left: 4 }, textColor: [30, 30, 30], lineColor: [220, 230, 240], lineWidth: 0.25 },
-    headStyles: { fillColor: EXPORT_BRAND_RGB, textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 8 },
+    headStyles: EXPORT_PDF_HEAD_STYLES,
     alternateRowStyles: { fillColor: [245, 249, 253] },
     columnStyles: { 0: { fontStyle: 'bold', cellWidth: 44 }, 1: { cellWidth: 46, textColor: [30, 90, 160] }, 2: { cellWidth: 32 }, 3: { cellWidth: 24 }, 4: { cellWidth: 22 }, 5: { cellWidth: 20, halign: 'center', fontStyle: 'bold' }, 6: { cellWidth: 'auto' } },
     didDrawCell(data) {
@@ -79,13 +67,7 @@ export function exportPDF(drivers: Driver[], filterLabel: string) {
 
   phonePositions.forEach(pos => doc.link(pos.x, pos.y, pos.w, pos.h, { url: pos.tel }));
 
-  const totalPages = doc.getNumberOfPages();
-  for (let i = 1; i <= totalPages; i++) {
-    doc.setPage(i);
-    doc.setFontSize(7); doc.setTextColor(160, 160, 160);
-    doc.text('Ozech MyOffice — Confidential', 14, doc.internal.pageSize.getHeight() - 6);
-    doc.text(`Page ${i} of ${totalPages}`, pageW - 14, doc.internal.pageSize.getHeight() - 6, { align: 'right' });
-  }
+  pdfPageFooter(doc, 'Ozech MyOffice — Confidential');
 
   doc.save(`${exportFilename('Authorised_Drivers')}.pdf`);
   toast.success('PDF downloaded — phone numbers are clickable links');
