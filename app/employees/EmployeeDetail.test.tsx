@@ -43,6 +43,14 @@ describe('realEntries', () => {
 });
 
 describe('EmployeeDetail', () => {
+  it('opens as the right-side detail panel (the Dallaglio-style layout)', async () => {
+    render(<EmployeeDetail employee={person} onClose={() => {}} onEdit={() => {}} onDelete={() => {}} />);
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.className).toContain('right-0');
+    expect(dialog.className).toContain('h-dvh');
+    expect(dialog.className).not.toContain('-translate-x-1/2');
+  });
+
   it('shows every register field, with an empty one as Not recorded', async () => {
     render(<EmployeeDetail employee={person} onClose={() => {}} onEdit={() => {}} onDelete={() => {}} />);
     const dialog = screen.getByRole('dialog');

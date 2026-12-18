@@ -138,6 +138,7 @@ export function ReportDialog({ report, open, onOpenChange, onSaved }: { report?:
 function DetailDialog({ report, onClose, onEdit, onDelete, onStatusChange }: { report: PacheduReport | null; onClose: () => void; onEdit: (r: PacheduReport) => void; onDelete: (r: PacheduReport) => void; onStatusChange: (id: string, s: PacheduStatus) => void }) {
   return (
     <Dialog
+      placement="right"
       open={!!report}
       onOpenChange={open => { if (!open) onClose(); }}
       title="Pachedu: be your brother's keeper"
