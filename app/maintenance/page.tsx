@@ -73,12 +73,12 @@ function MaintenanceContent() {
   useEffect(() => {
     if (!orders.loaded || rescued.current.orders) return;
     rescued.current.orders = true;
-    uploadStrandedLocalFields(items).then(n => { if (n > 0) { toast.success(`Saved classification data from this browser to ${n} work ${n === 1 ? 'order' : 'orders'}.`); void orders.refetch(); } }).catch(() => {});
+    uploadStrandedLocalFields(items).then(n => { if (n > 0) { toast.success(`Saved classification data from this browser to ${n} work ${n === 1 ? 'order' : 'orders'}.`); void orders.refetch(); } }).catch((e: Error) => { toast.error(`Classification data in this browser could not be saved yet (${e.message}). It stays on this device and will be retried on the next visit.`); });
   }, [orders, items]);
   useEffect(() => {
     if (rescued.current.schedules) return;
     rescued.current.schedules = true;
-    uploadStrandedSchedules().then(n => { if (n > 0) { toast.success(`Moved ${n} ${n === 1 ? 'schedule' : 'schedules'} from this browser to the server.`); void schedules.refetch(); } }).catch(() => {});
+    uploadStrandedSchedules().then(n => { if (n > 0) { toast.success(`Moved ${n} ${n === 1 ? 'schedule' : 'schedules'} from this browser to the server.`); void schedules.refetch(); } }).catch((e: Error) => { toast.error(`Schedules in this browser could not be moved to the server yet (${e.message}). They stay on this device and will be retried on the next visit.`); });
   }, [schedules]);
 
   const viewing = useMemo(() => items.find(w => String(w.id) === viewingId) ?? null, [items, viewingId]);

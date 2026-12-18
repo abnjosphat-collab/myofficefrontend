@@ -21,7 +21,7 @@ export function OvertimeDetail({ record, takenLeave, onClose, onEdit, onDelete, 
   const planning = r ? planningMeta(r.planning_status) : null;
   const payout = r ? payoutMeta(r.payout_method) : null;
   return (
-    <Dialog
+    <Dialog placement="right"
       open={!!r} onOpenChange={o => { if (!o) onClose(); }} size="lg" zoomId={r ? `overtime:rec:${r.id}` : undefined}
       title={r ? `${r.employee_name}` : 'Overtime request'} description={r ? [r.employee_id, r.position].filter(Boolean).join(', ') : undefined}
       footer={r && (

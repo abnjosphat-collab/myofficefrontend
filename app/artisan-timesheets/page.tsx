@@ -192,7 +192,7 @@ function ArtisanContent() {
             <Toolbar
               filtered={listEmployee !== ANY || listYear !== ANY || listMonth !== ANY}
               onClear={() => { setListEmployee(ANY); setListYear(ANY); setListMonth(ANY); }}
-              activeCount={listMonth !== ANY ? 1 : 0}
+              activeCount={(listEmployee !== ANY ? 1 : 0) + (listYear !== ANY ? 1 : 0) + (listMonth !== ANY ? 1 : 0)}
               moreFilters={(
                 <>
                 <FilterField label="Month"><Select aria-label="Filter by month" value={listMonth} onValueChange={setListMonth} options={[{ value: ANY, label: 'All months' }, ...MONTHS]} /></FilterField>

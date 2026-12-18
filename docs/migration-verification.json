@@ -51,8 +51,8 @@
     },
     "/training": {
       "status": "verified",
-      "date": "2026-10-03",
-      "scope": "Rendered with a fixture session and mocked API at 1440, 820, 390 and 320 px (screenshots inspected); ready, empty and failed-load states; the page's own interactions; keyboard and dialog focus where applicable. No live data.",
+      "date": "2026-12-18",
+      "scope": "Rendered with a fixture session and mocked API at 1440, 820, 390 and 320 px (screenshots inspected); ready, empty and failed-load states; the page's own interactions; keyboard and dialog focus where applicable. No live data. Re-verified 18 Dec 2026 (system-workflow audit Wave 3): route spec ALL CHECKS PASSED on a local production build after the overdue day-count assertion was made time-of-day independent; no browser errors or horizontal page scroll at 390/820/844/1180 px.",
       "note": "Register, refreshers, analytics, add/edit/delete."
     },
     "/sop-library": {
@@ -219,8 +219,8 @@
     },
     "/availabilities": {
       "status": "verified",
-      "date": "2026-10-03",
-      "scope": "Rendered with a fixture session and mocked API at 1440, 820 and 390 px (1440 and 390 screenshots inspected); ready, empty and failed-load states; filters, the four tabs, log, edit with validation, delete with confirmation, a failed derived source. No live data.",
+      "date": "2026-12-18",
+      "scope": "Rendered with a fixture session and mocked API at 1440, 820 and 390 px (1440 and 390 screenshots inspected); ready, empty and failed-load states; filters, the four tabs, log, edit with validation, delete with confirmation, a failed derived source. No live data. Re-verified 18 Dec 2026 (system-workflow audit Wave 3): route spec ALL CHECKS PASSED on a local production build after the shared reconnect-tick fix (online ticks revalidate past the list-cache reuse age and replay if they land mid-refresh); no browser errors or horizontal page scroll at 390/820/844/1180 px.",
       "note": "Availability records, manual plus derived from breakdowns. Failures of any of the three sources are stated; the period tables are now chronological."
     },
     "/tasks-events": {

@@ -267,9 +267,11 @@ function MeasuresPanel({ h }: { h: MachineHistoryPayload }) {
 /** Inspections (B5): this machine's checklists built into its history — today's
  *  outstanding sheets and the latest submitted ones. Machine type is matched by
  *  name/category against the checklist catalogue; no match says so plainly.
- *  Advisory: while loading or when the reads fail the panel stays out of the way. */
+ *  Advisory: while loading the panel stays out of the way; a failed read says so
+ *  instead of silently vanishing. */
 function InspectionsPanel({ item }: { item: EquipmentItem }) {
   const [data, setData] = useState<{ machineType: string | null; templates: ChecklistTemplate[]; doneToday: number; recent: ChecklistRecord[] } | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
   useEffect(() => {
     let live = true;
     getMachines()
@@ -292,10 +294,19 @@ function InspectionsPanel({ item }: { item: EquipmentItem }) {
         const dueToday = templates.filter(t => ['Daily', 'Pre-Use'].includes(t.frequency));
         if (live) setData({ machineType: match.machine_type, templates, doneToday: dueToday.filter(t => doneIds.has(t.id)).length, recent });
       })
-      .catch(() => {});
+      .catch(() => { if (live) setLoadFailed(true); });
     return () => { live = false; };
   }, [item.name, item.category]);
-  if (!data) return null;
+  if (!data) {
+    return loadFailed ? (
+      <Panel title="Inspections" description="Daily and weekly checklists for this machine.">
+        <p className="font-sans text-body text-ink-muted">
+          Inspections could not be loaded.{' '}
+          <Link href="/equipment/checklists" className="font-medium text-ink underline">Open machine checklists</Link>
+        </p>
+      </Panel>
+    ) : null;
+  }
   if (!data.machineType) {
     return (
       <Panel title="Inspections" description="Daily and weekly checklists for this machine.">
