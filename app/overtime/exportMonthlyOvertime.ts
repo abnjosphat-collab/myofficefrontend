@@ -6,7 +6,7 @@
 import type ExcelJS from 'exceljs';
 import type { jsPDF } from 'jspdf';
 import { formatDate, formatWeekday } from '@/lib/format';
-import { EXPORT_BRAND_ARGB, EXPORT_BRAND_RGB } from '@/lib/exportUtils';
+import { EXPORT_BRAND_ARGB, EXPORT_BRAND_RGB, saveExcelWorkbook } from '@/lib/exportUtils';
 import { monthlyOvertimeFilename, type MonthlyOvertimeSummary } from './monthlyOvertime';
 
 const FONT = 'Calibri';
@@ -147,13 +147,8 @@ export async function buildMonthlyOvertimePdf(summary: MonthlyOvertimeSummary): 
 
 /** Download the slip as an Excel workbook. */
 export async function downloadMonthlyOvertimeExcel(summary: MonthlyOvertimeSummary): Promise<void> {
-  const { saveAs } = await import('file-saver');
   const wb = await buildMonthlyOvertimeWorkbook(summary);
-  const buf = await wb.xlsx.writeBuffer();
-  saveAs(
-    new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
-    monthlyOvertimeFilename(summary, 'xlsx'),
-  );
+  await saveExcelWorkbook(wb, monthlyOvertimeFilename(summary, 'xlsx'));
 }
 
 /** Download the slip as a printable PDF. */
