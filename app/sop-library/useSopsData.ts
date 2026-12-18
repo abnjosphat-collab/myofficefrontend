@@ -25,6 +25,7 @@ export function useSopsData() {
 
   const [archived, setArchived] = useState<SopDocument[]>([]);
   const [archivedLoading, setArchivedLoading] = useState(false);
+  const [archivedError, setArchivedError] = useState<string | null>(null);
 
   const load = useCallback(async (filters: SopListFilters = {}, quiet = false) => {
     if (!quiet) setLoading(true);
@@ -47,7 +48,9 @@ export function useSopsData() {
     setArchivedLoading(true);
     try {
       setArchived(await fetchArchivedSops());
+      setArchivedError(null);
     } catch (e) {
+      setArchivedError(errorMessage(e, 'Could not load archived SOPs.'));
       toast.error(errorMessage(e, 'Could not load archived SOPs.'));
     } finally {
       setArchivedLoading(false);
@@ -113,7 +116,7 @@ export function useSopsData() {
 
   return {
     sops, loading, refreshing, error, load,
-    archived, archivedLoading, loadArchived,
+    archived, archivedLoading, archivedError, loadArchived,
     create, update, archive, restore, refreshOne,
   };
 }

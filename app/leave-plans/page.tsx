@@ -42,6 +42,8 @@ function PlanDialog({ entry, bounds, open, onOpenChange, onSaved }: {
   const [form, setForm] = useState<PlanFormState>(emptyForm(bounds));
   const [touched, setTouched] = useState(false);
   const [employees, setEmployees] = useState<EmployeeOption[]>([]);
+  const [employeesError, setEmployeesError] = useState<string | null>(null);
+  const [employeesRetry, setEmployeesRetry] = useState(0);
   useResetOnOpen(dialogKey(open, entry?.id ?? 'new'), () => {
     setTouched(false);
     setForm(entry ? {
@@ -52,8 +54,10 @@ function PlanDialog({ entry, bounds, open, onOpenChange, onSaved }: {
   });
   useEffect(() => {
     if (!open) return;
-    getEmployeeOptions().then(setEmployees).catch(() => setEmployees([]));
-  }, [open]);
+    getEmployeeOptions()
+      .then(rows => { setEmployees(rows); setEmployeesError(null); })
+      .catch(e => { setEmployees([]); setEmployeesError((e as Error).message); });
+  }, [open, employeesRetry]);
   const set = <K extends keyof PlanFormState>(k: K, v: PlanFormState[K]) => setForm(p => ({ ...p, [k]: v }));
   const pickEmployee = (id: string) => {
     const e = employees.find(x => x.employee_id === id);
@@ -82,10 +86,11 @@ function PlanDialog({ entry, bounds, open, onOpenChange, onSaved }: {
       submitLabel={entry ? 'Save changes' : 'Add plan'} onSubmit={submit}>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="sm:col-span-2">
-          <Field label="Employee" required error={touched && !form.employee_id ? 'Choose the employee.' : undefined}>
+          <Field label="Employee" required error={employeesError ? `Could not load employees (${employeesError}).` : touched && !form.employee_id ? 'Choose the employee.' : undefined}>
             <Select aria-label="Employee" value={form.employee_id || ALL} onValueChange={v => pickEmployee(v === ALL ? '' : v)}
               options={[{ value: ALL, label: entry ? entry.employee_name : 'Choose an employee' },
                 ...employees.filter(e => e.employee_id !== form.employee_id).map(e => ({ value: e.employee_id, label: e.name }))]} />
+            {employeesError ? <button type="button" onClick={() => setEmployeesRetry(n => n + 1)} className="mt-1 font-sans text-body-sm font-medium text-ink underline underline-offset-2">Try again</button> : null}
           </Field>
         </div>
         <Field label="Department" optional><Input value={form.department} onChange={e => set('department', e.target.value)} placeholder="Engineering" /></Field>
