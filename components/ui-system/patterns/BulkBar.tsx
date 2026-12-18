@@ -23,6 +23,10 @@ export interface BulkBarProps {
   onSelectAllShown: () => void;
   /** Clear the whole selection. */
   onClear: () => void;
+  /** Select mode is on (tick boxes visible). With `onToggleSelecting`, the bar gains a Done
+   *  button that exits select mode, and while hidden the bar shows the idle "Select" entry. */
+  selecting?: boolean;
+  onToggleSelecting?: () => void;
   /** The bulk actions themselves (Mark done, Delete, …) from the caller. */
   actions: ReactNode;
   className?: string;
@@ -36,8 +40,17 @@ export interface BulkBarProps {
  */
 export function BulkBar({
   visible, selectedCount, hiddenCount = 0, shownCount,
-  onSelectAllShown, onClear, actions, className,
+  onSelectAllShown, onClear, selecting, onToggleSelecting, actions, className,
 }: BulkBarProps) {
+  // Idle entry point for select mode: one quiet "Select" button where the bar will appear.
+  // Tick boxes exist only after it is pressed (owner, 18 Dec 2026).
+  if (!visible && onToggleSelecting) {
+    return (
+      <div className="flex justify-end">
+        <Button size="sm" variant="secondary" aria-pressed={false} onClick={onToggleSelecting}>Select</Button>
+      </div>
+    );
+  }
   return (
     <Presence visible={visible}>
       <div
@@ -60,9 +73,12 @@ export function BulkBar({
           <span aria-hidden="true">Select all shown (<NumberTransition value={shownCount} />)</span>
         </Button>
         {actions}
-        <Button size="sm" variant="ghost" className="ml-auto" onClick={onClear}>
+        <Button size="sm" variant="ghost" className={selecting ? undefined : 'ml-auto'} onClick={onClear}>
           Clear
         </Button>
+        {selecting && onToggleSelecting ? (
+          <Button size="sm" variant="ghost" className="ml-auto" onClick={onToggleSelecting}>Done</Button>
+        ) : null}
       </div>
     </Presence>
   );

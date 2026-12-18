@@ -83,7 +83,6 @@ export function EmployeeDetail({ employee: e, onClose, onEdit, onDelete }: { emp
           <Chips title="Offences" items={e.offences} none="None recorded." />
           <FactSection title="Record">
             <FactList>
-              <Fact label="Register key">{e.employee_id_string}</Fact>
               <Fact label="Last updated">{e.updated_at && fmtDateTime(e.updated_at)}</Fact>
             </FactList>
           </FactSection>

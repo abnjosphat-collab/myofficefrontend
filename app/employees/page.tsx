@@ -24,7 +24,7 @@ import { RosterExportDialog } from './RosterExportDialog';
 import { ImporterDialog } from './import/ImporterDialog';
 import { RosterGroups } from './RosterGroups';
 import {
-  CLASS_OPTIONS, CLASS_TONE, ETYPE_LABEL, ETYPE_TONE, NO_FILTERS, artisansOnly, filterEmployees, fullName, groupBySectionAndProfession, isFiltered, necEmployees, sortEmployees, summarise, tenure, type RosterFilters,
+  CLASS_OPTIONS, CLASS_TONE, ETYPE_LABEL, ETYPE_TONE, NO_FILTERS, artisansOnly, filterEmployees, fullName, groupBySectionAndProfession, isFiltered, necEmployees, sortEmployees, summarise, type RosterFilters,
 } from './roster';
 import type { Employee, SortDir, SortField } from './types';
 import { removeEmployee, saveEmployee, useRoster } from './useEmployeesData';
@@ -109,6 +109,7 @@ function EmployeesContent() {
       <IconButton icon="delete" size="sm" variant="ghost" label={`Delete ${fullName(e)}`} onClick={() => remove(e)} />
     </span>
   );
+  const bulk = useBulkSelection(employees, matches, rowId);
   const badges = (e: Employee, withSection: boolean) => (
     <>
       {e.archived && <StatusBadge tone="neutral">Archived</StatusBadge>}
@@ -120,9 +121,9 @@ function EmployeesContent() {
   const card = (e: Employee, withSection: boolean) => (
     <ZoomLink zoomId={`employees:rec:${e.id}`} className="h-full">
     <RecordCard
-      eyebrow={formatMineNumber(e.employee_id)} title={fullName(e)} subtitle={normalizeDesignation(e.designation) || 'No designation'} openLabel={`Open ${fullName(e)}`} onOpen={() => setViewingId(e.id)}
+      eyebrow={formatMineNumber(e.employee_id)} title={fullName(e)} subtitle={normalizeDesignation(e.designation) || 'No designation'} openLabel={`Open ${fullName(e)}`} onOpen={() => setViewingId(e.id)} {...bulk.card(e, `Select ${fullName(e)}`)}
       status={badges(e, withSection)}
-      facts={[...(e.phone ? [{ label: 'Phone', value: <PhoneLinks value={e.phone} /> }] : []), ...(tenure(e.date_of_engagement) ? [{ label: 'Time here', value: tenure(e.date_of_engagement) }] : []), ...(e.supervisor ? [{ label: 'Supervisor', value: e.supervisor }] : [])]}
+      facts={[...(e.phone ? [{ label: 'Phone', value: <PhoneLinks value={e.phone} /> }] : []), ...(e.supervisor ? [{ label: 'Supervisor', value: e.supervisor }] : [])]}
       action={actionsOf(e)}
     />
     </ZoomLink>
@@ -133,11 +134,10 @@ function EmployeesContent() {
     { id: 'section', header: 'Section', hideBelow: 'md', cell: e => (e.section ? normalizeSection(e.section) : <span className="text-ink-muted">Unassigned</span>) },
     { id: 'type', header: 'Type', hideBelow: 'lg', cell: e => (e.employment_type ? <StatusBadge tone={ETYPE_TONE[e.employment_type] ?? 'neutral'}>{ETYPE_LABEL[e.employment_type] ?? e.employment_type}</StatusBadge> : <StatusBadge tone="warning">Type not set</StatusBadge>) },
     { id: 'class', header: 'Class', cell: e => (e.employee_class ? <StatusBadge tone={CLASS_TONE[e.employee_class] ?? 'neutral'}>{e.employee_class}</StatusBadge> : <span className="text-ink-muted">Unclassified</span>) },
-    { id: 'tenure', header: 'Time here', hideBelow: 'lg', cell: e => <span className="tabular">{tenure(e.date_of_engagement) || 'Not recorded'}</span> },
   ];
 
-  const bulk = useBulkSelection(employees, matches, rowId);
   const { confirmBulkDelete, deleting } = useBulkDelete();
+  // (bulk declared above the card renderer)
   const removeMany = () => void confirmBulkDelete({
     title: `Delete ${bulk.chosen.length} ${bulk.chosen.length === 1 ? 'person' : 'people'}?`,
     message: 'They go to Recently deleted, where a manager can put each one back exactly as it was.',

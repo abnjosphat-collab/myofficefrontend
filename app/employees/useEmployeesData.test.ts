@@ -24,7 +24,7 @@ describe('personnel registry loading', () => {
   it('ends a stalled load with a retryable error', async () => {
     vi.mocked(api.get).mockImplementationOnce(() => new Promise(() => {}));
 
-    await expect(loadEmployees(5)).rejects.toThrow('Please retry');
+    await expect(loadEmployees(5)).rejects.toThrow('are taking a while to load. We will keep trying');
     expect(vi.mocked(api.get).mock.calls.at(-1)?.[1]?.signal?.aborted).toBe(true);
   });
 

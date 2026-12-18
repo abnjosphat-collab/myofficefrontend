@@ -4,7 +4,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Button, DataTable, EmptyState, Field, Input, MultiSelectFilter, Notice, SearchField, Segmented, Select, type Column, type FilterOption } from '@/components/ui-system';
+import { BulkBar, Button, DataTable, EmptyState, Field, Input, MultiSelectFilter, Notice, SearchField, Segmented, Select, useBulkSelection, type Column, type FilterOption } from '@/components/ui-system';
 import { fmtDate } from '@/components/shared/utils';
 import { daysUntil } from '@/lib/dates';
 import { thisWeekRange, type OrderListEntry } from './calcPPE';
@@ -23,10 +23,10 @@ export function DueItems({ records, counts, actions, onBulkNotRequired, onAddToO
 }) {
   const [mode, setMode] = useState<DueMode>('overdue');
   const [f, setF] = useState<DueFilters>(NO_DUE_FILTERS);
-  const [selected, setSelected] = useState<Set<string>>(new Set());
+
   const [busy, setBusy] = useState(false);
   const set = (patch: Partial<DueFilters>) => setF(prev => ({ ...prev, ...patch }));
-  const reset = () => { setF(NO_DUE_FILTERS); setSelected(new Set()); }; // the shared type lens has its own Reset and stays
+
 
   const typed = useMemo(() => dueItems(records, mode, f, typeFilter), [records, mode, f, typeFilter]);
   const sizes = useMemo(() => sizeCounts(typed), [typed]);
@@ -34,7 +34,10 @@ export function DueItems({ records, counts, actions, onBulkNotRequired, onAddToO
   const rows = useMemo(() => typed.filter(r => sizeChoice === ALL || sizeOf(r) === sizeChoice), [typed, sizeChoice]);
   const filtered = typeFilter.types.length > 0 || sizeChoice !== ALL || f.search !== '' || f.from !== '' || f.to !== '';
   const localActive = sizeChoice !== ALL || f.search !== '' || f.from !== '' || f.to !== ''; // Clear is for these; the shared lens has its own Reset
-  const chosen = rows.filter(r => selected.has(String(r.id)));
+  // Tick boxes appear only in select mode (shared hook); selection can only be made from the rows shown.
+  const bulk = useBulkSelection(records, rows, r => String(r.id));
+  const chosen = bulk.chosen;
+  const reset = () => { setF(NO_DUE_FILTERS); bulk.clear(); }; // the shared type lens has its own Reset and stays
   const listCalm = JSON.stringify([mode, f, typeFilter]);
 
   const COLUMNS: Column<PPERecord>[] = [
@@ -43,7 +46,7 @@ export function DueItems({ records, counts, actions, onBulkNotRequired, onAddToO
     { id: 'expiry', header: 'Expires', cell: r => { const d = r.expiry_date ? daysUntil(r.expiry_date) : null; return <div className="whitespace-nowrap"><p className="tabular">{r.expiry_date ? fmtDate(r.expiry_date) : 'None'}</p>{d !== null && <p className="text-caption text-ink-muted tabular">{d <= 0 ? `${Math.abs(d)} ${Math.abs(d) === 1 ? 'day' : 'days'} overdue` : `in ${d} ${d === 1 ? 'day' : 'days'}`}</p>}</div>; } },
     { id: 'standing', header: 'State', cell: r => <span className="inline-flex flex-wrap gap-1"><StandingBadge r={r} /><PrematureBadge r={r} /></span> },
   ];
-  const markNotRequired = async () => { setBusy(true); try { await onBulkNotRequired(chosen.map(r => String(r.id))); setSelected(new Set()); } finally { setBusy(false); } };
+  const markNotRequired = async () => { setBusy(true); try { await onBulkNotRequired(chosen.map(r => String(r.id))); bulk.clear(); } finally { setBusy(false); } };
 
   return (
     <div className="flex flex-col gap-4">
@@ -61,14 +64,12 @@ export function DueItems({ records, counts, actions, onBulkNotRequired, onAddToO
       </div>
       {sizes.length > 0 && <p className="font-sans text-caption text-ink-muted" aria-label="Items needed per size">Needed by size: {sizes.map(([s, n]) => `${s} ${n}`).join(', ')}</p>}
 
-      {selected.size > 0 && (
-        <div className="flex flex-wrap items-center gap-2 rounded-control border border-line bg-action-soft/50 px-4 py-2.5" role="region" aria-label="Bulk actions">
-          <span className="font-sans text-label font-semibold text-ink">{chosen.length} selected</span>
-          <Button size="sm" icon="cart" onClick={() => { onAddToOrder(chosen.map(toOrderEntry)); setSelected(new Set()); }}>Add to the order list</Button>
-          <Button size="sm" icon="close" pending={busy} onClick={markNotRequired}>Mark not required</Button>
-          <Button size="sm" variant="ghost" className="ml-auto" onClick={() => setSelected(new Set())}>Clear selection</Button>
-        </div>
-      )}
+      <BulkBar {...bulk.bar} actions={(
+        <>
+          <Button size="sm" icon="cart" disabled={chosen.length === 0} onClick={() => { onAddToOrder(chosen.map(toOrderEntry)); bulk.clear(); }}>Add to the order list</Button>
+          <Button size="sm" icon="close" pending={busy} disabled={chosen.length === 0} onClick={markNotRequired}>Mark not required</Button>
+        </>
+      )} />
 
       {rows.length === 0 ? (
         filtered
@@ -77,7 +78,7 @@ export function DueItems({ records, counts, actions, onBulkNotRequired, onAddToO
       ) : (
         <>
           <p className="font-sans text-caption text-ink-muted" role="status">{rows.length} {rows.length === 1 ? 'item' : 'items'}</p>
-          <DataTable caption={mode === 'overdue' ? 'Overdue PPE' : 'PPE expiring soon'} rows={rows} columns={COLUMNS} getRowId={r => String(r.id)} stillKey={listCalm} selected={selected} onSelectedChange={setSelected} onRowActivate={actions.onView} rowActions={r => <ItemMenu r={r} a={actions} />} />
+          <DataTable {...bulk.table} caption={mode === 'overdue' ? 'Overdue PPE' : 'PPE expiring soon'} rows={rows} columns={COLUMNS} getRowId={r => String(r.id)} stillKey={listCalm} onRowActivate={actions.onView} rowActions={r => <ItemMenu r={r} a={actions} />} />
           <Notice tone="info" title="About the list">Items past their replacement interval are listed even when they do not need replacing. Mark those not required and they leave the counts; you can put them back.</Notice>
         </>
       )}

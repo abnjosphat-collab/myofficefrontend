@@ -98,11 +98,11 @@ export function MonthlyOvertimeDownload({ person, records, loadedFrom, loadedTo 
         {period ? period.label : 'Pick a month'}
       </span>
       <span className="ml-auto flex gap-2">
-        <Button size="sm" variant="secondary" icon="pdf" disabled={!period || busy !== null} onClick={() => void download('pdf')}>
-          {busy === 'pdf' ? 'Preparing…' : 'PDF · this person'}
+        <Button size="sm" variant="secondary" icon="pdf" pending={busy === 'pdf'} disabled={!period || busy !== null} onClick={() => void download('pdf')}>
+          PDF · this person
         </Button>
-        <Button size="sm" variant="secondary" icon="table-view" disabled={!period || busy !== null} onClick={() => void download('excel')}>
-          {busy === 'excel' ? 'Preparing…' : 'Excel · this person'}
+        <Button size="sm" variant="secondary" icon="table-view" pending={busy === 'excel'} disabled={!period || busy !== null} onClick={() => void download('excel')}>
+          Excel · this person
         </Button>
       </span>
     </section>
