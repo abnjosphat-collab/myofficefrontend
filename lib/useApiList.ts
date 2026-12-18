@@ -145,9 +145,13 @@ export function useApiList<Raw = unknown, T = Raw>(path: string, map?: (raw: Raw
           setItems([]); setLoaded(false); setUpdatedAt(null);
           setError(message); setErrorStatus(status);
         } else if (isTransientError(e)) {
-          // The service is slow, waking up or unreachable: keep loading and try again. Rows already on screen stay quiet; a first load
-          // records what the service last said so the page can show it under "still loading".
-          if (cacheKey || !loadedRef.current) { setError(message); setErrorStatus(status); }
+          // The service is slow, waking up or unreachable: keep loading and try again. A first load
+          // records what the service last said so the region can show its retrying state. A loaded
+          // list surfaces a transient failure only from the second failure in a row (the same rule as
+          // every other background failure below): until then the rows stay put with no alarming line
+          // while the retry continues underneath. The cache holding a snapshot must not turn the
+          // first slow refresh into "may be out of date" (owner, 18 Dec 2026).
+          if (!loadedRef.current || ++quietFails.current >= 2) { setError(message); setErrorStatus(status); }
           // A 408 already waited out the per-attempt timeout, so the growing delay buys nothing:
           // retry promptly (the attempt itself was the wait). Other transient failures keep the
           // growing delay, capped by the caller's option.

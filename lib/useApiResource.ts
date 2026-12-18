@@ -92,8 +92,10 @@ export function useApiResource<T>(path: string, options: ApiResourceOptions = {}
           setData(null); setLoaded(false); setUpdatedAt(null);
           setError(message); setErrorStatus(status);
         } else if (isTransientError(e)) {
-          // A slow, waking or unreachable service is waited out: keep loading and try again (see lib/transientRetry.ts).
-          if (!loadedRef.current) { setError(message); setErrorStatus(status); }
+          // A slow, waking or unreachable service is waited out: keep loading and try again (see
+          // lib/transientRetry.ts). A first load surfaces it for the retrying state; a loaded record
+          // only from the second failure in a row, matching useApiList (owner, 18 Dec 2026).
+          if (!loadedRef.current || ++quietFails.current >= 2) { setError(message); setErrorStatus(status); }
           timer.current = setTimeout(() => { void attempt(n + 1); }, retryDelay(n));
           return;
         }
