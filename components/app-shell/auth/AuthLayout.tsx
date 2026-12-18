@@ -1,9 +1,8 @@
 // components/app-shell/auth/AuthLayout.tsx — the page every sign-in surface shares: a deep-space canvas, one centred glass card with the brand
-// mark, a title and a line of context, and an optional link back to Tools & Equipment. Used by /login, /auth/*, the access gate and
+// mark, a title and a line of context. Used by /login, /auth/*, the access gate and
 // the two-factor prompt, so they cannot drift apart.
 import type { ReactNode } from 'react';
-import Link from 'next/link';
-import { Icon, cn } from '@/components/ui-system';
+import { cn } from '@/components/ui-system';
 import { DeepSpaceStage, deepSpaceGlass } from '@/components/shared/deep-space/DeepSpaceStage';
 
 export function BrandMark({ className }: { className?: string }) {
@@ -27,19 +26,12 @@ export function AuthCard({ title, description, children, headingId = 'auth-title
   );
 }
 
-/** A full-page, centred auth surface over the deep-space field. `back` shows the way back to Tools & Equipment, the standalone workspace,
- * stating that it uses its own sign-in (C8).
- */
-export function AuthPage({ children, back = false }: { children: ReactNode; back?: boolean }) {
+/** A full-page, centred auth surface over the deep-space field. */
+export function AuthPage({ children }: { children: ReactNode }) {
   return (
     <DeepSpaceStage>
       <main className="flex w-full flex-col items-center gap-4">
         {children}
-        {back && (
-          <Link href="/tools" className="focus-ring touch-target inline-flex items-center gap-1.5 rounded-control px-3 font-sans text-body-sm text-ink-muted hover:text-ink">
-            <Icon name="chevron-left" size="sm" />Return to Tools &amp; Equipment (uses its own sign-in)
-          </Link>
-        )}
       </main>
     </DeepSpaceStage>
   );
