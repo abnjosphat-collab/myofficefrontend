@@ -32,6 +32,7 @@ export function EmployeeDetail({ employee: e, onClose, onEdit, onDelete }: { emp
   const licence = e ? resolveDriverLicense(e.drivers_license_class) : '';
   return (
     <Dialog
+      placement="right"
       open={!!e} onOpenChange={o => { if (!o) onClose(); }} size="lg" title={e ? fullName(e) : 'Employee'} description={e ? [formatMineNumber(e.employee_id), designation].filter(Boolean).join(', ') : undefined}
       footer={e && (<DetailActions onDelete={() => onDelete(e)} onClose={onClose} onEdit={() => onEdit(e)} primary="edit"><Button asChild variant="ghost" icon="gauge"><Link href={`/employee-dashboard?person=${encodeURIComponent(e.employee_id)}`}>Dashboard</Link></Button><Button asChild variant="ghost" icon="ppe"><Link href={`/ppe?person=${encodeURIComponent(e.employee_id)}`}>PPE</Link></Button></DetailActions>)} zoomId={e ? `employees:rec:${e.id}` : undefined}
     >

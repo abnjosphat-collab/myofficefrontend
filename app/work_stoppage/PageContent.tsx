@@ -150,6 +150,7 @@ function DetailDialog({ report, onClose, onEdit, onDelete }: { report: WorkStopp
   const progress = summarizeActions(actions);
   return (
     <Dialog
+      placement="right"
       open={!!report}
       onOpenChange={open => { if (!open) onClose(); }}
       title="Work stoppage report"

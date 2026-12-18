@@ -164,6 +164,7 @@ function InspectionDialog({ inspection, open, onOpenChange, onSaved }: { inspect
 function DetailDialog({ inspection, onClose, onEdit, onDelete }: { inspection: SHEQFormData | null; onClose: () => void; onEdit: (i: SHEQFormData) => void; onDelete: (i: SHEQFormData) => void }) {
   return (
     <Dialog
+      placement="right"
       open={!!inspection}
       onOpenChange={open => { if (!open) onClose(); }}
       title="Inspection report"
