@@ -1,7 +1,7 @@
 // app/maintenance/AttentionPanel.tsx — the B5 simplification landing strip:
 // everything that needs a human today, in one place, each row one tap from the
-// record. Advisory only: a failed side fetch simply omits its row, and the panel
-// renders nothing when nothing needs attention.
+// record. Advisory only: a failed side fetch says so (with the link) instead of
+// silently omitting its row, and the panel renders nothing when all is well.
 'use client';
 
 import { useEffect, useState } from 'react';
@@ -21,6 +21,8 @@ export function AttentionPanel({ overdueCount, onShowOverdue }: {
 }) {
   const [defects, setDefects] = useState<number | null>(null);
   const [vehiclesDue, setVehiclesDue] = useState<number | null>(null);
+  const [defectsFailed, setDefectsFailed] = useState(false);
+  const [vehiclesFailed, setVehiclesFailed] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -29,14 +31,14 @@ export function AttentionPanel({ overdueCount, onShowOverdue }: {
     const from = `${weekAgo.getFullYear()}-${String(weekAgo.getMonth() + 1).padStart(2, '0')}-${String(weekAgo.getDate()).padStart(2, '0')}`;
     getDefects({ limit: 200 })
       .then(rows => { if (live) setDefects(rows.filter(r => (r.checklist_records?.checklist_date ?? '') >= from).length); })
-      .catch(() => {});
+      .catch(() => { if (live) setDefectsFailed(true); });
     api.get<VehicleRow[]>('/api/vehicles/dashboard')
       .then(rows => { if (live) setVehiclesDue(rows.filter(v => v.service?.state === 'due').length); })
-      .catch(() => {});
+      .catch(() => { if (live) setVehiclesFailed(true); });
     return () => { live = false; };
   }, []);
 
-  const any = overdueCount > 0 || (defects ?? 0) > 0 || (vehiclesDue ?? 0) > 0;
+  const any = overdueCount > 0 || (defects ?? 0) > 0 || (vehiclesDue ?? 0) > 0 || defectsFailed || vehiclesFailed;
   if (!any) return null;
 
   return (
@@ -56,6 +58,22 @@ export function AttentionPanel({ overdueCount, onShowOverdue }: {
               <strong>{defects} checklist {defects === 1 ? 'defect' : 'defects'}</strong> in the last 7 days
             </span>
             <Button size="sm" variant="secondary" asChild><Link href="/equipment/checklists">See defects</Link></Button>
+          </li>
+        )}
+        {defectsFailed && (
+          <li className="flex flex-wrap items-center gap-2">
+            <span className="font-sans text-body text-ink">
+              Checklist defects could not be checked just now
+            </span>
+            <Button size="sm" variant="secondary" asChild><Link href="/equipment/checklists">See defects</Link></Button>
+          </li>
+        )}
+        {vehiclesFailed && (
+          <li className="flex flex-wrap items-center gap-2">
+            <span className="font-sans text-body text-ink">
+              Vehicles due a service could not be checked just now
+            </span>
+            <Button size="sm" variant="secondary" asChild><Link href="/vehicles">Open fleet</Link></Button>
           </li>
         )}
         {(vehiclesDue ?? 0) > 0 && (

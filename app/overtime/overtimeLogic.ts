@@ -212,7 +212,7 @@ export function msUntilNextReportingWeek(now = new Date()): number {
 // Mine numbers approved for exclusion from the weekly overtime report.
 const WEEKLY_OVERTIME_EXCLUDED_MINE_NUMBERS = new Set(['TBA00002', 'TBA03', 'TBA34', 'C1202']);
 const isExcludedWeeklyMineNumber = (id?: string) => WEEKLY_OVERTIME_EXCLUDED_MINE_NUMBERS.has(id?.trim().toUpperCase() ?? '');
-const normalizeWeeklyName = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase();
+export const normalizeWeeklyName = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase();
 
 export function weeklyView(records: OTRecord[], employees: EmployeeLookup[], from: string, to: string, sort: WeeklySort) {
   const engineering = recordsForEngineeringCostCentreExport(records);

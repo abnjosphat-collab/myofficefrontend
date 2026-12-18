@@ -10,7 +10,7 @@ import { DownloadButton, type DLColumn } from '@/components/shared/DownloadButto
 import { fmtDate } from '@/components/shared/utils';
 import { exportFilename } from '@/lib/exportUtils';
 import { normalizeSection } from '@/lib/sections';
-import { compareSections, filterOrderList, groupOrderList, isExpired, isExpiringSoon, sortOrderList, type OrderGroupRow, type OrderListEntry, type OrderListSortKey, type OrderListUrgency } from './calcPPE';
+import { compareSections, filterOrderList, groupOrderList, isExpired, isExpiringSoon, normSize, sortOrderList, type OrderGroupRow, type OrderListEntry, type OrderListSortKey, type OrderListUrgency } from './calcPPE';
 import { toOrderEntry } from './DueItems';
 import { ChooseSoonDialog, FreeLineDialog, LineEditDialog } from './OrderLineDialogs';
 import { type Basket, type BasketLine } from './orderBasket';
@@ -41,7 +41,7 @@ function bySectionHeading(groups: OrderGroupRow[]): { section: string; groups: O
   return out;
 }
 const URGENCY = [{ value: 'all', label: 'Any urgency' }, { value: 'overdue', label: 'Overdue only' }, { value: 'soon', label: 'Expiring soon' }];
-const normSize = (s?: string) => (s || '').trim() || 'Unspecified';
+
 
 export interface BasketAddables {
   thisWeek: { from: string; to: string; records: PPERecord[] };
