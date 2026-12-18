@@ -1,4 +1,4 @@
-import { EXPORT_BRAND_ARGB, EXPORT_BRAND_RGB } from '@/lib/exportUtils';
+import { EXPORT_BRAND_ARGB, EXPORT_BRAND_RGB, saveExcelWorkbook } from '@/lib/exportUtils';
 import { formatDate, monthName } from '@/lib/format';
 import { calcArtisanTimesheetTotals } from './calcTotals';
 import { dayStatusLabel, type DayStatusKey } from './dayStatus';
@@ -26,7 +26,6 @@ function fileStub(record: ArtisanTimesheetRecord): string {
 
 export async function downloadArtisanTimesheetExcel(record: ArtisanTimesheetRecord): Promise<void> {
   const { default: ExcelJS } = await import('exceljs');
-  const { saveAs } = await import('file-saver');
   const totals = calcArtisanTimesheetTotals(record.daily_rows);
   const wb = new ExcelJS.Workbook();
   wb.creator = 'Ozech MyOffice';
@@ -148,11 +147,7 @@ export async function downloadArtisanTimesheetExcel(record: ArtisanTimesheetReco
 
   [9, 5, 12, 8, 8, 8, 7, 8, 8, 8, 8, 22].forEach((w, i) => { ws.getColumn(i + 1).width = w; });
 
-  const buf = await wb.xlsx.writeBuffer();
-  saveAs(
-    new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
-    `${fileStub(record)}.xlsx`,
-  );
+  await saveExcelWorkbook(wb, `${fileStub(record)}.xlsx`);
 }
 
 export async function downloadArtisanTimesheetPdf(record: ArtisanTimesheetRecord): Promise<void> {

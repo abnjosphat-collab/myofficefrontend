@@ -1,6 +1,6 @@
 // app/issues/exportIssues.ts — the stock-issues Excel (issues and line items) and PDF register exports. Both libraries
 // are loaded only when an export is asked for. Every issue is exported, not just the filtered ones.
-import { EXPORT_BRAND_ARGB, EXPORT_BRAND_RGB, exportFilename } from '@/lib/exportUtils';
+import { EXPORT_BRAND_RGB, exportFilename, saveExcelWorkbook, styleExcelHeaderRow } from '@/lib/exportUtils';
 import { formatCurrency, lineTotal } from '@/components/shared/utils';
 import { issueCost } from './analytics';
 import type { StockIssue } from './types';
@@ -11,14 +11,12 @@ const when = (s: string) => (s ? formatDateTime(s) : '');
 
 export async function exportIssuesExcel(issues: StockIssue[]): Promise<void> {
   const ExcelJS = (await import('exceljs')).default;
-  const { saveAs } = await import('file-saver');
   const wb = new ExcelJS.Workbook();
   wb.creator = 'Ozech MyOffice';
   const head = (ws: import('exceljs').Worksheet) => {
     const row = ws.getRow(1);
+    styleExcelHeaderRow(row);
     row.eachCell(cell => {
-      cell.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 10 };
-      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: EXPORT_BRAND_ARGB } };
       cell.alignment = { horizontal: 'center', vertical: 'middle' };
     });
     row.height = 18;
@@ -54,8 +52,7 @@ export async function exportIssuesExcel(issues: StockIssue[]): Promise<void> {
     }
   }
   ws2.autoFilter = { from: 'A1', to: 'H1' };
-  const buf = await wb.xlsx.writeBuffer();
-  saveAs(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `${registerName()}.xlsx`);
+  await saveExcelWorkbook(wb, `${registerName()}.xlsx`);
 }
 
 export async function exportIssuesPdf(issues: StockIssue[]): Promise<void> {
