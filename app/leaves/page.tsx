@@ -235,6 +235,7 @@ function LeavesContent() {
                     eyebrow={`${fmtDate(l.start_date)} to ${fmtDate(l.end_date)}`}
                     title={l.employee_name}
                     subtitle={[l.position, l.employee_id].filter(Boolean).join(' · ')}
+                    statusPlacement="footer"
                     status={<><StatusTag status={l.status} /><RegisterFlag match={register.matchOf(l)} /></>}
                     facts={[
                       { label: 'Type', value: <TypeTag type={l.leave_type} /> },

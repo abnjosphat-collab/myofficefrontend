@@ -168,7 +168,7 @@ export interface OrderListFilters {
   urgency?: OrderListUrgency;
 }
 
-const normSize = (size?: string) => (size || '').trim() || 'Unspecified';
+export const normSize = (size?: string) => (size || '').trim() || 'Unspecified';
 
 export function filterOrderList<T extends OrderListEntry>(entries: readonly T[], filters: OrderListFilters): T[] {
   const { type, size = 'all', section = 'all', search = '', urgency = 'all' } = filters;

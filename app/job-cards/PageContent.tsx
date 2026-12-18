@@ -4,8 +4,9 @@ import { toast } from 'sonner';
 import { AppShell } from '@/components/app-shell';
 import { useAuth } from '@/lib/auth-context';
 import { ApprovalGate } from '@/components/shared/ApprovalGate';
-import { useModuleData } from '@/lib/useModuleData';
-import { Button, Checkbox, DataRegion, DataTable, EmptyState, Fact, FactList, Field, FormDialog, Input, PageHeader, PersonNameInput, Progress, Segmented, SearchField, Select, StatusBadge, Textarea, Toolbar, deriveDataStatus, isTransientStatus, type Column, type Tone, BulkBar, useBulkSelection, rowId } from '@/components/ui-system';
+import { api } from '@/lib/apiClient';
+import { useApiList } from '@/lib/useApiList';
+import { Button, Checkbox, DataRegion, DataTable, EmptyState, Fact, FactList, Field, FormDialog, Input, PageHeader, PersonNameInput, Progress, Segmented, SearchField, Select, StatusBadge, Textarea, Toolbar, deriveDataStatus, isTransientStatus, useConfirm, type Column, type Tone, BulkBar, useBulkSelection, rowId } from '@/components/ui-system';
 import { DownloadButton, type DLColumn } from '@/components/shared/DownloadButton';
 import { exportFilename } from '@/lib/exportUtils';
 import { formatDate } from '@/lib/format';
@@ -51,13 +52,20 @@ const COLUMNS: Column<JobCard>[] = [
   { id: 'scheduled_date', header: 'Scheduled', hideBelow: 'md', cell: jc => <span className="tabular whitespace-nowrap">{jc.scheduled_date ? formatDate(jc.scheduled_date) : 'Not set'}</span> },
 ];
 
-export function JobCardDetail({ jc, onClose, onSave }: { jc: JobCard; onClose: () => void; onSave: (j: JobCard) => Promise<void> }) {
+export function JobCardDetail({ jc, onClose, onSave, onDelete }: { jc: JobCard; onClose: () => void; onSave: (j: JobCard) => Promise<void>; onDelete?: (j: JobCard) => Promise<void> }) {
+  const confirm = useConfirm();
   // tasks / parts_used guards: legacy or malformed records may lack the arrays.
   const [data, setData] = useState<JobCard>({ ...jc, tasks: (jc.tasks ?? []).map(x => ({ ...x })), parts_used: jc.parts_used ?? [] });
   const [signOffOpen, setSignOffOpen] = useState(false);
   const progress = data.tasks.length ? Math.round((data.tasks.filter(x => x.done).length / data.tasks.length) * 100) : 0;
   const allDone = data.tasks.length > 0 && data.tasks.every(x => x.done);
   const toggleTask = (id: string) => setData(prev => ({ ...prev, tasks: prev.tasks.map(x => (x.id === id ? { ...x, done: !x.done } : x)) }));
+  const remove = async () => {
+    if (!onDelete) return;
+    if (!await confirm({ title: `Delete ${data.job_no}?`, message: 'The job card is deleted. This cannot be undone.', confirmLabel: 'Delete', destructive: true })) return;
+    try { await onDelete(data); toast.success(`${data.job_no} was deleted.`); onClose(); }
+    catch (e) { toast.error(`The job card was not deleted: ${(e as Error).message}`); }
+  };
 
   return (
     <>
@@ -123,6 +131,11 @@ export function JobCardDetail({ jc, onClose, onSave }: { jc: JobCard; onClose: (
         {data.notes !== undefined && (
           <Field label="Notes" optional><Textarea rows={3} value={data.notes} onChange={event => setData(prev => ({ ...prev, notes: event.target.value }))} /></Field>
         )}
+        {onDelete ? (
+          <div className="flex justify-start border-t border-line-subtle pt-4">
+            <Button variant="danger" onClick={() => void remove()}>Delete job card</Button>
+          </div>
+        ) : null}
       </FormDialog>
       {signOffOpen && (
         <ApprovalGate
@@ -204,7 +217,22 @@ function NewJobCardDialog({ open, jobNo, onOpenChange, onCreate }: { open: boole
 
 function JobCardsContent() {
   const { scope } = useAuth();
-  const { data: records, loading, error, refetch, create, update } = useModuleData<JobCard>('job-cards');
+  const list = useApiList<JobCard>('/api/job-cards');
+  const records = list.items;
+  const { loading, error, errorStatus, loaded } = list;
+  const refetch = () => { void list.refetch(); };
+  const create = async (body: Partial<JobCard>) => {
+    const created = await api.post<JobCard>('/api/job-cards', body);
+    list.commitItems(prev => [created, ...prev]);
+  };
+  const update = async (id: JobCard['id'], body: Partial<JobCard>) => {
+    const updated = await api.patch<JobCard>(`/api/job-cards/${id}`, body);
+    list.commitItems(prev => prev.map(item => (item.id === id ? updated : item)));
+  };
+  const removeCard = async (jc: JobCard) => {
+    await api.delete(`/api/job-cards/${jc.id}`);
+    list.commitItems(prev => prev.filter(item => item.id !== jc.id));
+  };
   const [selected, setSelected] = useState<JobCard | null>(null);
   const [adding, setAdding] = useState(false);
 
@@ -212,16 +240,14 @@ function JobCardsContent() {
     const jobNo = nextJobNo(records);
     await create({ ...form, job_no: jobNo, status: 'open', tasks: [], parts_used: [], labour_hours: 0 });
     toast.success(`${jobNo} was created.`);
-    refetch();
+    await list.refetch();
   };
   const [filter, setFilter] = useState<Filter>('all');
   const [search, setSearch] = useState('');
   const listCalm = JSON.stringify([search, filter]);
 
-  // useModuleData reports failures as "<HTTP status>: <body>"; recover the status so access problems and
-  // transient failures are told apart. A failed request must never read as "no job cards".
-  const errorStatus = error ? Number(error.match(/^(\d{3})\b/)?.[1]) || null : null;
-  const loaded = records.length > 0 || (!loading && !error);
+  // A failed request must never read as "no job cards": the list hook reports
+  // loaded/error/errorStatus itself, and DataRegion derives the honest state.
 
   const counts = useMemo(() => {
     const c: Record<Filter, number> = { all: records.length, open: 0, in_progress: 0, on_hold: 0, completed: 0, cancelled: 0 };
@@ -277,7 +303,7 @@ function JobCardsContent() {
         <DataTable {...bulk.table} rowSelectLabel={r => `Select job card ${r.id}`} stillKey={listCalm} caption="Job cards" rows={filtered} columns={COLUMNS} getRowId={jc => String(jc.id)} onRowActivate={setSelected} rowActions={jc => <Button size="sm" variant="ghost" onClick={() => setSelected(jc)} aria-label={`View job card ${jc.job_no}: ${jc.title}`}>View</Button>} />
       </DataRegion>
 
-      {selected && <JobCardDetail key={selected.id} jc={selected} onClose={() => setSelected(null)} onSave={async updated => { await update(updated.id, { ...updated, expected_updated_at: selected?.updated_at }); refetch(); }} />}
+      {selected && <JobCardDetail key={selected.id} jc={selected} onClose={() => setSelected(null)} onSave={async updated => { await update(updated.id, { ...updated, expected_updated_at: selected?.updated_at }); await list.refetch(); }} onDelete={removeCard} />}
       {adding && <NewJobCardDialog open={adding} jobNo={nextJobNo(records)} onOpenChange={setAdding} onCreate={createCard} />}
     </div>
   );

@@ -22,8 +22,8 @@ import { OvertimeDetail } from './OvertimeDetail';
 import { BudgetView } from './BudgetView';
 import { SummariesView } from './SummariesView';
 import { OvertimeForm } from './OvertimeForm';
-import { NO_FILTERS, filterRecords, isFiltered, monthOptions, recordHours, similarRecords, summarise, summarisePerson, timeSpan, type OTFilters } from './overtimeLogic';
-import { STATUS_LABELS, TYPE_LABELS, payoutMeta, planningMeta, statusMeta, typeMeta } from './overtimeMeta';
+import { NO_FILTERS, filterRecords, isFiltered, monthOptions, normalizeWeeklyName, recordHours, similarRecords, summarise, summarisePerson, timeSpan, type OTFilters } from './overtimeLogic';
+import { TYPE_LABELS, payoutMeta, planningMeta, statusMeta, typeMeta } from './overtimeMeta';
 import { OT_TYPES, STATUSES, type OTRecord } from './types';
 import { WeeklySummary } from './WeeklySummary';
 import { TakeLieuLeaveDialog } from './TakeLieuLeaveDialog';
@@ -48,7 +48,6 @@ const EXPORT_COLUMNS: DLColumn[] = [
   { key: 'reason', label: 'Reason', width: 20 }, { key: 'status', label: 'Status', width: 20 },
 ];
 const ALL = 'all';
-const STATUS_OPTIONS = [{ value: ALL, label: 'All statuses' }, ...STATUSES.map(s => ({ value: s, label: STATUS_LABELS[s] }))];
 const TYPE_OPTIONS = [{ value: ALL, label: 'All types' }, ...OT_TYPES.map(t => ({ value: t, label: TYPE_LABELS[t] }))];
 const ORDER = [{ value: 'desc', label: 'Newest first' }, { value: 'asc', label: 'Oldest first' }];
 const SIZES = [{ value: '25', label: '25 per page' }, { value: '50', label: '50 per page' }, { value: '100', label: '100 per page' }];
@@ -200,10 +199,9 @@ function OvertimeContent() {
     // The picked person's register employment type picks their monthly slip cycle automatically
     // (NEC 13th–12th for NEC staff, calendar month otherwise): matched by normalised mine number
     // (C1 and C0001 are the same person), then by the picker's own display name.
-    const norm = (s: string) => s.trim().replace(/\s+/g, ' ').toLowerCase();
     const pickedCode = normalizeTimesheetEmployeeCode(people[0].employee_id);
     const registerPerson = (pickedCode ? employees.find(e => normalizeTimesheetEmployeeCode(String(e.employee_id ?? '')) === pickedCode) : undefined)
-      ?? employees.find(e => norm(lookupName(e)) === norm(people[0].name));
+      ?? employees.find(e => normalizeWeeklyName(lookupName(e)) === normalizeWeeklyName(people[0].name));
     return { person: people[0], summary: summarisePerson(inRange), employmentType: String(registerPerson?.employment_type ?? '') };
   }, [people, records, filters.from, filters.to, order, employees]);
   const togglePerson = (id: string, name: string) => { if (!id) return; setPeople(p => (p.some(x => x.employee_id === id) ? [] : [{ employee_id: id, name }])); setPage(1); };
@@ -333,8 +331,9 @@ function OvertimeContent() {
         <Notice tone="warning" title={deepNotice} action={<Button size="sm" variant="ghost" aria-label="Dismiss notification message" onClick={() => setDeepNotice(null)}>Dismiss</Button>} />
       )}
 
-      {/* One compact status dropdown instead of five tiles (the PPE pattern): the counts keep the
-          tiles' old filter shortcuts as menu rows. */}
+      {/* The one compact status dropdown instead of five tiles (the PPE pattern): the counts keep the
+          tiles' old filter shortcuts as menu rows. There is deliberately no second Status filter in the
+          Toolbar — this menu is the only status control (R1: one control per filter). */}
       <div className="flex flex-wrap items-center gap-3">
         <Menu>
           <MenuTrigger asChild>
@@ -380,7 +379,6 @@ function OvertimeContent() {
               <>
               <FilterField label="From date"><Input type="date" aria-label="From date" value={filters.from} onChange={e => set({ from: e.target.value })} /></FilterField>
               <FilterField label="To date"><Input type="date" aria-label="To date" value={filters.to} onChange={e => set({ to: e.target.value })} /></FilterField>
-              <FilterField label="Status"><Select aria-label="Status" value={filters.status} onValueChange={v => set({ status: v })} options={STATUS_OPTIONS} /></FilterField>
               <FilterField label="Type"><Select aria-label="Type" value={filters.type} onValueChange={v => set({ type: v })} options={TYPE_OPTIONS} /></FilterField>
               <FilterField label="Order"><Select aria-label="Order" value={order} onValueChange={v => { setOrder(v as 'asc' | 'desc'); setSort(null); }} options={ORDER} /></FilterField>
               </>

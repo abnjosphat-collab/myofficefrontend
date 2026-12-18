@@ -6,7 +6,7 @@
 'use client';
 
 import { toast } from 'sonner';
-import { EXPORT_BRAND_ARGB, EXPORT_BRAND_RGB, exportFilename, styleExcelHeaderRow } from '@/lib/exportUtils';
+import { EXPORT_BRAND_ARGB, EXPORT_BRAND_RGB, excelColumnLetter, exportFilename, styleExcelHeaderRow } from '@/lib/exportUtils';
 import { formatDate } from '@/lib/format';
 import type { BudgetCalendar, BudgetResult, BudgetSettings } from './budgetCalc';
 
@@ -102,11 +102,7 @@ export function buildBudgetWorkbook(ExcelJS: Xlsx, result: BudgetResult, calenda
     headers.forEach((h, i) => { head.getCell(i + 1).value = h; });
     styleExcelHeaderRow(head);
     ws.views = [{ state: 'frozen', ySplit: first, xSplit: 1 }];
-    const colLetter = (n: number): string => {
-      let s = '';
-      while (n > 0) { const r = (n - 1) % 26; s = String.fromCharCode(65 + r) + s; n = Math.floor((n - 1) / 26); }
-      return s;
-    };
+    const colLetter = excelColumnLetter;
     result.lines.forEach((line, li) => {
       const rowNum = first + 1 + li;
       const vals: (string | number | { formula: string })[] = [line.item];
