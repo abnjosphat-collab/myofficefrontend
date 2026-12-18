@@ -44,6 +44,13 @@ describe('status vocabulary', () => {
     expect([taskPriority.High, workOrderPriority('high').tone]).toEqual(['warning', 'warning']);
   });
 
+  it('keeps the everyday words on their canonical tones (the literals modules must follow)', () => {
+    expect(statusTone('pending')).toBe('warning');
+    expect(statusTone('open')).toBe('warning');
+    expect(statusTone('standby')).toBe('info');
+    expect(statusTone('in progress')).toBe('info');
+  });
+
   it('covers equipment, people, stock and certification states', () => {
     expect(statusTone('breakdown')).toBe('danger');
     expect(statusTone('suspended')).toBe('warning');

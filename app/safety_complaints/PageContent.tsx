@@ -291,8 +291,8 @@ function SafetyComplaintsContent() {
 
       <MetricGrid compact>
         <MetricTile compact label="Total" value={stats.total} loading={pending} unavailable={unavailable} />
-        <MetricTile compact label="Open" tone="danger" value={stats.open} loading={pending} unavailable={unavailable} {...tileFilter('open')} />
-        <MetricTile compact label="In progress" tone="warning" value={stats.inProgress} loading={pending} unavailable={unavailable} {...tileFilter('in-progress')} />
+        <MetricTile compact label="Open" tone="warning" value={stats.open} loading={pending} unavailable={unavailable} {...tileFilter('open')} />
+        <MetricTile compact label="In progress" value={stats.inProgress} loading={pending} unavailable={unavailable} {...tileFilter('in-progress')} />
         <MetricTile compact label="Closed" tone="success" value={stats.closed} loading={pending} unavailable={unavailable} {...tileFilter('closed')} />
         <MetricTile compact label="Overdue" tone="danger" value={stats.overdue} loading={pending} unavailable={unavailable} {...tileFilter('overdue')} />
       </MetricGrid>

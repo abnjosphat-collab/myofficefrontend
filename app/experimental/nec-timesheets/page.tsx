@@ -371,7 +371,7 @@ function NecPrototype() {
                     {d.derived?.holidayPaid && <StatusBadge tone="warning">Paid holiday 8h</StatusBadge>}
                     {!!d.derived?.ot15 && <StatusBadge tone="info">OT 1.5× {d.derived.ot15}h{d.derived.pending ? ' · pending' : ''}</StatusBadge>}
                     {!!d.derived?.ot20 && <StatusBadge tone="warning">OT 2.0× {d.derived.ot20}h</StatusBadge>}
-                    {d.standby && <StatusBadge tone="neutral">Standby</StatusBadge>}
+                    {d.standby && <StatusBadge tone="info">Standby</StatusBadge>}
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-1">
