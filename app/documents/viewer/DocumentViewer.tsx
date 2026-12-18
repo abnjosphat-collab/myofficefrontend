@@ -52,10 +52,11 @@ export function DocumentViewer({ doc, list, onNavigate, onClose, actions, isMana
   doc: DocumentFile | null; list: readonly DocumentFile[]; onNavigate: (id: string) => void; onClose: () => void; actions: ViewerActions; isManager: boolean;
 }) {
   const printRef: PrintHandle = useRef(null);
-  const [busy, setBusy] = useState<'print' | 'download' | null>(null);
+  const [busy, setBusy] = useState<'print' | 'exact' | 'download' | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(true);
   const near = doc ? neighbours(list, doc.id) : { previous: null, next: null, position: -1 };
   const kind = doc ? previewKind(doc.ext) : 'none';
+  const isSheet = kind === 'sheet';
   const meta = doc ? typeMeta(doc.type) : null;
 
   useEffect(() => {
@@ -76,16 +77,33 @@ export function DocumentViewer({ doc, list, onNavigate, onClose, actions, isMana
   const print = async () => {
     setBusy('print');
     try {
-      // The print copy, a PDF or a picture print as they are. A Word or Excel file with no print copy asks the
+      // The print copy, a PDF or a picture print as they are. A Word file with no print copy asks the
       // server for its exact PDF pages next; only when the server cannot render it does Print fall back to the
-      // page's own drawing of the file.
+      // page's own drawing. Excel is the owner's exception (2026-12-17): Print prints the Excel view as
+      // drawn, so the rendering the person sees is the rendering that prints; the server PDF stays available
+      // explicitly (Exact PDF) for sheets where the drawing is cut off.
       if (await printWithoutOpening(doc, route)) return;
+      if (isSheet) {
+        if (printRef.current) await printRef.current();
+        else toast.info('The spreadsheet is still opening. Try again in a moment.');
+        return;
+      }
       if (takesPrintCopy(doc) && !doc.printCopyUrl && await printExactRendition(doc)) return;
       if (printRef.current) await printRef.current();
       else if (route === 'none') toast.info('This file cannot be printed exactly here. Use Open to print it from its own application.');
       else toast.info('The file is still opening. Try again in a moment.');
     } catch (e) {
       toast.error(`${doc.name} could not be printed: ${reason(e)}. Use Open to print it from its own tab.`);
+    } finally { setBusy(null); }
+  };
+  // Explicit alternative for spreadsheets: the server's exact PDF pages, asked for
+  // only on this click. Falls back with a plain message, never a silent crop.
+  const printExactPdf = async () => {
+    setBusy('exact');
+    try {
+      if (!(await printExactRendition(doc))) toast.info('The server could not render an exact PDF for this file. Print above uses the Excel view.');
+    } catch (e) {
+      toast.error(`${doc.name} could not be printed exactly: ${reason(e)}. Print above uses the Excel view.`);
     } finally { setBusy(null); }
   };
   const download = async () => {
@@ -107,7 +125,8 @@ export function DocumentViewer({ doc, list, onNavigate, onClose, actions, isMana
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Button icon="external" disabled={!doc.url} onClick={() => openInNewTab(doc)}>Open</Button>
-            <Button variant="primary" icon="print" disabled={!doc.url || (route === 'none' && !takesPrintCopy(doc)) || busy !== null} pending={busy === 'print'} title={route === 'none' && !takesPrintCopy(doc) ? 'This kind of file cannot be printed from the page. Use Open.' : undefined} onClick={print}>Print</Button>
+            <Button variant="primary" icon="print" disabled={!doc.url || (route === 'none' && !takesPrintCopy(doc)) || busy !== null} pending={busy === 'print'} title={route === 'none' && !takesPrintCopy(doc) ? 'This kind of file cannot be printed from the page. Use Open.' : isSheet ? 'Prints the Excel view as shown' : undefined} onClick={print}>Print</Button>
+            {isSheet && !doc.printCopyUrl && <Button icon="print" disabled={!doc.url || busy !== null} pending={busy === 'exact'} title="Ask the server for the exact PDF pages instead of the Excel view" onClick={printExactPdf}>Exact PDF</Button>}
             <Button icon="download" disabled={!doc.url || busy !== null} pending={busy === 'download'} onClick={download}>Download</Button>
           </div>
         </div>

@@ -20,7 +20,7 @@ import { LocationHeader } from './LocationHeader';
 import { SearchBar } from './SearchBar';
 import { SetupBanner } from './SetupBanner';
 import { UploadDialog } from './UploadDialog';
-import { NO_FILTERS, buildTree, flattenTree, fromRow, isNarrowed, printRoute, searchPath } from './documentLogic';
+import { NO_FILTERS, buildTree, flattenTree, fromRow, isNarrowed, previewKind, printRoute, searchPath } from './documentLogic';
 import { buildRegisterBuffer, collectRegisterRows, failedRangeText } from './exportRegister';
 import type { DocFilters, DocFolder, DocumentFile, Place } from './types';
 import { useDocumentSearch, useOverview } from './useDocumentsData';
@@ -146,17 +146,20 @@ function DocumentsContent() {
   const open = (d: DocumentFile) => { setSeed(d); setPreviewId(d.id); };
   const quickPrintHere = !!folderHere?.quickPrint && !narrowed;
   const failedToPrint = (d: DocumentFile, e: unknown) => toast.error(`${d.name} could not be printed: ${e instanceof Error ? e.message : 'something went wrong'}.`);
-  // One click: the print copy, a PDF or a picture goes straight to the printer; a Word or Excel paper asks the
-  // server for its exact PDF pages. Only a file the server cannot render (or an old backend) opens in the viewer,
-  // where Print draws it in the page.
+  // One click: the print copy, a PDF or a picture goes straight to the printer; a Word paper asks the
+  // server for its exact PDF pages. Excel opens in the viewer instead (owner direction, 2026-12-17), where
+  // Print prints the Excel view as drawn; Exact PDF there remains for server-rendered pages. Only a file the
+  // server cannot render otherwise opens in the viewer, where Print draws it in the page.
   const printDirect = async (d: DocumentFile): Promise<boolean> =>
-    (await printWithoutOpening(d, printRoute(d))) || (await printExactRendition(d));
+    (await printWithoutOpening(d, printRoute(d))) || (previewKind(d.ext) !== 'sheet' && (await printExactRendition(d)));
   const printOne = async (d: DocumentFile) => {
     setPrintingId(d.id);
     try {
       if (!(await printDirect(d))) {
         open(d);
-        toast.info(`${d.name} has no print copy, so it opened here: press Print. Add its PDF for the exact pages.`);
+        toast.info(previewKind(d.ext) === 'sheet'
+          ? `${d.name} opened here: press Print to print the Excel view.`
+          : `${d.name} has no print copy, so it opened here: press Print. Add its PDF for the exact pages.`);
       }
     } catch (e) { failedToPrint(d, e); } finally { setPrintingId(null); }
   };
