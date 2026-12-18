@@ -227,7 +227,7 @@ export function NecPersonView({ employee, period, days, entries, approvedLeaves,
                     <>
                       {d.entry ? <StatusBadge tone={meta!.tone}>{meta!.label}</StatusBadge> : <span className="font-sans text-body-sm text-ink-muted">No entry yet</span>}
                       {d.holiday && <Tag>{d.holiday}</Tag>}
-                      {d.entry?.standby_allowance && <StatusBadge tone="warning">Standby</StatusBadge>}
+                      {d.entry?.standby_allowance && <StatusBadge tone="info">Standby</StatusBadge>}
                       {(d.pendingOvertime.length > 0 || d.pendingLeave) && <StatusBadge tone="warning">Awaiting approval</StatusBadge>}
                     </>
                   )}

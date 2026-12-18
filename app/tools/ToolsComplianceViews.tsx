@@ -89,7 +89,7 @@ export function QuarterPlanView({ tools, plan, inspections, onRecord }: { tools:
             getRowId={row => row.id}
             columns={[
               { id: 'equipment', header: 'Tool', sticky: true, cell: row => { const tool = byId.get(row.tool_id)!; return <><strong className="block font-medium text-ink">{tool.name}</strong><small className="text-ink-muted">{tool.id} &middot; {tool.location}</small></>; } },
-              { id: 'state', header: 'State', cell: row => done(row) ? <StatusBadge tone="success">Done</StatusBadge> : <StatusBadge tone="neutral">Pending</StatusBadge> },
+              { id: 'state', header: 'State', cell: row => done(row) ? <StatusBadge tone="success">Done</StatusBadge> : <StatusBadge tone="warning">Pending</StatusBadge> },
             ]}
             rowActions={onRecord ? row => { const tool = byId.get(row.tool_id)!; return done(row) ? null : <Button variant="secondary" aria-label={`Record a check for ${tool.name}`} onClick={() => onRecord(tool)}>Record check</Button>; } : undefined}
           />
