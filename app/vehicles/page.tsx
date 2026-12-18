@@ -83,6 +83,8 @@ function VehicleDialog({ vehicle, open, onOpenChange, onSaved }: {
   const [form, setForm] = useState<VehicleForm>(emptyForm);
   const [touched, setTouched] = useState(false);
   const [drivers, setDrivers] = useState<Array<{ id: number; full_name: string }>>([]);
+  const [driversError, setDriversError] = useState<string | null>(null);
+  const [driversRetry, setDriversRetry] = useState(0);
   useResetOnOpen(dialogKey(open, vehicle?.id), () => {
     setTouched(false);
     setForm(vehicle ? {
@@ -95,8 +97,9 @@ function VehicleDialog({ vehicle, open, onOpenChange, onSaved }: {
   useEffect(() => {
     if (!open) return;
     api.get<Array<{ id: number; full_name: string }>>('/api/drivers?limit=2000')
-      .then(setDrivers).catch(() => setDrivers([]));
-  }, [open]);
+      .then(rows => { setDrivers(rows); setDriversError(null); })
+      .catch(e => { setDrivers([]); setDriversError((e as Error).message); });
+  }, [open, driversRetry]);
   const set = <K extends keyof VehicleForm>(k: K, v: VehicleForm[K]) => setForm(p => ({ ...p, [k]: v }));
   const typeOptions = [...new Set([...VEHICLE_TYPES, ...(vehicle ? [vehicle.vehicle_type] : [])])];
 
@@ -130,9 +133,10 @@ function VehicleDialog({ vehicle, open, onOpenChange, onSaved }: {
         <Field label="Registration plate" optional><Input value={form.plate} onChange={e => set('plate', e.target.value)} placeholder="For example, AFD 1234" /></Field>
         <Field label="Make and model" optional><Input value={form.make_model} onChange={e => set('make_model', e.target.value)} placeholder="For example, Isuzu D-Max" /></Field>
         <Field label="Department" optional><Input value={form.department} onChange={e => set('department', e.target.value)} placeholder="Engineering" /></Field>
-        <Field label="Assigned driver" optional>
+        <Field label="Assigned driver" optional error={driversError ? `Drivers could not be loaded (${driversError}).` : undefined}>
           <Select aria-label="Assigned driver" value={form.driver_id || ALL} onValueChange={v => set('driver_id', v === ALL ? '' : v)}
             options={[{ value: ALL, label: 'No driver assigned' }, ...drivers.map(d => ({ value: String(d.id), label: d.full_name }))]} />
+          {driversError ? <button type="button" onClick={() => setDriversRetry(n => n + 1)} className="mt-1 font-sans text-body-sm font-medium text-ink underline underline-offset-2">Try again</button> : null}
         </Field>
         <Field label="Status"><Select aria-label="Status" value={form.status} onValueChange={v => set('status', v)} options={STATUS_OPTIONS} /></Field>
         <div />
@@ -286,17 +290,23 @@ function DetailDialog({ vehicle, open, onOpenChange, onReading, onService, onEdi
   vehicle: Vehicle | null; open: boolean; onOpenChange: (open: boolean) => void;
   onReading: (v: Vehicle) => void; onService: (v: Vehicle) => void; onEdit: (v: Vehicle) => void;
 }) {
-  const [history, setHistory] = useState<{ id: number; readings: VehicleReading[]; services: VehicleService[] } | null>(null);
+  const [history, setHistory] = useState<{ id: number; readings: VehicleReading[]; services: VehicleService[]; readingsError: string | null; servicesError: string | null } | null>(null);
+  const [detailRetry, setDetailRetry] = useState(0);
   useEffect(() => {
     if (!open || !vehicle) return;
     const id = vehicle.id;
-    Promise.all([
-      getReadings(id).catch(() => [] as VehicleReading[]),
-      getServices(id).catch(() => [] as VehicleService[]),
-    ]).then(([readings, services]) => setHistory({ id, readings, services }));
-  }, [open, vehicle]);
+    const load = async <T,>(run: Promise<T[]>): Promise<{ rows: T[]; error: string | null }> => {
+      try { return { rows: await run, error: null }; }
+      catch (e) { return { rows: [], error: (e as Error).message }; }
+    };
+    Promise.all([load(getReadings(id)), load(getServices(id))]).then(([r, s]) => setHistory({
+      id, readings: r.rows, services: s.rows, readingsError: r.error, servicesError: s.error,
+    }));
+  }, [open, vehicle, detailRetry]);
   const readings = history && vehicle && history.id === vehicle.id ? history.readings : null;
   const services = history && vehicle && history.id === vehicle.id ? history.services : null;
+  const readingsError = history && vehicle && history.id === vehicle.id ? history.readingsError : null;
+  const servicesError = history && vehicle && history.id === vehicle.id ? history.servicesError : null;
   if (!vehicle) return null;
   const s = vehicle.service;
   const facts: Array<[string, string]> = [
@@ -333,10 +343,14 @@ function DetailDialog({ vehicle, open, onOpenChange, onReading, onService, onEdi
           </div>
         ))}
       </dl>
+      {readingsError || servicesError ? (
+        <button type="button" onClick={() => setDetailRetry(n => n + 1)} className="mt-3 font-sans text-body-sm font-medium text-ink underline underline-offset-2">Try again</button>
+      ) : null}
       <div className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2">
         <section aria-label="Reading history">
           <h3 className="font-display text-section font-semibold text-ink">Readings</h3>
           {readings === null ? <p className="mt-2 font-sans text-body-sm text-ink-muted">Loading readings…</p>
+            : readingsError ? <p className="mt-2 font-sans text-body-sm text-ink-muted">Readings could not be loaded ({readingsError}).</p>
             : readings.length === 0 ? <p className="mt-2 font-sans text-body-sm text-ink-muted">No readings yet. Record the current kilometres and hours.</p>
             : (
               <ul className="mt-2 flex flex-col gap-1.5">
@@ -352,6 +366,7 @@ function DetailDialog({ vehicle, open, onOpenChange, onReading, onService, onEdi
         <section aria-label="Service history">
           <h3 className="font-display text-section font-semibold text-ink">Services</h3>
           {services === null ? <p className="mt-2 font-sans text-body-sm text-ink-muted">Loading services…</p>
+            : servicesError ? <p className="mt-2 font-sans text-body-sm text-ink-muted">Services could not be loaded ({servicesError}).</p>
             : services.length === 0 ? <p className="mt-2 font-sans text-body-sm text-ink-muted">No services recorded yet.</p>
             : (
               <ul className="mt-2 flex flex-col gap-1.5">
