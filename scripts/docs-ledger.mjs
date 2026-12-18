@@ -64,7 +64,10 @@ const rows = files.map(file => {
 
 const problems = [];
 for (const row of rows) {
-  if (row.record?.status === 'verified' && row.code !== 'migrated' && row.code !== 'redirect') problems.push(`${row.route}: marked verified but is not migrated (${row.code})`);
+  // Verified means rendered and inspected — own-chrome surfaces can honestly
+  // carry that record without being migrated. Only a legacy body claiming
+  // verified is inconsistent (it has not been brought onto the new shell).
+  if (row.record?.status === 'verified' && row.code === 'legacy') problems.push(`${row.route}: marked verified but is a legacy body`);
   if (row.code === 'migrated' && !row.record) problems.push(`${row.route}: migrated but has no entry in docs/migration-verification.json (record what was actually rendered, or mark it explicitly unverified)`);
   if (row.code === 'migrated' && !row.spec) problems.push(`${row.route}: migrated but no automated route spec (scripts/route-specs)`);
 }
