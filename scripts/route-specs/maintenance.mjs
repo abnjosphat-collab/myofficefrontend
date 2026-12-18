@@ -118,7 +118,7 @@ const spec = {
     await page.getByRole('button', { name: 'Clear filters' }).click();
     await bar.getByRole('button', { name: 'Clear' }).click();
     check(await bar.getByText('0 selected').isVisible(), 'Clear empties the selection; select mode stays until Done');
-    await bar.getByRole('button', { name: 'Done' }).click();
+    await bar.getByRole('button', { name: 'Done', exact: true }).click();
     await bar.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
     check(await bar.count() === 0 && (await page.getByRole('checkbox', { name: /Select work order/ }).count()) === 0, 'Done leaves select mode: the bar and the tick boxes go');
 
