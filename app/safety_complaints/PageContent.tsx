@@ -98,6 +98,7 @@ function ComplaintDialog({ complaint, open, onOpenChange, onSaved }: { complaint
 function DetailDialog({ complaint, onClose, onEdit, onDelete }: { complaint: Complaint | null; onClose: () => void; onEdit: (c: Complaint) => void; onDelete: (c: Complaint) => void }) {
   return (
     <Dialog
+      placement="right"
       open={!!complaint}
       onOpenChange={open => { if (!open) onClose(); }}
       title="Safety complaint"

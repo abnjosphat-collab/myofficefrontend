@@ -77,6 +77,8 @@ const spec = {
     await page.getByRole('button', { name: 'Table view' }).click();
     const table = page.getByRole('table', { name: 'Overtime requests' });
     check(await table.getByRole('row').count() === 5 && await table.getByText('4.0h').isVisible(), 'the table lists the requests and shows hours-only records\' hours (it used to show a dash)');
+    check((await table.getByRole('checkbox').count()) === 0, 'no tick boxes before select mode');
+    await page.getByRole('button', { name: 'Select', exact: true }).click();
     await table.getByRole('checkbox', { name: 'Select all rows on this page' }).check();
     const bulk = page.getByRole('region', { name: 'Bulk actions' });
     check(await bulk.getByText('4 selected, 3 pending').isVisible(), 'the bulk bar says how many are pending');
@@ -100,6 +102,7 @@ const spec = {
     await page.getByRole('option', { name: 'Projects' }).click();
     await be.getByRole('button', { name: 'Apply to selected' }).click();
     await page.getByText('Updated 4 requests.').waitFor({ timeout: 5000 });
+    await bulk.getByRole('button', { name: 'Done' }).click();
     const editCall = calls.filter(c => c.method === 'POST' && c.pathname === '/api/overtime/bulk-edit').pop();
     check(editCall?.body.cost_centre === 'Projects' && editCall?.body.ids.length === 4 && !('reason' in (editCall?.body ?? {})), 'bulk edit posts only the unlocked field for every selected id', JSON.stringify(editCall?.body).slice(0, 120));
     await page.getByRole('button', { name: 'Card view' }).click();

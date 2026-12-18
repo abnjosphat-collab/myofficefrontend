@@ -54,6 +54,8 @@ const spec = {
     const table = page.getByRole('table', { name: 'Leave requests' });
     check(await table.getByRole('row').count() === 5, 'table view lists the four requests');
     await shot(page, 'table@1440');
+    check((await table.getByRole('checkbox').count()) === 0, 'no tick boxes before select mode');
+    await page.getByRole('button', { name: 'Select', exact: true }).click();
     await table.getByRole('row').filter({ hasText: 'Ben Beta' }).getByRole('checkbox').check();
     await table.getByRole('row').filter({ hasText: 'Cy Gamma' }).getByRole('checkbox').check();
     check(await page.getByText('2 selected, 2 pending').isVisible(), 'the bulk bar says how many selected requests are pending');
@@ -64,6 +66,7 @@ const spec = {
     await page.keyboard.press('Escape');
     await page.waitForTimeout(400);
     check(!calls.some(c => c.pathname === '/api/leaves/bulk-status'), 'dismissing the signature step approves nothing');
+    await page.getByRole('region', { name: 'Bulk actions' }).getByRole('button', { name: 'Done' }).click();
 
     // detail dialog
     await page.getByRole('button', { name: 'Card view' }).click();

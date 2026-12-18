@@ -43,13 +43,23 @@ describe('realEntries', () => {
 });
 
 describe('EmployeeDetail', () => {
+  it('opens as the right-side detail panel (the Dallaglio-style layout)', async () => {
+    render(<EmployeeDetail employee={person} onClose={() => {}} onEdit={() => {}} onDelete={() => {}} />);
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.className).toContain('right-0');
+    expect(dialog.className).toContain('h-dvh');
+    expect(dialog.className).not.toContain('-translate-x-1/2');
+  });
+
   it('shows every register field, with an empty one as Not recorded', async () => {
     render(<EmployeeDetail employee={person} onClose={() => {}} onEdit={() => {}} onDelete={() => {}} />);
     const dialog = screen.getByRole('dialog');
-    for (const label of ['Department', 'Discipline', 'Last PPE issue', 'Register key', 'Grade', 'Previous employer']) expect(within(dialog).getByText(label)).toBeInTheDocument();
+    for (const label of ['Department', 'Discipline', 'Last PPE issue', 'Grade', 'Previous employer']) expect(within(dialog).getByText(label)).toBeInTheDocument();
     expect(within(dialog).getByText('MAINTENANCE')).toBeInTheDocument();
     expect(within(dialog).getAllByText('Mechanical', { selector: 'dd' })).toHaveLength(2); // section and discipline
-    expect(within(dialog).getByText('EMP_0106')).toBeInTheDocument();
+    // The internal register key is not shown to everyday users (owner, 18 Dec 2026).
+    expect(within(dialog).queryByText('EMP_0106')).not.toBeInTheDocument();
+    expect(within(dialog).queryByText('Register key')).not.toBeInTheDocument();
     expect(within(dialog).getAllByText('Not recorded').length).toBeGreaterThan(0);
     // "Nil" on the register is no offence.
     expect(within(screen.getByRole('region', { name: 'Offences' })).getByText('None recorded.')).toBeInTheDocument();

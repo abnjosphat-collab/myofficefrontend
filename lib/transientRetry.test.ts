@@ -9,7 +9,7 @@ describe('timeoutError', () => {
     const e = timeoutError('Overtime records');
     expect(e).toBeInstanceOf(ApiError);
     expect(e.status).toBe(408);
-    expect(e.message).toBe('Overtime records are taking too long to load. Please retry.');
+    expect(e.message).toBe('Overtime records are taking a while to load. We will keep trying.');
     expect(isTransientError(e)).toBe(true);
   });
 });

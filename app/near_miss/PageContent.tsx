@@ -111,6 +111,7 @@ function ReportDialog({ report, open, onOpenChange, onSaved }: { report?: NearMi
 function DetailDialog({ report, onClose, onEdit, onDelete }: { report: NearMissReport | null; onClose: () => void; onEdit: (r: NearMissReport) => void; onDelete: (r: NearMissReport) => void }) {
   return (
     <Dialog
+      placement="right"
       open={!!report}
       onOpenChange={open => { if (!open) onClose(); }}
       title="Near miss report"

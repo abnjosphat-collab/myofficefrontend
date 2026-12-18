@@ -51,6 +51,24 @@ describe('BulkBar', () => {
     expect(p.onClear).toHaveBeenCalledOnce();
   });
 
+  it('idle shows only the Select entry; selecting shows the bar with Done', () => {
+    const onToggleSelecting = vi.fn();
+    const { rerender } = render(<BulkBar {...props({ visible: false, selecting: false, onToggleSelecting })} />);
+    expect(screen.queryByRole('region', { name: 'Bulk actions' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Select' }));
+    expect(onToggleSelecting).toHaveBeenCalledOnce();
+    rerender(<BulkBar {...props({ visible: true, selecting: true, selectedCount: 0, hiddenCount: 0, onToggleSelecting })} />);
+    expect(screen.getByRole('region', { name: 'Bulk actions' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(onToggleSelecting).toHaveBeenCalledTimes(2);
+  });
+
+  it('without a toggle, hidden stays hidden (legacy consumers unchanged)', () => {
+    render(<BulkBar {...props({ visible: false })} />);
+    expect(screen.queryByRole('button', { name: 'Select' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Bulk actions' })).not.toBeInTheDocument();
+  });
+
   it('floats on phones and sits inline on desktop', () => {
     render(<BulkBar {...props()} />);
     const bar = screen.getByRole('region', { name: 'Bulk actions' });

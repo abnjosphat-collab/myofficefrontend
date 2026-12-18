@@ -121,6 +121,9 @@ function OvertimeContent() {
   const [takenLookup, setTakenLookup] = useState<{ id: string; leave: TakenLieuLeave | null } | null>(null);
   const [gate, setGate] = useState<{ kind: 'approve' | 'reject'; ids: string[] } | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+// Tick boxes appear only in select mode (owner, 18 Dec 2026); Done exits and clears.
+const [selecting, setSelecting] = useState(false);
+const toggleSelecting = () => { if (selecting) setSelected(new Set()); setSelecting(v => !v); };
   const register = useRegisterCheck();
   const [unmatchedOnly, setUnmatchedOnly] = useState(false);
   const set = (patch: Partial<OTFilters>) => {
@@ -407,14 +410,17 @@ function OvertimeContent() {
             </>
           )}
 
-          {selected.size > 0 && (
+          {selecting ? (
             <div className="flex flex-wrap items-center gap-2 rounded-control border border-line bg-action-soft/50 px-4 py-2.5" role="region" aria-label="Bulk actions">
               <span className="font-sans text-label font-semibold text-ink">{selected.size} selected, {pending.length} pending</span>
               <Button size="sm" icon="success" disabled={pending.length === 0} onClick={() => openGate('approve', pending)}>Approve</Button>
               <Button size="sm" icon="close" disabled={pending.length === 0} onClick={() => openGate('reject', pending)}>Reject</Button>
               <Button size="sm" icon="edit" onClick={() => setBulkEditOpen(true)}>Edit</Button>
-              <Button size="sm" variant="ghost" className="ml-auto" onClick={() => setSelected(new Set())}>Clear selection</Button>
+              <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>Clear selection</Button>
+              <Button size="sm" variant="ghost" className="ml-auto" aria-pressed={selecting} onClick={toggleSelecting}>Done</Button>
             </div>
+          ) : view === 'table' && (
+            <div className="flex justify-end"><Button size="sm" variant="secondary" aria-pressed={false} onClick={toggleSelecting}>Select</Button></div>
           )}
 
           <RegisterNotice count={unmatched.length} noun="overtime request" only={unmatchedOnly} onToggle={() => { setUnmatchedOnly(v => !v); setPage(1); }} onDeleteAll={deletableUnmatched.length > 0 ? { count: deletableUnmatched.length, pending: deleting, run: removeUnmatched } : undefined} />
@@ -446,7 +452,7 @@ function OvertimeContent() {
                 })}
               </MotionList>
             ) : (
-              <DataTable caption="Overtime requests" rows={visible} columns={COLUMNS} getRowId={r => String(r.id)} stillKey={listCalm} sort={sort} onSortChange={setSort} selected={selected} onSelectedChange={setSelected} onRowActivate={r => setViewingId(String(r.id))} rowActions={actionsOf} />
+              <DataTable caption="Overtime requests" rows={visible} columns={COLUMNS} getRowId={r => String(r.id)} stillKey={listCalm} sort={sort} onSortChange={setSort} selected={selecting ? selected : undefined} onSelectedChange={selecting ? setSelected : undefined} onRowActivate={r => setViewingId(String(r.id))} rowActions={actionsOf} />
             )}
             {rows.length > 25 && (
               <div className="flex flex-wrap items-center justify-between gap-3">

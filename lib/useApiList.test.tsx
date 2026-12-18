@@ -199,6 +199,25 @@ describe('useApiList', () => {
         expect(vi.mocked(api.get).mock.calls.length).toBe(calls);
       } finally { vi.useRealTimers(); }
     });
+
+    it('a cached list stays silent through the first timed-out refresh, and says so from the second (owner, 18 Dec 2026)', async () => {
+      vi.useFakeTimers();
+      try {
+        const wrapper = ({ children }: PropsWithChildren) => <ApiListScope.Provider value="employee-a">{children}</ApiListScope.Provider>;
+        vi.mocked(api.get).mockResolvedValueOnce([{ id: 1 }]);
+        const { result } = renderHook(() => useApiList<{ id: number }>('/api/x', undefined, { refresh: false }), { wrapper });
+        await act(async () => { await vi.advanceTimersByTimeAsync(10); });
+        expect(result.current.items).toHaveLength(1);
+        expect(result.current.loaded).toBe(true);
+        vi.mocked(api.get).mockRejectedValue(new ApiError('Overtime records are taking a while to load. We will keep trying.', 408));
+        await act(async () => { void result.current.refetch(); await vi.advanceTimersByTimeAsync(10); });
+        expect(result.current.items).toHaveLength(1);
+        expect(result.current.error).toBeNull(); // one slow timed-out refresh: still just loading, no alarming line
+        await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+        expect(result.current.error).toContain('taking a while'); // second failure in a row surfaces, retry continues
+        expect(result.current.items).toHaveLength(1);
+      } finally { vi.useRealTimers(); }
+    });
   });
 
   describe('waking-service timing and manual retry', () => {
