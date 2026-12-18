@@ -1,7 +1,7 @@
 // app/timesheets/exportTimesheet.ts — the timesheet as an Excel workbook or a PDF: one combined sheet for everyone on the roster (days across,
 // the six totals at the end, with live formulas for Actual and the 1.5x overtime) or one sheet per person. Moved here unchanged from the old
 // download dialog so the files are the same; the workbook is monochrome with signature lines for Compiled by, both foremen and Approved by.
-import { EXPORT_BRAND_RGB, excelActualSumFormula, excelColumnLetter, excelOt15Formula } from '@/lib/exportUtils';
+import { EXPORT_BRAND_RGB, excelActualSumFormula, excelColumnLetter, excelOt15Formula, saveExcelWorkbook } from '@/lib/exportUtils';
 import { DOUBLE_TIME_STATUSES, LEAVE_STATUSES, NEC_REG_CAP, ZERO_HOUR_STATUSES, moduleOt15FormulaAddends } from './calcTotals';
 import { STATUS_META, fmtDate, fmtPeriod, getDays } from './timesheetMeta';
 import type { ApprovedOvertimeRecord, Employee, HourTotals, Period, RowData, StatusKey, TimesheetEntry } from './types';
@@ -288,10 +288,7 @@ export function makeExporters({ employees, timesheets, approvedOvertime, getHour
       });
     }
 
-    const buf = await wb.xlsx.writeBuffer();
-    const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a'); a.href = url; a.download = `timesheet-nec-${fmtDate(period.start)}.xlsx`; a.click(); URL.revokeObjectURL(url);
+    await saveExcelWorkbook(wb, `timesheet-nec-${fmtDate(period.start)}.xlsx`);
   };
 
   const downloadPDF = async () => {
