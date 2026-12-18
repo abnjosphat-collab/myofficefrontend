@@ -1,7 +1,7 @@
 // app/job-cards/types.ts — the job card's data model. Split out of page.tsx as part
 // of the standing "decompose on touch" convention. No data-layer file here: this
-// page already fetches via the shared generic useModuleData<JobCard>('job-cards')
-// hook (lib/useModuleData.ts), so there's no page-specific fetch layer to extract.
+// page already fetches via the shared useApiList<JobCard>('/api/job-cards')
+// hook (lib/useApiList.ts), so there's no page-specific fetch layer to extract.
 // Component prop interfaces stay in page.tsx.
 
 export type Priority = 'critical' | 'high' | 'medium' | 'low';

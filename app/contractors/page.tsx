@@ -8,6 +8,7 @@ import { Button, DataRegion, DataTable, DetailActions, Dialog, EmptyState, Field
 import { statusTone } from '@/lib/status';
 import { DownloadButton, type DLColumn } from '@/components/shared/DownloadButton';
 import { exportFilename } from '@/lib/exportUtils';
+import { useBulkDelete } from '@/lib/useBulkDelete';
 import type { Contractor, CStatus, Job } from './types';
 import { useContractorsData, createContractor, updateContractor, deleteContractor } from './useContractorsData';
 
@@ -213,6 +214,7 @@ function ContractorsContent() {
   const unavailable = !loaded;
 
   const bulk = useBulkSelection(contractors, displayed, rowId);
+  const { confirmBulkDelete, deleting } = useBulkDelete();
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
@@ -252,11 +254,12 @@ function ContractorsContent() {
         <Segmented label="Status" value={statusFilter} onValueChange={setStatusFilter} options={STATUS_OPTIONS} />
       </Toolbar>
 
-      <BulkBar {...bulk.bar} actions={<><DownloadButton size="sm" label="Download selected" data={bulk.chosen as unknown as Record<string, unknown>[]} columns={exportColumns} filename={exportFilename('Contractors')} title="Contractors" statusColumn="status" statusColor={(_v, row) => (row.status === 'active' ? '34d399' : '94a3b8')} /><Button size="sm" variant="danger" icon="delete" onClick={async () => {
-        if (!await confirm({ title: `Delete ${bulk.chosen.length} ${bulk.chosen.length === 1 ? 'contractor' : 'contractors'}?`, message: 'They are removed from the register. This cannot be undone.', confirmLabel: 'Delete', destructive: true })) return;
-        try { await Promise.all(bulk.chosen.map(c => deleteContractor(c.id))); toast.success(`${bulk.chosen.length} ${bulk.chosen.length === 1 ? 'contractor' : 'contractors'} deleted.`); bulk.clear(); await fetchContractors(); }
-        catch (e) { toast.error(`Some contractors were not deleted: ${(e as Error).message}`); }
-      }}>Delete selected</Button></>} />
+      <BulkBar {...bulk.bar} actions={<><DownloadButton size="sm" label="Download selected" data={bulk.chosen as unknown as Record<string, unknown>[]} columns={exportColumns} filename={exportFilename('Contractors')} title="Contractors" statusColumn="status" statusColor={(_v, row) => (row.status === 'active' ? '34d399' : '94a3b8')} /><Button size="sm" variant="danger" icon="delete" disabled={deleting} onClick={() => void confirmBulkDelete({
+        title: `Delete ${bulk.chosen.length} ${bulk.chosen.length === 1 ? 'contractor' : 'contractors'}?`,
+        message: 'They are removed from the register. This cannot be undone.',
+        ids: bulk.chosen.map(c => c.id), run: id => deleteContractor(Number(id)), singular: 'contractor', plural: 'contractors',
+        after: async () => { bulk.clear(); await fetchContractors(); },
+      })}>Delete selected</Button></>} />
       <DataRegion
         status={status}
         subject="contractors"

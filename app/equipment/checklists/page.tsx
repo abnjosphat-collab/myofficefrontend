@@ -89,6 +89,8 @@ function ChecklistsContent() {
   const [view, setView] = useState<View>('today');
   const [machine, setMachine] = useState<string | null>(params.get('machine'));
   const [vehicleLabel, setVehicleLabel] = useState<string | null>(null);
+  const [vehicleError, setVehicleError] = useState('');
+  const [vehicleRetry, setVehicleRetry] = useState(0);
   const [fillingId, setFillingId] = useState<number | null>(null);
   const [detailId, setDetailId] = useState<number | null>(null);
   const [templates, setTemplates] = useState<ChecklistTemplate[]>([]);
@@ -110,12 +112,13 @@ function ChecklistsContent() {
       .then(rows => {
         const v = rows.find(r => r.id === vehicleId);
         if (v) {
+          setVehicleError('');
           setVehicleLabel(v.fleet_number);
           setMachine(m => m || vehicleMachineType(v.vehicle_type));
         }
       })
-      .catch(() => {});
-  }, [vehicleId]);
+      .catch(e => setVehicleError((e as Error).message));
+  }, [vehicleId, vehicleRetry]);
 
   // Today's completion + drafts for the chosen machine.
   useEffect(() => {
@@ -178,6 +181,13 @@ function ChecklistsContent() {
             options={[{ value: 'today', label: 'Today' }, { value: 'history', label: 'History' }, { value: 'defects', label: 'Defects' }]} />
         )}
       />
+
+      {vehicleError ? (
+        <p className="font-sans text-body text-danger">
+          The linked vehicle could not be loaded ({vehicleError}). Choose the machine type manually.{' '}
+          <button type="button" onClick={() => setVehicleRetry(n => n + 1)} className="font-medium underline underline-offset-2">Try again</button>
+        </p>
+      ) : null}
 
       {fillingId ? (
         <FillChecklist templateId={fillingId} vehicleId={vehicleId} vehicleLabel={vehicleLabel}
