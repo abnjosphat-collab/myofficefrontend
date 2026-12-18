@@ -84,8 +84,11 @@ describe('ShellNotifications badge tone', () => {
         t.total += 1; t.shown += 1;
       }
     }
+    const groupUnread: Record<string, number> = {};
+    for (const i of items) if (i.unread && i.group) groupUnread[i.group] = (groupUnread[i.group] ?? 0) + 1;
     hook.mockReturnValue({
       notifications: items, unreadCount: items.filter(i => i.unread).length,
+      groupUnread, urgentUnread: bellHasUrgentUnread(items),
       loading: false, failed: false, markAllRead: () => {}, markRead: () => {},
       totals, failedSources: [], retry: () => {},
     });

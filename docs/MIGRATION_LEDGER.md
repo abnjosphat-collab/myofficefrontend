@@ -19,7 +19,7 @@
 | `/admin` | Migrated | Yes | No | Yes, 2026-12-17 | User directory table with role tiles as filters, a Manage dialog (role, deactivate with confirmation, reactivate, reset password with confirmation, failures shown inside the dialog), invite dialog with the backend's error shown and input kept, role guide. Permission rules preserved: a super admin manages anyone, an admin cannot manage a super admin or themselves, and an admin is not offered the Super Admin role (or Admin, when inviting). The page only fetches users once the caller is confirmed an admin; signed-out visitors see 'Sign in required' instead of a spinner. The backend enforces the same rules; this was not run against it. |
 | `/admin/lists` | Migrated | Yes | 1 | Yes, 2026-12-17 | Shared pick-or-type lists: add, rename, delete with confirmation. |
 | `/artisan-timesheets` | Migrated | Yes | 13 | Yes, 2026-12-17 | Dense grid kept (frozen panes, copy-down) on the shared system's controls. Signature capture still uses the shared SignaturePad. |
-| `/auth/callback` | Own chrome | No | No | Yes, 2026-12-17 | auth redirect handler |
+| `/auth/callback` | Own chrome | No | 1 | Yes, 2026-12-17 | auth redirect handler |
 | `/auth/set-password` | Own chrome | No | 1 | Yes, 2026-12-17 | password setup |
 | `/av` | Redirect | No | No | Yes, 2026-10-04 | Retired duplicate of Availabilities (owner decision 4 Oct 2026); the old page was replaced by a redirect. |
 | `/availabilities` | Migrated | Yes | 2 | Yes, 2026-10-03 | Availability records, manual plus derived from breakdowns. Failures of any of the three sources are stated; the period tables are now chronological. |

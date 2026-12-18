@@ -10,16 +10,11 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { AuthForm } from '@/components/app-shell/auth/AuthForm';
 import { AuthCard, AuthPage } from '@/components/app-shell/auth/AuthLayout';
 import { useAuth } from '@/lib/auth-context';
-
-/** Only allow same-app relative paths — a full URL in ?next= would be an open redirect. */
-function safeNext(raw: string | null): string {
-  if (!raw || !raw.startsWith('/') || raw.startsWith('//')) return '/';
-  return raw;
-}
+import { safeNextPath } from '@/lib/authRedirect';
 
 function LoginContent() {
   const router = useRouter();
-  const next = safeNext(useSearchParams().get('next'));
+  const next = safeNextPath(useSearchParams().get('next'));
   const { user, loading } = useAuth();
 
   // Already signed in (e.g. an old tab landed here): nothing to do, go to the target.

@@ -1,9 +1,11 @@
 // components/app-shell/ShellNotifications.tsx — the bell. One list, one place (the old shell had
 // a second copy in the bottom bar). The panel is an unread inbox only: opening it changes nothing,
 // a row marks itself read when it is clicked (and leaves the panel), and the header offers Mark
-// all read. Group headers count the unread rows shown; unrelated history lives behind each group's
-// View-all link. Backlog sources render grouped; the activity tail below stays a plain list, as
-// before. A failed source is reported in the panel instead of being shown as "nothing to report".
+// all read. The badge and group headers count the true unread over each whole backlog (the panel
+// shows a slice; "showing X of Y" says so when the slice hides rows); unrelated history lives
+// behind each group's View-all link. Backlog sources render grouped; the activity tail below
+// stays a plain list, as before. A failed source is reported in the panel instead of being shown
+// as "nothing to report".
 'use client';
 
 import { useMemo, useState } from 'react';
@@ -85,7 +87,7 @@ function BellRow({ item, onNavigate }: { item: Notification; onNavigate: (id: st
 
 export function ShellNotifications() {
   const [open, setOpen] = useState(false);
-  const { notifications, unreadCount, loading, failedSources, retry, markAllRead, markRead } = useNotifications();
+  const { notifications, unreadCount, groupUnread, urgentUnread, loading, failedSources, retry, markAllRead, markRead } = useNotifications();
   const bounceKey = useRiseKey(unreadCount);
   const visible = useMemo(() => bellVisibleItems(notifications), [notifications]);
   const groups = useMemo(() => groupBellItems(visible), [visible]);
@@ -102,7 +104,7 @@ export function ShellNotifications() {
         <PopoverTrigger asChild>
           <IconButton icon="bell" label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'} variant="shell" size="shell" bounceTrigger={bounceKey} />
         </PopoverTrigger>
-        {unreadCount > 0 && <BellBadge value={unreadCount} urgent={bellHasUrgentUnread(notifications)} />}
+        {unreadCount > 0 && <BellBadge value={unreadCount} urgent={urgentUnread ?? bellHasUrgentUnread(notifications)} />}
       </span>
       <PopoverContent align="end" className="w-[22rem] p-0">
         <div className="flex items-center justify-between border-b border-line-subtle px-3.5 py-2.5">
@@ -139,7 +141,7 @@ export function ShellNotifications() {
                 <section key={group} aria-labelledby={`bell-group-${group}`} className="border-b border-line-subtle last:border-b-0">
                   <div className="flex items-center justify-between gap-2 px-3.5 pb-1 pt-2.5">
                     <h3 id={`bell-group-${group}`} className="font-sans text-caption font-medium uppercase tracking-wide text-ink-muted">
-                      {GROUP_META[group].title} · {items.length}
+                      {GROUP_META[group].title} · {groupCountText(groupUnread?.[group] ?? items.length, items.length)}
                     </h3>
                     <Link href={GROUP_META[group].viewAll} onClick={() => setOpen(false)} className="focus-ring shrink-0 rounded font-sans text-body-sm font-medium text-action hover:underline">
                       View all

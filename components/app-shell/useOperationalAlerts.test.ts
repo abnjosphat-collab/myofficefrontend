@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuth } from '@/lib/auth-context';
 import { fetchRemoteEvents, type EnrichedUsageEvent } from '@/lib/usage';
 import { fetchOrNull } from './fetchOrNull';
-import { useOperationalAlerts } from './useOperationalAlerts';
+import { buildOpAlerts, useOperationalAlerts } from './useOperationalAlerts';
 
 vi.mock('./fetchOrNull', () => ({ fetchOrNull: vi.fn() }));
 vi.mock('@/lib/auth-context', () => ({ useAuth: vi.fn() }));
@@ -115,6 +115,9 @@ describe('useOperationalAlerts totals and groups (U3.2)', () => {
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.totals.leave).toEqual({ total: 7, shown: 5 });
     expect(result.current.alerts.filter(a => a.id.startsWith('leave-'))).toHaveLength(5);
+    // Every backlog id is carried (not just the shown slice) so the bell's
+    // unread count and Mark-all-read stay exact behind the slice.
+    expect(result.current.backlogIdsByGroup.leave).toEqual(['leave-1', 'leave-2', 'leave-3', 'leave-4', 'leave-5', 'leave-6', 'leave-7']);
     expect(result.current.totals.overtime).toEqual({ total: 0, shown: 0 });
   });
 
@@ -258,6 +261,25 @@ describe('useOperationalAlerts feedback', () => {
     expect(items[0]).toMatchObject({ module: 'Feedback', status: 'pending', href: '/usage-analyzer#feedback', user: 'a@x.com' });
     expect(result.current.totals.feedback).toEqual({ total: 2, shown: 2 });
     expect(result.current.failed).toBe(false);
+  });
+
+  it('keeps a feedback id stable when newer feedback arrives', async () => {
+    remoteMock.mockResolvedValue(twoAccounts);
+    const { result } = renderHook(() => useOperationalAlerts());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    const before = result.current.alerts.filter(a => a.group === 'feedback').map(a => a.id);
+    expect(before).toHaveLength(2);
+    remoteMock.mockResolvedValue([
+      { type: 'feedback', ts: new Date('2026-10-25T10:00:00Z').getTime(), page: '/leaves', rating: 3, text: 'Newest', sessionId: 's3', userEmail: 'c@x.com', anonymous: false },
+      ...twoAccounts,
+    ]);
+    await act(async () => { await result.current.reloadSource('feedback'); });
+    const after = result.current.alerts.filter(a => a.group === 'feedback').map(a => a.id);
+    expect(after).toHaveLength(3);
+    for (const id of before) expect(after).toContain(id);
+    // The pure builder agrees: the same row keeps the same id in any company.
+    const raw = { pw: [], leave: [], overtime: [], sheq: [], workorders: [], signoff: [], tasks: [], feedback: [{ ts: twoAccounts[0].ts, page: '/ppe', text: 'Love it', userEmail: 'a@x.com' }] };
+    expect(buildOpAlerts(raw).backlogIdsByGroup.feedback).toEqual([before[0]]);
   });
 
   it('does not fetch feedback for a manager', async () => {

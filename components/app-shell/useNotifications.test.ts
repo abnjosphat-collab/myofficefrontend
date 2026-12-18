@@ -4,7 +4,7 @@ import { useDashboardData } from './useDashboardData';
 import { useOperationalAlerts } from './useOperationalAlerts';
 import { useNoticeAlerts } from './useNoticeAlerts';
 import { useMyWorkAlerts } from './useMyWorkAlerts';
-import { useNotifications, type Notification } from './useNotifications';
+import { countUnseen, useNotifications, type Notification } from './useNotifications';
 
 vi.mock('./useDashboardData', () => ({ useDashboardData: vi.fn() }));
 vi.mock('./useOperationalAlerts', () => ({
@@ -54,6 +54,10 @@ beforeEach(() => {
   });
   opMock.mockReturnValue({
     alerts: [item('leave-1', 'leave'), item('leave-2', 'leave')], loading: false, failed: false, totals: OP_TOTALS,
+    backlogIdsByGroup: {
+      pw: [], leave: ['leave-1', 'leave-2', 'leave-3', 'leave-4', 'leave-5', 'leave-6', 'leave-7'],
+      overtime: [], sheq: ['sheq-1', 'sheq-2'], workorders: [], signoff: [], tasks: [], feedback: [],
+    },
     sources: [
       { source: 'leave', label: 'Leave approvals', ok: true },
       { source: 'overtime', label: 'Overtime approvals', ok: false },
@@ -65,7 +69,7 @@ beforeEach(() => {
     sources: [{ source: 'notices', label: 'Notices', ok: true }], reload: reloadNotices,
   });
   myWorkMock.mockReturnValue({
-    alerts: [], loading: false, failed: false, total: { total: 0, shown: 0 },
+    alerts: [], loading: false, failed: false, total: { total: 0, shown: 0 }, backlogIds: [],
     sources: [], reloadSource: reloadMyWork,
   });
 });
@@ -76,7 +80,11 @@ describe('useNotifications totals and merge (U3.2)', () => {
     apiMock.mockImplementation(async (path: string) => jsonRes(path.includes('/reads') ? { ids: ['leave-1'] } : { saved: 1 }));
     const { result } = renderHook(() => useNotifications());
     await waitFor(() => expect(result.current.notifications.find(n => n.id === 'leave-1')?.unread).toBe(false));
-    expect(result.current.unreadCount).toBe(3);
+    // Exact over the backlog: leave 6 unseen of 7 (leave-1 read), sheq 2 unseen
+    // behind the slice, notice 1, activity tail 1.
+    expect(result.current.groupUnread.leave).toBe(6);
+    expect(result.current.unreadCount).toBe(10);
+    expect(result.current.urgentUnread).toBe(true);
   });
 
   it('merges backlog totals with the unsliced notice count', () => {
@@ -93,9 +101,9 @@ describe('useNotifications totals and merge (U3.2)', () => {
 
   it('marks one row read on click and all on mark-all', async () => {
     const { result } = renderHook(() => useNotifications());
-    expect(result.current.unreadCount).toBe(4);
+    expect(result.current.unreadCount).toBe(11);
     act(() => { result.current.markRead(['leave-1']); });
-    await waitFor(() => expect(result.current.unreadCount).toBe(3));
+    await waitFor(() => expect(result.current.unreadCount).toBe(10));
     await waitFor(() => expect(apiMock.mock.calls.some(([p, init]) => String(p).includes('/api/notifications/read') && (JSON.parse(String((init as RequestInit | undefined)?.body ?? '{}')).ids as string[]).includes('leave-1'))).toBe(true));
     expect(result.current.notifications.find(n => n.id === 'leave-1')?.unread).toBe(false);
     act(() => { result.current.markAllRead(); });
@@ -134,7 +142,7 @@ describe('useNotifications assigned-to-me (M8)', () => {
   it('surfaces your own jobs first, with their backlog total', () => {
     myWorkMock.mockReturnValue({
       alerts: [{ id: 'mine-1', group: 'mywork', action: 'mine-1', module: 'M', icon: (() => null), time: '', timestamp: 1, status: 'pending', href: '/x' }],
-      loading: false, failed: false, total: { total: 3, shown: 1 },
+      loading: false, failed: false, total: { total: 3, shown: 1 }, backlogIds: ['mine-1', 'mine-2', 'mine-3'],
       sources: [{ source: 'mywork', label: 'Assigned to me', ok: true }], reloadSource: reloadMyWork,
     });
     const { result } = renderHook(() => useNotifications());
@@ -144,7 +152,7 @@ describe('useNotifications assigned-to-me (M8)', () => {
 
   it('names a failed mywork source first and routes its retry', () => {
     myWorkMock.mockReturnValue({
-      alerts: [], loading: false, failed: true, total: { total: 0, shown: 0 },
+      alerts: [], loading: false, failed: true, total: { total: 0, shown: 0 }, backlogIds: [],
       sources: [{ source: 'mywork', label: 'Assigned to me', ok: false }], reloadSource: reloadMyWork,
     });
     const { result } = renderHook(() => useNotifications());
@@ -152,5 +160,14 @@ describe('useNotifications assigned-to-me (M8)', () => {
     expect(result.current.failedSources[0]).toEqual({ source: 'mywork', label: 'Assigned to me', ok: false });
     result.current.retry('mywork');
     expect(reloadMyWork).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('countUnseen', () => {
+  it('counts unseen backlog ids exactly, including behind the shown slice', () => {
+    expect(countUnseen(['a', 'b', 'c'], new Set(['a']))).toBe(2);
+    expect(countUnseen(['a', 'b'], new Set(['a', 'b']))).toBe(0);
+    expect(countUnseen([], new Set())).toBe(0);
+    expect(countUnseen(undefined, new Set())).toBe(0);
   });
 });
