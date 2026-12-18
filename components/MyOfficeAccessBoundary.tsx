@@ -21,7 +21,7 @@ export function MyOfficeAccessBoundary({ children }: { children: React.ReactNode
 
   if (!user) {
     return (
-      <AuthPage back>
+      <AuthPage>
         <AuthCard title="Sign in to MyOffice" headingId="myoffice-access-title">
           <AuthForm defaultMode="login" redirectTo={pathname} />
         </AuthCard>
