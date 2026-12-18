@@ -102,6 +102,8 @@ const spec = {
 
     // cards + bulk bar: card checkboxes select without opening; selection is shared and survives filters
     const bar = page.getByRole('region', { name: 'Bulk actions' });
+    check((await page.getByRole('checkbox', { name: /Select work order/ }).count()) === 0, 'no tick boxes before select mode');
+    await page.getByRole('button', { name: 'Select', exact: true }).click();
     await page.getByRole('checkbox', { name: 'Select work order WO-00001' }).check();
     await page.getByRole('checkbox', { name: 'Select work order WO-00002' }).check();
     check(await bar.getByText('2 selected').isVisible(), 'ticking two cards shows the bulk bar with the count');
@@ -115,8 +117,10 @@ const spec = {
     check(await bar.getByText('5 selected (4 hidden by filters)').isVisible(), 'filtering keeps the selection and says what it hides');
     await page.getByRole('button', { name: 'Clear filters' }).click();
     await bar.getByRole('button', { name: 'Clear' }).click();
+    check(await bar.getByText('0 selected').isVisible(), 'Clear empties the selection; select mode stays until Done');
+    await bar.getByRole('button', { name: 'Done' }).click();
     await bar.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
-    check(await bar.count() === 0, 'Clear empties the selection and the bar leaves');
+    check(await bar.count() === 0 && (await page.getByRole('checkbox', { name: /Select work order/ }).count()) === 0, 'Done leaves select mode: the bar and the tick boxes go');
 
     // tiles: the foreman's sign-off list and the missed planned jobs
     await page.getByRole('button', { name: /^Awaiting sign-off\s*\d/ }).click();
@@ -146,6 +150,7 @@ const spec = {
     const table = page.getByRole('table', { name: 'Work orders' });
     check(await table.getByRole('row').count() === 6, 'table view lists the work orders');
     await shot(page, 'table@1440');
+    await page.getByRole('button', { name: 'Select', exact: true }).click();
     await table.getByRole('checkbox', { name: 'Select all rows on this page' }).check();
     await page.getByRole('button', { name: 'Delete selected' }).click();
     const c0 = page.getByRole('alertdialog');
