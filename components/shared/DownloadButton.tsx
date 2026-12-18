@@ -2,7 +2,7 @@
 
 import { toast } from 'sonner';
 import { EXPORT_CHECK_MS, ExportButton, useActionFeedback } from '@/components/ui-system';
-import { EXPORT_BRAND_ARGB, EXPORT_BRAND_RGB } from '@/lib/exportUtils';
+import { EXPORT_BRAND_ARGB, EXPORT_BRAND_RGB, saveExcelWorkbook } from '@/lib/exportUtils';
 
 export interface DLColumn {
   key: string;
@@ -73,7 +73,6 @@ export function DownloadButton({
   const downloadExcel = async (): Promise<boolean> => {
     try {
       const ExcelJS = (await import('exceljs')).default;
-      const { saveAs } = await import('file-saver');
 
       const wb = new ExcelJS.Workbook();
       wb.creator = 'Ozech MyOffice';
@@ -166,11 +165,7 @@ export function DownloadButton({
         to:   { row: headerRowNum, column: columns.length },
       };
 
-      const buf = await wb.xlsx.writeBuffer();
-      saveAs(
-        new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
-        `${filename}.xlsx`,
-      );
+      await saveExcelWorkbook(wb, `${filename}.xlsx`);
       toast.success(`Excel downloaded â€” ${data.length} record${data.length !== 1 ? 's' : ''}`);
       return true;
     } catch (err) {
