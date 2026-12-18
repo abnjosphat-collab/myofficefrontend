@@ -22,7 +22,7 @@
 | `/auth/callback` | Own chrome | No | 1 | Yes, 2026-12-17 | auth redirect handler |
 | `/auth/set-password` | Own chrome | No | 1 | Yes, 2026-12-17 | password setup |
 | `/av` | Redirect | No | No | Yes, 2026-10-04 | Retired duplicate of Availabilities (owner decision 4 Oct 2026); the old page was replaced by a redirect. |
-| `/availabilities` | Migrated | Yes | 2 | Yes, 2026-10-03 | Availability records, manual plus derived from breakdowns. Failures of any of the three sources are stated; the period tables are now chronological. |
+| `/availabilities` | Migrated | Yes | 2 | Yes, 2026-12-18 | Availability records, manual plus derived from breakdowns. Failures of any of the three sources are stated; the period tables are now chronological. |
 | `/availability` | Migrated | Yes | 1 | Yes, 2026-12-17 | Equipment availability overview, detailed analysis and metrics. Demo-equipment fallback, invented cost impact and placeholder chart removed. The route is not linked from the navigation. |
 | `/breakdowns` | Migrated | Yes | 3 | Yes, 2026-12-17 | Register pattern with Records and Analytics tabs. The Analytics tab follows the page filters (not the search). |
 | `/breakdowns/analytics` | Migrated | Yes | No | Yes, 2026-12-17 | Dashboard pattern on the same insight views as the Breakdowns page. |
@@ -77,7 +77,7 @@
 | `/tasks-events` | Migrated | Yes | No | Yes, 2026-12-17 | Manager-only board. The list is only requested once the caller is a manager; a failed load or comment load is stated, never empty. |
 | `/timesheets` | Migrated | Yes | 19 | Yes, 2026-12-17 | NEC Timesheets on the shared timesheet shells: Roster grid plus a Person tab (day cards / quick-view table) reusing the artisan components; payroll rules (calcTotals), merging, fill and write rules and exports unchanged with their tests green. Oct 2026: register-only roster, ledger grid, bulk cues + reworked bulk dialog. |
 | `/tools` | Own chrome | Yes | 35 | Yes, 2026-12-17 | Tools & Equipment workspace (its own layout; the visual standard) |
-| `/training` | Migrated | Yes | 2 | Yes, 2026-10-03 | Register, refreshers, analytics, add/edit/delete. |
+| `/training` | Migrated | Yes | 2 | Yes, 2026-12-18 | Register, refreshers, analytics, add/edit/delete. |
 | `/usage-analyzer` | Migrated | Yes | No | Yes, 2026-12-17 | Local and all-users sources; charts and heatmaps have text alternatives. |
 | `/vehicles` | Migrated | Yes | 1 | Yes, 2026-12-17 | Experimental B1: fleet cards with km/hours countdown bars and plain-word service states; record reading/service, service intervals. |
 | `/vfl` | Migrated | Yes | 2 | Yes, 2026-12-17 | Cards and table, status tiles as filters, behaviour filter, detail dialog with inline status change (optimistic, reverted with the reason on failure), add/edit/delete; records with a bad time, missing technique or unrecognised section render. The form is one scrolling dialog (tabs dropped); the Status field shows only when editing because a new observation is always saved as submitted (it was previously shown on create and ignored). Safe/Unsafe/Actions tiles became a behaviour filter with counts and a count line. |

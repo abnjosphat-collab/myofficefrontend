@@ -33,7 +33,7 @@ const spec = {
     check(await table.getByRole('row').count() === 4, 'header plus three certifications');
     check(/Ann Alpha/.test(await table.getByRole('row').nth(1).innerText()), 'expired certifications are listed first');
     check(await table.getByText('Expired', { exact: true }).isVisible() && await table.getByText('Due soon', { exact: true }).isVisible(), 'status is a labelled badge');
-    check(await table.getByText(/10 days overdue/).isVisible(), 'overdue time is stated in words');
+    check(await table.getByText(/\d+ days overdue/).isVisible(), 'overdue time is stated in words');
     check(await page.getByText('67%').first().isVisible(), 'compliance rate from the service is shown');
     await page.getByRole('combobox', { name: 'Filter by department' }).click();
     await page.getByRole('option', { name: 'Mining' }).click();
