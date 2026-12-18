@@ -28,7 +28,7 @@ function SopLibraryContent() {
   const confirm = useConfirm();
   const canEdit = isAtLeast('manager');
   const canApprove = isAtLeast('admin');
-  const { sops, loading, error, load, archived, archivedLoading, loadArchived, create, update, archive, restore, refreshOne } = useSopsData();
+  const { sops, loading, error, load, archived, archivedLoading, archivedError, loadArchived, create, update, archive, restore, refreshOne } = useSopsData();
 
   const [search, setSearch] = useState('');
   const [department, setDepartment] = useState(ALL);
@@ -62,7 +62,7 @@ function SopLibraryContent() {
 
   const loaded = sops.length > 0 || (!loading && !error);
   const libraryStatus: DataStatus = deriveDataStatus({ loaded, loading, error, errorStatus: null, count: filtered.length, transient: isTransientStatus(null) });
-  const archiveStatus: DataStatus = archivedLoading ? 'loading' : archived.length === 0 ? 'empty' : 'ready';
+  const archiveStatus: DataStatus = archivedLoading ? 'loading' : archivedError ? 'error' : archived.length === 0 ? 'empty' : 'ready';
   const hasFilters = !!search || department !== ALL || status !== ALL || owner !== ALL || review !== ALL;
 
   const openCreate = () => { setEditing(undefined); setFormOpen(true); };
@@ -143,8 +143,8 @@ function SopLibraryContent() {
       <DataRegion
         status={showArchive ? archiveStatus : libraryStatus}
         subject={showArchive ? 'archived SOPs' : 'SOPs'}
-        error={error ?? undefined}
-        onRetry={() => load()}
+        error={showArchive ? archivedError ?? undefined : error ?? undefined}
+        onRetry={() => (showArchive ? loadArchived() : load())}
         empty={showArchive
           ? <EmptyState icon="archive" title="Nothing archived" description="Archived SOPs show up here and can be restored at any time." />
           : hasFilters

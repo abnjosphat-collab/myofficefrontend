@@ -8,7 +8,8 @@ import { AppShell } from '@/components/app-shell';
 import { useAuth } from '@/lib/auth-context';
 import { SuggestField } from '@/components/shared/SuggestField';
 import { Button, DataRegion, DataTable, EmptyState, Field, FormDialog, Input, MetricGrid, MetricTile, PageHeader, RowActions, Segmented, StatusBadge, Tag, Toolbar, ZoomLink, deriveDataStatus, isTransientStatus, sortRows, useConfirm, type Column, type SortState, type Tone, BulkBar, useBulkSelection, rowId } from '@/components/ui-system';
-import { useModuleData } from '@/lib/useModuleData';
+import { api } from '@/lib/apiClient';
+import { useApiList } from '@/lib/useApiList';
 import { daysUntil } from '@/lib/dates';
 import { formatDate } from '@/lib/format';
 import { DownloadButton, type DLColumn } from '@/components/shared/DownloadButton';
@@ -105,7 +106,22 @@ function ComplianceItemDialog({ open, item, onOpenChange, onSubmit }: { open: bo
 function ComplianceRegisterContent() {
   const confirm = useConfirm();
   const { scope } = useAuth();
-  const { data: records, loading, error, create, update, remove, refetch } = useModuleData<ComplianceItem>('compliance');
+  const list = useApiList<ComplianceItem>('/api/compliance');
+  const records = list.items;
+  const { loading, error, errorStatus, loaded } = list;
+  const create = async (body: Partial<ComplianceItem>) => {
+    const created = await api.post<ComplianceItem>('/api/compliance', body);
+    list.commitItems(prev => [created, ...prev]);
+  };
+  const update = async (id: ComplianceItem['id'], body: Partial<ComplianceItem>) => {
+    const updated = await api.patch<ComplianceItem>(`/api/compliance/${id}`, body);
+    list.commitItems(prev => prev.map(item => (item.id === id ? updated : item)));
+  };
+  const remove = async (id: ComplianceItem['id']) => {
+    await api.delete(`/api/compliance/${id}`);
+    list.commitItems(prev => prev.filter(item => item.id !== id));
+  };
+  const refetch = () => { void list.refetch(); };
   const [filter, setFilter] = useState<Status | 'all'>('all');
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<ComplianceItem | null>(null);
@@ -117,10 +133,8 @@ function ComplianceRegisterContent() {
   };
   const [sort, setSort] = useState<SortState>(null);
 
-  // useModuleData reports failures as "<HTTP status>: <body>"; recover the status so 401/403 and
-  // transient failures are told apart. A failed request must never read as "nothing registered".
-  const errorStatus = error ? Number(error.match(/^(\d{3})\b/)?.[1]) || null : null;
-  const loaded = records.length > 0 || (!loading && !error);
+  // A failed request must never read as "nothing registered": the list hook reports
+  // loaded/error/errorStatus itself, and DataRegion derives the honest state.
   const displayed = useMemo(() => (filter === 'all' ? records : records.filter(i => i.status === filter)), [records, filter]);
   const rows = useMemo(() => sortRows(displayed, sort, sortValue), [displayed, sort]);
   const listCalm = JSON.stringify([filter, sort]);
@@ -137,7 +151,7 @@ function ComplianceRegisterContent() {
       await create(form);
       toast.success(`${form.equipment_name} was added to the register.`);
     }
-    refetch();
+    await list.refetch();
   };
 
   const bulk = useBulkSelection(records, displayed, rowId);

@@ -6,7 +6,8 @@
 // Not for quotations.tsx (a client-facing sales document with its own distinct
 // brand identity, intentionally not unified with internal reports) or
 // cv-builder.tsx (a demo/vertical app, out of scope for this app's own styling).
-import type { Row } from 'exceljs';
+import type { Row, Workbook } from 'exceljs';
+import type jsPDF from 'jspdf';
 import { todayLocal } from './dates';
 
 /** ARGB hex — ExcelJS fill/font colors. */
@@ -51,6 +52,61 @@ export function excelOt15Formula(
   const base = `MAX(0,${actualCol}${row}-${regCap})`;
   if (moduleOt15Parts.length === 0) return `${base}+0`;
   return `${base}+${moduleOt15Parts.map(excelFormulaHourLiteral).join('+')}`;
+}
+
+/** The .xlsx MIME type every Excel export saves with. */
+export const XLSX_MIME_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+/** Write a workbook and download it as `filename` — the save step every Excel export repeats. */
+export async function saveExcelWorkbook(wb: Workbook, filename: string): Promise<void> {
+  const { saveAs } = await import('file-saver');
+  const buf = await wb.xlsx.writeBuffer();
+  saveAs(new Blob([buf], { type: XLSX_MIME_TYPE }), filename);
+}
+
+/** Standard autoTable header style for branded internal PDFs (white bold on brand navy). */
+export const EXPORT_PDF_HEAD_STYLES = {
+  fillColor: EXPORT_BRAND_RGB,
+  textColor: [255, 255, 255] as [number, number, number],
+  fontStyle: 'bold' as const,
+  fontSize: 8,
+};
+
+/**
+ * The branded band at the top of an internal PDF: navy strip, white bold title, optional
+ * smaller subtitle line. Defaults match the drivers registry export; other exports pass
+ * their own band height / text positions and keep identical output.
+ */
+export function pdfBrandBand(
+  doc: jsPDF,
+  title: string,
+  subtitle?: string,
+  opts: { bandHeightMm?: number; titleY?: number; subtitleY?: number } = {},
+): void {
+  const { bandHeightMm = 22, titleY = 9, subtitleY = 16 } = opts;
+  const pageW = doc.internal.pageSize.getWidth();
+  doc.setFillColor(...EXPORT_BRAND_RGB);
+  doc.rect(0, 0, pageW, bandHeightMm, 'F');
+  doc.setTextColor(255, 255, 255);
+  doc.setFontSize(14); doc.setFont('helvetica', 'bold');
+  doc.text(title, 14, titleY);
+  if (subtitle) {
+    doc.setFontSize(8); doc.setFont('helvetica', 'normal');
+    doc.text(subtitle, 14, subtitleY);
+  }
+}
+
+/** The "leftText … Page i of N" footer stamped on every page of an internal PDF. */
+export function pdfPageFooter(doc: jsPDF, leftText: string): void {
+  const pageW = doc.internal.pageSize.getWidth();
+  const pageH = doc.internal.pageSize.getHeight();
+  const totalPages = doc.getNumberOfPages();
+  for (let i = 1; i <= totalPages; i++) {
+    doc.setPage(i);
+    doc.setFontSize(7); doc.setTextColor(160, 160, 160);
+    doc.text(leftText, 14, pageH - 6);
+    doc.text(`Page ${i} of ${totalPages}`, pageW - 14, pageH - 6, { align: 'right' });
+  }
 }
 
 /** 1-based column index → Excel column letter (1 = A, 27 = AA). */
