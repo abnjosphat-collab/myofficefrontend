@@ -14,6 +14,24 @@ describe('FactList', () => {
     const { container } = render(<FactList columns={3}><Fact label="A">a</Fact></FactList>);
     expect(container.querySelector('dl')!.className).toContain('sm:grid-cols-3');
   });
+
+  it('rows layout arranges facts as label-and-value rows in one column', () => {
+    const { container } = render(<FactList layout="rows"><Fact label="Phone">0771</Fact><Fact label="Email">a@b.c</Fact></FactList>);
+    const dl = container.querySelector('dl')!;
+    expect(dl.className).toContain('flex');
+    expect(dl.className).not.toContain('grid-cols-2');
+    const row = screen.getByText('Phone').closest('div')!;
+    expect(row.className).toContain('grid-cols-[9rem_minmax(0,1fr)]');
+    expect(within(row).getByText('0771')).toBeInTheDocument();
+  });
+
+  it('a wide fact stays stacked full-width inside a rows list', () => {
+    render(<FactList layout="rows"><Fact label="Notes" wide>A sentence.</Fact></FactList>);
+    const wrap = screen.getByText('Notes').closest('div')!;
+    expect(wrap.className).toContain('sm:col-span-full');
+    expect(wrap.className).not.toContain('grid-cols-[9rem');
+    expect(wrap.querySelector('dd')!.className).toContain('mt-0.5');
+  });
 });
 
 describe('Fact', () => {

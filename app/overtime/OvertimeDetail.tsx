@@ -43,7 +43,7 @@ export function OvertimeDetail({ record, takenLeave, onClose, onEdit, onDelete, 
           </div>
           {r.status === 'approved' && r.payout_method === 'lieu' && !takenLeave && !r.employee_id &&
             <p className="text-body-sm text-ink-muted">Add the employee’s mine number in Personnel before recording leave in lieu.</p>}
-          <FactList>
+          <FactList layout="rows">
             <Fact label="Date">{fmtDate(r.date)}</Fact>
             <Fact label="Time">{timeSpan(r)}</Fact>
             <Fact label="Duration">{hours > 0 ? `${hours.toFixed(1)} hours` : ''}</Fact>

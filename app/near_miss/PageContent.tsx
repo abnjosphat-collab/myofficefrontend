@@ -123,7 +123,7 @@ function DetailDialog({ report, onClose, onEdit, onDelete }: { report: NearMissR
     >
       {report && (
         <div className="flex flex-col gap-4">
-          <FactList>
+          <FactList layout="rows">
             <Fact label="Department">{report.department}</Fact>
             <Fact label="Section"><SectionBadge section={report.section} label={SECTION_META[report.section]?.label} /></Fact>
             <Fact label="Date">{formatDate(report.date)}</Fact>

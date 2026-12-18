@@ -52,14 +52,14 @@ export function LeaveDetails({ leave, onClose, onEdit, onDelete, onStatus, initi
           <div className="flex flex-col gap-5">
             <div className="flex flex-wrap gap-2"><StatusBadge tone={meta.tone} icon={meta.icon}>{meta.label}</StatusBadge><StatusBadge tone={type.tone} icon={type.icon}>{type.shortName}</StatusBadge></div>
             <FactSection title="Employee">
-              <FactList columns={3}>
+              <FactList layout="rows">
                 <Fact label="Name">{leave.employee_name}</Fact><Fact label="Employee ID">{leave.employee_id}</Fact><Fact label="Position">{leave.position}</Fact>
                 <Fact label="Department">{leave.department}</Fact><Fact label="Contact">{leave.contact_number}</Fact>
                 {leave.emergency_contact && <Fact label="Emergency contact">{leave.emergency_contact}</Fact>}
               </FactList>
             </FactSection>
             <FactSection title="Leave">
-              <FactList columns={3}>
+              <FactList layout="rows">
                 <Fact label="Type">{type.name}</Fact><Fact label="Start date">{fmtDate(leave.start_date)}</Fact><Fact label="End date">{fmtDate(leave.end_date)}</Fact>
                 <Fact label="Duration" emphasis="headline"><span className="tabular">{daysText(leave.total_days)}</span></Fact>
                 <Fact label="Day count">{leave.exclude_weekends_holidays ? <span title="No weekends or holidays">Working days only</span> : 'Calendar days'}</Fact>

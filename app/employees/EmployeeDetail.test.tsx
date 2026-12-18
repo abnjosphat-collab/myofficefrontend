@@ -43,6 +43,13 @@ describe('realEntries', () => {
 });
 
 describe('EmployeeDetail', () => {
+  it('leads with the person avatar well under the pills (Dallaglio-style detail header)', async () => {
+    render(<EmployeeDetail employee={person} onClose={() => {}} onEdit={() => {}} onDelete={() => {}} />);
+    const dialog = screen.getByRole('dialog');
+    const well = [...dialog.querySelectorAll('span.rounded-full[aria-hidden="true"]')].find(el => el.className.includes('size-16'));
+    expect(well).toBeDefined();
+  });
+
   it('opens as the right-side detail panel (the Dallaglio-style layout)', async () => {
     render(<EmployeeDetail employee={person} onClose={() => {}} onEdit={() => {}} onDelete={() => {}} />);
     const dialog = screen.getByRole('dialog');

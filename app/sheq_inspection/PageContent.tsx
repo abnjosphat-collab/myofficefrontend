@@ -177,7 +177,7 @@ function DetailDialog({ inspection, onClose, onEdit, onDelete }: { inspection: S
     >
       {inspection && (
         <div className="flex flex-col gap-5">
-          <FactList>
+          <FactList layout="rows">
             <Fact label="Inspectors">{inspection.inspectors}</Fact>
             <Fact label="Department">{inspection.department || 'Not specified'}</Fact>
             <Fact label="Location">{inspection.place}</Fact>
@@ -210,7 +210,7 @@ function DetailDialog({ inspection, onClose, onEdit, onDelete }: { inspection: S
               </div>
             </FactSection>
           )}
-          <FactList>
+          <FactList layout="rows">
             {[{ label: 'Head of department', name: inspection.hodName, sig: inspection.hodSignature }, { label: 'SHEQ official', name: inspection.sheqOfficialName, sig: inspection.sheqSignature }].map(({ label, name, sig }) => (
               <Fact key={label} label={label}>
                 {/* The signature is a data: URL drawn on the signature pad; next/image cannot optimise it and would add nothing. */}

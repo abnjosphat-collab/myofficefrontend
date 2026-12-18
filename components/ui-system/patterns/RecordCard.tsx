@@ -1,10 +1,27 @@
 import type { ReactNode } from 'react';
 import { cn } from '../foundations/cn';
+import { Icon } from '../foundations/Icon';
 import { type } from '../foundations/typography';
 import { cardVariants } from '../primitives/Card';
 import { Checkbox } from '../primitives/Checkbox';
 
+/**
+ * The sage person well a record card leads with when the record is about a person (Employees,
+ * Leaves, Overtime, Pachedu) — the Dallaglio card header (owner, 19 Dec 2026). Decorative: the
+ * person's name beside it carries the meaning, so it is hidden from assistive technology.
+ */
+export function PersonAvatar({ className, iconSize = 'lg' }: { className?: string; iconSize?: 'lg' | 'xl' }) {
+  return (
+    <span aria-hidden="true" className={cn('flex size-12 items-center justify-center rounded-full bg-action-soft text-action', className)}>
+      <Icon name="user" size={iconSize} />
+    </span>
+  );
+}
+
 export interface RecordCardProps {
+  /** Leading well before the identity (a PersonAvatar when the record is about a person). Decorative
+   *  content only: on an openable card the stretched open button covers it, so keep it non-interactive. */
+  leading?: ReactNode;
   /** Small identifier line above the title (register number, WO number, employee number). */
   eyebrow?: ReactNode;
   title: ReactNode;
@@ -41,7 +58,7 @@ export interface RecordCardProps {
  * one correct control, and nested actions stay valid sibling controls (a role=button
  * wrapper around other buttons is invalid ARIA). Stationary: no lift or tilt.
  */
-export function RecordCard({ eyebrow, title, subtitle, status, statusPlacement = 'header', facts, meta, action, selected, selectable, onSelectedChange, selectLabel, onOpen, openLabel, className }: RecordCardProps) {
+export function RecordCard({ leading, eyebrow, title, subtitle, status, statusPlacement = 'header', facts, meta, action, selected, selectable, onSelectedChange, selectLabel, onOpen, openLabel, className }: RecordCardProps) {
   const interactive = Boolean(onOpen);
   const belowStatus = statusPlacement === 'below';
   const footerStatus = statusPlacement === 'footer';
@@ -68,6 +85,7 @@ export function RecordCard({ eyebrow, title, subtitle, status, statusPlacement =
             />
           </span>
         )}
+        {leading && <div className="shrink-0">{leading}</div>}
         <div className="min-w-0 flex-1 basis-40">
           {eyebrow && <p className="truncate font-sans text-caption text-ink-muted tabular">{eyebrow}</p>}
           <h3 className={cn(type.recordTitle, '[overflow-wrap:anywhere]')}>

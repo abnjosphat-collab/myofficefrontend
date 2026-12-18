@@ -4,7 +4,7 @@
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { AppShell } from '@/components/app-shell';
-import { Button, DataRegion, DataTable, Distribution, EmptyState, IconButton, Input, MetricGrid, MetricTile, MotionList, MotionListItem, Notice, PageHeader, Panel, RecordCard, SearchField, Select, StatusBadge, Tabs, TabsContent, TabsList, TabsTrigger, Toolbar, UpdatedCaption, ViewToggle, VIEW_CARDS_TABLE, deriveDataStatus, isTransientStatus, useConfirm, useViewPreference, type Column, FilterField, LoadingPulse, RowActions, ZoomLink } from '@/components/ui-system';
+import { Button, DataRegion, DataTable, Distribution, EmptyState, IconButton, Input, MetricGrid, MetricTile, MotionList, MotionListItem, Notice, PageHeader, Panel, RecordCard, PersonAvatar, SearchField, Select, StatusBadge, Tabs, TabsContent, TabsList, TabsTrigger, Toolbar, UpdatedCaption, ViewToggle, VIEW_CARDS_TABLE, deriveDataStatus, isTransientStatus, useConfirm, useViewPreference, type Column, FilterField, LoadingPulse, RowActions, ZoomLink } from '@/components/ui-system';
 import { ApprovalGate } from '@/components/shared/ApprovalGate';
 import { downloadLeavesExcel } from './exportLeaves';
 import { fmtDate, fmtDateTime } from '@/components/shared/utils';
@@ -232,6 +232,7 @@ function LeavesContent() {
                   <MotionListItem key={l.id}>
                   <ZoomLink zoomId={`leaves:rec:${l.id}`}>
                   <RecordCard
+                    leading={<PersonAvatar />}
                     eyebrow={`${fmtDate(l.start_date)} to ${fmtDate(l.end_date)}`}
                     title={l.employee_name}
                     subtitle={[l.position, l.employee_id].filter(Boolean).join(' · ')}

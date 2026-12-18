@@ -3,7 +3,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Button, Dialog, StatusBadge, Fact, FactList, FactSection, DetailActions, EmailLink, PhoneLinks } from '@/components/ui-system';
+import { Button, Dialog, StatusBadge, Fact, FactList, FactSection, DetailActions, EmailLink, PersonAvatar, PhoneLinks } from '@/components/ui-system';
 import { fmtDate, fmtDateTime } from '@/components/shared/utils';
 import { normalizeDesignation, resolveDriverLicense } from '@/lib/employeeCatalog';
 import { formatMineNumber } from '@/lib/registerMatch';
@@ -33,7 +33,7 @@ export function EmployeeDetail({ employee: e, onClose, onEdit, onDelete }: { emp
   return (
     <Dialog
       placement="right"
-      open={!!e} onOpenChange={o => { if (!o) onClose(); }} size="lg" title={e ? fullName(e) : 'Employee'} description={e ? [formatMineNumber(e.employee_id), designation].filter(Boolean).join(', ') : undefined}
+      open={!!e} onOpenChange={o => { if (!o) onClose(); }} size="lg" title={e ? fullName(e) : 'Employee'} description={designation || undefined}
       footer={e && (<DetailActions onDelete={() => onDelete(e)} onClose={onClose} onEdit={() => onEdit(e)} primary="edit"><Button asChild variant="ghost" icon="gauge"><Link href={`/employee-dashboard?person=${encodeURIComponent(e.employee_id)}`}>Dashboard</Link></Button><Button asChild variant="ghost" icon="ppe"><Link href={`/ppe?person=${encodeURIComponent(e.employee_id)}`}>PPE</Link></Button></DetailActions>)} zoomId={e ? `employees:rec:${e.id}` : undefined}
     >
       {e && (
@@ -44,15 +44,21 @@ export function EmployeeDetail({ employee: e, onClose, onEdit, onDelete }: { emp
             {e.employment_type && <StatusBadge tone={ETYPE_TONE[e.employment_type] ?? 'neutral'}>{ETYPE_LABEL[e.employment_type] ?? e.employment_type}</StatusBadge>}
             {e.employee_class && <StatusBadge tone={CLASS_TONE[e.employee_class] ?? 'neutral'}>{e.employee_class}</StatusBadge>}
           </div>
+          {e.employee_id && (
+            <div className="flex items-center gap-3">
+              <PersonAvatar className="size-16" iconSize="xl" />
+              <p className="font-sans text-body text-ink-muted tabular">{formatMineNumber(e.employee_id)}</p>
+            </div>
+          )}
           <FactSection title="Contact">
-            <FactList>
+            <FactList layout="rows">
               <Fact label="Phone">{e.phone && <PhoneLinks value={e.phone} />}</Fact>
               <Fact label="Email">{e.email && <EmailLink email={e.email} />}</Fact>
               <Fact label="Address" wide>{e.address}</Fact>
             </FactList>
           </FactSection>
           <FactSection title="Personal">
-            <FactList>
+            <FactList layout="rows">
               <Fact label="First name">{e.first_name}</Fact>
               <Fact label="Last name">{e.last_name}</Fact>
               <Fact label="ID number">{e.id_number}</Fact>
@@ -60,7 +66,7 @@ export function EmployeeDetail({ employee: e, onClose, onEdit, onDelete }: { emp
             </FactList>
           </FactSection>
           <FactSection title="Employment">
-            <FactList>
+            <FactList layout="rows">
               <Fact label="Mine number">{e.employee_id && formatMineNumber(e.employee_id)}</Fact>
               <Fact label="Designation">{designation}</Fact>
               <Fact label="Section">{section}</Fact>
@@ -82,7 +88,7 @@ export function EmployeeDetail({ employee: e, onClose, onEdit, onDelete }: { emp
           <Chips title="Other positions" items={e.other_positions} none="None recorded." />
           <Chips title="Offences" items={e.offences} none="None recorded." />
           <FactSection title="Record">
-            <FactList>
+            <FactList layout="rows">
               <Fact label="Last updated">{e.updated_at && fmtDateTime(e.updated_at)}</Fact>
             </FactList>
           </FactSection>
