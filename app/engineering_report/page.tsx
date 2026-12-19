@@ -20,8 +20,6 @@ const pending = (s: Source) => s.loading && !s.loaded;
 type Tone = 'default' | 'success' | 'warning';
 /** success when the value meets its target, warning when it does not; default when there is nothing to judge. */
 const vsTarget = (value: number | null, target: number, goodHigh: boolean): Tone => (value === null ? 'default' : (goodHigh ? value >= target : value <= target) ? 'success' : 'warning');
-/** Summary cell text: never a zero while a source is still loading or has failed. */
-const cell = (source: Source, value: string | number) => (pending(source) ? 'Loading…' : unavailable(source) ? 'Unavailable' : value);
 const fixed = (n: number | null, digits = 1) => (n === null ? 'No data' : n.toFixed(digits));
 
 function Section({ title, source, subject, children }: { title: string; source: Source; subject: string; children: ReactNode }) {
@@ -77,7 +75,7 @@ function EngineeringReportContent() {
       <PageHeader
         breadcrumbs={[{ label: 'Engineering' }, { label: 'Monthly report' }]}
         title="Engineering report"
-        description={`${label}. Calculated from the breakdown, job card, production, compliance and lubrication records in MyOffice.`}
+        description={`${label}. Breakdowns, job cards, production, compliance and lubrication.`}
         actions={(
           <>
             <Select className="w-40" aria-label="Report period" value={period} onValueChange={setPeriod} options={options} />
@@ -179,23 +177,8 @@ function EngineeringReportContent() {
         <StatusBars title="Lubrication" subject="lubrication records" source={lube} counts={lub} icon="service" />
       </div>
 
-      <Card padding="lg" className="flex flex-col gap-4">
-        <h2 className="font-display text-title font-semibold text-ink">Report summary: {label}</h2>
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-          {[
-            { heading: 'Maintenance', rows: [['Total breakdowns', cell(breakdowns, maint.breakdowns)], ['Total downtime', cell(breakdowns, `${maint.downtimeHours.toFixed(1)} h`)], ['Mean time to repair', cell(breakdowns, maint.mttrHours === null ? 'No data' : `${fixed(maint.mttrHours)} h`)], ['Work orders closed', cell(jobCards, maint.workOrdersCompleted)], ['Work orders open', cell(jobCards, maint.openWorkOrders)]] },
-            { heading: 'Production', rows: [['Tonnes milled', cell(production, `${prod.tonnes.toLocaleString()} t`)], ['Recovery rate', cell(production, prod.recoveryPct === null ? 'No data' : `${fixed(prod.recoveryPct)}%`)], ['Gold produced', cell(production, `${prod.goldOz.toFixed(1)} oz`)], ['Shift records', cell(production, prod.records)]] },
-            { heading: 'Compliance and safety', rows: [['Compliance overdue', cell(compliance, comp.overdue)], ['Compliance due soon', cell(compliance, comp.dueSoon)], ['Lubrication overdue', cell(lube, lub.overdue)], ['Work orders completed', cell(jobCards, maint.completionPct === null ? 'No data' : `${maint.completionPct}%`)]] },
-          ].map(group => (
-            <div key={group.heading}>
-              <h3 className="mb-2 font-sans text-label font-semibold text-ink-muted">{group.heading}</h3>
-              <dl className="flex flex-col gap-1.5 font-sans text-body-sm">
-                {group.rows.map(([k, v]) => <div key={k as string} className="flex justify-between gap-3"><dt className="text-ink-muted">{k}</dt><dd className="font-semibold text-ink tabular">{v}</dd></div>)}
-              </dl>
-            </div>
-          ))}
-        </div>
-      </Card>
+      {/* No summary card: every figure already appears in the tiles, charts and status bars above.
+          The report tells each number once (audit rule R3). */}
 
       <p className="pb-2 text-center font-sans text-caption text-ink-muted">Generated {formatLongDate(now)}. Targets used: breakdowns {REPORT_TARGETS.breakdownsPerMonth} or fewer, mean time to repair {REPORT_TARGETS.mttrHours} h or less, work order completion {REPORT_TARGETS.workOrderCompletionPct}%, recovery {REPORT_TARGETS.recoveryPct}%, {REPORT_TARGETS.tonnesPerDay} t per record.</p>
     </div>
