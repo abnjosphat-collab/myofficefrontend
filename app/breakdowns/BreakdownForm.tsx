@@ -57,14 +57,17 @@ export function BreakdownForm({ open, record, onOpenChange, onSave }: { open: bo
             <Field label="Machine ID" required error={err('machine_id')}><Input value={f.machine_id} onChange={e => set({ machine_id: e.target.value })} autoComplete="off" /></Field>
             <Field label="Breakdown date" required error={err('breakdown_date')}><Input type="date" value={f.breakdown_date} onChange={e => set({ breakdown_date: e.target.value })} /></Field>
             <Field label="Location" required error={err('location')}><ListInput listName="location" value={f.location} onChange={v => set({ location: v })} placeholder="6 Level, Southwell" /></Field>
-            <Field label="Kind of fault"><Select aria-label="Kind of fault" value={f.breakdown_type} onValueChange={v => set({ breakdown_type: v })} options={OPTIONS(TYPES)} /></Field>
-            <Field label="Nature of the breakdown" optional><ListInput listName="breakdown_nature" value={f.breakdown_nature} onChange={v => set({ breakdown_nature: v })} placeholder="Bearing failure" /></Field>
-            <Field label="Priority"><Select aria-label="Priority" value={f.priority} onValueChange={v => set({ priority: v })} options={OPTIONS(PRIORITIES)} /></Field>
-            <Field label="Status"><Select aria-label="Status" value={f.status} onValueChange={v => set({ status: v })} options={OPTIONS(STATUSES)} /></Field>
+            {/* Required before optional (inspection wave W1): "What happened" belongs with the
+                other required fields, not after Kind/Nature/Priority/Status. Artisan and
+                Department already head the next section. */}
             <div className="flex flex-col gap-1.5 sm:col-span-2">
               <Field label="What happened" required error={err('breakdown_description')}><Textarea rows={3} value={f.breakdown_description} onChange={e => set({ breakdown_description: e.target.value })} placeholder="Describe what happened" /></Field>
               <RecentChoices historyKey="bd_description" onPick={v => set({ breakdown_description: v })} />
             </div>
+            <Field label="Kind of fault"><Select aria-label="Kind of fault" value={f.breakdown_type} onValueChange={v => set({ breakdown_type: v })} options={OPTIONS(TYPES)} /></Field>
+            <Field label="Nature of the breakdown" optional><ListInput listName="breakdown_nature" value={f.breakdown_nature} onChange={v => set({ breakdown_nature: v })} placeholder="Bearing failure" /></Field>
+            <Field label="Priority"><Select aria-label="Priority" value={f.priority} onValueChange={v => set({ priority: v })} options={OPTIONS(PRIORITIES)} /></Field>
+            <Field label="Status"><Select aria-label="Status" value={f.status} onValueChange={v => set({ status: v })} options={OPTIONS(STATUSES)} /></Field>
           </div>
         </section>
 
