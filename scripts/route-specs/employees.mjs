@@ -74,7 +74,7 @@ const spec = {
     check((await det.textContent()).includes('+263 77 1111 111 / +263 71 2222 222'), 'a plain slash sits between the two number links');
     check(await det.getByRole('link', { name: 'Email ann@example.test' }).getAttribute('href') === 'mailto:ann@example.test', 'the detail email opens the composer for that address');
     check(await det.getByRole('link', { name: 'PPE', exact: true }).getAttribute('href') === '/ppe?person=C1', 'the detail links to the person on the PPE page');
-    check(await det.getByRole('link', { name: 'Dashboard', exact: true }).getAttribute('href') === '/employee-dashboard?person=C1', 'the detail links to the person on the Employee dashboard');
+    check(await det.getByRole('link', { name: 'Dashboard', exact: true }).count() === 0, 'the detail has no dashboard link — each module holds its own records');
     check(!(await det.getByText('Across MyOffice').isVisible().catch(() => false)), 'the detail carries no cross-module summary block');
     await shot(page, 'detail@1440');
     await det.getByRole('button', { name: 'Edit', exact: true }).click();

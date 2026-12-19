@@ -60,7 +60,6 @@ export const CATEGORIES: Category[] = [
     icon: Layers,
     modules: [
       { icon: Users,    title: 'Personnel',  description: 'Employee profiles & team structure', href: '/employees',  tags: ['HR', 'People'], badge: '12', featured: true, metrics: [{ label: 'Active', value: '48' }, { label: 'Departments', value: '6' }] },
-      { icon: Gauge,    title: 'Employee dashboard', description: 'Each person across leave, overtime, PPE, training and today’s shift', href: '/employee-dashboard', tags: ['HR', 'People', 'Dashboard'] },
       { icon: ToolCase, title: 'Equipment', description: 'Track equipment across your site',  href: '/equipment',  tags: ['Equipment'], badge: '48', metrics: [{ label: 'Total', value: '234' }, { label: 'In Use', value: '189' }] },
       { icon: Package,  title: 'Inventory',  description: 'Manage stock levels & reorder points', href: '/inventory',  tags: ['Stock'], badge: '156', metrics: [{ label: 'Items', value: '1.2k' }, { label: 'Low Stock', value: '8' }] },
       { icon: Folder,   title: 'Documents',  description: 'Centralised document repository', href: '/documents',  tags: ['Files'], badge: '234', metrics: [{ label: 'Total', value: '2.4k' }, { label: 'Recent', value: '34' }] },
@@ -145,7 +144,6 @@ export const CATEGORIES: Category[] = [
       { icon: CalendarDays, title: 'Leave Plans', description: 'Planned leave by month, ahead of requests', href: '/leave-plans', tags: ['Leave', 'Plans', 'Roster'] },
       { icon: Users, title: 'Employees experiment', description: 'Prototype register layout — synthetic people only', href: '/experimental/employees', tags: ['HR', 'People', 'Prototype'] },
       { icon: ClipboardList, title: 'NEC timesheets experiment', description: 'Person-first NEC recording loop — synthetic people only', href: '/experimental/nec-timesheets', tags: ['Timesheets', 'Payroll', 'Prototype'] },
-      { icon: Users, title: 'Employees + Status experiment', description: 'Register detail with dashboard status folded in — read-only preview', href: '/experimental/employees-status', tags: ['HR', 'People', 'Prototype'] },
     ],
   },
 ];
