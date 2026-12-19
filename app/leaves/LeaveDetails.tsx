@@ -3,6 +3,7 @@
 'use client';
 
 import { useState } from 'react';
+import { toast } from 'sonner';
 import { Button, Dialog, Menu, MenuContent, MenuItem, MenuTrigger, StatusBadge, Fact, FactList, FactSection, DetailActions } from '@/components/ui-system';
 import { ApprovalGate } from '@/components/shared/ApprovalGate';
 import { fmtDate, fmtDateTime } from '@/components/shared/utils';
@@ -42,7 +43,7 @@ export function LeaveDetails({ leave, onClose, onEdit, onDelete, onStatus, initi
               <MenuContent>
                 <MenuItem icon="success" onSelect={() => setPending('approved')}>Approve</MenuItem>
                 <MenuItem icon="close" tone="danger" onSelect={() => setPending('rejected')}>Reject</MenuItem>
-                <MenuItem icon="undo" onSelect={() => { onStatus(leave, 'pending').catch(() => {}); }}>Mark pending</MenuItem>
+                <MenuItem icon="undo" onSelect={() => { void onStatus(leave, 'pending').catch(e => toast.error(e instanceof Error ? e.message : 'The request could not be set back to pending.')); }}>Mark pending</MenuItem>
               </MenuContent>
             </Menu>
           </DetailActions>

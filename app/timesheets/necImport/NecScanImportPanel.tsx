@@ -36,7 +36,7 @@ export function NecScanImportPanel({ period, open, onClose, onApplied }: { perio
     if (!open) return;
     necApi.fetchImportConfig().then(c => setConfigNote(c.requires_review_json_upload
       ? 'Upload the scanned PDFs, then attach the validated review JSON for this period (the same schema as the NEC import preparation). Automatic extraction can be enabled on the server with NEC_IMPORT_EXTRACTION_PROVIDER.'
-      : `Extraction provider: ${c.extraction_provider}`)).catch(() => setConfigNote(''));
+      : `Extraction provider: ${c.extraction_provider}`)).catch(() => setConfigNote('Extraction settings could not be loaded.'));
   }, [open]);
 
   const run = useCallback(async (work: () => Promise<void>) => { setBusy(true); setError(null); setInfo(null); try { await work(); } catch (e) { setError(say(e)); } finally { setBusy(false); } }, []);

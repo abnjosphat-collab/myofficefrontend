@@ -173,7 +173,7 @@ function Panel({ title, children }: { title: string; children: ReactNode }) {
 function TrainingContent() {
   const confirmDelete = useConfirmDelete();
   const { scope } = useAuth();
-  const { certs, refreshers, compliance, loading, error, setError, registerUnavailable, complianceUnavailable, refreshersUnavailable, updatedAt, fetchAll } = useTrainingData();
+  const { certs, refreshers, compliance, loading, error, registerUnavailable, complianceUnavailable, refreshersUnavailable, updatedAt, fetchAll } = useTrainingData();
   const [tab, setTab] = useState('register');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState(ALL);
@@ -250,7 +250,7 @@ function TrainingContent() {
         )}
       />
 
-      {error && <Notice tone="danger" title="Something went wrong" action={<Button size="sm" onClick={() => setError('')}>Dismiss</Button>}>{error}</Notice>}
+      {error && <Notice tone="danger" title="Something went wrong" action={<Button size="sm" icon="refresh" pending={loading} disabled={loading} onClick={() => void fetchAll()}>Retry</Button>}>{error}</Notice>}
 
       <MetricGrid compact>
         <MetricTile compact label="Certifications" value={counts.total} loading={loading} unavailable={unavailable(registerUnavailable)} />

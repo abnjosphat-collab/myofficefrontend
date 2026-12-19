@@ -117,6 +117,7 @@ export function ImporterDialog({ open, onOpenChange, onImported }: {
   const [result, setResult] = useState<{ created: number; filled: number; ppe: number; skipped: number } | null>(null);
   const [history, setHistory] = useState<ImportHistoryRow[] | null>(null);
   const [historyError, setHistoryError] = useState<string | null>(null);
+  const [typesError, setTypesError] = useState<string | null>(null);
   const [undoId, setUndoId] = useState<string | null>(null);
 
   const step = !wb ? 0 : result ? 2 : 1;
@@ -134,9 +135,9 @@ export function ImporterDialog({ open, onOpenChange, onImported }: {
     setPlan(null); setChecking(false); setCheckError(null);
     setImporting(false); setImportError(null); setResult(null);
     setUndoId(null);
-    setHistory(null); setHistoryError(null);
+    setHistory(null); setHistoryError(null); setTypesError(null);
     let cancelled = false;
-    matrixTypes().then(t => { if (!cancelled) setTypes(t); }).catch(() => { if (!cancelled) setTypes([]); });
+    matrixTypes().then(t => { if (!cancelled) setTypes(t); }).catch(e => { if (!cancelled) { setTypes([]); setTypesError(`${(e as Error).message} PPE type columns cannot be offered until this loads — people columns still map normally.`); } });
     importHistory().then(h => { if (!cancelled) setHistory(h); }).catch(e => { if (!cancelled) setHistoryError((e as Error).message); });
     return () => { cancelled = true; };
   }, [open ]);
@@ -253,7 +254,7 @@ export function ImporterDialog({ open, onOpenChange, onImported }: {
       });
       toast.success(`Mining register updated: ${done.counts.people_created ?? 0} new people, ${done.counts.ppe_created ?? 0} new issues.`);
       onImported();
-      importHistory().then(setHistory).catch(() => {});
+      importHistory().then(setHistory).catch(e => setHistoryError((e as Error).message));
     } catch (e) { setImportError((e as Error).message); }
     finally { setImporting(false); }
   };
@@ -372,6 +373,8 @@ export function ImporterDialog({ open, onOpenChange, onImported }: {
                 {' '}The header row itself is never imported.
               </p>
             </section>
+
+            {typesError && <Notice tone="danger" title="PPE types could not be loaded">{typesError}</Notice>}
 
             <section aria-labelledby="imp-map-h" className="flex flex-col gap-3">
               <div><h2 id="imp-map-h" className="font-display text-section font-semibold text-ink">Column mapping</h2><p className="font-sans text-body-sm text-ink-muted">What each column holds. Changing a column clears the matches below.</p></div>

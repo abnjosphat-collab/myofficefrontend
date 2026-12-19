@@ -35,6 +35,7 @@ function RecordDetailDialog({ recordId, onClose }: { recordId: number | null; on
   const [record, setRecord] = useState<ChecklistRecord | null>(null);
   const [template, setTemplate] = useState<ChecklistFull | null>(null);
   const [error, setError] = useState('');
+  const [templateError, setTemplateError] = useState('');
   useEffect(() => {
     if (!recordId) return;
     let live = true;
@@ -43,18 +44,22 @@ function RecordDetailDialog({ recordId, onClose }: { recordId: number | null; on
         const t = await getTemplate(r.template_id).catch(() => null);
         if (!live) return;
         setError(''); setRecord(r); setTemplate(t);
+        // A template that fails to load must say so — otherwise the panel sits on
+        // "Loading record…" forever, looking hung rather than broken.
+        setTemplateError(t ? '' : 'This record’s checklist template could not be loaded, so its answers cannot be shown.');
       })
       .catch(e => { if (live) setError((e as Error).message); });
     return () => { live = false; };
   }, [recordId]);
   const byItem = useMemo(() => new Map((record?.results ?? []).map(r => [r.item_id, r])), [record]);
   return (
-    <Dialog open={recordId !== null} onOpenChange={o => { if (!o) onClose(); }}
+    <Dialog placement="right" size="lg" open={recordId !== null} onOpenChange={o => { if (!o) onClose(); }}
       title={template ? template.title : 'Checklist record'}
       description={record ? `${formatDate(record.checklist_date)}${record.performed_by ? ` · ${record.performed_by}` : ''}${record.job_card_ref ? ` · Job card ${record.job_card_ref}` : ''}` : 'Loading…'}
       footer={<Button variant="secondary" onClick={onClose}>Close</Button>}>
       {error && <p className="font-sans text-body text-danger">This record could not be loaded: {error}</p>}
-      {!error && (!record || !template) && <p className="font-sans text-body text-ink-muted">Loading record…</p>}
+      {templateError && <p className="font-sans text-body text-danger">{templateError}</p>}
+      {!error && !templateError && (!record || !template) && <p className="font-sans text-body text-ink-muted">Loading record…</p>}
       {record && template && (
         <div className="flex flex-col gap-5">
           {template.sections.map(section => (
