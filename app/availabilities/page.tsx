@@ -157,7 +157,7 @@ function AvailabilitiesContent() {
       <PageHeader
         breadcrumbs={[{ label: 'Operations and maintenance' }, { label: 'Availability records' }]}
         title="Availability records"
-        description={scope ? `Availability = (operational hours − downtime) ÷ operational hours × 100. — showing ${scope} only.` : 'Availability = (operational hours − downtime) ÷ operational hours × 100.'}
+        description={scope ? `By machine and period. — showing ${scope} only.` : 'By machine and period.'}
         actions={(
           <>
             <Button asChild variant="ghost"><Link href="/breakdowns">Breakdowns</Link></Button>
@@ -173,6 +173,7 @@ function AvailabilitiesContent() {
         <MetricTile compact label="Total downtime" value={hrs(fleet.downtime)} {...tile} />
         <MetricTile compact label="Records in range" value={filtered.length} {...tile} />
       </MetricGrid>
+      <p className="font-sans text-caption text-ink-soft">Availability = (operational hours − downtime) ÷ operational hours × 100.</p>
 
       {derived.error && manual.loaded && <Notice tone="warning" title="Records derived from breakdowns could not be loaded" action={<Button size="sm" icon="refresh" onClick={() => derived.refetch()}>Try again</Button>}>{derived.error} Only manual entries are shown, so some days may be missing.</Notice>}
       {eqList.error && <Notice tone="warning" title="The equipment list could not be loaded" action={<Button size="sm" icon="refresh" onClick={() => eqList.refetch()}>Try again</Button>}>{eqList.error} Department and category filters are limited, and a record cannot be logged until it loads.</Notice>}
