@@ -23,6 +23,34 @@ describe('matchToRegister', () => {
     expect(matchToRegister({ employee_id: 'X-1', employee_name: 'Nobody Here' }, register)).toBe('not-on-register');
     expect(matchToRegister({ employee_id: '', employee_name: '' }, register)).toBe('not-on-register');
   });
+
+  // Owner, 19 Dec 2026: dummy mine numbers removed, so numberless people are
+  // matched by name instead of flagged.
+  const withNumberless = indexRegister([
+    { id: 9, employee_id: null, first_name: 'Tafadzwa', last_name: 'Matangira' },
+    { id: 10, employee_id: 'C3000', first_name: 'Tafadzwa', last_name: 'Moyo' },
+  ]);
+
+  it('links a blank-number record to a numberless register person with the same name', () => {
+    expect(matchToRegister({ employee_id: null, employee_name: 'Tafadzwa Matangira' }, withNumberless)).toBe('linked');
+    expect(matchToRegister({ employee_id: '', employee_name: 'tafadzwa  matangira' }, withNumberless)).toBe('linked');
+  });
+
+  it('still flags a blank-number record whose name belongs to a numbered person', () => {
+    expect(matchToRegister({ employee_id: null, employee_name: 'Tafadzwa Moyo' }, withNumberless)).toBe('number-differs');
+  });
+
+  it('still flags a record carrying a non-register number for a numberless person', () => {
+    expect(matchToRegister({ employee_id: 'TBA34', employee_name: 'Tafadzwa Matangira' }, withNumberless)).toBe('number-differs');
+  });
+
+  it('treats a blank record as ambiguous when the name exists both ways', () => {
+    const ambiguous = indexRegister([
+      { id: 11, employee_id: null, first_name: 'John', last_name: 'Doe' },
+      { id: 12, employee_id: 'C4000', first_name: 'John', last_name: 'Doe' },
+    ]);
+    expect(matchToRegister({ employee_id: null, employee_name: 'John Doe' }, ambiguous)).toBe('number-differs');
+  });
 });
 
 describe('formatMineNumber', () => {
