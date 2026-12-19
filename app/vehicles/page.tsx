@@ -13,7 +13,7 @@ import {
   MotionList, MotionListItem, PageHeader, RecordCard, SearchField, Select, StatusBadge, Textarea, Toolbar,
   UpdatedCaption, deriveDataStatus, isTransientStatus, useConfirm,
 } from '@/components/ui-system';
-import { api } from '@/lib/apiClient';
+import { getAllPages } from '@/lib/paged';
 import { todayLocal } from '@/lib/dates';
 import { formatDate } from '@/lib/format';
 import { dialogKey, useResetOnOpen } from '@/lib/useResetOnOpen';
@@ -96,7 +96,7 @@ function VehicleDialog({ vehicle, open, onOpenChange, onSaved }: {
   });
   useEffect(() => {
     if (!open) return;
-    api.get<Array<{ id: number; full_name: string }>>('/api/drivers?limit=2000')
+    getAllPages<{ id: number; full_name: string }>('/api/drivers')
       .then(rows => { setDrivers(rows); setDriversError(null); })
       .catch(e => { setDrivers([]); setDriversError((e as Error).message); });
   }, [open, driversRetry]);
