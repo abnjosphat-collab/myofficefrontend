@@ -12,6 +12,7 @@ export function SpareDetail({ spare: s, onClose, onEdit, onDelete, onAddToRequis
   const pr = s ? priorityMeta(s.priority) : null;
   return (
     <Dialog
+      placement="right"
       open={!!s} onOpenChange={o => { if (!o) onClose(); }} size="lg" zoomId={s ? `spares:rec:${s.id}` : undefined} title={s?.description ?? 'Spare part'} description={s?.stock_code}
       footer={s && <DetailActions onDelete={() => onDelete(s)} onClose={onClose} onEdit={() => onEdit(s)} primary="edit"><Button icon="cart" onClick={() => onAddToRequisition(s)}>Add to requisition</Button></DetailActions>}
     >
@@ -26,7 +27,7 @@ export function SpareDetail({ spare: s, onClose, onEdit, onDelete, onAddToRequis
             <p className="font-sans text-body text-ink"><span className="font-semibold tabular">{s.current_quantity}</span> {s.unit_of_measure || 'UN'} on hand, minimum <span className="tabular">{s.min_quantity}</span>, maximum <span className="tabular">{s.max_quantity}</span></p>
             <Progress value={s.max_quantity > 0 ? (s.current_quantity / s.max_quantity) * 100 : 0} label={`${s.stock_code} stock against its maximum`} />
           </div>
-          <FactList>
+          <FactList layout="rows">
             <Fact label="Unit price">{formatCurrency(s.unit_price)}</Fact>
             <Fact label="Value on hand">{formatCurrency(lineValue(s.current_quantity, s.unit_price))}</Fact>
             <Fact label="Categories">{categoriesOf(s).join(', ')}</Fact>

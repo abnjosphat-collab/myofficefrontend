@@ -107,8 +107,8 @@ const spec = {
     const reopened = calls.filter(c => c.method === 'PUT' && c.pathname === '/api/services/s1').pop();
     check(calls.filter(c => c.method === 'PUT').length === before + 1 && reopened.body.planning_signed === false, 'reopening a stage asks first, then saves it as not complete');
 
-    // attachments: list, failed load, attach
-    await d.getByRole('tab', { name: 'Attachments' }).click();
+    // attachments: list, failed load, attach (stacked section in the right panel, no tab to open)
+    await d.getByRole('heading', { name: 'Attachments' }).scrollIntoViewIfNeeded();
     await page.waitForTimeout(600); await shot(page, 'attachments@1440');
     check(await d.getByText('completion-cert.pdf').isVisible(), 'attachments are listed');
     await d.getByLabel('File to attach').setInputFiles({ name: 'invoice.pdf', mimeType: 'application/pdf', buffer: Buffer.from('x') });
@@ -121,7 +121,7 @@ const spec = {
     await page.getByRole('button', { name: 'Open Crusher relining' }).click();
     const d3 = dialog('Crusher relining');
     await d3.waitFor({ timeout: 5000 });
-    await d3.getByRole('tab', { name: 'Attachments' }).click();
+    await d3.getByRole('heading', { name: 'Attachments' }).scrollIntoViewIfNeeded();
     await d3.getByText(/could not be loaded/).first().waitFor({ timeout: 5000 }).catch(() => {});
     check(await d3.getByText(/could not be loaded/).first().isVisible() && !(await d3.getByText('No attachments yet').isVisible().catch(() => false)), 'a failed attachment load says so and is not shown as "no attachments"');
     failAttachments = false;

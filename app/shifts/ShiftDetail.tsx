@@ -23,6 +23,7 @@ export function ShiftDetail({ assignment: a, onClose, onEdit, onDelete }: { assi
 
   return (
     <Dialog
+      placement="right"
       open={!!a} onOpenChange={o => { if (!o) onClose(); }} size="lg" zoomId={a ? `shifts:rec:${a.id}` : undefined}
       title={a?.employee_name ?? 'Assignment'} description={a ? `${a.designation || 'No designation'}, ${a.department || 'no department'}` : undefined}
       footer={a && (<DetailActions onDelete={() => onDelete(a)} deleteLabel="Remove" onClose={onClose} onEdit={() => onEdit(a)} editLabel="Edit assignment" />)}
@@ -31,10 +32,10 @@ export function ShiftDetail({ assignment: a, onClose, onEdit, onDelete }: { assi
         <div className="flex flex-col gap-5">
           <div className="flex flex-wrap gap-2"><StatusBadge tone={DAY_STATUS[status].tone}>{DAY_STATUS[status].label} today</StatusBadge><StatusBadge tone={pattern.tone}>{pattern.label}</StatusBadge>{!a.is_active && <StatusBadge tone="neutral">Inactive</StatusBadge>}</div>
           <FactSection title="Employee">
-            <FactList columns={3}><Fact label="Employee ID">{a.employee_id}</Fact><Fact label="Designation">{a.designation}</Fact><Fact label="Department">{a.department}</Fact><Fact label="Section">{a.section}</Fact><Fact label="Phone">{a.phone && <span className="inline-flex items-center gap-2">{a.phone}<ContactButtons phone={a.phone} name={a.employee_name} /></span>}</Fact></FactList>
+            <FactList layout="rows"><Fact label="Employee ID">{a.employee_id}</Fact><Fact label="Designation">{a.designation}</Fact><Fact label="Department">{a.department}</Fact><Fact label="Section">{a.section}</Fact><Fact label="Phone">{a.phone && <span className="inline-flex items-center gap-2">{a.phone}<ContactButtons phone={a.phone} name={a.employee_name} /></span>}</Fact></FactList>
           </FactSection>
           <FactSection title="Shift pattern">
-            <FactList columns={3}>
+            <FactList layout="rows">
               <Fact label="Pattern">{pattern.label}</Fact>
               {a.shift_type !== 'standby' && <><Fact label="On days">{String(a.on_days)}</Fact><Fact label="Off days">{String(a.off_days)}</Fact></>}
               <Fact label="Cycle start">{fmtDate(a.cycle_start_date)}</Fact>
