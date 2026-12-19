@@ -9,7 +9,7 @@ import Link from 'next/link';
 import { toast } from 'sonner';
 import { AppShell } from '@/components/app-shell';
 import {
-  Button, DataRegion, Dialog, EmptyState, Field, FormDialog, IconButton, Input, MetricGrid, MetricTile,
+  Button, DataRegion, Dialog, EmptyState, Fact, FactList, FactSection, Field, FormDialog, IconButton, Input, MetricGrid, MetricTile,
   MotionList, MotionListItem, PageHeader, RecordCard, SearchField, Select, StatusBadge, Textarea, Toolbar,
   UpdatedCaption, deriveDataStatus, isTransientStatus, useConfirm,
 } from '@/components/ui-system';
@@ -323,7 +323,7 @@ function DetailDialog({ vehicle, open, onOpenChange, onReading, onService, onEdi
     ...(vehicle.notes ? [['Notes', vehicle.notes] as [string, string]] : []),
   ];
   return (
-    <Dialog open={open} onOpenChange={onOpenChange} title={`${vehicle.fleet_number} — ${vehicle.vehicle_type}`}
+    <Dialog placement="right" size="lg" open={open} onOpenChange={onOpenChange} title={`${vehicle.fleet_number} — ${vehicle.vehicle_type}`}
       description={vehicle.plate ? `Plate ${vehicle.plate}` : 'Fleet vehicle'}
       footer={(
         <>
@@ -335,20 +335,16 @@ function DetailDialog({ vehicle, open, onOpenChange, onReading, onService, onEdi
           <Button variant="primary" onClick={() => onReading(vehicle)}>Record reading</Button>
         </>
       )}>
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">
-        {facts.map(([k, v]) => (
-          <div key={k}>
-            <dt className="font-sans text-caption text-ink-muted">{k}</dt>
-            <dd className="font-sans text-body tabular text-ink">{v}</dd>
-          </div>
-        ))}
-      </dl>
-      {readingsError || servicesError ? (
-        <button type="button" onClick={() => setDetailRetry(n => n + 1)} className="mt-3 font-sans text-body-sm font-medium text-ink underline underline-offset-2">Try again</button>
-      ) : null}
-      <div className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2">
-        <section aria-label="Reading history">
-          <h3 className="font-display text-section font-semibold text-ink">Readings</h3>
+      <div className="flex flex-col gap-5">
+        <FactSection title="Vehicle">
+          <FactList layout="rows">
+            {facts.map(([k, v]) => <Fact key={k} label={k} wide={k === 'Notes'}>{v}</Fact>)}
+          </FactList>
+        </FactSection>
+        {readingsError || servicesError ? (
+          <button type="button" onClick={() => setDetailRetry(n => n + 1)} className="font-sans text-body-sm font-medium text-ink underline underline-offset-2">Try again</button>
+        ) : null}
+        <FactSection title="Readings">
           {readings === null ? <p className="mt-2 font-sans text-body-sm text-ink-muted">Loading readings…</p>
             : readingsError ? <p className="mt-2 font-sans text-body-sm text-ink-muted">Readings could not be loaded ({readingsError}).</p>
             : readings.length === 0 ? <p className="mt-2 font-sans text-body-sm text-ink-muted">No readings yet. Record the current kilometres and hours.</p>
@@ -362,9 +358,8 @@ function DetailDialog({ vehicle, open, onOpenChange, onReading, onService, onEdi
                 ))}
               </ul>
             )}
-        </section>
-        <section aria-label="Service history">
-          <h3 className="font-display text-section font-semibold text-ink">Services</h3>
+        </FactSection>
+        <FactSection title="Services">
           {services === null ? <p className="mt-2 font-sans text-body-sm text-ink-muted">Loading services…</p>
             : servicesError ? <p className="mt-2 font-sans text-body-sm text-ink-muted">Services could not be loaded ({servicesError}).</p>
             : services.length === 0 ? <p className="mt-2 font-sans text-body-sm text-ink-muted">No services recorded yet.</p>
@@ -379,7 +374,7 @@ function DetailDialog({ vehicle, open, onOpenChange, onReading, onService, onEdi
                 ))}
               </ul>
             )}
-        </section>
+        </FactSection>
       </div>
     </Dialog>
   );
@@ -446,7 +441,7 @@ function VehiclesContent() {
       <PageHeader
         breadcrumbs={[{ label: 'Experimental' }, { label: 'Vehicles' }]}
         title="Vehicles"
-        description="Fleet register and service countdowns — kilometres and engine hours to the next service."
+        description="Fleet register and service countdowns."
         actions={(
           <>
             <Button variant="secondary" onClick={() => setPlansOpen(true)}>Service intervals</Button>
@@ -513,7 +508,7 @@ function VehiclesContent() {
                   action={(
                     <span className="flex flex-wrap items-center gap-2">
                       <Button size="sm" variant="primary" onClick={() => setReadingFor(v)}>Record reading</Button>
-                      <Button size="sm" variant="secondary" onClick={() => setServiceFor(v)}>Record service</Button>
+                      <Button size="sm" variant="ghost" onClick={() => setServiceFor(v)}>Record service</Button>
                       <IconButton icon="delete" variant="danger" size="sm" label={`Remove ${v.fleet_number}`} onClick={() => remove(v)} />
                     </span>
                   )}
