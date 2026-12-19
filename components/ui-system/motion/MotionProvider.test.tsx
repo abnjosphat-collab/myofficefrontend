@@ -1,8 +1,10 @@
 // MotionProvider: reducedMotion="user" + the smooth default transition, with
-// an opt-in "always" for the gallery's simulated reduce-motion switch.
+// an opt-in "always" for the gallery's simulated reduce-motion switch, and the
+// Settings Motion choice ("Reduce") forcing reduced motion app-wide.
 import { render } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
+import { setMotionPref } from '@/lib/prefs';
 
 const seen: Array<{ reducedMotion?: string; transition?: unknown }> = [];
 vi.mock('framer-motion', async (importOriginal) => {
@@ -29,5 +31,22 @@ describe('MotionProvider', () => {
     seen.length = 0;
     render(<MotionProvider motion="always">preview</MotionProvider>);
     expect(seen[0].reducedMotion).toBe('always');
+  });
+
+  afterEach(() => { setMotionPref('auto'); document.documentElement.dataset.moMotion = ''; });
+
+  it('honours the Settings Reduce-motion choice at the root', () => {
+    setMotionPref('reduce');
+    seen.length = 0;
+    render(<MotionProvider>app</MotionProvider>);
+    expect(seen[0].reducedMotion).toBe('always');
+    expect(document.documentElement.dataset.moMotion).toBe('reduce');
+  });
+
+  it('leaves the dataset to the gallery under motion="always"', () => {
+    setMotionPref('reduce');
+    document.documentElement.dataset.moMotion = '';
+    render(<MotionProvider motion="always">preview</MotionProvider>);
+    expect(document.documentElement.dataset.moMotion).toBe('');
   });
 });

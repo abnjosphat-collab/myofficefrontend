@@ -7,9 +7,12 @@ export type ModuleView = 'grid' | 'list';
 
 const KEYS = {
   defaultView: 'oz_defaultView',        // grid | list — default for module/record listings
-  defaultExpanded: 'oz_defaultExpanded', // '1' | '0' — start collapsible sections open?
+  motion: 'oz_motionPref',              // 'auto' (follow device) | 'reduce' — the Reduce-motion setting
   prefsSeen: 'oz_prefsSeen',            // '1' once the first-run setup has been shown
 } as const;
+
+/** The Motion setting: follow the device's reduced-motion choice, or always reduce. */
+export type MotionPref = 'auto' | 'reduce';
 
 const EVENT = 'oz-prefs-changed';
 
@@ -31,11 +34,11 @@ export function getDefaultView(): ModuleView {
 }
 export function setDefaultView(v: ModuleView) { writeRaw(KEYS.defaultView, v); }
 
-/** Whether collapsible sections should start expanded. Default false (start collapsed). */
-export function getDefaultExpanded(): boolean {
-  return readRaw(KEYS.defaultExpanded) === '1';
+/** The Motion setting. Default 'auto' (the device decides, via prefers-reduced-motion). */
+export function getMotionPref(): MotionPref {
+  return readRaw(KEYS.motion) === 'reduce' ? 'reduce' : 'auto';
 }
-export function setDefaultExpanded(v: boolean) { writeRaw(KEYS.defaultExpanded, v ? '1' : '0'); }
+export function setMotionPref(v: MotionPref) { writeRaw(KEYS.motion, v); }
 
 export function hasSeenPrefs(): boolean { return readRaw(KEYS.prefsSeen) === '1'; }
 export function markPrefsSeen() { writeRaw(KEYS.prefsSeen, '1'); }
