@@ -36,9 +36,9 @@ export function useAppShellState() {
   // each of the 4 consumers independently.
   const visibleCategories: Category[] = useMemo(() => {
     // Implied access, never a manual grant: an account that can see Personnel also sees the
-    // Employee dashboard, which reads the same people through the same scoped registers, and the
-    // experimental Employees prototype that studies the same register.
-    const allowed = modules ? new Set(modules.flatMap(href => (href === '/employees' ? [href, '/employee-dashboard', '/experimental/employees', '/experimental/nec-timesheets'] : [href]))) : null;
+    // experimental prototypes that study the same register/timesheets. (The Employee dashboard
+    // and the Employees+Status preview were removed 19 Dec 2026 — each module holds its own records.)
+    const allowed = modules ? new Set(modules.flatMap(href => (href === '/employees' ? [href, '/experimental/employees', '/experimental/nec-timesheets'] : [href]))) : null;
     return CATEGORIES.filter(c => !c.minRole || isAtLeast(c.minRole)).map(c => (allowed ? { ...c, modules: c.modules.filter(m => allowed.has(m.href)) } : c)).filter(c => c.modules.length > 0);
   }, [isAtLeast, modules]);
   const [sidebarOpen, setSidebarOpen] = useState(false);

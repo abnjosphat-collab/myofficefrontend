@@ -4,7 +4,7 @@
 > "Browser verified" comes only from [`migration-verification.json`](./migration-verification.json), which is edited
 > by hand after a page has actually been rendered and inspected. See [CURRENT_HANDOFF.md](./CURRENT_HANDOFF.md).
 
-**68 routes.** Migrated: 59. Legacy page body on the new shell: 0. Redirects: 4. Own chrome: 5. Browser verified: 68.
+**66 routes.** Migrated: 57. Legacy page body on the new shell: 0. Redirects: 4. Own chrome: 5. Browser verified: 66.
 
 | Column | Meaning |
 |---|---|
@@ -34,7 +34,6 @@
 | `/dev/motion` | Migrated | Yes | 1 | Yes, 2026-12-17 | Motion gallery (B3): every motion piece and matrix row with a simulated reduce-motion switch. Signed-in admin only via lib/roles.ts; never in the nav. |
 | `/documents` | Migrated | Yes | 7 | Yes, 2026-12-17 | Hub pattern rebuilt onto the register patterns (single sidebar, Toolbar, footer card pills). Files saved at a category's top level are listed; bulk delete confirms; deleting a folder is refused while it holds files. Open questions carried from the analysis: private signed delivery vs public URLs, trash retention, full relevance ranking before the search limit, and browser-by-browser print verification are deferred decisions, not silently assumed. |
 | `/drivers` | Migrated | Yes | No | Yes, 2026-12-17 | Cards by department, table, add/edit/delete. |
-| `/employee-dashboard` | Migrated | Yes | 1 | Yes, 2026-12-16 | New module: whole-register board (today, leave, overtime, PPE, training) plus per-person view with named due items; the Personnel detail links here instead of summarising other modules inline. |
 | `/employees` | Migrated | Yes | 9 | Yes, 2026-12-17 | Register pattern with section and trade groups. The form is one scrolling form (the old four tabs hid errors on other tabs). |
 | `/employees-preview` | Redirect | No | No | Yes, 2026-10-04 | Retired sandbox (owner decision 4 Oct 2026); its components and grouping module were deleted, the register's own grouping is now the single one. |
 | `/engineering_report` | Migrated | Yes | No | Yes, 2026-12-17 | Monthly report; each source fails independently; report targets are hard-coded policy numbers to confirm. |
@@ -43,7 +42,6 @@
 | `/equipment/checklists` | Migrated | Yes | No | Yes, 2026-12-17 | Experimental B2: Today (outstanding/done per checklist), phone-first fill with draft resume, History and Defects views. |
 | `/equipment/history` | Migrated | Yes | 2 | Yes, 2026-12-17 | One machine history page (M6): jobs, breakdowns, planned work, spares, hours and measures for the register item named by ?equipment=<id>. |
 | `/experimental/employees` | Migrated | Yes | 1 | Yes, 2026-12-16 | Experimental prototype (Upwork-hierarchy study): search strip, Filters popover, sort and on-demand detail panel over synthetic people. No production navigation entry; the real /employees register is untouched. For owner design review before any merge decision. |
-| `/experimental/employees-status` | Migrated | Yes | No | Yes, 2026-12-19 | Experimental preview (owner, 19 Dec 2026): the Personnel register fused with the Employee dashboard's person view as a Status section inside the detail (via optional statusSection/readOnly props on EmployeeDetail). For owner review before any live fold-in; the real /employees and /employee-dashboard are untouched. |
 | `/experimental/nec-timesheets` | Migrated | Yes | 1 | Yes, 2026-12-16 | Experimental prototype: person-first NEC recording loop (one-tap Standard/Night/Off per day, right-hand editor panel, guided unfilled jump, crew-day bar) over synthetic people, with the durable 208-cap/floor/excess and standby-run rules. The real /timesheets module is untouched; Excel/PDF parity and scan import are documented backlog. |
 | `/inventory` | Migrated | Yes | 2 | Yes, 2026-12-17 | Shared register on the inventory_items table (owner decision 2026-10-09); a browser's old local items are moved up once. No seeded sample data. |
 | `/issues` | Migrated | Yes | 4 | Yes, 2026-12-17 | Workflow page: record form first, issue log and analytics in tabs. Exports kept (Excel with line items, PDF). |

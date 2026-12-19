@@ -1,9 +1,9 @@
 // app/employees/EmployeeDetail.tsx — one person in full: every field the register holds (an empty one reads "Not recorded",
-// never hidden). Records elsewhere in MyOffice live on the Employee dashboard, linked from the footer.
+// never hidden). Records elsewhere in MyOffice live in their own modules (PPE is linked from the footer);
+// there is no cross-module dashboard — each module is the place for its own records.
 'use client';
 
 import Link from 'next/link';
-import type { ReactNode } from 'react';
 import { Button, Dialog, StatusBadge, Fact, FactList, FactSection, DetailActions, EmailLink, PersonAvatar, PhoneLinks } from '@/components/ui-system';
 import { fmtDate, fmtDateTime } from '@/components/shared/utils';
 import { normalizeDesignation, resolveDriverLicense } from '@/lib/employeeCatalog';
@@ -27,15 +27,11 @@ function Chips({ title, items, none }: { title: string; items?: string[]; none: 
   );
 }
 
-export function EmployeeDetail({ employee: e, onClose, onEdit, onDelete, statusSection, readOnly = false }: {
+export function EmployeeDetail({ employee: e, onClose, onEdit, onDelete }: {
   employee: Employee | null;
   onClose: () => void;
   onEdit: (e: Employee) => void;
   onDelete: (e: Employee) => void;
-  /** Optional cross-module status block shown under the avatar (the experimental fold-in preview). */
-  statusSection?: ReactNode;
-  /** Read-only preview mode: footer is Close only, no edit/delete actions. */
-  readOnly?: boolean;
 }) {
   const designation = e ? normalizeDesignation(e.designation) : '';
   const section = e?.section ? normalizeSection(e.section) : '';
@@ -44,9 +40,7 @@ export function EmployeeDetail({ employee: e, onClose, onEdit, onDelete, statusS
     <Dialog
       placement="right"
       open={!!e} onOpenChange={o => { if (!o) onClose(); }} size="lg" title={e ? fullName(e) : 'Employee'} description={designation || undefined}
-      footer={e && (readOnly
-        ? <div className="flex justify-end"><Button onClick={onClose}>Close</Button></div>
-        : (<DetailActions onDelete={() => onDelete(e)} onClose={onClose} onEdit={() => onEdit(e)} primary="edit"><Button asChild variant="ghost" icon="gauge"><Link href={`/employee-dashboard?person=${encodeURIComponent(e.employee_id)}`}>Dashboard</Link></Button><Button asChild variant="ghost" icon="ppe"><Link href={`/ppe?person=${encodeURIComponent(e.employee_id)}`}>PPE</Link></Button></DetailActions>))} zoomId={e ? `employees:rec:${e.id}` : undefined}
+      footer={e && (<DetailActions onDelete={() => onDelete(e)} onClose={onClose} onEdit={() => onEdit(e)} primary="edit"><Button asChild variant="ghost" icon="ppe"><Link href={`/ppe?person=${encodeURIComponent(e.employee_id)}`}>PPE</Link></Button></DetailActions>)} zoomId={e ? `employees:rec:${e.id}` : undefined}
     >
       {e && (
         <div className="flex flex-col gap-4">
@@ -62,7 +56,6 @@ export function EmployeeDetail({ employee: e, onClose, onEdit, onDelete, statusS
               <p className="font-sans text-body text-ink-muted tabular">{formatMineNumber(e.employee_id)}</p>
             </div>
           )}
-          {statusSection}
           <FactSection title="Contact">
             <FactList layout="rows">
               <Fact label="Phone">{e.phone && <PhoneLinks value={e.phone} />}</Fact>
