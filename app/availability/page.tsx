@@ -108,7 +108,7 @@ function AvailabilityContent() {
       <PageHeader
         breadcrumbs={[{ label: 'Operations and maintenance' }, { label: 'Availability' }]}
         title="Availability overview"
-        description={scope ? `Availability = (operating hours − breakdown hours) ÷ operating hours × 100. — showing ${scope} only.` : 'Availability = (operating hours − breakdown hours) ÷ operating hours × 100.'}
+        description={scope ? `Availability by machine. — showing ${scope} only.` : 'Availability by machine.'}
         actions={(
           <>
             <Button asChild variant="primary"><Link href="/breakdowns">Report breakdown</Link></Button>
@@ -124,6 +124,7 @@ function AvailabilityContent() {
           <MetricTile compact label="Breakdown" tone={s?.inBreakdown ? 'danger' : 'default'} value={s?.inBreakdown} {...tile} />
           <MetricTile compact label="Availability" value={s ? pctText(s.overallAvailability) : undefined} detail={s ? 'All equipment, lifetime' : undefined} {...tile} />
         </MetricGrid>
+        <p className="font-sans text-caption text-ink-soft">Availability = (operating hours − breakdown hours) ÷ operating hours × 100.</p>
         {stats.error && <Notice tone={stats.loaded ? 'warning' : 'danger'} title={stats.loaded ? 'Summary figures may be out of date' : 'Summary figures could not be loaded'} action={<Button size="sm" icon="refresh" onClick={() => stats.refetch()}>Try again</Button>}>{stats.error}</Notice>}
       </div>
 

@@ -201,7 +201,7 @@ function DocumentsContent() {
     <div className="flex flex-col gap-5">
       <PageHeader
         breadcrumbs={[{ label: 'Core Management' }, { label: 'Documents' }]} title="Documents"
-        description={scope ? `Find any document: search names, comments, tags and the words inside files. Preview, open and print without downloading. — showing ${scope} only.` : 'Find any document: search names, comments, tags and the words inside files. Preview, open and print without downloading.'}
+        description={scope ? `Find, preview and print any document. — showing ${scope} only.` : 'Find, preview and print any document.'}
         actions={(
           <>
             <Button icon="folder-add" disabled={!overview.overview} onClick={() => setFolderTarget({ mode: 'create', parentId: place.kind === 'folder' ? place.id : null })}>New folder</Button>
