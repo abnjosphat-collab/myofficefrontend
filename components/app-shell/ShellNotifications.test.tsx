@@ -145,6 +145,17 @@ describe('ShellNotifications badge tone', () => {
     expect(screen.getByText('1', { selector: '[aria-hidden="true"]' }).closest('[class*="bg-action"]')).not.toBeNull();
   });
 
+  it('shows the exact count, never a 9+ cap (owner, 19 Dec 2026)', () => {
+    hook.mockReturnValue({
+      notifications: [], unreadCount: 247, groupUnread: {} as Record<BellGroup, number>, urgentUnread: false,
+      loading: false, failed: false, markAllRead: () => {}, markRead: () => {},
+      totals: emptyTotals(), failedSources: [], retry: async () => {}, retryAll: retryAllSpy,
+    });
+    render(<ShellNotifications />);
+    expect(screen.getByText('247', { selector: '[aria-hidden="true"]' })).toBeInTheDocument();
+    expect(screen.queryByText('9+')).toBeNull();
+  });
+
   it('both bells render the same badge for the same counts', () => {
     const toolsBase = { unread: 0, onRetry: () => {}, onViewed: () => {}, onShowOverdue: () => {}, onShowInspection: () => {}, onShowAccounts: () => {}, onShowFeedback: () => {}, onShowToolbox: () => {} };
     const toolsZero = { overdue: 0, attention: 0, inspectionDue: 0, investigationsOverdue: 0, overdueEscalations: 0, passwordRequests: 0, feedback: 0, toolboxDue: 0, toolboxOverdue: 0 };
