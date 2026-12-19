@@ -11,6 +11,7 @@
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { toast } from 'sonner';
 import { apiFetch } from '@/lib/apiClient';
+import { useAutoRefresh } from '@/lib/useAutoRefresh';
 import { useDashboardData, type ActivityItem, type DashActivitySource, type SourceResult } from './useDashboardData';
 import { OP_GROUPS, useOperationalAlerts, type GroupTotal, type OpGroup } from './useOperationalAlerts';
 import { useMyWorkAlerts } from './useMyWorkAlerts';
@@ -172,7 +173,7 @@ export function useNotificationReadState() {
 
 export function useNotifications() {
   const { activity, loading: activityLoading, activityFailed, sources: dashSources, reloadSource: reloadDash } = useDashboardData();
-  const { alerts, loading: alertsLoading, failed: alertsFailed, totals: opTotals, backlogIdsByGroup: opBacklogRaw, sources: opSources, reloadSource: reloadOp } = useOperationalAlerts();
+  const { alerts, loading: alertsLoading, failed: alertsFailed, totals: opTotals, backlogIdsByGroup: opBacklogRaw, sources: opSources, reloadSource: reloadOp, reloadSources: reloadOps } = useOperationalAlerts();
   const { alerts: noticeAlerts, loading: noticeLoading, failed: noticeFailed, sources: noticeSources, reload: reloadNotices } = useNoticeAlerts();
   const { alerts: myWorkAlerts, loading: myWorkLoading, failed: myWorkFailed, total: myWorkTotal, backlogIds: myBacklogRaw, sources: myWorkSources, reloadSource: reloadMyWork } = useMyWorkAlerts();
   const opBacklog = opBacklogRaw ?? EMPTY_OP_BACKLOG;
@@ -252,15 +253,32 @@ export function useNotifications() {
   );
 
   /** Route a bell Retry to the hook that owns the source; unknown keys are ignored. */
-  const retry = useCallback((source: string) => {
+  const retry = useCallback(async (source: string) => {
     if (source === 'notices') { reloadNotices(); return; }
-    if (source === 'mywork') { void reloadMyWork(); return; }
+    if (source === 'mywork') { await reloadMyWork(); return; }
     if (source === 'activity-workorders' || source === 'activity-breakdowns') {
-      reloadDash(source as DashActivitySource);
+      await reloadDash(source as DashActivitySource);
       return;
     }
-    if ((OP_GROUPS as readonly string[]).includes(source)) reloadOp(source as OpGroup);
+    if ((OP_GROUPS as readonly string[]).includes(source)) await reloadOp(source as OpGroup);
   }, [reloadOp, reloadDash, reloadNotices, reloadMyWork]);
 
-  return { notifications, unreadCount, groupUnread, urgentUnread, loading, failed, markAllRead, markRead, totals, failedSources, retry };
+  /** Retry every failed source at once (the bell's single Retry button, and the self-heal tick):
+   *  operational groups rebuild together in one merge; the rest route individually. */
+  const retryAll = useCallback(async () => {
+    const opFailed = failedSources.filter(s => (OP_GROUPS as readonly string[]).includes(s.source)).map(s => s.source as OpGroup);
+    const rest = failedSources.filter(s => !(OP_GROUPS as readonly string[]).includes(s.source));
+    await Promise.all([
+      ...(opFailed.length > 0 ? [reloadOps(opFailed)] : []),
+      ...rest.map(s => retry(s.source)),
+    ]);
+  }, [failedSources, retry, reloadOps]);
+
+  // Self-heal while anything is failed: bell reads ride out a waking service at mount
+  // (fetchOrNull caps its wait), and the per-hook quiet ticks are 60-120 s, so a cold start
+  // left the panel latched in failure long after the service answered. While failures
+  // remain, retry every 15 s and on focus; the loop disables itself the moment all heal.
+  useAutoRefresh(retryAll, { every: 15_000, focus: true, enabled: failedSources.length > 0 });
+
+  return { notifications, unreadCount, groupUnread, urgentUnread, loading, failed, markAllRead, markRead, totals, failedSources, retry, retryAll };
 }

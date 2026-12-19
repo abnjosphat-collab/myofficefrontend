@@ -62,6 +62,17 @@ export function failedSourcesTitle(failed: SourceResult[]): string {
   return `${joined} could not be loaded`;
 }
 
+/** Pure — the failure notice's copy: name up to three sources in the title; beyond that a short
+ *  title with the names in the detail line, so a cold-start wall of failures stays two lines
+ *  (owner, 19 Dec 2026 — the eleven-name title plus eleven buttons buried the panel). */
+export function failedNoticeCopy(failed: SourceResult[]): { title: string; detail: string } {
+  if (failed.length <= 3) return { title: failedSourcesTitle(failed), detail: 'What you see below may be incomplete.' };
+  return {
+    title: 'Some notifications could not be loaded',
+    detail: `${failed.map(s => s.label).join(', ')} could not be loaded. What you see below may be incomplete.`,
+  };
+}
+
 function BellRow({ item, onNavigate }: { item: Notification; onNavigate: (id: string) => void }) {
   return (
     <MotionListItem as="li" className="border-b border-line-subtle last:border-b-0">
@@ -87,7 +98,8 @@ function BellRow({ item, onNavigate }: { item: Notification; onNavigate: (id: st
 
 export function ShellNotifications() {
   const [open, setOpen] = useState(false);
-  const { notifications, unreadCount, groupUnread, urgentUnread, loading, failedSources, retry, markAllRead, markRead } = useNotifications();
+  const { notifications, unreadCount, groupUnread, urgentUnread, loading, failedSources, retryAll, markAllRead, markRead } = useNotifications();
+  const failedCopy = useMemo(() => failedNoticeCopy(failedSources), [failedSources]);
   const bounceKey = useRiseKey(unreadCount);
   const visible = useMemo(() => bellVisibleItems(notifications), [notifications]);
   const groups = useMemo(() => groupBellItems(visible), [visible]);
@@ -116,18 +128,10 @@ export function ShellNotifications() {
             <div className="p-2.5">
               <Notice
                 tone="warning"
-                title={failedSourcesTitle(failedSources)}
-                action={
-                  <div className="flex flex-wrap gap-1.5">
-                    {failedSources.map(s => (
-                      <Button key={s.source} size="sm" icon="refresh" onClick={() => retry(s.source)}>
-                        Retry {s.label}
-                      </Button>
-                    ))}
-                  </div>
-                }
+                title={failedCopy.title}
+                action={<Button size="sm" icon="refresh" onClick={() => void retryAll()}>Retry</Button>}
               >
-                What you see below may be incomplete.
+                {failedCopy.detail}
               </Notice>
             </div>
           )}
