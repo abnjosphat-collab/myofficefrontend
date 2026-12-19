@@ -78,9 +78,12 @@ export function WorkOrderForm({ open, order, allOrders, onOpenChange, onChanged 
         {editing
           ? <Field label="Machine" required error={err(missing.machine, 'Enter the machine.')}><Input value={form.equipment_info} onChange={e => set({ equipment_info: e.target.value })} /></Field>
           : <MachinePicker value={form.equipment_info} onChange={v => set({ equipment_info: v })} error={err(missing.machine, 'Add at least one machine.')} />}
+        {/* The three required things first (machine above, then the job, then who) —
+            on a phone the job can be raised without scrolling past optional fields. */}
+        <Field label="Job request: what to do" required error={err(missing.job, 'Describe what the artisan should do.')}><Textarea rows={3} value={form.job_request_details} onChange={e => set({ job_request_details: e.target.value })} placeholder="Describe exactly what the artisan has to do" /></Field>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="Department"><Input value={form.to_department} onChange={e => set({ to_department: e.target.value })} placeholder="Engineering" /></Field>
           <Field label="Allocated to (artisan)" required error={err(missing.person, 'Enter who will do the job.')}><PersonNameInput value={form.allocated_to} onChange={v => set({ allocated_to: v })} placeholder="Type to search employees" /></Field>
+          <Field label="Department"><Input value={form.to_department} onChange={e => set({ to_department: e.target.value })} placeholder="Engineering" /></Field>
           <Field label="Priority"><Select aria-label="Priority" value={form.priority} onValueChange={v => set({ priority: v as WorkOrderPriority })} options={PRIORITIES} /></Field>
           <Field label="Estimated hours"><Input type="number" min={0.5} step={0.5} value={form.estimated_hours} onChange={e => set({ estimated_hours: e.target.value })} /></Field>
           <Field label="Date raised"><Input type="date" value={form.date_raised} onChange={e => set({ date_raised: e.target.value })} /></Field>
@@ -88,7 +91,6 @@ export function WorkOrderForm({ open, order, allOrders, onOpenChange, onChanged 
           <Field label="Requested by" optional><PersonNameInput value={form.requested_by} onChange={v => set({ requested_by: v })} placeholder="Who is asking for this work?" /></Field>
           <Field label="Authorising foreman" optional><PersonNameInput value={form.authorising_foreman} onChange={v => set({ authorising_foreman: v })} placeholder="Type to search employees" /></Field>
         </div>
-        <Field label="Job request: what to do" required error={err(missing.job, 'Describe what the artisan should do.')}><Textarea rows={3} value={form.job_request_details} onChange={e => set({ job_request_details: e.target.value })} placeholder="Describe exactly what the artisan has to do" /></Field>
         <Field label="Special instructions" optional><Textarea rows={2} value={form.job_instructions} onChange={e => set({ job_instructions: e.target.value })} placeholder="Safety notes, special tools, access needed" /></Field>
         <div className="flex flex-col gap-1.5"><span className="font-sans text-label font-medium text-ink">Classification <span className="font-normal text-ink-muted">Optional, the artisan can set it later</span></span><Segmented label="Classification" value={form.classification} onValueChange={v => set({ classification: v as RequestForm['classification'] })} options={CLASSES} />{form.classification === 'breakdown' && <p className="font-sans text-caption text-ink-muted">A breakdown record is created with this job — record the downtime there instead of retyping it here.</p>}</div>
       </div>
