@@ -29,7 +29,9 @@ interface EmployeeRow {
 }
 
 export async function getEmployeeOptions(): Promise<EmployeeOption[]> {
-  const rows = await api.get<EmployeeRow[]>('/api/employees?limit=2000');
+  // The lookup view returns only picker fields (the endpoint returns every
+  // employee regardless; limit= was a no-op slug that only looked bounded).
+  const rows = await api.get<EmployeeRow[]>('/api/employees?view=lookup');
   return rows
     .filter(r => r.employee_id)
     .map(r => ({

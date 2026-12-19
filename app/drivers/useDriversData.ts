@@ -8,9 +8,6 @@ import { api } from '@/lib/apiClient';
 import { useApiList } from '@/lib/useApiList';
 import type { Driver } from './types';
 
-export async function getDrivers(): Promise<Driver[]> {
-  return api.get<Driver[]>('/api/drivers?limit=2000');
-}
 export async function createDriver(payload: object): Promise<Driver> {
   return api.post<Driver>('/api/drivers', payload);
 }
@@ -25,6 +22,8 @@ export async function deleteDriver(id: number): Promise<void> {
 }
 
 export function useDriversData() {
-  const list = useApiList<Driver>('/api/drivers?limit=2000');
+  // Paged: the endpoint caps rows per request, so fetch every page instead of
+  // one unbounded slug that would silently cut the register off at the cap.
+  const list = useApiList<Driver>('/api/drivers', undefined, { paged: true });
   return { drivers: list.items, loading: list.loading, loaded: list.loaded, error: list.error, errorStatus: list.errorStatus, updatedAt: list.updatedAt, loadData: list.refetch };
 }
