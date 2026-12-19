@@ -245,6 +245,21 @@ export function useOperationalAlerts() {
     setSources(opSources(raw, askAdmin));
   }, []);
 
+  /** Re-fetch several sources in one rebuild (a bell Retry-all): parallel fetches, one merge.
+   *  reloadSource cannot be looped for this — its last-good guard discards every result after the
+   *  first concurrent caller. Unasked stays unasked, other sources keep their answers. */
+  const reloadSources = useCallback(async (groups: OpGroup[]) => {
+    const prev = dataRef.current;
+    if (!canView || !prev || groups.length === 0) return;
+    const asked = groups.filter(g => (g !== 'pw' && g !== 'feedback') || isAdmin);
+    if (asked.length === 0) return;
+    const fresh = await Promise.all(asked.map(g => read(g, 0)));
+    if (dataRef.current !== prev) return;
+    const next: OpRaw = { ...prev };
+    asked.forEach((g, i) => { next[g] = fresh[i]; });
+    applyRaw(next, isAdmin);
+  }, [canView, isAdmin, applyRaw, read]);
+
   /** Re-fetch one source (a bell Retry); unasked stays unasked, other sources keep their answers. */
   const reloadSource = useCallback(async (group: OpGroup) => {
     const prev = dataRef.current;
@@ -307,7 +322,7 @@ export function useOperationalAlerts() {
     return () => { cancelled = true; dataRef.current = null; };
   }, [canView, isAdmin, applyRaw, read]);
 
-  if (!canView) return { alerts: [] as ActivityItem[], loading: false, failed: false, totals: EMPTY_TOTALS, backlogIdsByGroup: EMPTY_BACKLOG_IDS, sources: [] as SourceResult[], reloadSource };
+  if (!canView) return { alerts: [] as ActivityItem[], loading: false, failed: false, totals: EMPTY_TOTALS, backlogIdsByGroup: EMPTY_BACKLOG_IDS, sources: [] as SourceResult[], reloadSource, reloadSources };
   const { alerts, failed, totals, backlogIdsByGroup } = loaded ?? { alerts: [] as ActivityItem[], failed: false, totals: EMPTY_TOTALS, backlogIdsByGroup: EMPTY_BACKLOG_IDS };
-  return { alerts, loading: loaded === null, failed, totals, backlogIdsByGroup, sources, reloadSource };
+  return { alerts, loading: loaded === null, failed, totals, backlogIdsByGroup, sources, reloadSource, reloadSources };
 }

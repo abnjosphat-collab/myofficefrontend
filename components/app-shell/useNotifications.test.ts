@@ -25,6 +25,7 @@ const noticeMock = vi.mocked(useNoticeAlerts);
 const myWorkMock = vi.mocked(useMyWorkAlerts);
 const reloadDash = vi.fn();
 const reloadOp = vi.fn();
+const reloadOps = vi.fn();
 const reloadNotices = vi.fn();
 const reloadMyWork = vi.fn();
 
@@ -63,6 +64,7 @@ beforeEach(() => {
       { source: 'overtime', label: 'Overtime approvals', ok: false },
     ],
     reloadSource: reloadOp,
+    reloadSources: reloadOps,
   });
   noticeMock.mockReturnValue({
     notices: [], alerts: [item('notice-1', 'notices')], loading: false, failed: false,
@@ -127,6 +129,14 @@ describe('useNotifications failures and retry (U3.3)', () => {
     result.current.retry('activity-breakdowns');
     expect(reloadOp).toHaveBeenCalledWith('overtime');
     expect(reloadNotices).toHaveBeenCalledTimes(1);
+    expect(reloadDash).toHaveBeenCalledWith('activity-breakdowns');
+  });
+
+  it('retryAll rebuilds failed operational groups together and routes the rest', async () => {
+    const { result } = renderHook(() => useNotifications());
+    await act(async () => { await result.current.retryAll(); });
+    expect(reloadOps).toHaveBeenCalledWith(['overtime']);
+    expect(reloadOp).not.toHaveBeenCalled();
     expect(reloadDash).toHaveBeenCalledWith('activity-breakdowns');
   });
 

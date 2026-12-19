@@ -1,11 +1,12 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToolsNotifications } from '@/app/tools/ToolsNotifications';
-import { ShellNotifications, bellHasUrgentUnread, bellVisibleItems, failedSourcesTitle, groupBellItems, groupCountText } from './ShellNotifications';
-import { useNotifications, type BellTotals, type Notification } from './useNotifications';
+import { ShellNotifications, bellHasUrgentUnread, bellVisibleItems, failedNoticeCopy, failedSourcesTitle, groupBellItems, groupCountText } from './ShellNotifications';
+import { useNotifications, type BellGroup, type BellTotals, type Notification } from './useNotifications';
 
 vi.mock('./useNotifications', () => ({ useNotifications: vi.fn() }));
 const hook = vi.mocked(useNotifications);
+const retryAllSpy = vi.fn();
 
 const n = (id: string, group: Notification['group']): Notification => ({
   id, group, action: id, module: 'M', icon: (() => null) as never,
@@ -63,6 +64,45 @@ describe('failedSourcesTitle', () => {
   });
 });
 
+describe('failedNoticeCopy', () => {
+  const src = (label: string) => ({ source: label, label, ok: false });
+  it('names up to three failed sources in the title', () => {
+    expect(failedNoticeCopy([src('Notices')])).toEqual({
+      title: 'Notices could not be loaded', detail: 'What you see below may be incomplete.',
+    });
+    expect(failedNoticeCopy([src('Leave approvals'), src('Overtime approvals'), src('Notices')]).title)
+      .toBe('Leave approvals, Overtime approvals and Notices could not be loaded');
+  });
+
+  it('collapses a wall of failures to a short title with the names in the detail', () => {
+    const copy = failedNoticeCopy([src('A'), src('B'), src('C'), src('D')]);
+    expect(copy.title).toBe('Some notifications could not be loaded');
+    expect(copy.detail).toBe('A, B, C, D could not be loaded. What you see below may be incomplete.');
+  });
+});
+
+describe('ShellNotifications failure panel', () => {
+  beforeEach(() => { hook.mockReset(); retryAllSpy.mockClear(); });
+
+  it('offers one Retry for every failed source, not one button per source', () => {
+    const src = (label: string) => ({ source: label, label, ok: false });
+    hook.mockReturnValue({
+      notifications: [], unreadCount: 0, groupUnread: {} as Record<BellGroup, number>, urgentUnread: false,
+      loading: false, failed: true, markAllRead: () => {}, markRead: () => {},
+      totals: emptyTotals(),
+      failedSources: [src('leave'), src('overtime'), src('sheq'), src('notices')],
+      retry: async () => {}, retryAll: retryAllSpy,
+    });
+    render(<ShellNotifications />);
+    fireEvent.click(screen.getByRole('button', { name: 'Notifications' }));
+    const buttons = screen.getAllByRole('button', { name: 'Retry' });
+    expect(buttons).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: /Retry leave/ })).toBeNull();
+    fireEvent.click(buttons[0]);
+    expect(retryAllSpy).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('bellHasUrgentUnread', () => {
   const item = (unread: boolean, status: Notification['status']): Notification => ({ ...n('x', 'sheq'), unread, status });
   it('is true only for an unread critical notification', () => {
@@ -90,7 +130,7 @@ describe('ShellNotifications badge tone', () => {
       notifications: items, unreadCount: items.filter(i => i.unread).length,
       groupUnread, urgentUnread: bellHasUrgentUnread(items),
       loading: false, failed: false, markAllRead: () => {}, markRead: () => {},
-      totals, failedSources: [], retry: () => {},
+      totals, failedSources: [], retry: async () => {}, retryAll: retryAllSpy,
     });
     render(<ShellNotifications />);
   };
