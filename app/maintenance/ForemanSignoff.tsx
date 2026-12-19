@@ -54,8 +54,8 @@ export function ForemanSignoff({ order, onSaved, canManage }: { order: WorkOrder
         <Field label={`Confirmed progress, ${f.progress}%`}><Input type="range" min={0} max={100} step={5} value={f.progress} onChange={e => set({ progress: parseInt(e.target.value, 10) || 0 })} /></Field>
       </div>
       <PhraseField label="Foreman comments" value={f.notes} onChange={v => set({ notes: v })} placeholder="Comments on the work done, observations, follow-up needed" historyKey="maint_foreman_notes" />
-      <section aria-labelledby="fs-sign" className="flex flex-col gap-3 rounded-card border border-line p-4">
-        <h3 id="fs-sign" className="font-sans text-label font-semibold text-ink">Foreman sign-off</h3>
+      {/* No heading of its own: the detail panel's "Foreman sign-off" section titles this step. */}
+      <div className="flex flex-col gap-3 rounded-card border border-line p-4">
         {canManage ? (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <Field label="Foreman name"><PersonNameInput value={f.foreman_name} onChange={v => set({ foreman_name: v })} placeholder="Type to search employees" /></Field>
@@ -72,7 +72,7 @@ export function ForemanSignoff({ order, onSaved, canManage }: { order: WorkOrder
             <p className="font-sans text-body-sm text-ink-muted">Only a manager account can sign off.</p>
           </>
         )}
-      </section>
+      </div>
       {error && <Notice tone="danger" title="The sign-off was not saved">{error}</Notice>}
       <div className="sticky bottom-0 z-10 flex justify-end border-t border-line-subtle bg-surface py-3"><Button variant="primary" icon="check" pending={pending} onClick={save}>Save foreman sign-off</Button></div>
     </div>

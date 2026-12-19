@@ -62,6 +62,8 @@ const assets = {
     'POST /api/emaint-import/assets/infer': () => (failInferA ? { __status: 400, body: { detail: 'Unsupported file (fixture)' } } : INFER_A),
     'POST /api/emaint-import/assets/preview': () => PREVIEW_A,
     'POST /api/emaint-import/assets/commit': () => (failCommitA ? { __status: 500, body: { detail: 'Commit failed (fixture)' } } : RESULT_A),
+    '/api/lookup-lists/maintenance_cutover_date': [],
+    'POST /api/lookup-lists/maintenance_cutover_date': request => ({ id: 5, value: request.postDataJSON().value }),
   },
   async ready(page, calls, { check, shot }) {
     const file = { name: 'assets.csv', mimeType: 'text/csv', buffer: Buffer.from('fixture') };
@@ -113,6 +115,21 @@ const assets = {
     const [unmatched] = await Promise.all([page.waitForEvent('download', { timeout: 15000 }).catch(() => null), page.getByRole('button', { name: 'Download Excel' }).click()]);
     check(!!unmatched && /eMaint_Assets_Unmatched/.test(unmatched.suggestedFilename()), 'the unmatched report downloads', unmatched?.suggestedFilename());
     await shot(page, 'result@1440');
+
+    // the cutover guide lives here now (it left the daily Maintenance screen):
+    // how a job moves, the shared cutover date, and the switch checklist
+    const guide = page.locator('section[aria-labelledby="cutover-guide"]');
+    check(await guide.getByRole('heading', { name: 'How a job moves' }).isVisible() && await guide.getByRole('heading', { name: 'Cutover checklist' }).isVisible(), 'the guide shows the flow and the cutover checklist');
+    check(await guide.getByRole('checkbox').count() === 9, 'the checklist has nine items');
+    check(await guide.getByText('0 of 9 done').isVisible(), 'the checklist starts unchecked');
+    await guide.getByRole('checkbox', { name: /eMaint is read-only/ }).click();
+    check(await guide.getByText('1 of 9 done').isVisible(), 'checking an item counts it');
+    await guide.getByLabel('Cutover date', { exact: true }).fill('2026-11-15');
+    await guide.getByRole('button', { name: 'Save the date' }).click();
+    await page.waitForTimeout(500);
+    const cutCall = calls.filter(c => c.method === 'POST' && c.pathname === '/api/lookup-lists/maintenance_cutover_date').pop();
+    check(cutCall?.body.value === '2026-11-15', 'saving the cutover date posts it to the shared list', JSON.stringify(cutCall?.body));
+    await shot(page, 'guide@1440');
   },
 };
 

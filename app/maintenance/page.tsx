@@ -1,5 +1,6 @@
 // app/maintenance/page.tsx — work orders: raise them, follow them through the artisan's report and the foreman's sign-off, plan the
-// recurring ones as schedules, and look back over the numbers.
+// recurring ones as schedules, and look back over the numbers (Insights, counted on the server). One tab per job: the register,
+// the schedules that raise them, and the measures. The eMaint cutover guide lives on the import page, where the work happens.
 'use client';
 
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
@@ -19,9 +20,7 @@ import { exportFilename } from '@/lib/exportUtils';
 import { formatDate } from '@/lib/format';
 import { useRecordDeepLink } from '@/lib/useRecordDeepLink';
 import { bulkDeleteWorkOrders, deleteWorkOrder, fetchWorkOrderById, uploadStrandedLocalFields, uploadStrandedSchedules } from './api';
-import { GuideView } from './GuideView';
-import { AttentionPanel } from './AttentionPanel';
-import { AnalyticsView } from './AnalyticsView';
+import { MeasuresView } from './MeasuresView';
 import { QuickCloseDialog, type QuickCloseRequest } from './QuickCloseDialog';
 import { NO_FILTERS, bulkCloseRefusal, countByStatus, filterOrders, isAwaitingSignoff, isClosable, isFiltered, isOverdue, type OrderFilters, type SortKey } from './helpers';
 import { PRIORITY, classificationLabel, priorityMeta, statusMeta } from './meta';
@@ -174,14 +173,11 @@ function MaintenanceContent() {
         <MetricTile compact label="Overdue" tone={counts.overdue ? 'danger' : 'default'} value={counts.overdue} detail={`${counts['on-hold']} on hold`} selected={tab === 'orders' && f.status === 'overdue'} onClick={() => { setTab('orders'); set({ status: f.status === 'overdue' ? 'all' : 'overdue' }); }} {...tile} />
       </MetricGrid>
 
-      <AttentionPanel overdueCount={counts.overdue} onShowOverdue={() => { setTab('orders'); set({ status: 'overdue' }); }} />
-
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList aria-label="Maintenance sections">
           <TabsTrigger value="orders" icon="wrench">Work orders</TabsTrigger>
           <TabsTrigger value="schedules" icon="clock" count={schedules.loaded ? schedules.items.filter(s => s.active).length : undefined}>Schedules</TabsTrigger>
-          <TabsTrigger value="analytics" icon="analytics">Analytics</TabsTrigger>
-          <TabsTrigger value="guide" icon="help">Guide</TabsTrigger>
+          <TabsTrigger value="insights" icon="analytics">Insights</TabsTrigger>
         </TabsList>
 
         <TabsContent value="orders" className="mt-4 flex flex-col gap-4">
@@ -228,7 +224,7 @@ function MaintenanceContent() {
                         {...bulk.card(w, `Select work order ${w.work_order_number}`)}
                         status={badges(w)}
                         facts={[{ label: 'Assigned', value: w.allocated_to || w.artisan_name || 'Unassigned' }, { label: 'Priority', value: p.label }, ...(w.due_date ? [{ label: 'Due', value: <span className={isOverdue(w) ? 'font-semibold text-danger' : ''}>{fmtDate(w.due_date)}</span> }] : []), ...(classificationLabel(w) ? [{ label: 'Class', value: classificationLabel(w) }] : [])]}
-                        meta={<div className="w-full min-w-40"><Progress value={w.progress ?? 0} label={`${w.equipment_info} progress`} /></div>}
+                        meta={(w.progress ?? 0) > 0 && (w.progress ?? 0) < 100 ? <div className="w-full min-w-40"><Progress value={w.progress} label={`${w.equipment_info} progress`} /></div> : undefined}
                         action={actionsOf(w)}
                       />
                       </ZoomLink>
@@ -247,13 +243,9 @@ function MaintenanceContent() {
           <SchedulesView list={schedules} orders={items} onEdit={s => setSchedFor({ schedule: s })} onNew={() => setSchedFor({ schedule: null })} onRaised={() => void orders.refetch()} canManage={canManage} />
         </TabsContent>
 
-        <TabsContent value="guide" className="mt-4">
-          <GuideView canManage={canManage} />
-        </TabsContent>
-
-        <TabsContent value="analytics" className="mt-4">
+        <TabsContent value="insights" className="mt-4">
           {orders.loaded
-            ? <AnalyticsView orders={items} onOpen={id => setViewingId(String(id))} />
+            ? <MeasuresView orders={items} onOpen={id => setViewingId(String(id))} />
             : (orders.error ? <p className="font-sans text-body-sm text-ink-muted">The work orders could not be loaded; see the Work orders tab.</p> : <LoadingPulse compact label="Loading work orders" />)}
         </TabsContent>
       </Tabs>

@@ -53,7 +53,7 @@ const CHECKLIST: { id: string; text: string; href?: string; link?: string }[] = 
   { id: 'bell', text: 'The bell shows assigned, overdue and waiting-for-sign-off jobs.' },
   { id: 'readonly', text: 'eMaint is read-only from the cutover date.' },
   { id: 'paper', text: 'Paper job cards print cleanly, if the site still uses them.' },
-  { id: 'checks', text: 'Two weeks of daily checks after the switch: jobs closed per day, errors, feedback (the Analytics tab).' },
+  { id: 'checks', text: 'Two weeks of daily checks after the switch: jobs closed per day, errors, feedback (the Insights tab).' },
 ];
 
 export function GuideView({ canManage }: { canManage: boolean }) {
@@ -128,7 +128,7 @@ export function GuideView({ canManage }: { canManage: boolean }) {
         <h2 id="guide-where" className="mb-2 font-display text-section font-semibold text-ink">Where things live</h2>
         <ul className="flex list-disc flex-col gap-1.5 pl-5 font-sans text-body-sm text-ink">
           <li>Your jobs, overdue jobs and jobs waiting for sign-off: the bell, top right.</li>
-          <li>Recurring work: the Schedules tab. Past numbers: the Analytics tab.</li>
+          <li>Recurring work: the Schedules tab. Past numbers: the Insights tab.</li>
           <li>Everything about one machine: <Link href="/equipment/history" className="font-medium text-action hover:underline">Machine history</Link>.</li>
           <li>Bringing eMaint across: <Link href="/maintenance/import" className="font-medium text-action hover:underline">the import</Link>.</li>
         </ul>
