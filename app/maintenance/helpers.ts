@@ -60,45 +60,6 @@ export function machinesOf(text: string): string[] {
   return text.split(',').map(s => s.trim()).filter(m => m && !seen.has(m.toLowerCase()) && !!seen.add(m.toLowerCase()));
 }
 
-export function calcStats(orders: WorkOrder[]) {
-  const by = (s: WorkOrderStatus) => orders.filter(o => o.status === s).length;
-  const total = orders.length;
-  const completed = by('completed');
-  const byClass = (c: WorkOrder['classification']) => orders.filter(o => o.classification === c).length;
-  const breakdowns = orders.filter(o => o.classification === 'breakdown');
-  const byDiscipline = (d: WorkOrder['discipline']) => orders.filter(o => o.discipline === d).length;
-
-  const artisanCostMap: Record<string, { hours: number; estimated: number; sparesCost: number; count: number }> = {};
-  breakdowns.forEach(w => {
-    const name = w.artisan_name || w.allocated_to || 'Unknown';
-    if (!artisanCostMap[name]) artisanCostMap[name] = { hours: 0, estimated: 0, sparesCost: 0, count: 0 };
-    // Actual time the artisan recorded; the supervisor's estimate only when no actual was captured (and then it is marked as estimated).
-    const actual = parseDurationHours(w.total_time_worked);
-    if (actual > 0) artisanCostMap[name].hours += actual;
-    else { const est = parseFloat(w.estimated_hours || '0') || 0; artisanCostMap[name].hours += est; artisanCostMap[name].estimated += est; }
-    artisanCostMap[name].count += 1;
-    (w.spares_used || []).forEach(s => { artisanCostMap[name].sparesCost += s.quantity * s.unit_cost; });
-  });
-  const artisanCost = Object.entries(artisanCostMap)
-    .map(([name, d]) => ({ name, hours: d.hours, estimated: d.estimated, sparesCost: d.sparesCost, count: d.count }))
-    .sort((a, b) => b.hours - a.hours || b.sparesCost - a.sparesCost);
-
-  const failureModeMap: Record<string, number> = {};
-  breakdowns.forEach(w => { if (w.failure_mode) failureModeMap[w.failure_mode] = (failureModeMap[w.failure_mode] || 0) + 1; });
-  const failureModes = Object.entries(failureModeMap).sort((a, b) => b[1] - a[1]).slice(0, 8);
-
-  const hourBuckets = new Array(24).fill(0);
-  breakdowns.forEach(w => { if (w.time_raised) { const h = parseInt(w.time_raised.split(':')[0]); if (!isNaN(h) && h >= 0 && h < 24) hourBuckets[h]++; } });
-
-  const sparesTotalCost = orders.reduce((acc, w) => acc + (w.spares_used || []).reduce((s, x) => s + x.quantity * x.unit_cost, 0), 0);
-  return {
-    total, pending: by('pending'), inProgress: by('in-progress'), completed, onHold: by('on-hold'), notDone: by('not-done'),
-    overdue: orders.filter(o => isOverdue(o)).length,
-    plannedMaintenance: byClass('planned_maintenance'), projects: byClass('project'), breakdowns: byClass('breakdown'), customClass: byClass('custom'),
-    mechanical: byDiscipline('Mechanical'), electrical: byDiscipline('Electrical'), artisanCost, failureModes, hourBuckets, sparesTotalCost,
-  };
-}
-
 /** The next WO number by the server's rule. The server allocates the real one on create; this is only the request's placeholder. */
 export function nextWONumber(existingOrders: WorkOrder[], offset = 0): string {
   const nums = existingOrders.map(w => { const m = w.work_order_number?.match(/(\d+)$/); return m ? parseInt(m[1], 10) : 0; });
@@ -303,26 +264,7 @@ export function scheduleBody(d: ScheduleDraft) {
   };
 }
 
-// ── Analytics filters ────────────────────────────────────────────────────────────────────────────────────
-export interface AnalyticsFilters { dateFrom: string; dateTo: string; department: string; artisan: string; machine: string; trade: string; failureMode: string; classification: string; discipline: string }
-export const NO_ANALYTICS_FILTERS: AnalyticsFilters = { dateFrom: '', dateTo: '', department: '', artisan: '', machine: '', trade: '', failureMode: '', classification: '', discipline: '' };
-export const analyticsFilterCount = (f: AnalyticsFilters) => Object.values(f).filter(v => v !== '').length;
-
-export function filterAnalytics(orders: WorkOrder[], f: AnalyticsFilters): WorkOrder[] {
-  return orders.filter(w => {
-    if (f.dateFrom && (w.date_raised || '') < f.dateFrom) return false;
-    if (f.dateTo && (w.date_raised || '') > f.dateTo) return false;
-    if (f.department && w.to_department !== f.department) return false;
-    if (f.discipline && w.discipline !== f.discipline) return false;
-    if (f.classification && w.classification !== f.classification) return false;
-    if (f.trade && w.trade !== f.trade) return false;
-    if (f.failureMode && w.failure_mode !== f.failureMode) return false;
-    if (f.artisan && (w.allocated_to || w.artisan_name || '').trim() !== f.artisan) return false;
-    if (f.machine && !w.equipment_info?.toLowerCase().includes(f.machine.toLowerCase())) return false;
-    return true;
-  });
-}
-
-/** The distinct, sorted, non-blank values of a field, for a filter's choices. */
-export const distinct = (values: (string | undefined | null)[]) => [...new Set(values.map(v => (v || '').trim()).filter(Boolean))].sort();
+// The Insights tab counts on the server (GET /api/maintenance/measures, M5);
+// there is deliberately no client-side analytics here any more — one counting
+// system, no second set of numbers to drift from the first.
 

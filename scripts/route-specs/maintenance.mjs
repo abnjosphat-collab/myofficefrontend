@@ -1,5 +1,6 @@
-// /maintenance: work orders (cards, table, tiles, priority and search), the three-step detail (request, artisan report, foreman
-// sign-off), raise/edit, bulk delete, schedules (raise now, pause, create) and analytics. Mock shapes mirror the real router.
+// /maintenance: work orders (cards, table, tiles, priority and search), the stacked right-side detail (request, artisan report,
+// foreman sign-off in one panel), raise/edit, bulk delete, schedules (raise now, pause, create) and insights (the server-counted
+// measures). The eMaint cutover guide is verified on the import spec, where it now lives. Mock shapes mirror the real router.
 const pad = n => String(n).padStart(2, '0');
 const local = offset => { const d = new Date(); d.setDate(d.getDate() + offset); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 const wo = (id, over = {}) => ({
@@ -85,9 +86,7 @@ const spec = {
     const cards = page.getByRole('list', { name: 'Work orders' }).getByRole('button', { name: /^Open work order/ });
     check(await cards.count() === 5, 'five work order cards (a legacy record with an unknown status and priority does not crash)', String(await cards.count()));
     check(await page.getByText('Overdue', { exact: true }).first().isVisible(), 'an overdue job says so in words');
-    await page.getByText('Needs attention').waitFor({ timeout: 8000 }).catch(() => {});
-    check(await page.getByText('1 checklist defect').isVisible(), 'the attention panel counts fresh checklist defects');
-    check(await page.getByText('1 vehicle is due a service').isVisible(), 'the attention panel counts vehicles due a service');
+    check(await page.getByText('Needs attention').count() === 0, 'no attention panel duplicates the tiles on the daily screen');
     await shot(page, 'cards@1440');
 
     await page.getByRole('button', { name: /^Overdue\s*\d/ }).click();
@@ -201,7 +200,7 @@ const spec = {
     const d = dialog('Work order WO-00002');
     await d.waitFor({ timeout: 5000 });
     check(await page.locator('[data-zoom-panel="maintenance:order:2"]').getAttribute('data-zoom-mode') === 'zoom', 'the card grows into its detail');
-    check(await d.getByRole('tab', { name: 'Artisan report' }).getAttribute('aria-selected') === 'true', 'the detail opens on the artisan report');
+    check(await d.getByRole('heading', { name: 'Work request' }).isVisible() && await d.getByRole('heading', { name: 'Artisan report' }).isVisible() && await d.getByRole('heading', { name: 'Foreman sign-off' }).isVisible(), 'the detail stacks request, artisan report and sign-off in one panel');
     await d.getByRole('button', { name: 'Done', exact: true }).click();
     const qcd = dialog('Done: WO-00002');
     await qcd.waitFor({ timeout: 5000 });
@@ -219,8 +218,7 @@ const spec = {
     await qcd.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
     const bdCall = calls.filter(c => c.method === 'POST' && c.pathname === '/api/maintenance/work-orders/2/close').pop();
     check(bdCall?.body.corrective_action === 'Replaced component' && bdCall?.body.cause_of_failure === 'Wear & tear', 'a breakdown close sends its Cause and Action codes', JSON.stringify(bdCall?.body).slice(0, 200));
-    await d.getByRole('tab', { name: 'Work request' }).click();
-    check(await d.getByText('Inspect the seal').isVisible() && await d.getByText('Alex').first().isVisible(), 'the request step shows the job and who does it');
+    check(await d.getByText('Inspect the seal').isVisible() && await d.getByText('Alex').first().isVisible(), 'the request section shows the job and who does it');
     check(await d.getByText('No downtime recorded yet.').isVisible(), 'a breakdown job without a shell offers to record its downtime');
     await d.getByRole('button', { name: 'Record downtime' }).click();
     await d.getByText('2h').first().waitFor({ timeout: 5000 }).catch(() => {});
@@ -229,7 +227,6 @@ const spec = {
     check(await d.getByText('2h').first().isVisible(), 'the recorded downtime shows in the request step');
     check(await d.getByRole('link', { name: 'Open breakdown' }).getAttribute('href') === '/breakdowns?open=31', 'the downtime opens across in Breakdowns');
     await page.waitForTimeout(450); await shot(page, 'detail@1440');
-    await d.getByRole('tab', { name: 'Artisan report' }).click();
     // removing the only spare must really remove it (an emptied list used to be left out of the save)
     await d.getByRole('button', { name: 'Remove Bearing 6204' }).click();
     await d.getByRole('group', { name: 'Classification' }).getByRole('button', { name: 'Not set' }).click();
@@ -249,8 +246,7 @@ const spec = {
     await page.getByRole('button', { name: /^Open work order WO-00002/ }).click();
     const d2 = dialog('Work order WO-00002');
     await d2.waitFor({ timeout: 5000 });
-    await d2.getByRole('tab', { name: 'Foreman sign-off' }).click();
-    check(await d2.getByRole('combobox', { name: /Final status/ }).innerText().then(t => /Completed/.test(t)), 'the foreman step starts from the current status (WO-00002 was closed above)');
+    check(await d2.getByRole('combobox', { name: /Final status/ }).innerText().then(t => /Completed/.test(t)), 'the foreman section starts from the current status (WO-00002 was closed above)');
     await d2.getByRole('button', { name: /Foreman signature, not signed/ }).click();
     const pad = page.getByRole('dialog', { name: 'Foreman signature' });
     await pad.waitFor({ timeout: 5000 });
@@ -337,33 +333,18 @@ const spec = {
     await dc2.getByRole('button', { name: 'Discard changes' }).click();
     await sf.waitFor({ state: 'hidden', timeout: 5000 });
 
-    // analytics
-    await page.getByRole('tab', { name: 'Analytics' }).click();
-    check(await page.getByRole('heading', { name: 'By classification' }).isVisible() && await page.getByRole('heading', { name: 'Failure modes' }).isVisible(), 'analytics shows the classification, status and failure mode breakdowns');
-    await page.getByRole('combobox', { name: 'Classification' }).click();
-    await page.getByRole('option', { name: 'Breakdown' }).click();
-    check(await page.getByText(/Showing 1 of 5 work orders/).isVisible(), 'an analytics filter narrows the numbers and says how many are shown');
-    check(await page.getByText('PM done on time').isVisible() && await page.getByRole('heading', { name: 'Downtime, MTTR and MTBF per machine' }).isVisible(), 'analytics shows the server-counted measures');
-    check(await page.getByText('Completion', { exact: true }).count() === 0, 'the misleading Completion tile is gone');
+    // insights: the one server-counted measures surface, with drill-downs
+    await page.getByRole('tab', { name: 'Insights' }).click();
+    await page.getByRole('heading', { name: 'Downtime, MTTR and MTBF per machine' }).waitFor({ timeout: 8000 }).catch(() => {});
+    check(await page.getByText('PM done on time').isVisible() && await page.getByRole('heading', { name: 'Downtime, MTTR and MTBF per machine' }).isVisible(), 'insights shows the server-counted measures');
     await page.getByRole('button', { name: '0-7 days: 3 jobs' }).click();
     const drill = page.getByRole('dialog', { name: 'Backlog: 0-7 days' });
     check(await drill.getByText('#WO-00002').isVisible(), 'a measure drills down to the jobs it counts');
     await drill.getByRole('button', { name: 'Close', exact: true }).click();
-    await shot(page, 'analytics@1440');
+    await shot(page, 'insights@1440');
 
-    // guide: the one-page guide and the cutover checklist
-    await page.getByRole('tab', { name: 'Guide' }).click();
-    check(await page.getByRole('heading', { name: 'How a job moves' }).isVisible() && await page.getByRole('heading', { name: 'Cutover checklist' }).isVisible(), 'the guide shows the flow and the cutover checklist');
-    check(await page.getByRole('checkbox').count() === 9, 'the checklist has nine items');
-    check(await page.getByText('0 of 9 done').isVisible(), 'the checklist starts unchecked');
-    await page.getByRole('checkbox', { name: /eMaint is read-only/ }).click();
-    check(await page.getByText('1 of 9 done').isVisible(), 'checking an item counts it');
-    await page.getByLabel('Cutover date', { exact: true }).fill('2026-11-15');
-    await page.getByRole('button', { name: 'Save the date' }).click();
-    await page.waitForTimeout(500);
-    const cutCall = calls.filter(c => c.method === 'POST' && c.pathname === '/api/lookup-lists/maintenance_cutover_date').pop();
-    check(cutCall?.body.value === '2026-11-15', 'saving the cutover date posts it to the shared list', JSON.stringify(cutCall?.body));
-    await shot(page, 'guide@1440');
+    // the cutover guide left this daily screen for the import page (verified there)
+    check(await page.getByRole('tab', { name: 'Guide' }).count() === 0 && await page.getByText('Cutover checklist').count() === 0, 'no guide tab on the daily maintenance screen');
   },
   create: {
     open: 'New work order', dialog: 'New work order', path: '/api/maintenance/work-orders', submit: 'Raise work order',

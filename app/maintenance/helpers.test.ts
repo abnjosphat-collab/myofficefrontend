@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  NO_FILTERS, artisanBody, bulkCloseRefusal, calcStats, countByStatus, countHiddenSelected, durationText, editOrderBody, filterOrders, isAwaitingSignoff, isClosable, isFiltered, isOverdue, machinesOf, newOrderBody, nextWONumber, parseDurationHours, quickCloseBody, quickCloseProblems, recurrenceLabel, type QuickCloseDraft,
-  NO_ANALYTICS_FILTERS, analyticsFilterCount, distinct, filterAnalytics, scheduleBody, scheduleProblems, type ArtisanReport, type RequestForm, type ScheduleDraft,
+  NO_FILTERS, artisanBody, bulkCloseRefusal, countByStatus, countHiddenSelected, durationText, editOrderBody, filterOrders, isAwaitingSignoff, isClosable, isFiltered, isOverdue, machinesOf, newOrderBody, nextWONumber, parseDurationHours, quickCloseBody, quickCloseProblems, recurrenceLabel, type QuickCloseDraft,
+  scheduleBody, scheduleProblems, type ArtisanReport, type RequestForm, type ScheduleDraft,
 } from './helpers';
 import { classificationLabel, priorityMeta, statusMeta } from './meta';
 import type { MaintenanceSchedule, WorkOrder } from './types';
@@ -109,20 +109,6 @@ describe('sign-off, not-done and closing', () => {
   });
 });
 
-describe('calcStats', () => {
-  it('uses recorded time for breakdown artisan hours and falls back to the estimate, marked as estimated', () => {
-    const s = calcStats([
-      wo({ classification: 'breakdown', allocated_to: 'Alex', total_time_worked: '2h 30m', failure_mode: 'Bearing failure', time_raised: '07:15', spares_used: [{ id: 's', name: 'Bearing', quantity: 2, unit_cost: 10 }] }),
-      wo({ id: '2', classification: 'breakdown', allocated_to: 'Alex', estimated_hours: '4', failure_mode: 'Bearing failure', time_raised: '07:45' }),
-      wo({ id: '3', classification: 'planned_maintenance', status: 'completed' }),
-    ]);
-    expect(s.artisanCost[0]).toMatchObject({ name: 'Alex', hours: 6.5, estimated: 4, sparesCost: 20, count: 2 });
-    expect(s.failureModes).toEqual([['Bearing failure', 2]]);
-    expect(s.hourBuckets[7]).toBe(2);
-    expect(s).toMatchObject({ total: 3, completed: 1, breakdowns: 2, plannedMaintenance: 1 });
-  });
-});
-
 describe('numbers, labels and rules', () => {
   it('suggests the next work order number', () => { expect(nextWONumber([wo({ work_order_number: 'WO-00012' })], 1)).toBe('WO-00014'); expect(nextWONumber([])).toBe('WO-00001'); });
   it('describes recurrence', () => {
@@ -192,23 +178,4 @@ describe('schedules', () => {
   });
 });
 
-describe('analytics filters', () => {
-  const rows = [
-    wo({ id: 'a', date_raised: '2026-09-05', to_department: 'Engineering', allocated_to: 'Alex', equipment_info: 'Crusher 1', discipline: 'Mechanical', trade: 'Fitter', classification: 'breakdown', failure_mode: 'Bearing failure' }),
-    wo({ id: 'b', date_raised: '2026-10-01', to_department: 'Plant', artisan_name: 'Bo', equipment_info: 'Pump', discipline: 'Electrical', classification: 'project' }),
-  ];
-  const ids = (f: Partial<typeof NO_ANALYTICS_FILTERS>) => filterAnalytics(rows, { ...NO_ANALYTICS_FILTERS, ...f }).map(r => r.id);
-  it('narrows by each field, falling back to the artisan name when nobody is allocated', () => {
-    expect(ids({})).toEqual(['a', 'b']);
-    expect(ids({ dateFrom: '2026-09-20' })).toEqual(['b']);
-    expect(ids({ dateTo: '2026-09-20' })).toEqual(['a']);
-    expect(ids({ department: 'Plant' })).toEqual(['b']);
-    expect(ids({ artisan: 'Bo' })).toEqual(['b']);
-    expect(ids({ machine: 'crusher' })).toEqual(['a']);
-    expect(ids({ classification: 'breakdown', discipline: 'Mechanical', trade: 'Fitter', failureMode: 'Bearing failure' })).toEqual(['a']);
-  });
-  it('counts active filters and lists distinct choices', () => {
-    expect(analyticsFilterCount({ ...NO_ANALYTICS_FILTERS, department: 'Plant', trade: 'Fitter' })).toBe(2);
-    expect(distinct([' b ', 'a', 'b', '', undefined, null])).toEqual(['a', 'b']);
-  });
-});
+
