@@ -11,7 +11,7 @@
 // account (see useAppShellState) — the copy says so where it matters.
 'use client';
 
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   AppearanceFields, Button, Checkbox, Dialog, Field, Input, Notice, Select, StatusBadge,
@@ -31,13 +31,9 @@ import { toast } from 'sonner';
 import { playSound, setMuted, setVoice, useSoundPrefs, VOICES, VOICE_KEYS, type SoundVoice } from '@/lib/notificationSound';
 import { SecurityPanel } from './mfa-ui';
 
-function Section({ title, children, sectionRef }: {
-  title: string;
-  children: ReactNode;
-  sectionRef?: (el: HTMLElement | null) => void;
-}) {
+function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section ref={sectionRef} className="border-b border-line-subtle pb-5 last:border-b-0 last:pb-0">
+    <section className="border-b border-line-subtle pb-5 last:border-b-0 last:pb-0">
       <h3 className="mb-3 font-display text-title font-semibold text-ink">{title}</h3>
       <div className="flex flex-col gap-4">{children}</div>
     </section>
@@ -162,15 +158,13 @@ function AccountSection() {
 }
 
 export function ShellSettings({
-  open, onOpenChange, sidebarCollapsed, onSidebarCollapsedChange, onResetCustomizations, initialSection,
+  open, onOpenChange, sidebarCollapsed, onSidebarCollapsedChange, onResetCustomizations,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   sidebarCollapsed: boolean;
   onSidebarCollapsedChange: (collapsed: boolean) => void;
   onResetCustomizations: () => void;
-  /** Section to scroll to on open (the account menu's Security item lands here). */
-  initialSection?: string;
 }) {
   const router = useRouter();
   const { reset } = useAppearance();
@@ -180,16 +174,6 @@ export function ShellSettings({
   const confirm = useConfirm();
   const defaultView = useSyncExternalStore(onPrefsChange, getDefaultView, () => 'grid' as ModuleView);
   const motionPref = useSyncExternalStore(onPrefsChange, getMotionPref, () => 'auto' as MotionPref);
-  const sectionRefs = useRef(new Map<string, HTMLElement>());
-  const registerSection = (id: string) => (el: HTMLElement | null) => {
-    if (el) sectionRefs.current.set(id, el);
-    else sectionRefs.current.delete(id);
-  };
-
-  useEffect(() => {
-    if (!open || !initialSection) return;
-    sectionRefs.current.get(initialSection)?.scrollIntoView({ block: 'start' });
-  }, [open, initialSection]);
 
   const resetFavourites = async () => {
     const ok = await confirm({
@@ -226,12 +210,12 @@ export function ShellSettings({
     >
       <div className="flex flex-col gap-5">
         {user && (
-          <Section title="Account" sectionRef={registerSection('account')}>
+          <Section title="Account">
             <AccountSection />
           </Section>
         )}
 
-        <Section title="Appearance" sectionRef={registerSection('appearance')}>
+        <Section title="Appearance">
           <AppearanceFields showThemes={showThemes} />
           <Field label="Motion" description="Reduce turns animation off across the app. Auto follows your device's reduced-motion setting.">
             <Select
@@ -243,14 +227,14 @@ export function ShellSettings({
           </Field>
         </Section>
 
-        <Section title="Layout" sectionRef={registerSection('layout')}>
+        <Section title="Layout">
           <Field label="Default view for module lists" description="Modules you open for the first time start in this view; a module remembers your last choice itself.">
             <Select aria-label="Default view for module lists" value={defaultView} onValueChange={value => setDefaultView(value as ModuleView)} options={VIEW_OPTIONS} />
           </Field>
           <Checkbox label="Use the compact sidebar on large screens" checked={sidebarCollapsed} onChange={event => onSidebarCollapsedChange(event.target.checked)} />
         </Section>
 
-        <Section title="Notification sound" sectionRef={registerSection('sound')}>
+        <Section title="Notification sound">
           <Field label="Sound" description="Played when something is saved or needs attention, for example on the compressors floor.">
             <Select
               aria-label="Notification sound"
@@ -264,13 +248,13 @@ export function ShellSettings({
         </Section>
 
         {user && (
-          <Section title="Security" sectionRef={registerSection('security')}>
+          <Section title="Security">
             <SecurityPanel />
           </Section>
         )}
 
         {isAtLeast('admin') && (
-          <Section title="Admin" sectionRef={registerSection('admin')}>
+          <Section title="Admin">
             <div className="flex flex-wrap gap-2">
               <Button icon="admin-role" onClick={() => go('/admin')}>Admin panel</Button>
               <Button icon="settings" onClick={() => go('/admin/lists')}>Shared lists</Button>
@@ -278,7 +262,7 @@ export function ShellSettings({
           </Section>
         )}
 
-        <Section title="Data on this device" sectionRef={registerSection('data')}>
+        <Section title="Data on this device">
           <div className="flex flex-wrap gap-2">
             <Button
               icon="reset"

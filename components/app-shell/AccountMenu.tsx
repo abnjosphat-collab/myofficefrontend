@@ -1,7 +1,9 @@
 // components/app-shell/AccountMenu.tsx — the signed-in / signed-out slot at the end of the top bar.
 // Auth behaviour is unchanged (signOut then reload; the sign-in dialog hosts AuthForm).
-// Settings and Security/2FA live in the one Settings surface (ShellSettings):
-// the items below open it directly, the Security one scrolled to its section.
+// Settings (account, appearance, security) has ONE entry point: the gear in the
+// top bar. The account menu keeps only what the gear does not do — Admin panel
+// for admins, and Sign out. (Owner, 19 Dec 2026: the duplicated Settings items
+// here made two doors to the same room.)
 'use client';
 
 import { useState } from 'react';
@@ -21,7 +23,7 @@ function Avatar({ url, size = 'md' }: { url: string | null; size?: 'md' | 'lg' }
   );
 }
 
-export function AccountMenu({ onOpenSettings }: { onOpenSettings: (section?: string) => void }) {
+export function AccountMenu() {
   const router = useRouter();
   const { user, profile, loading, signOut, isAtLeast, scope } = useAuth();
   const [authMode, setAuthMode] = useState<'login' | 'signup' | null>(null);
@@ -67,8 +69,6 @@ export function AccountMenu({ onOpenSettings }: { onOpenSettings: (section?: str
           <div className="px-2.5 pb-2"><StatusBadge tone="neutral" icon="shield">{ROLE_LABELS[role]}</StatusBadge></div>
           <MenuSeparator />
           {isAtLeast('admin') && <MenuItem icon="admin-role" onSelect={() => router.push('/admin')}>Admin panel</MenuItem>}
-          <MenuItem icon="settings" onSelect={() => onOpenSettings()}>Settings</MenuItem>
-          <MenuItem icon="lock" onSelect={() => onOpenSettings('security')}>Security and two-factor sign-in</MenuItem>
           <MenuSeparator />
           <MenuItem icon="sign-out" tone="danger" onSelect={async () => { // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- full load on purpose: sign-out must start from a clean page, like sign-in does.
           await signOut(); window.location.href = '/login'; }}>Sign out</MenuItem>

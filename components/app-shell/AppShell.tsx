@@ -30,8 +30,6 @@ export function AppShell({ children, migrated = false }: { children: ReactNode; 
   const s = useAppShellState();
   const { appearance } = useAppearance();
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [settingsSection, setSettingsSection] = useState<string | undefined>(undefined);
-  const openSettings = (section?: string) => { setSettingsSection(section); setSettingsOpen(true); };
   const [searchFocusSignal, setSearchFocusSignal] = useState(0);
 
   // App-wide: clicking anywhere in a date/time input opens the native picker (not just
@@ -60,7 +58,7 @@ export function AppShell({ children, migrated = false }: { children: ReactNode; 
       <ServiceWorkerRegistrar />
       <AppFrame
         contained={migrated}
-        topBar={<ShellTopBar onOpenSettings={openSettings} />}
+        topBar={<ShellTopBar onOpenSettings={() => setSettingsOpen(true)} />}
         sidebar={(
           <ShellSidebar
             open={s.sidebarOpen}
@@ -107,11 +105,10 @@ export function AppShell({ children, migrated = false }: { children: ReactNode; 
 
       <ShellSettings
         open={settingsOpen}
-        onOpenChange={next => { setSettingsOpen(next); if (!next) setSettingsSection(undefined); }}
+        onOpenChange={setSettingsOpen}
         sidebarCollapsed={s.sidebarCollapsed}
         onSidebarCollapsedChange={s.setSidebarCollapsed}
         onResetCustomizations={s.resetCustomizations}
-        initialSection={settingsSection}
       />
       <QuickActionsManagePanel open={s.quickActionsManageOpen} onClose={() => s.setQuickActionsManageOpen(false)} />
       <ActiveNoticesPopup />
