@@ -4,7 +4,7 @@
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { AppShell } from '@/components/app-shell';
-import { Button, DataRegion, DataTable, DetailActions, Dialog, EmptyState, Field, FormDialog, Input, MetricGrid, MetricTile, MotionList, MotionListItem, PageHeader, Progress, Rating, RecordCard, RowActions, Segmented, Select, StatusBadge, Tag, Toolbar, ViewToggle, VIEW_CARDS_TABLE, ZoomLink, deriveDataStatus, isTransientStatus, sortRows, useConfirm, useViewPreference, type Column, type SortState, Fact, FactList, BulkBar, useBulkSelection, rowId } from '@/components/ui-system';
+import { Button, DataRegion, DataTable, DetailActions, Dialog, EmptyState, Field, FormDialog, Input, MetricGrid, MetricTile, MotionList, MotionListItem, PageHeader, Progress, Rating, RecordCard, RowActions, Segmented, Select, StatusBadge, Tag, Toolbar, ViewToggle, VIEW_CARDS_TABLE, ZoomLink, deriveDataStatus, isTransientStatus, sortRows, useConfirm, useViewPreference, type Column, type SortState, Fact, FactList, FactSection, BulkBar, useBulkSelection, rowId } from '@/components/ui-system';
 import { statusTone } from '@/lib/status';
 import { DownloadButton, type DLColumn } from '@/components/shared/DownloadButton';
 import { exportFilename } from '@/lib/exportUtils';
@@ -50,21 +50,22 @@ function JobsList({ jobs }: { jobs: Job[] }) {
 
 function ContractorDetails({ contractor, onClose, onEdit, onDelete }: { contractor: Contractor | null; onClose: () => void; onEdit: (c: Contractor) => void; onDelete: (c: Contractor) => void }) {
   return (
-    <Dialog open={contractor !== null} onOpenChange={open => { if (!open) onClose(); }} title={contractor?.company ?? 'Contractor'} description={contractor ? [contractor.trade, contractor.contact].filter(Boolean).join(' · ') : undefined} size="md" zoomId={contractor ? `contractors:rec:${contractor.id}` : undefined} footer={contractor && <DetailActions onEdit={() => onEdit(contractor)} onDelete={() => onDelete(contractor)} onClose={onClose} />}>
+    <Dialog placement="right" size="lg" open={contractor !== null} onOpenChange={open => { if (!open) onClose(); }} title={contractor?.company ?? 'Contractor'} description={contractor ? [contractor.trade, contractor.contact].filter(Boolean).join(' · ') : undefined} zoomId={contractor ? `contractors:rec:${contractor.id}` : undefined} footer={contractor && <DetailActions onEdit={() => onEdit(contractor)} onDelete={() => onDelete(contractor)} onClose={onClose} />}>
       {contractor && (
         <div className="flex flex-col gap-5">
-          <FactList>
-            <Fact label="Status"><StatusTag status={contractor.status} /></Fact>
-            <Fact label="Rating"><Rating value={contractor.rating} /><span className="text-ink-muted">{contractor.rating} of 5</span></Fact>
-            <Fact label="Phone">{contractor.phone || 'Not set'}</Fact>
-            <Fact label="Trade">{contractor.trade || 'Unspecified'}</Fact>
-            <Fact label="Contract expiry"><Expiry date={contractor.contractExpiry} /></Fact>
-            <Fact label="Insurance expiry"><Expiry date={contractor.insuranceExpiry} /></Fact>
-          </FactList>
-          <section>
-            <h3 className="mb-2 font-display text-title font-semibold text-ink">Active jobs</h3>
+          <FactSection title="Details">
+            <FactList layout="rows">
+              <Fact label="Status"><StatusTag status={contractor.status} /></Fact>
+              <Fact label="Rating"><Rating value={contractor.rating} /><span className="text-ink-muted">{contractor.rating} of 5</span></Fact>
+              <Fact label="Phone">{contractor.phone || 'Not set'}</Fact>
+              <Fact label="Trade">{contractor.trade || 'Unspecified'}</Fact>
+              <Fact label="Contract expiry"><Expiry date={contractor.contractExpiry} /></Fact>
+              <Fact label="Insurance expiry"><Expiry date={contractor.insuranceExpiry} /></Fact>
+            </FactList>
+          </FactSection>
+          <FactSection title="Active jobs">
             <JobsList jobs={contractor.jobs} />
-          </section>
+          </FactSection>
         </div>
       )}
     </Dialog>
