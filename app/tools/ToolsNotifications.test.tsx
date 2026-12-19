@@ -57,9 +57,10 @@ describe('ToolsNotifications badge tone', () => {
     expect(badgeFor('1')?.className).toContain('bg-action');
   });
 
-  it('caps a large unread value at 9+', () => {
+  it('shows the exact count at any size, never a 9+ cap (owner, 19 Dec 2026)', () => {
     render(<ToolsNotifications {...base} counts={{ ...zero, inspectionDue: 12 }} unread={12} />);
-    expect(screen.getByText('9+', { selector: '.sr-only' })).toBeInTheDocument();
+    expect(screen.getByText('12', { selector: '.sr-only' })).toBeInTheDocument();
+    expect(screen.queryByText('9+')).toBeNull();
   });
 });
 

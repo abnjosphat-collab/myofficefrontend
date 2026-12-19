@@ -12,11 +12,13 @@ export function bellBadgeTone(urgent: boolean): 'brand' | 'danger' {
   return urgent ? 'danger' : 'brand';
 }
 
-/** The bell count badge. The parent must be `relative`; large values cap at 9+. */
+/** The bell count badge. The parent must be `relative`. The count is exact at
+ *  any size (owner, 19 Dec 2026): clicking a notification must visibly count
+ *  the badge down by one, which a 9+ cap hid whenever more than nine were unread. */
 export function BellBadge({ value, urgent }: { value: number; urgent: boolean }) {
   return (
     <span className="pointer-events-none absolute -right-0.5 -top-0.5">
-      <CountBadge value={<NumberTransition value={Math.min(value, 9)} suffix={value > 9 ? '+' : ''} />} tone={bellBadgeTone(urgent)} />
+      <CountBadge value={<NumberTransition value={value} />} tone={bellBadgeTone(urgent)} />
     </span>
   );
 }

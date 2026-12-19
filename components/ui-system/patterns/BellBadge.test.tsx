@@ -25,9 +25,9 @@ describe('BellBadge', () => {
     expect(visible.closest('span[class*="bg-danger"]')).not.toBeNull();
   });
 
-  it('caps a large value at 9+', () => {
+  it('shows a large value exactly, with no cap', () => {
     render(<BellBadge value={12} urgent={false} />);
-    expect(screen.getByText('9+', { selector: '.sr-only' })).toBeInTheDocument();
-    expect(screen.getByText('9+', { selector: '[aria-hidden="true"]' })).toBeInTheDocument();
+    expect(screen.getByText('12', { selector: '.sr-only' })).toBeInTheDocument();
+    expect(screen.getByText('12', { selector: '[aria-hidden="true"]' })).toBeInTheDocument();
   });
 });
