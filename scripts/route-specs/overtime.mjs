@@ -119,6 +119,7 @@ const spec = {
     await empFilter.click();
     await empFilter.fill('Bo');
     await page.getByRole('option', { name: /Bo Ng/ }).click();
+    for (let i = 0; i < 25 && (await cards.count()) !== 1; i += 1) await page.waitForTimeout(200);
     check(await cards.count() === 1, 'choosing an employee shows only their requests');
     check(await page.getByRole('combobox', { name: 'Employee' }).count() === 0, 'only one employee can be filtered at a time');
     const stats = page.getByRole('region', { name: 'Quick stats for Bo Ng' });
