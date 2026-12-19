@@ -1,11 +1,12 @@
 'use client';
 
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { cn } from '../foundations/cn';
 import { Icon } from '../foundations/Icon';
 import type { IconMeaning } from '../foundations/icon-meanings';
 import { SlidingIndicator, useSlidingIndicator } from '../motion';
 import { oneOf, usePersistentState } from '../hooks/usePersistentState';
+import { getDefaultView } from '@/lib/prefs';
 
 export type ViewOption<T extends string> = { value: T; label: string; icon: IconMeaning };
 
@@ -57,8 +58,26 @@ export function ViewToggle<T extends string>({ value, onValueChange, options, cl
   );
 }
 
-/** Persisted view preference per module: `const [view, setView] = useViewPreference('equipment', VIEW_GRID_LIST)`. */
+/**
+ * Persisted view preference per module: `const [view, setView] = useViewPreference('equipment', VIEW_GRID_LIST)`.
+ * The module's own last choice (stored under its key) always wins. With no stored
+ * choice and no explicit `fallback`, the Settings "Default view" seeds the first
+ * visit: grid → the first option, list → the second. Seeding happens after mount
+ * (like the stored read) so server and first client render agree.
+ */
 export function useViewPreference<T extends string>(moduleKey: string, options: ReadonlyArray<ViewOption<T>>, fallback?: T) {
   const values = options.map(option => option.value);
-  return usePersistentState<T>(`myoffice_view_${moduleKey}`, fallback ?? values[0], oneOf(values));
+  const storageKey = `myoffice_view_${moduleKey}`;
+  const [value, setValue, ready] = usePersistentState<T>(storageKey, fallback ?? values[0], oneOf(values));
+  const seededRef = useRef(false);
+  useEffect(() => {
+    if (seededRef.current || fallback !== undefined) return;
+    seededRef.current = true;
+    try {
+      if (window.localStorage.getItem(storageKey) !== null) return; // the module's own choice stands
+    } catch { return; }
+    const seeded = values[getDefaultView() === 'list' ? 1 : 0] ?? values[0];
+    if (seeded !== undefined) setValue(seeded);
+  }, [storageKey, fallback, values, setValue]);
+  return [value, setValue, ready] as const;
 }
