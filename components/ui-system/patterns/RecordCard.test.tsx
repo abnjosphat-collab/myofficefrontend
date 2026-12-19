@@ -2,7 +2,19 @@
 // Checking it never opens the card (it sits above the stretched open button).
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { RecordCard } from './RecordCard';
+import { PersonAvatar, RecordCard } from './RecordCard';
+
+describe('RecordCard leading well', () => {
+  it('renders the leading content before the title, and none when omitted', () => {
+    const { rerender, container } = render(<RecordCard title="Ann Alpha" leading={<PersonAvatar />} onOpen={() => {}} openLabel="Open Ann Alpha" />);
+    const avatar = container.querySelector('span.rounded-full');
+    expect(avatar).not.toBeNull();
+    expect(avatar!.getAttribute('aria-hidden')).toBe('true');
+    expect(avatar!.compareDocumentPosition(screen.getByRole('button', { name: 'Open Ann Alpha' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    rerender(<RecordCard title="Ann Alpha" onOpen={() => {}} openLabel="Open Ann Alpha" />);
+    expect(container.querySelector('span.rounded-full')).toBeNull();
+  });
+});
 
 describe('RecordCard selection', () => {
   it('shows no checkbox unless selectable', () => {

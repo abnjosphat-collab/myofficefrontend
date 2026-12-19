@@ -7,7 +7,7 @@ import { Suspense, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
 import { AppShell } from '@/components/app-shell';
-import { Button, DataRegion, DataTable, EmptyState, ExportButton, FilterField, IconButton, MetricGrid, MetricTile, MoreMenu, PageHeader, Pagination, PhoneLinks, RecordCard, SearchField, Select, StatusBadge, Toolbar, UpdatedCaption, ViewToggle, VIEW_CARDS_TABLE, MotionList, MotionListItem, ZoomLink, deriveDataStatus, isTransientStatus, pageSlice, useViewPreference, type Column, EXPORT_CHECK_MS, useActionFeedback, BulkBar, useBulkSelection, rowId, Segmented } from '@/components/ui-system';
+import { Button, DataRegion, DataTable, EmptyState, ExportButton, FilterField, IconButton, MetricGrid, MetricTile, MoreMenu, PageHeader, Pagination, PhoneLinks, RecordCard, PersonAvatar, SearchField, Select, StatusBadge, Toolbar, UpdatedCaption, ViewToggle, VIEW_CARDS_TABLE, MotionList, MotionListItem, ZoomLink, deriveDataStatus, isTransientStatus, pageSlice, useViewPreference, type Column, EXPORT_CHECK_MS, useActionFeedback, BulkBar, useBulkSelection, rowId, Segmented } from '@/components/ui-system';
 import { useBulkDelete } from '@/lib/useBulkDelete';
 import { exportFilename } from '@/lib/exportUtils';
 import { useAuth } from '@/lib/auth-context';
@@ -121,6 +121,7 @@ function EmployeesContent() {
   const card = (e: Employee, withSection: boolean) => (
     <ZoomLink zoomId={`employees:rec:${e.id}`} className="h-full">
     <RecordCard
+      leading={<PersonAvatar />}
       eyebrow={formatMineNumber(e.employee_id)} title={fullName(e)} subtitle={normalizeDesignation(e.designation) || 'No designation'} openLabel={`Open ${fullName(e)}`} onOpen={() => setViewingId(e.id)} {...bulk.card(e, `Select ${fullName(e)}`)}
       status={badges(e, withSection)}
       facts={[...(e.phone ? [{ label: 'Phone', value: <PhoneLinks value={e.phone} /> }] : []), ...(e.supervisor ? [{ label: 'Supervisor', value: e.supervisor }] : [])]}

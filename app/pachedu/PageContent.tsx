@@ -6,7 +6,7 @@ import { PersonNameInput } from '@/components/ui-system';
 import { toast } from 'sonner';
 import { AppShell } from '@/components/app-shell';
 import { useAuth } from '@/lib/auth-context';
-import { Button, Checkbox, DataRegion, DataTable, Dialog, EmptyState, Field, FormDialog, IconButton, Input, MetricGrid, MetricTile, PageHeader, MotionList, MotionListItem, RecordCard, SearchField, Segmented, Select, StatusBadge, Textarea, Toolbar, UpdatedCaption, ViewToggle, VIEW_CARDS_TABLE, deriveDataStatus, isTransientStatus, sortRows, useViewPreference, type Column, type IconMeaning, type SortState, type Tone, FilterField, Fact, FactList, DetailActions, RowActions, ZoomLink, BulkBar, useBulkSelection, rowId } from '@/components/ui-system';
+import { Button, Checkbox, DataRegion, DataTable, Dialog, EmptyState, Field, FormDialog, IconButton, Input, MetricGrid, MetricTile, PageHeader, MotionList, MotionListItem, RecordCard, PersonAvatar, SearchField, Segmented, Select, StatusBadge, Textarea, Toolbar, UpdatedCaption, ViewToggle, VIEW_CARDS_TABLE, deriveDataStatus, isTransientStatus, sortRows, useViewPreference, type Column, type IconMeaning, type SortState, type Tone, FilterField, Fact, FactList, DetailActions, RowActions, ZoomLink, BulkBar, useBulkSelection, rowId } from '@/components/ui-system';
 import { useBulkDelete } from '@/lib/useBulkDelete';
 import { DownloadButton, type DLColumn } from '@/components/shared/DownloadButton';
 import { SuggestField } from '@/components/shared/SuggestField';
@@ -155,7 +155,7 @@ function DetailDialog({ report, onClose, onEdit, onDelete, onStatusChange }: { r
             <div className="flex flex-wrap gap-2"><SectionBadge section={report.sectionChoice} /><BehaviourBadge value={report.behaviourType} /><StatusTag status={report.status} />{hasSeriousImpact(report) && <RiskBadge />}</div>
             <div className="w-44"><Field label="Change status"><Select aria-label="Change status" value={report.status} onValueChange={v => onStatusChange(report.id, v as PacheduStatus)} options={STATUSES.map(s => ({ value: s, label: STATUS_META[s].label }))} /></Field></div>
           </div>
-          <FactList>
+          <FactList layout="rows">
             <Fact label="Location">{report.location || 'Not specified'}</Fact>
             <Fact label="Date">{formatDate(report.date)}</Fact>
             <Fact label="Observer">{report.observerName || 'Anonymous'}</Fact>
@@ -328,6 +328,7 @@ function PacheduContent() {
               <MotionListItem key={r.id}>
               <ZoomLink zoomId={`pachedu:rec:${r.id}`}>
               <RecordCard {...bulk.card(r, `Select observation of ${formatDate(r.date)}`)}
+                leading={<PersonAvatar />}
                 eyebrow={`${formatDate(r.date)}${r.location ? ` · ${r.location}` : ''}`}
                 title={r.observerName || 'Anonymous'}
                 status={<StatusTag status={r.status} />}

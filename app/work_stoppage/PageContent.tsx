@@ -169,7 +169,7 @@ function DetailDialog({ report, onClose, onEdit, onDelete }: { report: WorkStopp
               <Progress value={progress.pct} label="Corrective action progress" />
             </div>
           )}
-          <FactList>
+          <FactList layout="rows">
             <Fact label="Department">{report.department}</Fact>
             <Fact label="Section"><SectionBadge section={report.section} /></Fact>
             <Fact label="Issued by">{report.stoppageBy}</Fact>

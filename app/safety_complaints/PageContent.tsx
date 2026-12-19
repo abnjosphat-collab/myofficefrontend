@@ -111,7 +111,7 @@ function DetailDialog({ complaint, onClose, onEdit, onDelete }: { complaint: Com
       {complaint && (
         <div className="flex flex-col gap-4">
           <div className="flex flex-wrap gap-2"><StatusTag status={complaint.status} /><PriorityTag priority={complaint.priority} /></div>
-          <FactList>
+          <FactList layout="rows">
             <Fact label="Date">{formatDate(complaint.date)}</Fact>
             <Fact label="Raised by">{complaint.raisedBy || 'Anonymous'}</Fact>
             <Fact label="Category">{complaint.category}</Fact>
