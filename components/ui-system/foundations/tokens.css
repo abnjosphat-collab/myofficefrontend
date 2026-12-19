@@ -184,9 +184,9 @@
   }
 }
 
-/* Simulated reduced motion for the /dev/motion gallery switch: the same
-   instant behaviour as the media query above, driven by
-   document.documentElement.dataset.moMotion = 'reduce' (dev route only). */
+/* Reduced motion on request: the /dev/motion gallery switch and the Settings
+   Motion choice ("Reduce") drive the same instant behaviour as the media
+   query above, via document.documentElement.dataset.moMotion = 'reduce'. */
 :root[data-mo-motion="reduce"] {
   --mo-duration-fast: 1ms;
   --mo-duration-base: 1ms;
