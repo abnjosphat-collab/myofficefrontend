@@ -55,6 +55,13 @@ export function bellHasUrgentUnread(items: Array<Pick<Notification, 'unread' | '
   return items.some(n => n.unread && n.status === 'critical');
 }
 
+/** Pure — the bell's accessible label. When sources failed to load, the count
+ * understates the inbox, so the label says so instead of sounding complete. */
+export function bellLabel(unreadCount: number, failedCount: number): string {
+  const base = unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications';
+  return failedCount > 0 ? `${base} — some could not be loaded` : base;
+}
+
 /** Pure — "X could not be loaded", "X and Y could not be loaded", "X, Y and Z could not be loaded". */
 export function failedSourcesTitle(failed: SourceResult[]): string {
   const names = failed.map(s => s.label);
@@ -98,6 +105,12 @@ function BellRow({ item, onNavigate }: { item: Notification; onNavigate: (id: st
 
 export function ShellNotifications() {
   const [open, setOpen] = useState(false);
+  const [retrying, setRetrying] = useState(false);
+  const onRetry = async () => {
+    if (retrying) return;
+    setRetrying(true);
+    try { await retryAll(); } finally { setRetrying(false); }
+  };
   const { notifications, unreadCount, groupUnread, urgentUnread, loading, failedSources, retryAll, markAllRead, markRead } = useNotifications();
   const failedCopy = useMemo(() => failedNoticeCopy(failedSources), [failedSources]);
   const bounceKey = useRiseKey(unreadCount);
@@ -114,7 +127,7 @@ export function ShellNotifications() {
     <Popover open={open} onOpenChange={setOpen}>
       <span className="relative inline-flex">
         <PopoverTrigger asChild>
-          <IconButton icon="bell" label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'} variant="shell" size="shell" bounceTrigger={bounceKey} />
+          <IconButton icon="bell" label={bellLabel(unreadCount, failedSources.length)} variant="shell" size="shell" bounceTrigger={bounceKey} />
         </PopoverTrigger>
         {unreadCount > 0 && <BellBadge value={unreadCount} urgent={urgentUnread ?? bellHasUrgentUnread(notifications)} />}
       </span>
@@ -129,7 +142,7 @@ export function ShellNotifications() {
               <Notice
                 tone="warning"
                 title={failedCopy.title}
-                action={<Button size="sm" icon="refresh" onClick={() => void retryAll()}>Retry</Button>}
+                action={<Button size="sm" icon="refresh" pending={retrying} disabled={retrying} onClick={() => void onRetry()}>Retry</Button>}
               >
                 {failedCopy.detail}
               </Notice>

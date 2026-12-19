@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToolsNotifications } from '@/app/tools/ToolsNotifications';
-import { ShellNotifications, bellHasUrgentUnread, bellVisibleItems, failedNoticeCopy, failedSourcesTitle, groupBellItems, groupCountText } from './ShellNotifications';
+import { ShellNotifications, bellHasUrgentUnread, bellLabel, bellVisibleItems, failedNoticeCopy, failedSourcesTitle, groupBellItems, groupCountText } from './ShellNotifications';
 import { useNotifications, type BellGroup, type BellTotals, type Notification } from './useNotifications';
 
 vi.mock('./useNotifications', () => ({ useNotifications: vi.fn() }));
@@ -82,7 +82,7 @@ describe('failedNoticeCopy', () => {
 });
 
 describe('ShellNotifications failure panel', () => {
-  beforeEach(() => { hook.mockReset(); retryAllSpy.mockClear(); });
+  beforeEach(() => { hook.mockReset(); retryAllSpy.mockReset(); });
 
   it('offers one Retry for every failed source, not one button per source', () => {
     const src = (label: string) => ({ source: label, label, ok: false });
@@ -94,12 +94,40 @@ describe('ShellNotifications failure panel', () => {
       retry: async () => {}, retryAll: retryAllSpy,
     });
     render(<ShellNotifications />);
-    fireEvent.click(screen.getByRole('button', { name: 'Notifications' }));
+    fireEvent.click(screen.getByRole('button', { name: /Notifications/ }));
     const buttons = screen.getAllByRole('button', { name: 'Retry' });
     expect(buttons).toHaveLength(1);
     expect(screen.queryByRole('button', { name: /Retry leave/ })).toBeNull();
     fireEvent.click(buttons[0]);
     expect(retryAllSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores a second Retry tap while the first retry is still running', async () => {
+    const src = (label: string) => ({ source: label, label, ok: false });
+    retryAllSpy.mockImplementation(() => new Promise(() => {}));
+    hook.mockReturnValue({
+      notifications: [], unreadCount: 0, groupUnread: {} as Record<BellGroup, number>, urgentUnread: false,
+      loading: false, failed: true, markAllRead: () => {}, markRead: () => {},
+      totals: emptyTotals(),
+      failedSources: [src('leave')],
+      retry: async () => {}, retryAll: retryAllSpy,
+    });
+    render(<ShellNotifications />);
+    fireEvent.click(screen.getByRole('button', { name: /Notifications/ }));
+    const retry = screen.getByRole('button', { name: 'Retry' });
+    fireEvent.click(retry);
+    fireEvent.click(retry);
+    expect(retryAllSpy).toHaveBeenCalledTimes(1);
+    expect(retry).toBeDisabled();
+  });
+});
+
+describe('bellLabel', () => {
+  it('names the unread count, and admits incomplete loading when sources failed', () => {
+    expect(bellLabel(0, 0)).toBe('Notifications');
+    expect(bellLabel(3, 0)).toBe('Notifications, 3 unread');
+    expect(bellLabel(0, 2)).toBe('Notifications — some could not be loaded');
+    expect(bellLabel(3, 2)).toBe('Notifications, 3 unread — some could not be loaded');
   });
 });
 
