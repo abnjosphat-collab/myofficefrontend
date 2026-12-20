@@ -6,7 +6,7 @@ import { PersonNameInput } from '@/components/ui-system';
 import { toast } from 'sonner';
 import { AppShell } from '@/components/app-shell';
 import { useAuth } from '@/lib/auth-context';
-import { Button, DataRegion, DataTable, Dialog, EmptyState, Field, FormDialog, IconButton, Input, MetricGrid, MetricTile, Notice, PageHeader, MotionList, MotionListItem, RecordCard, SearchField, Select, StatusBadge, Textarea, Toolbar, UpdatedCaption, ViewToggle, VIEW_CARDS_TABLE, deriveDataStatus, isTransientStatus, sortRows, useViewPreference, type Column, type IconMeaning, type SortState, type Tone, FilterField, Fact, FactList, FactSection, DetailActions, RowActions, ZoomLink, BulkBar, useBulkSelection, rowId } from '@/components/ui-system';
+import { Button, DataRegion, DataTable, Dialog, EmptyState, Field, FormDialog, IconButton, Input, MetricGrid, MetricTile, Notice, PageHeader, MotionList, MotionListItem, RecordCard, SearchField, Select, StatusBadge, Textarea, Toolbar, UpdatedCaption, ViewToggle, VIEW_CARDS_TABLE, sortRows, useViewPreference, type Column, type IconMeaning, type Tone, FilterField, Fact, FactList, FactSection, DetailActions, RowActions, ZoomLink, BulkBar, useBulkSelection, rowId } from '@/components/ui-system';
 import { useBulkDelete } from '@/lib/useBulkDelete';
 import { DownloadButton, type DLColumn } from '@/components/shared/DownloadButton';
 import { PhotoUpload } from '@/components/shared/PhotoUpload';
@@ -21,6 +21,7 @@ import { exportStatusColor, priorityTone, statusTone } from '@/lib/status';
 import { useConfirmDelete } from '@/lib/useConfirmDelete';
 import { SectionBadge } from '@/components/shared/SectionBadge';
 import { dialogKey, useResetOnOpen } from '@/lib/useResetOnOpen';
+import { registerStatus, useRegisterState } from '@/lib/useRegisterState';
 import { useRecordDeepLink } from '@/lib/useRecordDeepLink';
 
 const SECTIONS: SectionType[] = ['mechanical', 'electrical', 'Projects'];
@@ -246,16 +247,10 @@ function InspectionContent() {
   const { scope } = useAuth();
   const { inspections, loading, loaded, error, errorStatus, updatedAt, refetch } = useSheqInspectionData();
   const [view, setView] = useViewPreference('sheq-inspection', VIEW_CARDS_TABLE);
-  const [search, setSearch] = useState('');
+  const { search, setSearch, dateFrom, setDateFrom, dateTo, setDateTo, sort, setSort, editing, dialogOpen, setDialogOpen, viewing, setViewing, openEditor, clearBase, calmKey } = useRegisterState<SHEQFormData>();
   const [sectionF, setSectionF] = useState(ALL);
   const effSection = scope ?? sectionF;
   const [statusF, setStatusF] = useState(ALL);
-  const [dateFrom, setDateFrom] = useState('');
-  const [dateTo, setDateTo] = useState('');
-  const [sort, setSort] = useState<SortState>(null);
-  const [editing, setEditing] = useState<SHEQFormData | undefined>();
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [viewing, setViewing] = useState<SHEQFormData | null>(null);
   // Bell deep link (?open=<id>): land on the inspection.
   const [deepNotice, setDeepNotice] = useState<string | null>(null);
   useRecordDeepLink({
@@ -292,15 +287,11 @@ function InspectionContent() {
     ids: bulk.chosen.map(r => r.id), run: id => deleteInspection(String(id)), singular: 'inspection', plural: 'inspections',
     after: async () => { bulk.clear(); await refetch(); },
   });
-  const listCalm = JSON.stringify([search, effSection, statusF, dateFrom, dateTo, sort]);
+  const listCalm = calmKey([effSection, statusF]);
 
-  const status = deriveDataStatus({ loaded, loading, error, errorStatus, count: filtered.length, transient: isTransientStatus(errorStatus) });
-  const pending = loading && !loaded;
-  const unavailable = !loaded && !loading;
+  const { status, pending, unavailable } = registerStatus({ loaded, loading, error, errorStatus, count: filtered.length });
   const hasFilters = !!search || sectionF !== ALL || statusF !== ALL || !!dateFrom || !!dateTo;
-  const clearFilters = () => { setSearch(''); setSectionF(ALL); setStatusF(ALL); setDateFrom(''); setDateTo(''); };
-
-  const openEditor = (i?: SHEQFormData) => { setViewing(null); setEditing(i); setDialogOpen(true); };
+  const clearFilters = () => { clearBase(); setSectionF(ALL); setStatusF(ALL); };
   const remove = async (i: SHEQFormData) => {
     await confirmDelete({ title: 'Delete this inspection?', message: `${i.title}, ${formatDate(i.date)}. This cannot be undone.`, what: 'The inspection', run: async () => { await deleteInspection(i.id); setViewing(null); }, done: 'Inspection deleted.', after: () => refetch() });
   };

@@ -6,7 +6,7 @@ import { PersonNameInput } from '@/components/ui-system';
 import { toast } from 'sonner';
 import { AppShell } from '@/components/app-shell';
 import { useAuth } from '@/lib/auth-context';
-import { Button, DataRegion, DataTable, Dialog, EmptyState, Field, FormDialog, IconButton, Input, MetricGrid, MetricTile, PageHeader, Progress, MotionList, MotionListItem, RecordCard, SearchField, Segmented, Select, StatusBadge, Textarea, Toolbar, UpdatedCaption, ViewToggle, VIEW_CARDS_TABLE, deriveDataStatus, isTransientStatus, sortRows, useViewPreference, type Column, type IconMeaning, type SortState, type Tone, FilterField, Fact, FactList, FactSection, DetailActions, RowActions, ZoomLink, BulkBar, useBulkSelection, rowId } from '@/components/ui-system';
+import { Button, DataRegion, DataTable, Dialog, EmptyState, Field, FormDialog, IconButton, Input, MetricGrid, MetricTile, PageHeader, Progress, MotionList, MotionListItem, RecordCard, SearchField, Segmented, Select, StatusBadge, Textarea, Toolbar, UpdatedCaption, ViewToggle, VIEW_CARDS_TABLE, sortRows, useViewPreference, type Column, type IconMeaning, type Tone, FilterField, Fact, FactList, FactSection, DetailActions, RowActions, ZoomLink, BulkBar, useBulkSelection, rowId } from '@/components/ui-system';
 import { useBulkDelete } from '@/lib/useBulkDelete';
 import { DownloadButton, type DLColumn } from '@/components/shared/DownloadButton';
 import { SuggestField } from '@/components/shared/SuggestField';
@@ -21,6 +21,7 @@ import { exportStatusColor, statusTone } from '@/lib/status';
 import { useConfirmDelete } from '@/lib/useConfirmDelete';
 import { SectionBadge } from '@/components/shared/SectionBadge';
 import { dialogKey, useResetOnOpen } from '@/lib/useResetOnOpen';
+import { registerStatus, useRegisterState } from '@/lib/useRegisterState';
 
 const SECTIONS: SectionType[] = ['Mechanical', 'Electrical', 'Projects'];
 const BEHAVIOURS: BehaviourCategory[] = ['Safe Behaviour', 'Unsafe Behaviour'];
@@ -223,16 +224,11 @@ function VFLContent() {
   const confirmDelete = useConfirmDelete();
   const { reports, setReports, loading, loaded, error, errorStatus, updatedAt, refetch } = useVFLData();
   const [view, setView] = useViewPreference('vfl', VIEW_CARDS_TABLE);
-  const [search, setSearch] = useState('');
+  const { search, setSearch, dateFrom, setDateFrom, dateTo, setDateTo, sort, setSort, editing, setEditing, dialogOpen, setDialogOpen, clearBase, calmKey } = useRegisterState<VFLReport>();
   const [sectionF, setSectionF] = useState(ALL);
   const effSection = scope ?? sectionF;
   const [statusF, setStatusF] = useState(ALL);
   const [behaviourF, setBehaviourF] = useState<string>(ALL);
-  const [dateFrom, setDateFrom] = useState('');
-  const [dateTo, setDateTo] = useState('');
-  const [sort, setSort] = useState<SortState>(null);
-  const [editing, setEditing] = useState<VFLReport | undefined>();
-  const [dialogOpen, setDialogOpen] = useState(false);
   const [viewingId, setViewingId] = useState<string | null>(null);
   // Derived from the list so an optimistic status change shows in the open dialog.
   const viewing = useMemo(() => reports.find(r => r.id === viewingId) ?? null, [reports, viewingId]);
@@ -254,17 +250,15 @@ function VFLContent() {
     ids: bulk.chosen.map(r => r.id), run: id => deleteVFLReport(String(id)), singular: 'VFL observation', plural: 'VFL observations',
     after: async () => { bulk.clear(); await refetch(); },
   });
-  const listCalm = JSON.stringify([search, effSection, statusF, behaviourF, dateFrom, dateTo, sort]);
+  const listCalm = calmKey([effSection, statusF, behaviourF]);
   const count = (s: VFLStatus) => reports.filter(r => r.status === s).length;
   const totalActions = reports.reduce((n, r) => n + (r.actions?.length || 0), 0);
   const safe = reports.filter(r => r.behaviourCategory === 'Safe Behaviour').length;
   const unsafe = reports.filter(r => r.behaviourCategory === 'Unsafe Behaviour').length;
 
-  const status = deriveDataStatus({ loaded, loading, error, errorStatus, count: filtered.length, transient: isTransientStatus(errorStatus) });
-  const pending = loading && !loaded;
-  const unavailable = !loaded && !loading;
+  const { status, pending, unavailable } = registerStatus({ loaded, loading, error, errorStatus, count: filtered.length });
   const hasFilters = !!search || sectionF !== ALL || statusF !== ALL || behaviourF !== ALL || !!dateFrom || !!dateTo;
-  const clearFilters = () => { setSearch(''); setSectionF(ALL); setStatusF(ALL); setBehaviourF(ALL); setDateFrom(''); setDateTo(''); };
+  const clearFilters = () => { clearBase(); setSectionF(ALL); setStatusF(ALL); setBehaviourF(ALL); };
   const tile = (s: string) => ({ selected: statusF === s, onClick: () => setStatusF(statusF === s ? ALL : s) });
 
   const openEditor = (r?: VFLReport) => { setViewingId(null); setEditing(r); setDialogOpen(true); };

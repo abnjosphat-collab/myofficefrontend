@@ -5,7 +5,7 @@ import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { AppShell } from '@/components/app-shell';
 import { useAuth } from '@/lib/auth-context';
-import { Button, Checkbox, DataRegion, DataTable, Dialog, EXPORT_CHECK_MS, EmptyState, Field, FormDialog, Icon, IconButton, Input, MetricGrid, MetricTile, MotionList, MotionListItem, Notice as NoticeBanner, PageHeader, RecordCard, SearchField, Select, Spinner, StatusBadge, Textarea, Toolbar, ViewToggle, VIEW_CARDS_TABLE, deriveDataStatus, isTransientStatus, sortRows, useConfirm, useViewPreference, type Column, type IconMeaning, type SortState, type Tone, FilterField, Fact, FactList, FactSection, DetailActions, RowActions, ZoomLink, BulkBar, useBulkSelection, rowId } from '@/components/ui-system';
+import { Button, Checkbox, DataRegion, DataTable, Dialog, EXPORT_CHECK_MS, EmptyState, Field, FormDialog, Icon, IconButton, Input, MetricGrid, MetricTile, MotionList, MotionListItem, Notice as NoticeBanner, PageHeader, RecordCard, SearchField, Select, Spinner, StatusBadge, Textarea, Toolbar, ViewToggle, VIEW_CARDS_TABLE, sortRows, useConfirm, useViewPreference, type Column, type IconMeaning, type Tone, FilterField, Fact, FactList, FactSection, DetailActions, RowActions, ZoomLink, BulkBar, useBulkSelection, rowId } from '@/components/ui-system';
 import { useBulkDelete } from '@/lib/useBulkDelete';
 import { DownloadButton, type DLColumn } from '@/components/shared/DownloadButton';
 import { FileField } from '@/components/shared/FileField';
@@ -19,6 +19,7 @@ import { fileProblem } from '@/lib/files';
 import { exportPriorityColor, priorityTone, statusTone } from '@/lib/status';
 import { useConfirmDelete } from '@/lib/useConfirmDelete';
 import { dialogKey, useResetOnOpen } from '@/lib/useResetOnOpen';
+import { registerStatus, useRegisterState } from '@/lib/useRegisterState';
 import { useRecordDeepLink } from '@/lib/useRecordDeepLink';
 
 const CATEGORIES = ['HR', 'Safety', 'IT', 'General', 'Operations', 'Finance'];
@@ -224,12 +225,9 @@ function NoticeboardContent() {
   const { scope: viewerScope } = useAuth();
   const confirmDelete = useConfirmDelete();
   const [view, setView] = useViewPreference('noticeboard', VIEW_CARDS_TABLE);
-  const [search, setSearch] = useState('');
+  const { search, setSearch, sort, setSort, editing, setEditing, dialogOpen, setDialogOpen } = useRegisterState<Notice>();
   const [filters, setFilters] = useState<NoticeFilters>(NO_FILTERS);
   const [hideExpired, setHideExpired] = useState(false);
-  const [sort, setSort] = useState<SortState>(null);
-  const [editing, setEditing] = useState<Notice | undefined>();
-  const [dialogOpen, setDialogOpen] = useState(false);
   const [viewingId, setViewingId] = useState<string | null>(null);
   const [now] = useState(() => Date.now());
   const { notices, setNotices, loading, loaded, error, errorStatus, refetch } = useNoticeboardData(filters, search);
@@ -257,9 +255,7 @@ function NoticeboardContent() {
   const listCalm = JSON.stringify([search, filters, hideExpired]);
 
   const hasFilters = !!search.trim() || filters.category !== ALL || filters.priority !== ALL || filters.status !== ALL || filters.department !== ALL || filters.is_pinned !== null;
-  const status = deriveDataStatus({ loaded, loading, error, errorStatus, count: shown.length, transient: isTransientStatus(errorStatus) });
-  const pending = loading && !loaded;
-  const unavailable = !loaded && !loading;
+  const { status, pending, unavailable } = registerStatus({ loaded, loading, error, errorStatus, count: shown.length });
   const scope = hasFilters ? 'matching your filters' : undefined;
   const clearFilters = () => { setFilters(NO_FILTERS); setSearch(''); };
   const setFilter = <K extends keyof NoticeFilters>(k: K, v: NoticeFilters[K]) => setFilters(f => ({ ...f, [k]: v }));
