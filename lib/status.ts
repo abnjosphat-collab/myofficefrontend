@@ -52,11 +52,12 @@ export const absenceTone = (kind?: string | null, fallback: Tone = 'neutral'): T
 
 /**
  * The same tones as text colour in Excel and PDF exports, where CSS tokens cannot reach.
- * Darker than the screen shades so a status stays legible on a white, printed page.
- * Hex without '#', as the export libraries take it.
+ * Darker than the screen shades so a status stays legible on a white, printed page;
+ * brand is the screen action colour itself (--mo-action), so exported brand cells
+ * match the app chrome. Hex without '#', as the export libraries take it.
  */
 export const EXPORT_TONE_HEX: Readonly<Record<Tone, string>> = {
-  success: '047857', warning: 'B45309', danger: 'B91C1C', info: '1D4ED8', neutral: '475569', brand: '6D28D9',
+  success: '047857', warning: 'B45309', danger: 'B91C1C', info: '1D4ED8', neutral: '475569', brand: '233B31',
 };
 
 /** `statusColor` for a DownloadButton: colour an exported status cell by what the status means. */
