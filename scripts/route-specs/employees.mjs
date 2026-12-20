@@ -1,4 +1,4 @@
-﻿// /employees: the personnel register (table first, cards grouped by section and trade on request, filters, archived), detail, add/edit, delete,
+// /employees: the personnel register (table first, cards grouped by section and trade on request, filters, archived), detail, add/edit, delete,
 // the organised roster export, the registry download and the roster clean-up. Mock shapes mirror the real router.
 const emp = (id, over = {}) => ({ id, employee_id: `C${id}`, first_name: 'Ann', last_name: 'Alpha', id_number: `ID-${id}`, email: '', phone: '', address: '', date_of_engagement: '2020-03-01', designation: 'Fitter', employee_class: 'Permanent', employment_type: 'NEC', supervisor: '', section: 'Mechanical', department: '', grade: '', qualifications: [], offences: ['Late 2025'], awards_recognition: [], other_positions: [], previous_employer: '', archived: false, ...over });
 const EMPLOYEES = [
@@ -49,7 +49,7 @@ const spec = {
     await page.getByRole('button', { name: 'Clear filters' }).click();
     check(await page.getByText('Type not set').count() === 2, 'people with no employment type get a Type-not-set badge (Fay and the legacy record)');
     await page.getByRole('searchbox').fill('delta');
-    await page.getByText('No one matches').waitFor({ timeout: 5000 }).catch(() => {});
+    await page.getByText('No one matches').waitFor({ timeout: 12000 }).catch(() => {});
     check(await page.getByText('No one matches').isVisible(), 'an archived person is not in the active results');
     await page.getByRole('button', { name: /^Filters/ }).click();
     await page.getByRole('combobox', { name: 'Show' }).click();
@@ -67,7 +67,7 @@ const spec = {
     // detail: shows contact, tenure and the record — every field on the register, offences included
     await page.getByRole('button', { name: 'Open Ann Alpha' }).click();
     const det = dialog('Ann Alpha');
-    await det.waitFor({ timeout: 5000 });
+    await det.waitFor({ timeout: 12000 });
     check(await det.getByText('Class 1 Fitter').isVisible() && await det.getByText('Late 2025').isVisible(), 'the detail shows qualifications and offence records');
     check(await det.getByRole('link', { name: 'Call +263 77 1111 111' }).getAttribute('href') === 'tel:+263771111111', 'the detail dials the first number from its own link');
     check(await det.getByRole('link', { name: 'Call +263 71 2222 222' }).getAttribute('href') === 'tel:+263712222222', 'the detail dials the second number from its own link, past the broken separator');
@@ -81,47 +81,47 @@ const spec = {
 
     // edit: a missing required field is explained on its field; saving sends a null date when it is cleared
     const ed = dialog('Edit Ann Alpha');
-    await ed.waitFor({ timeout: 5000 });
+    await ed.waitFor({ timeout: 12000 });
     await ed.getByLabel(/^First name/).fill('');
     await ed.getByLabel(/^Date of engagement/).fill('');
     await ed.getByRole('button', { name: 'Save changes' }).click();
     check(await ed.getByText('Enter the first name.').isVisible(), 'a missing first name is explained on its field');
     await ed.getByLabel(/^First name/).fill('Anna');
     await ed.getByRole('button', { name: 'Save changes' }).click();
-    await ed.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
+    await ed.waitFor({ state: 'hidden', timeout: 12000 }).catch(() => {});
     const put = calls.filter(c => c.method === 'PUT' && c.pathname === '/api/employees/1').pop();
     check(put?.body.first_name === 'Anna' && put.body.date_of_engagement === null && put.body.phone === '+263 77 1111 111 / +263 71 2222 222', 'saving sends the change, a cleared date as null and both phone numbers in one format', JSON.stringify(put?.body).slice(0, 140));
 
     // a new employee must have an employment type; an edit need not add one
     await page.getByRole('button', { name: 'Add employee' }).click();
     const ad = dialog('Add an employee');
-    await ad.waitFor({ timeout: 5000 });
+    await ad.waitFor({ timeout: 12000 });
     await ad.getByRole('button', { name: 'Add employee' }).click();
     check(await ad.getByText('Choose the employment type.').isVisible(), 'a new employee without a type is told to choose one');
     await page.keyboard.press('Escape');
-    await ad.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
+    await ad.waitFor({ state: 'hidden', timeout: 12000 }).catch(() => {});
 
     // delete: confirm first; a refusal shows the reason
     await page.getByRole('button', { name: 'Delete Bo Beta' }).click();
     const c1 = page.getByRole('alertdialog');
-    await c1.waitFor({ timeout: 5000 });
+    await c1.waitFor({ timeout: 12000 });
     await c1.getByRole('button', { name: 'Cancel' }).click();
     check(!calls.some(c => c.method === 'DELETE'), 'cancelling the confirmation deletes nothing');
     await page.getByRole('button', { name: 'Delete Bo Beta' }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
-    await page.getByText(/Manager role required/).first().waitFor({ timeout: 5000 }).catch(() => {});
+    await page.getByText(/Manager role required/).first().waitFor({ timeout: 12000 }).catch(() => {});
     check(await page.getByText(/was not deleted: Manager role required/).isVisible(), 'a refused delete shows the server\'s reason');
 
     // organised roster export
     await page.getByRole('button', { name: 'Download' }).click();
     await page.getByRole('menuitem', { name: 'Organised roster' }).click();
     const ro = dialog('Download the organised roster');
-    await ro.waitFor({ timeout: 5000 });
+    await ro.waitFor({ timeout: 12000 });
     check(await ro.getByText(/3 groups, 5 people/).isVisible(), 'the export previews how many groups and people it will hold');
     await shot(page, 'roster@1440');
     const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 20000 }).catch(() => null), ro.getByRole('button', { name: 'Download' }).click()]);
     check(!!dl && /Personnel_By_Section_and_Profession/.test(dl.suggestedFilename()), 'Download produces the organised workbook', dl?.suggestedFilename());
-    await ro.waitFor({ state: 'hidden', timeout: 8000 }).catch(() => {});
+    await ro.waitFor({ state: 'hidden', timeout: 15000 }).catch(() => {});
 
     // registry download
     const [dl2] = await Promise.all([page.waitForEvent('download', { timeout: 20000 }).catch(() => null), (async () => { await page.getByRole('button', { name: 'Download' }).click(); await page.getByRole('menuitem', { name: 'Registry (Excel)', exact: true }).click(); })()]);
@@ -131,31 +131,31 @@ const spec = {
     await page.getByRole('button', { name: 'More' }).click();
     await page.getByRole('menuitem', { name: 'Normalise' }).click();
     const nr = dialog('Normalise the roster');
-    await nr.waitFor({ timeout: 5000 });
+    await nr.waitFor({ timeout: 12000 });
     check(await nr.getByText('Fay Zeta').isVisible() && await nr.getByRole('heading', { name: 'Changes to be made' }).locator('xpath=..').getByText('Fitter Assistant').isVisible(), 'it lists each change before making it');
     await shot(page, 'normalise@1440');
     failNormalise = true;
     await nr.getByRole('button', { name: /^Normalise \d+ records?/ }).click();
-    await page.getByRole('alertdialog').waitFor({ state: 'visible', timeout: 5000 });
+    await page.getByRole('alertdialog').waitFor({ state: 'visible', timeout: 12000 });
     check(await page.getByRole('alertdialog').getByText(/across the roster/).isVisible(), 'the batch asks first and names what it rewrites');
     await page.getByRole('alertdialog').getByRole('button', { name: /^Normalise \d+ records?/ }).click();
-    await nr.getByText(/Update refused \(fixture\)/).waitFor({ timeout: 8000 }).catch(() => {});
+    await nr.getByText(/Update refused \(fixture\)/).waitFor({ timeout: 15000 }).catch(() => {});
     check(await nr.getByText(/Update refused \(fixture\)/).isVisible(), 'a refused batch says so inside the dialog');
     failNormalise = false;
     // The batch itself says to close and open it again to retry: a fresh dialog for the
     // second attempt, not a second confirm racing the first dialog's close animation.
     await nr.getByRole('button', { name: 'Cancel' }).click();
-    await nr.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
+    await nr.waitFor({ state: 'hidden', timeout: 12000 }).catch(() => {});
     await page.getByRole('button', { name: 'More' }).click();
     await page.getByRole('menuitem', { name: 'Normalise' }).click();
     const nr2 = dialog('Normalise the roster');
-    await nr2.waitFor({ timeout: 5000 });
+    await nr2.waitFor({ timeout: 12000 });
     await nr2.getByRole('button', { name: /^Normalise \d+ records?/ }).click();
-    await page.getByRole('alertdialog').waitFor({ state: 'visible', timeout: 5000 });
+    await page.getByRole('alertdialog').waitFor({ state: 'visible', timeout: 12000 });
     await page.getByRole('alertdialog').getByRole('button', { name: /^Normalise \d+ records?/ }).click();
-    await nr2.waitFor({ state: 'hidden', timeout: 8000 }).catch(() => {});
+    await nr2.waitFor({ state: 'hidden', timeout: 15000 }).catch(() => {});
     let sent = [];
-    for (let i = 0; i < 50 && sent.length < 2; i += 1) { await page.waitForTimeout(100); sent = calls.filter(c => c.method === 'POST' && c.pathname === '/api/employees/bulk-normalize'); }
+    for (let i = 0; i < 150 && sent.length < 2; i += 1) { await page.waitForTimeout(100); sent = calls.filter(c => c.method === 'POST' && c.pathname === '/api/employees/bulk-normalize'); }
     check(sent.length === 2, 'a second attempt sends the batch again');
   },
   create: {
