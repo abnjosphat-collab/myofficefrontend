@@ -24,7 +24,7 @@ export interface Module {
   title: string;
   description: string;
   href: string;
-  /** One-line note under the sidebar row (C8: only the Tools entry uses it). */
+  /** One-line note under the sidebar row. */
   hint?: string;
   tags?: string[];
   badge?: string;

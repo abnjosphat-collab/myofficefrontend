@@ -7,6 +7,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ShellSidebar } from './ShellSidebar';
 import { CATEGORIES } from './modules';
+import { mergeFavoriteHrefs } from './useAppShellState';
 import { Clock, Sun, TooltipProvider } from '@/components/ui-system';
 
 let pathname = '/shifts';
@@ -36,10 +37,15 @@ const base = {
   favoriteModules: [], recentModules: [], onToggleFavorite: () => {}, visibleCategories: categories,
 };
 
-describe('ShellSidebar Tools removal (owner, 16 Dec 2026)', () => {
+describe('ShellSidebar Tools removal (owner, 16 Dec 2026; links removed 20 Dec 2026)', () => {
   it('the Tools module is out of the sidebar catalogue (route itself stays by URL)', () => {
     const tools = CATEGORIES.flatMap(c => c.modules).find(m => m.href === '/tools');
     expect(tools).toBeUndefined();
+  });
+
+  it('saved favourites lose the Tools pin and nothing is auto-seeded back', () => {
+    expect(mergeFavoriteHrefs(['/tools', '/employees', '/portable-tools', '/ppe'])).toEqual(['/employees', '/ppe']);
+    expect(mergeFavoriteHrefs(['/employees'])).toEqual(['/employees']);
   });
 });
 
