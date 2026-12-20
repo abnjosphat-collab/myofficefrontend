@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { absenceTone, conditionTone, priorityTone, statusTone } from './status';
+import { EXPORT_TONE_HEX, absenceTone, conditionTone, priorityTone, statusTone } from './status';
 import { statusMeta as workOrderStatus, priorityMeta as workOrderPriority } from '@/app/maintenance/meta';
 import { statusMeta as breakdownStatus } from '@/app/breakdowns/breakdownMeta';
 import { STATUS as serviceStatus } from '@/app/services/meta';
@@ -9,6 +9,12 @@ import { PRIORITY_TONE as taskPriority } from '@/app/tasks-events/meta';
 import { PRIORITY as sparePriority, STOCK as spareStock } from '@/app/spares/stock';
 import { typeOf as leaveType } from '@/app/leaves/leaveTypes';
 import { statusMeta as dayCode } from '@/app/timesheets/timesheetMeta';
+
+describe('export tone hexes', () => {
+  it('brand matches the screen action colour (--mo-action), not the old violet', () => {
+    expect(EXPORT_TONE_HEX.brand).toBe('233B31');
+  });
+});
 
 describe('status vocabulary', () => {
   it('reads any spelling of a status', () => {
