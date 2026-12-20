@@ -18,14 +18,10 @@ import {
 } from './modules';
 
 /** The favorites merge applied to any incoming set (localStorage load or the
- * account copy): drop the suspended portable-tools pin, and union in a newly
- * featured module (Tools) the person does not already have. */
-function mergeFavoriteHrefs(saved: string[], defaultFavorites: string[]): string[] {
-  const withoutSuspended = saved.filter(href => href !== '/portable-tools');
-  return Array.from(new Set([
-    ...withoutSuspended,
-    ...defaultFavorites.filter(href => !withoutSuspended.includes(href) && href === '/tools'),
-  ]));
+ * account copy): drop suspended/removed pins ('/portable-tools', and Tools —
+ * the owner removed its sidebar links). Nothing is auto-seeded. */
+export function mergeFavoriteHrefs(saved: string[]): string[] {
+  return saved.filter(href => href !== '/portable-tools' && href !== '/tools');
 }
 
 export function useAppShellState() {
@@ -98,9 +94,8 @@ export function useAppShellState() {
   useEffect(() => {
     const defaultFavorites = visibleCategories.flatMap(c => c.modules.filter(m => m.featured).map(m => m.href));
     const saved = readJSON<string[]>(FAVORITES_KEY, defaultFavorites);
-    // New featured modules (e.g. Tools & Equipment) should appear in the sidebar
-    // Favorites list even when the user already has a persisted set.
-    const merged = mergeFavoriteHrefs(saved, defaultFavorites);
+    // Drop suspended/removed pins so they never resurface in the sidebar.
+    const merged = mergeFavoriteHrefs(saved);
     if (merged.length !== saved.length) writeJSON(FAVORITES_KEY, merged);
     setFavoriteHrefs(new Set(merged));
     const manualQa = readJSON<string[]>(MANUAL_QA_KEY, []);
@@ -144,8 +139,7 @@ export function useAppShellState() {
     }
     const prefs = plan.preferences;
     if (prefs.favorites) {
-      const defaultFavorites = visibleCategories.flatMap(c => c.modules.filter(m => m.featured).map(m => m.href));
-      const merged = mergeFavoriteHrefs(prefs.favorites, defaultFavorites);
+      const merged = mergeFavoriteHrefs(prefs.favorites);
       if (merged.length !== prefs.favorites.length) writeJSON(FAVORITES_KEY, merged);
       setFavoriteHrefs(new Set(merged));
       prefsRef.current.favorites = merged;
