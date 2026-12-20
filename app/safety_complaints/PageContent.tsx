@@ -7,7 +7,7 @@ import { Bar, BarChart, CartesianGrid, Legend, Tooltip, XAxis, YAxis } from 'rec
 import { toast } from 'sonner';
 import { AppShell } from '@/components/app-shell';
 import { useAuth } from '@/lib/auth-context';
-import { Button, Chart, ChartPanel, DataRegion, DataTable, Dialog, Distribution, EmptyState, Field, FormDialog, Input, MetricGrid, MetricTile, Notice, PageHeader, Progress, SearchField, Select, StatusBadge, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, Toolbar, UpdatedCaption, chartColor, chartTheme, deriveDataStatus, isTransientStatus, sortRows, type Column, type IconMeaning, type SortState, type Tone, FilterField, Fact, FactList, DetailActions, RowActions, ZoomLink, BulkBar, useBulkSelection, rowId } from '@/components/ui-system';
+import { Button, Chart, ChartPanel, DataRegion, DataTable, Dialog, Distribution, EmptyState, Field, FormDialog, Input, MetricGrid, MetricTile, Notice, PageHeader, Progress, SearchField, Select, StatusBadge, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, Toolbar, UpdatedCaption, chartColor, chartTheme, sortRows, type Column, type IconMeaning, type Tone, FilterField, Fact, FactList, DetailActions, RowActions, ZoomLink, BulkBar, useBulkSelection, rowId } from '@/components/ui-system';
 import { useBulkDelete } from '@/lib/useBulkDelete';
 import { DownloadButton, type DLColumn } from '@/components/shared/DownloadButton';
 import { useLookupList } from '@/hooks/useLookups';
@@ -19,6 +19,7 @@ import { api, useSafetyComplaintsData } from './useSafetyComplaintsData';
 import { exportStatusColor, priorityTone, statusTone } from '@/lib/status';
 import { useConfirmDelete } from '@/lib/useConfirmDelete';
 import { dialogKey, useResetOnOpen } from '@/lib/useResetOnOpen';
+import { registerStatus, useRegisterState } from '@/lib/useRegisterState';
 
 const CATEGORIES = ['Safety', 'Health', 'Environment', 'Quality', 'General', 'Other'];
 const SECTIONS = ['Mechanical', 'Electrical', 'General', 'Projects'];
@@ -208,7 +209,7 @@ function SafetyComplaintsContent() {
   const { scope } = useAuth();
   const { complaints, loading, loaded, error, errorStatus, updatedAt, refetch } = useSafetyComplaintsData();
   const [tab, setTab] = useState('records');
-  const [search, setSearch] = useState('');
+  const { search, setSearch, dateFrom, setDateFrom, dateTo, setDateTo, sort, setSort, editing, dialogOpen, setDialogOpen, viewing, setViewing, openEditor, clearBase, calmKey } = useRegisterState<Complaint>();
   const [statusF, setStatusF] = useState(ALL);
   const [sectionF, setSectionF] = useState(ALL);
   const effSection = scope ?? sectionF;
@@ -216,12 +217,6 @@ function SafetyComplaintsContent() {
   const [categoryF, setCategoryF] = useState(ALL);
   const [byWhoF, setByWhoF] = useState(ALL);
   const [locationF, setLocationF] = useState(ALL);
-  const [dateFrom, setDateFrom] = useState('');
-  const [dateTo, setDateTo] = useState('');
-  const [sort, setSort] = useState<SortState>(null);
-  const [editing, setEditing] = useState<Complaint | undefined>();
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [viewing, setViewing] = useState<Complaint | null>(null);
 
   const byWhoOptions = useMemo(() => [...new Set(complaints.map(c => c.byWho).filter(Boolean))].sort(), [complaints]);
   const locationOptions = useMemo(() => [...new Set(complaints.map(c => c.location).filter(Boolean))].sort(), [complaints]);
@@ -243,7 +238,7 @@ function SafetyComplaintsContent() {
     ids: bulk.chosen.map(r => r.id), run: id => api.remove(String(id)), singular: 'complaint', plural: 'complaints',
     after: async () => { bulk.clear(); await refetch(); },
   });
-  const listCalm = JSON.stringify([search, effSection, statusF, priorityF, categoryF, byWhoF, locationF, dateFrom, dateTo, sort, tab]);
+  const listCalm = calmKey([effSection, statusF, priorityF, categoryF, byWhoF, locationF, tab]);
   // Analytics and the tiles read the filtered list, so a filter picked on Records is visible everywhere.
   const stats = useMemo(() => {
     const n = (s: string) => filtered.filter(c => c.status === s).length;
@@ -251,14 +246,11 @@ function SafetyComplaintsContent() {
     return { total: filtered.length, open: n('open'), inProgress: n('in-progress'), closed, overdue: n('overdue'), rate: filtered.length ? Math.round((closed / filtered.length) * 100) : 0 };
   }, [filtered]);
 
-  const status = deriveDataStatus({ loaded, loading, error, errorStatus, count: filtered.length, transient: isTransientStatus(errorStatus) });
-  const pending = loading && !loaded;
-  const unavailable = !loaded && !loading;
+  const { status, pending, unavailable } = registerStatus({ loaded, loading, error, errorStatus, count: filtered.length });
   const hasFilters = !!search || [statusF, sectionF, priorityF, categoryF, byWhoF, locationF].some(f => f !== ALL) || !!dateFrom || !!dateTo;
-  const clearFilters = () => { setSearch(''); setStatusF(ALL); setSectionF(ALL); setPriorityF(ALL); setCategoryF(ALL); setByWhoF(ALL); setLocationF(ALL); setDateFrom(''); setDateTo(''); };
+  const clearFilters = () => { clearBase(); setStatusF(ALL); setSectionF(ALL); setPriorityF(ALL); setCategoryF(ALL); setByWhoF(ALL); setLocationF(ALL); };
   const tileFilter = (s: string) => ({ selected: statusF === s, onClick: () => setStatusF(statusF === s ? ALL : s) });
 
-  const openEditor = (c?: Complaint) => { setViewing(null); setEditing(c); setDialogOpen(true); };
   const remove = async (c: Complaint) => {
     await confirmDelete({ title: 'Delete this complaint?', message: `${c.category}, ${formatDate(c.date)}. This cannot be undone.`, what: 'The complaint', run: async () => { await api.remove(c.id); setViewing(null); }, done: 'Complaint deleted.', after: () => refetch() });
   };

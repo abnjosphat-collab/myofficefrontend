@@ -6,7 +6,7 @@ import { PersonNameInput } from '@/components/ui-system';
 import { toast } from 'sonner';
 import { AppShell } from '@/components/app-shell';
 import { useAuth } from '@/lib/auth-context';
-import { Button, Checkbox, DataRegion, DataTable, Dialog, EmptyState, Field, FormDialog, IconButton, Input, MetricGrid, MetricTile, PageHeader, MotionList, MotionListItem, RecordCard, PersonAvatar, SearchField, Segmented, Select, StatusBadge, Textarea, Toolbar, UpdatedCaption, ViewToggle, VIEW_CARDS_TABLE, deriveDataStatus, isTransientStatus, sortRows, useViewPreference, type Column, type IconMeaning, type SortState, type Tone, FilterField, Fact, FactList, DetailActions, RowActions, ZoomLink, BulkBar, useBulkSelection, rowId } from '@/components/ui-system';
+import { Button, Checkbox, DataRegion, DataTable, Dialog, EmptyState, Field, FormDialog, IconButton, Input, MetricGrid, MetricTile, PageHeader, MotionList, MotionListItem, RecordCard, PersonAvatar, SearchField, Segmented, Select, StatusBadge, Textarea, Toolbar, UpdatedCaption, ViewToggle, VIEW_CARDS_TABLE, sortRows, useViewPreference, type Column, type IconMeaning, type Tone, FilterField, Fact, FactList, DetailActions, RowActions, ZoomLink, BulkBar, useBulkSelection, rowId } from '@/components/ui-system';
 import { useBulkDelete } from '@/lib/useBulkDelete';
 import { DownloadButton, type DLColumn } from '@/components/shared/DownloadButton';
 import { SuggestField } from '@/components/shared/SuggestField';
@@ -20,6 +20,7 @@ import { statusTone } from '@/lib/status';
 import { useConfirmDelete } from '@/lib/useConfirmDelete';
 import { SectionBadge } from '@/components/shared/SectionBadge';
 import { dialogKey, useResetOnOpen } from '@/lib/useResetOnOpen';
+import { registerStatus, useRegisterState } from '@/lib/useRegisterState';
 
 const SECTIONS: SectionType[] = ['Mechanical', 'Electrical', 'Projects'];
 const BEHAVIOURS: BehaviourType[] = ['Intentional', 'Unintentional'];
@@ -195,17 +196,12 @@ function PacheduContent() {
   const confirmDelete = useConfirmDelete();
   const { reports, setReports, loading, loaded, error, errorStatus, updatedAt, refetch } = usePacheduData();
   const [view, setView] = useViewPreference('pachedu', VIEW_CARDS_TABLE);
-  const [search, setSearch] = useState('');
+  const { search, setSearch, dateFrom, setDateFrom, dateTo, setDateTo, sort, setSort, editing, setEditing, dialogOpen, setDialogOpen, clearBase, calmKey } = useRegisterState<PacheduReport>();
   const [sectionF, setSectionF] = useState(ALL);
   const effSection = scope ?? sectionF;
   const [deptF, setDeptF] = useState(ALL);
   const [statusF, setStatusF] = useState(ALL);
   const [riskOnly, setRiskOnly] = useState(false);
-  const [dateFrom, setDateFrom] = useState('');
-  const [dateTo, setDateTo] = useState('');
-  const [sort, setSort] = useState<SortState>(null);
-  const [editing, setEditing] = useState<PacheduReport | undefined>();
-  const [dialogOpen, setDialogOpen] = useState(false);
   const [viewingId, setViewingId] = useState<string | null>(null);
   const viewing = useMemo(() => reports.find(r => r.id === viewingId) ?? null, [reports, viewingId]);
 
@@ -226,17 +222,15 @@ function PacheduContent() {
     ids: bulk.chosen.map(r => r.id), run: id => deletePacheduReport(String(id)), singular: 'care observation', plural: 'care observations',
     after: async () => { bulk.clear(); await refetch(); },
   });
-  const listCalm = JSON.stringify([search, effSection, deptF, statusF, riskOnly, dateFrom, dateTo, sort]);
+  const listCalm = calmKey([effSection, deptF, statusF, riskOnly]);
   const count = (s: PacheduStatus) => reports.filter(r => r.status === s).length;
   const intentional = reports.filter(r => r.behaviourType === 'Intentional').length;
   const risky = reports.filter(hasSeriousImpact).length;
   const bySection = SECTIONS.map(s => `${reports.filter(r => r.sectionChoice === s).length} ${s.toLowerCase()}`).join(', ');
 
-  const status = deriveDataStatus({ loaded, loading, error, errorStatus, count: filtered.length, transient: isTransientStatus(errorStatus) });
-  const pending = loading && !loaded;
-  const unavailable = !loaded && !loading;
+  const { status, pending, unavailable } = registerStatus({ loaded, loading, error, errorStatus, count: filtered.length });
   const hasFilters = !!search || sectionF !== ALL || deptF !== ALL || statusF !== ALL || riskOnly || !!dateFrom || !!dateTo;
-  const clearFilters = () => { setSearch(''); setSectionF(ALL); setDeptF(ALL); setStatusF(ALL); setRiskOnly(false); setDateFrom(''); setDateTo(''); };
+  const clearFilters = () => { clearBase(); setSectionF(ALL); setDeptF(ALL); setStatusF(ALL); setRiskOnly(false); };
   const tile = (s: string) => ({ selected: statusF === s, onClick: () => setStatusF(statusF === s ? ALL : s) });
 
   const openEditor = (r?: PacheduReport) => { setViewingId(null); setEditing(r); setDialogOpen(true); };
