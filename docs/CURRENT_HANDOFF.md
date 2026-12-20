@@ -1195,3 +1195,8 @@ From the 20 Dec "what else needs polish" investigation (measured scan recorded i
 - Wave 3, flake hardening (frontend PR #141, `309a8eb7`): employees spec timeouts 5s→12s / 8s→15s and POST poll 5s→15s; PPE spec focus-return polls, `document.fonts.ready` before bounding-box geometry, fixed sleeps guarding PATCH/PUT/order-remove replaced with call polls, lens screenshot sleeps replaced with visibility waits. Assertions unchanged. Rollback: revert `309a8eb7`.
 
 Still open by design/decision (from the investigation, unchanged): tools module fate (route by URL only; full frontend+backend deletion is an owner decision), large backend routers and mid-size frontend files (cohesive, optional), deliberate keeps (PPE layout, overtime deep split, NEC grid width).
+## 11f. Tools module kept as-is by owner decision (20 Dec 2026)
+
+- Owner (20 Dec): "keep the tools module like that, we dont need it now, we have a different project for that."
+- Meaning: the `/tools` route stays exactly as it is — no sidebar links (removed 16 Dec, favourites stripped in #135), reachable by direct URL only. Do NOT delete the module (frontend page/workspace or backend `tools_workspace`), and do NOT spend further polish/decomposition effort on it in MyOffice. Tools lives in its separate project going forward.
+- This closes the "tools module fate" open item from 11e's investigation list.
