@@ -1,10 +1,17 @@
 // lib/shellPreferences.ts — the signed-in person's app-shell customizations
 // (favorites, manual quick actions, dismissed suggestions, collapsed
-// sidebar) as stored on their account row (user_profiles.shell_preferences).
+// sidebar, appearance, default view, motion and notification sound) as
+// stored on their account row (user_profiles.shell_preferences).
 // The browser's localStorage keys stay as the instant local cache; these
 // helpers validate the account copy and decide, once per sign-in, whether
 // the account copy applies here or this browser's copy uploads to become
 // the account copy. Pure logic only — the shell hook does the I/O.
+
+import { parseAppearance, type Appearance } from '@/components/ui-system/appearance/appearance';
+import { VOICES, type SoundVoice } from './notificationSound';
+import type { ModuleView, MotionPref } from './prefs';
+
+export type { Appearance, ModuleView, MotionPref, SoundVoice };
 
 /** The synced slice of shell customizations. Absent keys mean "not set on
  * the account" (apply nothing for that slice, keep this browser's value). */
@@ -14,6 +21,14 @@ export interface ShellPreferences {
   dismissedAuto?: string[];
   dismissedBuiltin?: string[];
   sidebarCollapsed?: boolean;
+  /** Theme/font/font-size/guidance record (myoffice_appearance_v1), validated on parse. */
+  appearance?: Appearance;
+  /** Default module listing view (grid | list). */
+  defaultView?: ModuleView;
+  /** Reduce-motion choice ('auto' follows the device). */
+  motion?: MotionPref;
+  /** Notification sound choices (the Settings sound section). */
+  sound?: { muted?: boolean; voice?: SoundVoice };
 }
 
 function stringList(value: unknown): string[] | undefined {
@@ -43,6 +58,19 @@ export function parseShellPreferences(raw: unknown): ShellPreferences | null {
   const dismissedBuiltin = stringList(source.dismissedBuiltin);
   if (dismissedBuiltin) parsed.dismissedBuiltin = dismissedBuiltin;
   if (typeof source.sidebarCollapsed === 'boolean') parsed.sidebarCollapsed = source.sidebarCollapsed;
+  if (source.appearance && typeof source.appearance === 'object' && !Array.isArray(source.appearance)) {
+    const appearance = parseAppearance(JSON.stringify(source.appearance));
+    if (appearance) parsed.appearance = appearance;
+  }
+  if (source.defaultView === 'grid' || source.defaultView === 'list') parsed.defaultView = source.defaultView;
+  if (source.motion === 'auto' || source.motion === 'reduce') parsed.motion = source.motion;
+  if (source.sound && typeof source.sound === 'object' && !Array.isArray(source.sound)) {
+    const s = source.sound as Record<string, unknown>;
+    const sound: NonNullable<ShellPreferences['sound']> = {};
+    if (typeof s.muted === 'boolean') sound.muted = s.muted;
+    if (typeof s.voice === 'string' && s.voice in VOICES) sound.voice = s.voice as SoundVoice;
+    if (Object.keys(sound).length > 0) parsed.sound = sound;
+  }
   return Object.keys(parsed).length > 0 ? parsed : null;
 }
 
