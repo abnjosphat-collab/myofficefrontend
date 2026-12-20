@@ -47,6 +47,8 @@ const spec = {
     await table.getByRole('row').filter({ hasText: 'Service the north pump' }).click();
     const detail = page.getByRole('dialog', { name: 'Service the north pump' });
     await detail.waitFor({ timeout: 5000 });
+    // Comments load inside the dialog after it opens; wait for them rather than racing the fetch.
+    await detail.getByText('Parts ordered.').waitFor({ timeout: 5000 }).catch(() => {});
     check(await detail.getByText('Parts ordered.').isVisible() && await detail.getByText('Ann Alpha, Bob Beta').isVisible(), 'details show the comments and the people');
     await detail.getByLabel('Add a progress update').fill('On site now.');
     await detail.getByRole('button', { name: 'Post' }).click();
