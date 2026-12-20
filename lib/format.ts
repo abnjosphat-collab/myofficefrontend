@@ -47,6 +47,13 @@ export function formatTime(value?: string | number | Date | null): string {
   return d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 }
 
+/** A stored "HH:mm" time-of-day -> locale time; blank and malformed values render blank. */
+export function formatTimeOfDay(s: string): string {
+  if (!s) return '';
+  const d = new Date(`2000-01-01T${s}`);
+  return Number.isNaN(d.getTime()) ? '' : formatTime(d);
+}
+
 const asDate = (value?: string | number | Date | null): Date | null => {
   if (value === null || value === undefined || value === '') return null;
   const d = value instanceof Date ? value : new Date(value);

@@ -6,19 +6,20 @@ import { PersonNameInput } from '@/components/ui-system';
 import { toast } from 'sonner';
 import { AppShell } from '@/components/app-shell';
 import { useAuth } from '@/lib/auth-context';
-import { Button, DataRegion, DataTable, Dialog, EmptyState, Field, FormDialog, Input, MetricGrid, MetricTile, PageHeader, SearchField, Select, StatusBadge, Textarea, Toolbar, UpdatedCaption, deriveDataStatus, isTransientStatus, sortRows, type Column, type IconMeaning, type SortState, type Tone, FilterField, Fact, FactList, DetailActions, RowActions, ZoomLink, BulkBar, useBulkSelection, rowId } from '@/components/ui-system';
+import { Button, DataRegion, DataTable, Dialog, EmptyState, Field, FormDialog, Input, MetricGrid, MetricTile, PageHeader, SearchField, Select, StatusBadge, Textarea, Toolbar, UpdatedCaption, sortRows, type Column, type IconMeaning, type Tone, FilterField, Fact, FactList, DetailActions, RowActions, ZoomLink, BulkBar, useBulkSelection, rowId } from '@/components/ui-system';
 import { useBulkDelete } from '@/lib/useBulkDelete';
 import { DownloadButton, type DLColumn } from '@/components/shared/DownloadButton';
 import { SuggestField } from '@/components/shared/SuggestField';
 import { useEmployees, useLookupList } from '@/hooks/useLookups';
 import { todayLocal } from '@/lib/dates';
 import { exportFilename } from '@/lib/exportUtils';
-import { formatDate, formatTime } from '@/lib/format';
+import { formatDate, formatTimeOfDay } from '@/lib/format';
 import type { NearMissReport } from './types';
 import { createReport, deleteReport, updateReport, useNearMissData } from './useNearMissData';
 import { useConfirmDelete } from '@/lib/useConfirmDelete';
 import { SectionBadge } from '@/components/shared/SectionBadge';
 import { dialogKey, useResetOnOpen } from '@/lib/useResetOnOpen';
+import { registerStatus, useRegisterState } from '@/lib/useRegisterState';
 
 type Section = NearMissReport['section'];
 const SECTIONS: { value: Section; label: string; tone: Tone; icon: IconMeaning }[] = [
@@ -29,13 +30,6 @@ const SECTIONS: { value: Section; label: string; tone: Tone; icon: IconMeaning }
 ];
 const SECTION_META = Object.fromEntries(SECTIONS.map(s => [s.value, s])) as Record<Section, (typeof SECTIONS)[number]>;
 const ALL = '__all__';
-
-// `new Date('2000-01-01Tundefined')` is an invalid Date object that renders as "Invalid Date" rather than throwing.
-const fmtTime = (s: string) => {
-  if (!s) return '';
-  const d = new Date(`2000-01-01T${s}`);
-  return Number.isNaN(d.getTime()) ? '' : formatTime(d);
-};
 
 
 type Form = { department: string; section: Section; date: string; time: string; location: string; description: string; witnessDetails: string; reporterName: string };
@@ -127,7 +121,7 @@ function DetailDialog({ report, onClose, onEdit, onDelete }: { report: NearMissR
             <Fact label="Department">{report.department}</Fact>
             <Fact label="Section"><SectionBadge section={report.section} label={SECTION_META[report.section]?.label} /></Fact>
             <Fact label="Date">{formatDate(report.date)}</Fact>
-            <Fact label="Time">{fmtTime(report.time)}</Fact>
+            <Fact label="Time">{formatTimeOfDay(report.time)}</Fact>
             <Fact label="Location">{report.location}</Fact>
             <Fact label="Reporter">{report.reporterName || 'Anonymous'}</Fact>
           </FactList>
@@ -154,15 +148,9 @@ function NearMissContent() {
   const confirmDelete = useConfirmDelete();
   const { scope } = useAuth();
   const { reports, loading, loaded, error, errorStatus, updatedAt, refetch } = useNearMissData();
-  const [search, setSearch] = useState('');
+  const { search, setSearch, dateFrom, setDateFrom, dateTo, setDateTo, sort, setSort, editing, dialogOpen, setDialogOpen, viewing, setViewing, openEditor, clearBase, calmKey } = useRegisterState<NearMissReport>();
   const [section, setSection] = useState<string>(ALL);
   const effSection = scope ?? section;
-  const [dateFrom, setDateFrom] = useState('');
-  const [dateTo, setDateTo] = useState('');
-  const [sort, setSort] = useState<SortState>(null);
-  const [editing, setEditing] = useState<NearMissReport | undefined>();
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [viewing, setViewing] = useState<NearMissReport | null>(null);
 
   const filtered = useMemo(() => {
     const s = search.trim().toLowerCase();
@@ -181,7 +169,7 @@ function NearMissContent() {
     ids: bulk.chosen.map(r => r.id), run: id => deleteReport(String(id)), singular: 'near-miss report', plural: 'near-miss reports',
     after: async () => { bulk.clear(); await refetch(); },
   });
-  const listCalm = JSON.stringify([search, effSection, dateFrom, dateTo, sort]);
+  const listCalm = calmKey([effSection]);
   const stats = useMemo(() => {
     const by = (s: Section) => reports.filter(r => r.section === s).length;
     return { total: reports.length, mechanical: by('Mechanical'), electrical: by('Electrical'), general: by('General'), reporters: new Set(reports.map(r => r.reporterName?.trim()).filter(Boolean)).size };
@@ -192,19 +180,15 @@ function NearMissContent() {
     return [...counts.entries()].sort((a, b) => b[1] - a[1]);
   }, [reports]);
 
-  const status = deriveDataStatus({ loaded, loading, error, errorStatus, count: filtered.length, transient: isTransientStatus(errorStatus) });
-  const pending = loading && !loaded;
-  const unavailable = !loaded && !loading;
+  const { status, pending, unavailable } = registerStatus({ loaded, loading, error, errorStatus, count: filtered.length });
   const hasFilters = !!search || section !== ALL || !!dateFrom || !!dateTo;
-  const clearFilters = () => { setSearch(''); setSection(ALL); setDateFrom(''); setDateTo(''); };
-
-  const openEditor = (r?: NearMissReport) => { setViewing(null); setEditing(r); setDialogOpen(true); };
+  const clearFilters = () => { clearBase(); setSection(ALL); };
   const remove = async (r: NearMissReport) => {
     await confirmDelete({ title: 'Delete this report?', message: `${r.department}, ${formatDate(r.date)}. This cannot be undone.`, what: 'The report', run: async () => { await deleteReport(r.id); setViewing(null); }, done: 'Report deleted.', after: () => refetch() });
   };
 
   const COLUMNS: Column<NearMissReport>[] = [
-    { id: 'date', header: 'Date and time', sortable: true, sticky: true, cell: r => <span className="whitespace-nowrap tabular">{formatDate(r.date)}<span className="ml-2 text-ink-muted">{fmtTime(r.time)}</span></span> },
+    { id: 'date', header: 'Date and time', sortable: true, sticky: true, cell: r => <span className="whitespace-nowrap tabular">{formatDate(r.date)}<span className="ml-2 text-ink-muted">{formatTimeOfDay(r.time)}</span></span> },
     { id: 'department', header: 'Department', sortable: true, cell: r => r.department },
     { id: 'section', header: 'Section', sortable: true, cell: r => <SectionBadge section={r.section} label={SECTION_META[r.section]?.label} /> },
     { id: 'location', header: 'Location', sortable: true, hideBelow: 'md', cell: r => r.location },

@@ -6,7 +6,7 @@ import { PersonNameInput } from '@/components/ui-system';
 import { toast } from 'sonner';
 import { AppShell } from '@/components/app-shell';
 import { useAuth } from '@/lib/auth-context';
-import { Button, DataRegion, DataTable, Dialog, EmptyState, Field, FormDialog, IconButton, Input, MetricGrid, MetricTile, PageHeader, Progress, MotionList, MotionListItem, RecordCard, SearchField, Select, StatusBadge, Textarea, Toolbar, UpdatedCaption, ViewToggle, VIEW_CARDS_TABLE, deriveDataStatus, isTransientStatus, sortRows, useViewPreference, type Column, type IconMeaning, type SortState, type Tone, FilterField, Fact, FactList, FactSection, DetailActions, RowActions, ZoomLink, BulkBar, useBulkSelection, rowId } from '@/components/ui-system';
+import { Button, DataRegion, DataTable, Dialog, EmptyState, Field, FormDialog, IconButton, Input, MetricGrid, MetricTile, PageHeader, Progress, MotionList, MotionListItem, RecordCard, SearchField, Select, StatusBadge, Textarea, Toolbar, UpdatedCaption, ViewToggle, VIEW_CARDS_TABLE, sortRows, useViewPreference, type Column, type IconMeaning, type Tone, FilterField, Fact, FactList, FactSection, DetailActions, RowActions, ZoomLink, BulkBar, useBulkSelection, rowId } from '@/components/ui-system';
 import { useBulkDelete } from '@/lib/useBulkDelete';
 import { DownloadButton, type DLColumn } from '@/components/shared/DownloadButton';
 import { SuggestField } from '@/components/shared/SuggestField';
@@ -21,6 +21,7 @@ import { statusTone } from '@/lib/status';
 import { useConfirmDelete } from '@/lib/useConfirmDelete';
 import { SectionBadge } from '@/components/shared/SectionBadge';
 import { dialogKey, useResetOnOpen } from '@/lib/useResetOnOpen';
+import { registerStatus, useRegisterState } from '@/lib/useRegisterState';
 
 const SECTIONS: SectionType[] = ['Mechanical', 'Electrical', 'General', 'Projects'];
 const ACTION_STATUSES: ActionStatus[] = ['Pending', 'In Progress', 'Completed'];
@@ -231,16 +232,10 @@ function WorkStoppageContent() {
   const { scope } = useAuth();
   const { reports, loading, loaded, error, errorStatus, updatedAt, refetch } = useWorkStoppageData();
   const [view, setView] = useViewPreference('work-stoppage', VIEW_CARDS_TABLE);
-  const [search, setSearch] = useState('');
+  const { search, setSearch, dateFrom, setDateFrom, dateTo, setDateTo, sort, setSort, editing, dialogOpen, setDialogOpen, viewing, setViewing, openEditor, clearBase, calmKey } = useRegisterState<WorkStoppageReport>();
   const [sectionF, setSectionF] = useState(ALL);
   const effSection = scope ?? sectionF;
   const [statusF, setStatusF] = useState(ALL);
-  const [dateFrom, setDateFrom] = useState('');
-  const [dateTo, setDateTo] = useState('');
-  const [sort, setSort] = useState<SortState>(null);
-  const [editing, setEditing] = useState<WorkStoppageReport | undefined>();
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [viewing, setViewing] = useState<WorkStoppageReport | null>(null);
 
   const stats = useMemo(() => {
     const all = reports.flatMap(r => r.correctiveActions || []);
@@ -277,16 +272,12 @@ function WorkStoppageContent() {
     ids: bulk.chosen.map(r => r.id), run: id => deleteReport(String(id)), singular: 'work stoppage report', plural: 'work stoppage reports',
     after: async () => { bulk.clear(); await refetch(); },
   });
-  const listCalm = JSON.stringify([search, effSection, statusF, dateFrom, dateTo, sort]);
+  const listCalm = calmKey([effSection, statusF]);
 
-  const status = deriveDataStatus({ loaded, loading, error, errorStatus, count: filtered.length, transient: isTransientStatus(errorStatus) });
-  const pending = loading && !loaded;
-  const unavailable = !loaded && !loading;
+  const { status, pending, unavailable } = registerStatus({ loaded, loading, error, errorStatus, count: filtered.length });
   const hasFilters = !!search || sectionF !== ALL || statusF !== ALL || !!dateFrom || !!dateTo;
-  const clearFilters = () => { setSearch(''); setSectionF(ALL); setStatusF(ALL); setDateFrom(''); setDateTo(''); };
+  const clearFilters = () => { clearBase(); setSectionF(ALL); setStatusF(ALL); };
   const tile = (s: string) => ({ selected: statusF === s, onClick: () => setStatusF(statusF === s ? ALL : s) });
-
-  const openEditor = (r?: WorkStoppageReport) => { setViewing(null); setEditing(r); setDialogOpen(true); };
   const remove = async (r: WorkStoppageReport) => {
     await confirmDelete({ title: 'Delete this work stoppage report?', message: `${r.department}, ${formatDate(r.date)}. This cannot be undone.`, what: 'The report', run: async () => { await deleteReport(r.id); setViewing(null); }, done: 'Report deleted.', after: () => refetch() });
   };

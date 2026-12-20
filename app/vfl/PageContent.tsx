@@ -14,7 +14,7 @@ import { useEmployees } from '@/hooks/useLookups';
 import { summarizeActions } from '@/lib/actionPlan';
 import { todayLocal } from '@/lib/dates';
 import { exportFilename } from '@/lib/exportUtils';
-import { formatDate, formatTime } from '@/lib/format';
+import { formatDate, formatTime, formatTimeOfDay } from '@/lib/format';
 import type { ActionItem, ActionStatus, BehaviourCategory, CoachingTechnique, ObservationType, SectionType, VFLReport, VFLStatus } from './types';
 import { createVFLReport, deleteVFLReport, updateVFLReport, useVFLData } from './useVFLData';
 import { exportStatusColor, statusTone } from '@/lib/status';
@@ -39,12 +39,6 @@ const STATUS_META: Record<VFLStatus, { tone: Tone; icon: IconMeaning; label: str
 };
 const ACTION_META: Record<ActionStatus, { tone: Tone; icon: IconMeaning }> = { Pending: { tone: statusTone('pending'), icon: 'pending' }, 'In Progress': { tone: statusTone('in_progress'), icon: 'clock' }, Completed: { tone: statusTone('completed'), icon: 'closed' } };
 
-// A malformed but non-empty time is a valid Date object that renders as "Invalid Date" rather than throwing.
-const fmtTime = (s: string) => {
-  if (!s) return '';
-  const d = new Date(`2000-01-01T${s}`);
-  return Number.isNaN(d.getTime()) ? '' : formatTime(d);
-};
 const newId = () => Math.random().toString(36).slice(2, 11);
 // A missing or unrecognised technique used to render "undefined — undefined".
 const coachingLabel = (t: CoachingTechnique | null | undefined) => (!t ? 'Not specified' : `${t} · ${COACHING_DESC[t] ?? 'Unknown technique'}`);
@@ -184,7 +178,7 @@ function DetailDialog({ report, onClose, onEdit, onDelete, onStatusChange }: { r
             <Fact label="Observer">{report.observerName}</Fact>
             <Fact label="Designation">{report.designation || 'Not specified'}</Fact>
             <Fact label="Date">{formatDate(report.date)}</Fact>
-            <Fact label="Time">{fmtTime(report.time)}</Fact>
+            <Fact label="Time">{formatTimeOfDay(report.time)}</Fact>
             <Fact label="Department or section">{report.departmentSection || 'Not specified'}</Fact>
             <Fact label="Coaching technique">{coachingLabel(report.coachingTechnique)}</Fact>
           </FactList>
@@ -364,7 +358,7 @@ function VFLContent() {
                 <MotionListItem key={r.id}>
                 <ZoomLink zoomId={`vfl:rec:${r.id}`}>
                 <RecordCard {...bulk.card(r, `Select VFL observation by ${r.observerName}, ${formatDate(r.date)}`)}
-                  eyebrow={`${formatDate(r.date)}${fmtTime(r.time) ? ` · ${fmtTime(r.time)}` : ''}`}
+                  eyebrow={`${formatDate(r.date)}${formatTimeOfDay(r.time) ? ` · ${formatTimeOfDay(r.time)}` : ''}`}
                   title={r.observerName}
                   subtitle={r.designation || undefined}
                   status={<StatusTag status={r.status} />}

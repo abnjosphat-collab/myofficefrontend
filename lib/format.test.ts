@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatDate, formatDateTime, formatDayMonth, formatMonth, formatMonthYear, formatShortDateTime, formatTime, formatUpdatedAgo, latestUpdated, monthName } from './format';
+import { formatDate, formatDateTime, formatDayMonth, formatMonth, formatMonthYear, formatShortDateTime, formatTime, formatTimeOfDay, formatUpdatedAgo, latestUpdated, monthName } from './format';
 
 // Pins the exact shapes the app's conversions rely on (all en-GB).
 describe('shared date shapes', () => {
@@ -8,6 +8,12 @@ describe('shared date shapes', () => {
     expect(formatDate(d)).toBe('10 Oct 2026');
     expect(formatDateTime(d)).toBe('10 Oct 2026, 14:30');
     expect(formatTime(d)).toBe('14:30');
+  });
+
+  it('formats a stored time-of-day, with blank and malformed values blank', () => {
+    expect(formatTimeOfDay('14:30')).toBe('14:30');
+    expect(formatTimeOfDay('')).toBe('');
+    expect(formatTimeOfDay('not-a-time')).toBe('');
   });
 
   it('formats day-month and month labels for charts and lists', () => {
