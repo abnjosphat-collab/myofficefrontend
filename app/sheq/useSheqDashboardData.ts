@@ -1,12 +1,9 @@
 // app/sheq/useSheqDashboardData.ts — the SHEQ dashboard's data-fetching layer: the
-// cross-module fetch plus a hook that owns the raw-data load cycle, and the on-demand
-// AI safety-analysis call. Split out of page.tsx as part of the standing "decompose on
-// touch" convention. Six endpoints behind one Promise.allSettled, one loading flag —
-// a unified load cycle even though it fans out wider than most pages. A source that fails
-// keeps its previous rows while the banner names it; only every source down is an error. The AI analysis
-// call stays a separate export (like breakdowns' fetchBreakdownAnalytics) since it's an
-// on-demand action with its own result/loading/error state in the component, not part
-// of this load cycle.
+// cross-module fetch plus a hook that owns the raw-data load cycle. Split out of
+// page.tsx as part of the standing "decompose on touch" convention. Six endpoints
+// behind one Promise.allSettled, one loading flag — a unified load cycle even
+// though it fans out wider than most pages. A source that fails keeps its
+// previous rows while the banner names it; only every source down is an error.
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -58,10 +55,6 @@ export async function fetchAllModules(): Promise<SheqLoadResult> {
   });
   if (failed.length === loads.length) throw firstError instanceof Error ? firstError : new Error('Could not load SHEQ dashboard data.');
   return { rows, failed };
-}
-
-export async function postSafetyAnalysis(payload: Record<string, unknown>): Promise<Record<string, unknown>> {
-  return api.post('/api/ai/safety-analysis', payload);
 }
 
 export function useSheqDashboardData() {

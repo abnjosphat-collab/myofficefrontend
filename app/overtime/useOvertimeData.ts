@@ -133,10 +133,9 @@ export async function fetchTakenLieuLeave(overtimeId: number | string): Promise<
 }
 
 /** On-demand — the frontend sends whatever it currently has filtered, so analysis is
- *  automatically scoped to whatever dates/status/type/employee(s) are selected. Mirrors
- *  app/sheq/useSheqDashboardData.ts's postSafetyAnalysis: a separate export, not part of
- *  the load cycle, since it's a manually-triggered action with its own result/loading
- *  state in the component. */
+ *  automatically scoped to whatever dates/status/type/employee(s) are selected. A
+ *  separate export, not part of the load cycle, since it's a manually-triggered
+ *  action with its own result/loading state in the component. */
 export async function postOvertimeAnalysis(payload: Record<string, unknown>): Promise<OTAnalysisResult> {
   return api.post<OTAnalysisResult>('/api/overtime/analyze', payload);
 }

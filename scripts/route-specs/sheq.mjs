@@ -1,4 +1,4 @@
-// /sheq: SHEQ safety dashboard (tiles, score, trend, weekly targets, modules, analytics, analysis, notes).
+// /sheq: SHEQ safety dashboard (tiles, score, trend, weekly targets, modules, analytics, notes).
 // The local calendar date (not UTC), because the page buckets records by the viewer's local week; a UTC date is the previous day for the first hours after local midnight.
 const iso = offset => { const d = new Date(); d.setDate(d.getDate() + offset); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const data = {
@@ -24,10 +24,6 @@ const data = {
     { id: 'c1', date: iso(-1), behaviourType: 'Intentional', status: 'closed' },
     { id: 'c2', date: iso(-25), behaviourType: 'Unintentional', status: 'draft' },
   ],
-  'POST /api/ai/safety-analysis': { summary: 'Mechanical near misses cluster at the north pit.', overall_risk: 'medium', risk_score: 55, _records_analysed: 14, generated_at: new Date().toISOString(),
-    problem_areas: [{ title: 'Guarding', severity: 'high', description: 'Two guard faults.', module: 'Inspections', location_or_dept: 'Workshop 1', count: 2 }],
-    recommendations: [{ priority: 'immediate', action: 'Fit missing guards', rationale: 'Open critical finding', owner: 'Maintenance', target: 'This week' }],
-    trends: [{ metric: 'Near misses', direction: 'worsening', insight: 'Up on last month.' }], top_risk_locations: ['North pit'], top_risk_departments: ['Mining'] },
 };
 const spec = {
   route: '/sheq',
@@ -73,13 +69,6 @@ const spec = {
     await page.getByRole('tab', { name: 'Analytics' }).click();
     check(await page.getByText(/Corrective actions: Completed 2, In progress 1, Pending 2 of 5/).count() === 1, 'analytics carry a text alternative with the values');
     await shot(page, 'analytics@1440');
-
-    await page.getByRole('tab', { name: 'Analysis' }).click();
-    await page.getByRole('button', { name: 'Analyse' }).click();
-    await page.getByText('Mechanical near misses cluster at the north pit.').waitFor({ timeout: 8000 });
-    check(await page.getByText('Fit missing guards').isVisible() && await page.getByText('North pit').first().isVisible(), 'analysis shows recommendations and hotspots');
-    check(calls.some(c => c.method === 'POST' && c.pathname === '/api/ai/safety-analysis'), 'analysis posts the loaded records');
-    await shot(page, 'analysis@1440');
 
     await page.getByRole('tab', { name: /^Notes/ }).click();
     await page.getByRole('textbox', { name: 'Note' }).fill('Check guards on Friday');
