@@ -1,12 +1,19 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToolsNotifications } from '@/app/tools/ToolsNotifications';
-import { ShellNotifications, bellHasUrgentUnread, bellLabel, bellVisibleItems, failedNoticeCopy, failedSourcesTitle, groupBellItems, groupCountText } from './ShellNotifications';
+import { playSound } from '@/lib/notificationSound';
+import { ShellNotifications, bellHasUrgentUnread, bellLabel, bellRowLabel, bellTimeText, bellVisibleItems, failedNoticeCopy, failedSourcesTitle, groupBellItems, groupCountText } from './ShellNotifications';
 import { useNotifications, type BellGroup, type BellTotals, type Notification } from './useNotifications';
 
 vi.mock('./useNotifications', () => ({ useNotifications: vi.fn() }));
+vi.mock('@/lib/notificationSound', () => ({
+  useSoundPrefs: () => ({ muted: false, voice: 'chime' }),
+  playSound: vi.fn(),
+}));
 const hook = vi.mocked(useNotifications);
 const retryAllSpy = vi.fn();
+const markReadSpy = vi.fn();
+const playSpy = vi.mocked(playSound);
 
 const n = (id: string, group: Notification['group']): Notification => ({
   id, group, action: id, module: 'M', icon: (() => null) as never,
@@ -119,6 +126,70 @@ describe('ShellNotifications failure panel', () => {
     fireEvent.click(retry);
     expect(retryAllSpy).toHaveBeenCalledTimes(1);
     expect(retry).toBeDisabled();
+  });
+});
+
+describe('bellTimeText and bellRowLabel', () => {
+  it('never says "just now ago"', () => {
+    expect(bellTimeText('just now')).toBe('just now');
+    expect(bellTimeText('5 min')).toBe('5 min ago');
+    expect(bellTimeText('')).toBe('');
+  });
+
+  it('names the action, its call to action, then module, time and person', () => {
+    expect(bellRowLabel({ action: 'Leave pending approval — Ann (Annual, 2d)', actionLabel: 'Review and sign', module: 'Leaves', time: 'just now', user: 'Ann Alpha' }))
+      .toBe('Leave pending approval — Ann (Annual, 2d). Review and sign — Leaves · just now · Ann Alpha');
+    expect(bellRowLabel({ action: 'Work order overdue — #WO-1', module: 'Maintenance', time: '3 hour' }))
+      .toBe('Work order overdue — #WO-1 — Maintenance · 3 hour ago');
+  });
+});
+
+describe('ShellNotifications rows', () => {
+  beforeEach(() => { hook.mockReset(); markReadSpy.mockReset(); playSpy.mockClear(); });
+
+  const shown = (items: Notification[], groupUnread: Record<string, number> = {}) => {
+    const totals = emptyTotals();
+    for (const item of items) {
+      if (item.group && item.group in totals) { const t = totals[item.group as keyof BellTotals]; t.total += 1; t.shown += 1; }
+    }
+    hook.mockReturnValue({
+      notifications: items, unreadCount: items.filter(i => i.unread).length,
+      groupUnread, urgentUnread: bellHasUrgentUnread(items),
+      loading: false, failed: false, markAllRead: () => {}, markRead: markReadSpy,
+      totals, failedSources: [], retry: async () => {}, retryAll: retryAllSpy,
+    });
+    return render(<ShellNotifications />);
+  };
+
+  it('marks one row read from its check button without navigating', () => {
+    shown([{ ...n('leave-1', 'leave'), action: 'Leave pending approval — Ann' }]);
+    fireEvent.click(screen.getByRole('button', { name: /Notifications/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Mark read: Leave pending approval/ }));
+    expect(markReadSpy).toHaveBeenCalledWith(['leave-1']);
+  });
+
+  it('caps the notices display at five and says so', () => {
+    const items = Array.from({ length: 7 }, (_, i) => n(`notice-${i + 1}`, 'notices'));
+    shown(items, { notices: 7 });
+    fireEvent.click(screen.getByRole('button', { name: /Notifications/ }));
+    expect(screen.getByText(/showing 5 of 7/)).toBeInTheDocument();
+    expect(screen.getByText('notice-5')).toBeInTheDocument();
+    expect(screen.queryByText('notice-7')).toBeNull();
+  });
+
+  it('sounds once for a new urgent arrival after interaction, never for the seeded load', () => {
+    const crit = (id: string) => ({ ...n(id, 'sheq'), status: 'critical' as const });
+    const { rerender } = shown([crit('sheq-1')]);
+    expect(playSpy).not.toHaveBeenCalled();
+    // A new critical arrives before any interaction: still silent (autoplay policy).
+    hook.mockReturnValue({ notifications: [crit('sheq-1'), crit('sheq-2')], unreadCount: 2, groupUnread: { sheq: 2 }, urgentUnread: true, loading: false, failed: false, markAllRead: () => {}, markRead: markReadSpy, totals: emptyTotals(), failedSources: [], retry: async () => {}, retryAll: retryAllSpy } as never);
+    rerender(<ShellNotifications />);
+    expect(playSpy).not.toHaveBeenCalled();
+    fireEvent.pointerDown(window);
+    hook.mockReturnValue({ notifications: [crit('sheq-1'), crit('sheq-2'), crit('sheq-3')], unreadCount: 3, groupUnread: { sheq: 3 }, urgentUnread: true, loading: false, failed: false, markAllRead: () => {}, markRead: markReadSpy, totals: emptyTotals(), failedSources: [], retry: async () => {}, retryAll: retryAllSpy } as never);
+    rerender(<ShellNotifications />);
+    expect(playSpy).toHaveBeenCalledTimes(1);
+    expect(playSpy).toHaveBeenCalledWith('alert', 'chime');
   });
 });
 

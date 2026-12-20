@@ -235,7 +235,7 @@ export function ShellSettings({
         </Section>
 
         <Section title="Notification sound">
-          <Field label="Sound" description="Played when something is saved or needs attention, for example on the compressors floor.">
+          <Field label="Sound" description="Played when something is saved or needs attention — on the compressors floor and for urgent notifications.">
             <Select
               aria-label="Notification sound"
               value={sound.voice}

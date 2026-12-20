@@ -10,6 +10,7 @@
 
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { toast } from 'sonner';
+import { useAuth } from '@/lib/auth-context';
 import { apiFetch } from '@/lib/apiClient';
 import { useAutoRefresh } from '@/lib/useAutoRefresh';
 import { useDashboardData, type ActivityItem, type DashActivitySource, type SourceResult } from './useDashboardData';
@@ -18,7 +19,9 @@ import { useMyWorkAlerts } from './useMyWorkAlerts';
 import { useNoticeAlerts } from './useNoticeAlerts';
 
 const SEEN_KEY = 'oz_notifSeen';
-const PENDING_KEY = 'oz_notifPending';
+/** Pre-fix unscoped pending queue. Never flushed under another account: dropped on first per-account sync. */
+const LEGACY_PENDING_KEY = 'oz_notifPending';
+const pendingKey = (userId: string) => `oz_notifPending:${userId}`;
 const SEEN_EVENT = 'oz-notif-seen-changed';
 
 /** The stored list exactly as written: a string, so React can compare snapshots by value. */
@@ -60,38 +63,40 @@ function writeSeen(ids: string[]) {
   } catch { /* storage unavailable — non-fatal */ }
 }
 
-function readPending(): string[] {
+function readPendingFor(key: string): string[] {
   if (typeof window === 'undefined') return [];
   try {
-    const arr = JSON.parse(window.localStorage.getItem(PENDING_KEY) ?? '[]');
+    const arr = JSON.parse(window.localStorage.getItem(key) ?? '[]');
     return Array.isArray(arr) ? arr : [];
   } catch { return []; }
 }
 
-function writePending(ids: string[]) {
+function writePendingFor(key: string, ids: string[]) {
   if (typeof window === 'undefined') return;
-  try { window.localStorage.setItem(PENDING_KEY, JSON.stringify(ids.slice(-500))); } catch { /* storage unavailable — non-fatal */ }
+  try { window.localStorage.setItem(key, JSON.stringify(ids.slice(-500))); } catch { /* storage unavailable — non-fatal */ }
 }
 
-let syncStarted = false;
+let syncForUser: string | null = null;
 let flushInFlight: Promise<void> | null = null;
 let lastPendingToast = 0;
-/** Ids marked read in this page load. A sync that lands after its save succeeded must not wipe it back to unread. */
-const markedThisLoad = new Set<string>();
+/** Ids marked read in this page load, by account. A sync that lands after its save succeeded must not wipe it back to unread. */
+const markedThisLoad = new Map<string, string>();
 
-/** POSTs queued read ids to the server; ids stay queued (and read locally) until the server confirms. */
-function flushPending(): Promise<void> {
+/** POSTs one account's queued read ids to the server; ids stay queued (and read locally) until the server confirms. */
+function flushPending(userId: string | null): Promise<void> {
+  if (!userId) return Promise.resolve();
   if (flushInFlight) return flushInFlight;
+  const key = pendingKey(userId);
   const run = (async () => {
     try {
-      const ids = readPending();
+      const ids = readPendingFor(key);
       if (ids.length === 0) return;
       const res = await apiFetch('/api/notifications/read', {
         method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ids }),
       });
       if (!res.ok) throw new Error('read save failed');
       const done = new Set(ids);
-      writePending(readPending().filter(id => !done.has(id)));
+      writePendingFor(key, readPendingFor(key).filter(id => !done.has(id)));
     } catch {
       if (Date.now() - lastPendingToast > 60_000) {
         lastPendingToast = Date.now();
@@ -104,29 +109,36 @@ function flushPending(): Promise<void> {
   return run;
 }
 
-function queuePending(ids: string[]) {
-  if (ids.length === 0) return;
-  for (const id of ids) markedThisLoad.add(id);
-  writePending(Array.from(new Set([...readPending(), ...ids])));
-  void flushPending();
+function queuePending(ids: string[], userId: string | null) {
+  if (ids.length === 0 || !userId) return;
+  for (const id of ids) markedThisLoad.set(id, userId);
+  const key = pendingKey(userId);
+  writePendingFor(key, Array.from(new Set([...readPendingFor(key), ...ids])));
+  void flushPending(userId);
 }
 
-/** One server sync per page load: the account's read ids become the local seen set
- *  (plus anything still queued offline), so another account sharing this browser
- *  starts from its own reads, not the previous account's. */
-async function syncReads(): Promise<void> {
-  if (syncStarted || typeof window === 'undefined') return;
-  syncStarted = true;
+/** One server sync per account per page load: the account's read ids become the
+ *  local seen set (plus anything still queued offline for that account), so
+ *  another account sharing this browser — signed in without a reload — starts
+ *  from its own reads, not the previous account's, and never flushes the
+ *  previous account's queued ids under its own token. */
+async function syncReads(userId: string | null): Promise<void> {
+  if (!userId || typeof window === 'undefined') return;
+  if (syncForUser === userId) return;
+  syncForUser = userId;
+  const key = pendingKey(userId);
+  try { window.localStorage.removeItem(LEGACY_PENDING_KEY); } catch { /* storage unavailable */ }
   try {
     const res = await apiFetch('/api/notifications/reads');
     if (!res.ok) throw new Error('reads load failed');
     const data = await res.json().catch(() => null) as { ids?: unknown } | null;
     const serverIds = Array.isArray(data?.ids) ? data.ids.filter((x): x is string => typeof x === 'string') : [];
-    writeSeen(Array.from(new Set([...serverIds, ...readPending(), ...markedThisLoad])));
-    void flushPending();
+    const mineMarked = [...markedThisLoad].filter(([, u]) => u === userId).map(([id]) => id);
+    writeSeen(Array.from(new Set([...serverIds, ...readPendingFor(key), ...mineMarked])));
+    void flushPending(userId);
   } catch {
-    syncStarted = false;
-    void flushPending();
+    syncForUser = null;
+    void flushPending(userId);
   }
 }
 
@@ -154,20 +166,23 @@ const EMPTY_OP_BACKLOG: Record<OpGroup, string[]> = {
   pw: [], leave: [], overtime: [], sheq: [], workorders: [], signoff: [], tasks: [], feedback: [],
 };
 
-/** Share read status; syncs the account's server reads once per page load and retries queued saves on focus. */
+/** Share read status; syncs the account's server reads once per account per
+ *  page load and retries queued saves on focus. */
 export function useNotificationReadState() {
+  const { user } = useAuth();
+  const userId = user?.id ?? null;
   const seenRaw = useSyncExternalStore(subscribeSeen, readSeenRaw, () => '');
   const seenSet = useMemo(() => new Set(parseSeen(seenRaw)), [seenRaw]);
   useEffect(() => {
-    void syncReads();
-    const retry = () => { void syncReads(); void flushPending(); };
+    void syncReads(userId);
+    const retry = () => { void syncReads(userId); void flushPending(userId); };
     window.addEventListener('focus', retry);
     return () => window.removeEventListener('focus', retry);
-  }, []);
+  }, [userId]);
   const markRead = useCallback((ids: string[]) => {
     writeSeen(Array.from(new Set([...readSeen(), ...ids])));
-    queuePending(ids);
-  }, []);
+    queuePending(ids, userId);
+  }, [userId]);
   return { seenSet, markRead };
 }
 
