@@ -49,6 +49,7 @@ const spec = {
     const annCard = page.getByRole('list', { name: 'Employees' }).locator('li').filter({ hasText: 'Ann Alpha' }).first();
     // expiry pills sit in the card footer on every card: below the facts, overdue first, and
     // Bob's single overdue starts in the same bottom-left slot of his card as Ann's two do in hers
+    await page.evaluate(() => document.fonts.ready).catch(() => {});
     const annFactBox = await annCard.getByText('Mechanical', { exact: true }).boundingBox();
     const annOverBox = await annCard.getByText('1 overdue', { exact: true }).boundingBox();
     const annSoonBox = await annCard.getByText('1 expiring soon', { exact: true }).boundingBox();
@@ -66,7 +67,12 @@ const spec = {
     check(await dialog('Ann Alpha').isVisible(), 'clicking a card badge opens the employee detail');
     await page.keyboard.press('Escape');
     await dialog('Ann Alpha').waitFor({ state: 'hidden', timeout: 3000 }).catch(() => {});
-    const focusBack = await page.evaluate(() => document.activeElement?.getAttribute('aria-label'));
+    // Focus returns to the card after the close animation; poll instead of sampling once.
+    let focusBack = '';
+    for (let i = 0; i < 20 && focusBack !== 'Open the PPE held by Ann Alpha'; i += 1) {
+      focusBack = await page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? '');
+      if (focusBack !== 'Open the PPE held by Ann Alpha') await page.waitForTimeout(200);
+    }
     check(focusBack === 'Open the PPE held by Ann Alpha', 'closing the detail returns focus to the card', String(focusBack));
 
     // the card's quick action opens only the issue form, never the detail
@@ -114,7 +120,7 @@ const spec = {
     check(await page.getByRole('list', { name: 'Employees' }).getByText('No PPE issued yet').isVisible(), 'the blank card says no PPE is issued instead of Up to date');
     await page.getByRole('combobox', { name: 'Show' }).click();
     await page.getByRole('option', { name: /^Everyone/ }).click();
-    await page.waitForTimeout(800);
+    await page.getByRole('button', { name: 'Open the PPE held by Ann Alpha' }).waitFor({ timeout: 12000 });
 
     // employee detail, then item detail
     await page.getByRole('button', { name: 'Open the PPE held by Ann Alpha' }).waitFor({ timeout: 5000 }).catch(() => {});
@@ -276,7 +282,7 @@ const spec = {
     await due.waitFor({ timeout: 5000 });
     await due.getByRole('checkbox').nth(2).check();
     await page.getByRole('button', { name: 'Mark not required' }).click();
-    await page.waitForTimeout(500);
+    for (let i = 0; i < 50 && !calls.some(c => c.method === 'PATCH' && c.pathname.startsWith('/api/ppe/') && c.body.status === 'not_required'); i += 1) await page.waitForTimeout(200);
     check(calls.some(c => c.method === 'PATCH' && c.pathname.startsWith('/api/ppe/') && c.body.status === 'not_required'), 'marking not required patches only the status');
 
     // the type lens narrows due + basket, and the browser remembers it
@@ -306,7 +312,7 @@ const spec = {
 
     // including shows only that type
     await page.getByRole('button', { name: 'PPE types filter: All types' }).click();
-    await page.waitForTimeout(350);
+    await page.getByRole('checkbox', { name: /Safety Shoes/ }).waitFor({ timeout: 5000 }).catch(() => {});
     await shot(page, 'due-lens-open@1440');
     await page.getByRole('checkbox', { name: /Safety Shoes/ }).check();
     await page.keyboard.press('Escape');
@@ -321,7 +327,6 @@ const spec = {
     await page.keyboard.press('Escape');
     await page.getByRole('tab', { name: /^Order list/ }).click();
     check(await page.getByText('Nothing matches the type lens').isVisible(), 'the order tab honours the lens set on the due tab instead of pretending the list is empty');
-    await page.waitForTimeout(350);
     await shot(page, 'basket-lens-empty@1440');
     await page.getByRole('button', { name: 'Reset' }).click();
     await page.getByRole('button', { name: 'PPE types filter: All types' }).waitFor({ timeout: 5000 });
@@ -346,14 +351,14 @@ const spec = {
     await issue.getByRole('button', { name: 'Issue PPE' }).click();
     const unknown = page.getByRole('alertdialog');
     if (await unknown.waitFor({ timeout: 1500 }).then(() => true).catch(() => false)) await unknown.getByRole('button', { name: 'Save anyway' }).click();
-    await page.waitForTimeout(800);
+    for (let i = 0; i < 50 && !calls.slice(before).some(c => c.method === 'PATCH' && c.pathname === `/api/ppe/${dueId}`); i += 1) await page.waitForTimeout(200);
     const after = calls.slice(before);
     const renew = after.find(c => c.method === 'PATCH' && c.pathname === `/api/ppe/${dueId}`);
     check(!!renew && renew.body.status === 'active' && !!renew.body.issue_date, 'issuing from the order list updates that record in place: still active (In date), with the new issue date', JSON.stringify(after.map(c => `${c.method} ${c.pathname}`)));
     check(!after.some(c => c.method === 'PATCH' && c.body?.status === 'returned') && !after.some(c => c.method === 'POST' && c.pathname === '/api/ppe'), 'nothing is marked returned and no second record is created');
     await page.getByRole('tab', { name: /^Order list/ }).click();
     await page.getByRole('table', { name: 'Items on the order list' }).getByRole('row', { name: /MSA V-Gard/ }).getByRole('button', { name: 'Remove' }).click();
-    await page.waitForTimeout(400);
+    for (let i = 0; i < 50 && !(ORDER.size === 0 && calls.some(c => c.method === 'POST' && c.pathname === '/api/ppe-order-list/remove')); i += 1) await page.waitForTimeout(200);
     check(ORDER.size === 0 && calls.some(c => c.method === 'POST' && c.pathname === '/api/ppe-order-list/remove'), 'removing an item removes it from the shared list on the server');
 
     // matrix
@@ -361,6 +366,7 @@ const spec = {
     await page.getByRole('menuitem', { name: 'Replacement matrix' }).click();
     const mx = dialog('Replacement matrix');
     await mx.waitFor({ timeout: 5000 });
+    await page.evaluate(() => document.fonts.ready).catch(() => {});
     // the row action aligns with the Months input's visible edges (desktop row), error or not
     const firstRow = mx.locator('li').first();
     const aligned = async btn => {
@@ -374,7 +380,7 @@ const spec = {
     check(await aligned(firstRow.getByRole('button', { name: /^Save interval/ })), 'Save interval stays level with the Months input while validation shows');
     await mx.getByLabel('Months').first().fill('18');
     await mx.getByRole('button', { name: /^Save interval/ }).first().click();
-    await page.waitForTimeout(500);
+    for (let i = 0; i < 50 && !calls.some(c => c.method === 'PUT' && c.pathname === '/api/ppe/matrix'); i += 1) await page.waitForTimeout(200);
     const put = calls.filter(c => c.method === 'PUT' && c.pathname === '/api/ppe/matrix').pop();
     check(put?.body.interval_months === 18 && typeof put.body.ppe_type === 'string', 'saving an interval sends the type and months', JSON.stringify(put?.body));
     await shot(page, 'matrix@1440');
@@ -413,6 +419,7 @@ const spec = {
     // on a phone the footer pills stay below the facts and inside the card (wrapping within it)
     const mAnn = page.getByRole('list', { name: 'Employees' }).locator('li').filter({ hasText: 'Ann Alpha' }).first();
     await mAnn.waitFor({ timeout: 5000 });
+    await page.evaluate(() => document.fonts.ready).catch(() => {});
     const mLiBox = await mAnn.boundingBox();
     const mFactBox = await mAnn.getByText('Mechanical', { exact: true }).boundingBox();
     const mOverBox = await mAnn.getByText('1 overdue', { exact: true }).boundingBox();
@@ -422,7 +429,7 @@ const spec = {
     await page.getByRole('tab', { name: 'Due items' }).click();
     await page.getByRole('table', { name: 'Overdue PPE' }).waitFor({ timeout: 5000 });
     await page.getByRole('button', { name: 'PPE types filter: All types' }).click();
-    await page.waitForTimeout(350);
+    await page.getByRole('checkbox', { name: /Safety Shoes/ }).waitFor({ timeout: 5000 }).catch(() => {});
     await shot(page, 'due-lens-open@390');
     check(await page.getByRole('checkbox', { name: /Safety Shoes/ }).isVisible(), 'the type lens opens on a phone');
   },
