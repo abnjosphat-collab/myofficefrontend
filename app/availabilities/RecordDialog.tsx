@@ -40,11 +40,21 @@ export function RecordDialog({ open, record, equipment, onOpenChange, onSave, zo
   const pct = op > 0 && bd >= 0 && bd <= op ? availabilityPercent(op, bd) : null;
 
   // For a new record, the breakdowns already recorded that day fill the downtime. A failed lookup is said, not hidden.
+  // The lookup is async: it must never overwrite downtime the user has already typed, nor apply to a
+  // different machine/day than the one it was started for.
   const prefill = async (equipmentId: string, date: string) => {
     if (record || !equipmentId || !date) return;
     try {
       const found = await fetchBreakdownRecords(`equipment_id=${equipmentId}&date_from=${date}&date_to=${date}`);
-      if (found.length > 0) { setForm(f => ({ ...f, breakdown_hours: String(found[0].breakdown_hours) })); setHint(`Downtime filled from the breakdowns recorded on ${date}.`); }
+      if (found.length > 0) {
+        const bd = String(found[0].breakdown_hours);
+        let applied = false;
+        setForm(f => {
+          if (f.breakdown_hours === '0' && f.equipment_id === equipmentId && f.date === date) { applied = true; return { ...f, breakdown_hours: bd }; }
+          return f;
+        });
+        setHint(applied ? `Downtime filled from the breakdowns recorded on ${date}.` : null);
+      }
       else setHint(null);
     } catch { setHint('Breakdowns for that day could not be looked up. Enter the downtime yourself.'); }
   };

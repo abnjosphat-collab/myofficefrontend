@@ -287,7 +287,7 @@ function ServiceRunway({ items, onOpen }: { items: { c: Compressor; life: Return
               {items.length > 6
                 ? <button type="button" onClick={() => setAll(a => !a)} className="rounded-xs font-sans text-caption text-ink-muted underline-offset-2 hover:text-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">{all ? 'Show fewer' : `Show all ${items.length}`}</button>
                 : <span />}
-              <DownloadButton data={servicesFromRegister(items.map(x => x.c)) as unknown as Record<string, unknown>[]} columns={SERVICES_COLUMNS} filename={exportFilename('Compressor_Upcoming_Services')} title="Upcoming compressor services" />
+              <DownloadButton data={servicesFromRegister(items.map(x => x.c))} columns={SERVICES_COLUMNS} filename={exportFilename('Compressor_Upcoming_Services')} title="Upcoming compressor services" />
             </div>
         </div>
       </Disclosure>

@@ -148,7 +148,7 @@ function CompetencyContent() {
       </MetricGrid>
 
       <Toolbar
-        trailing={displayed.length > 0 &&       <DownloadButton data={displayed as unknown as Record<string, unknown>[]} columns={exportColumns} filename={exportFilename('Competency_Matrix')} title="Competency Matrix" />}
+        trailing={displayed.length > 0 &&       <DownloadButton data={displayed} columns={exportColumns} filename={exportFilename('Competency_Matrix')} title="Competency Matrix" />}
       >
         <Select className="w-52" aria-label="Filter by trade" value={tradeFilter} onValueChange={setTradeFilter} options={[{ value: 'all', label: 'All trades' }, ...TRADES_STATIC.map(trade => ({ value: trade, label: trade }))]} />
       </Toolbar>

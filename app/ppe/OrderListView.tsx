@@ -175,7 +175,7 @@ export function OrderListView({ basket, addables, typeFilter, typeOptions, onTyp
                       <Icon name={linesOpen ? 'chevron-up' : 'chevron-down'} size="md" />Purchase order lines<span className="font-sans text-body-sm font-normal text-ink-muted">{poLines.length} {poLines.length === 1 ? 'line' : 'lines'}</span>
                     </button>
                   </h2>
-                  {linesOpen && <DownloadButton data={groups.map(g => ({ section: g.section, item_name: g.item_name, size: g.size, count: g.count, people: g.people.join(', ') })) as unknown as Record<string, unknown>[]} columns={splitBySection ? COLUMNS_EXPORT_BY_SECTION : COLUMNS_EXPORT} filename={exportFilename(splitBySection ? 'PPE_Order_List' : `PPE_Order_List_${section.replace(/\W+/g, '_')}`)} title={splitBySection ? 'PPE Order List' : `PPE Order List: ${section}`} subtitle={`${shownQty} items`} />}
+                  {linesOpen && <DownloadButton data={groups.map(g => ({ section: g.section, item_name: g.item_name, size: g.size, count: g.count, people: g.people.join(', ') }))} columns={splitBySection ? COLUMNS_EXPORT_BY_SECTION : COLUMNS_EXPORT} filename={exportFilename(splitBySection ? 'PPE_Order_List' : `PPE_Order_List_${section.replace(/\W+/g, '_')}`)} title={splitBySection ? 'PPE Order List' : `PPE Order List: ${section}`} subtitle={`${shownQty} items`} />}
                 </div>
                 <ul id="po-lines" hidden={!linesOpen} className="flex flex-col gap-3" aria-label="Purchase order lines">
                   {groupsBySection.map(block => (

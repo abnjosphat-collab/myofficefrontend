@@ -311,7 +311,7 @@ function VFLContent() {
         trailing={(<>
           {filtered.length > 0 && (
             <DownloadButton
-              data={filtered as unknown as Record<string, unknown>[]}
+              data={filtered}
               columns={EXPORT_COLUMNS}
               filename={exportFilename('VFL_Observations')}
               title="Visible Felt Leadership"
@@ -333,7 +333,7 @@ function VFLContent() {
         <Segmented label="Behaviour" value={behaviourF} onValueChange={setBehaviourF} options={[{ value: ALL, label: 'All' }, { value: 'Safe Behaviour', label: `Safe (${safe})` }, { value: 'Unsafe Behaviour', label: `Unsafe (${unsafe})` }]} />
       </Toolbar>
 
-      <BulkBar {...bulk.bar} actions={<><DownloadButton size="sm" label="Download selected" data={bulk.chosen as unknown as Record<string, unknown>[]} columns={EXPORT_COLUMNS} filename={exportFilename('VFL_Observations')} title="Visible Felt Leadership" statusColumn="status" statusColor={(_v, row) => exportStatusColor(String(row.status))} /><Button size="sm" variant="danger" icon="delete" pending={deleting} onClick={removeMany}>Delete selected</Button></>} />
+      <BulkBar {...bulk.bar} actions={<><DownloadButton size="sm" label="Download selected" data={bulk.chosen} columns={EXPORT_COLUMNS} filename={exportFilename('VFL_Observations')} title="Visible Felt Leadership" statusColumn="status" statusColor={(_v, row) => exportStatusColor(String(row.status))} /><Button size="sm" variant="danger" icon="delete" pending={deleting} onClick={removeMany}>Delete selected</Button></>} />
       <DataRegion
         status={status}
         subject="VFL observations"

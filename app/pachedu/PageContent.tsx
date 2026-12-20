@@ -284,7 +284,7 @@ function PacheduContent() {
         trailing={(<>
           {filtered.length > 0 && (
             <DownloadButton
-              data={filtered as unknown as Record<string, unknown>[]}
+              data={filtered}
               columns={EXPORT_COLUMNS}
               filename={exportFilename('Pachedu_Care_Observations')}
               title="Pachedu Care Observations"
@@ -305,7 +305,7 @@ function PacheduContent() {
         <Segmented label="Risk" value={riskOnly ? 'risk' : 'all'} onValueChange={v => setRiskOnly(v === 'risk')} options={[{ value: 'all', label: 'All' }, { value: 'risk', label: `High risk (${risky})` }]} />
       </Toolbar>
 
-      <BulkBar {...bulk.bar} actions={<><DownloadButton size="sm" label="Download selected" data={bulk.chosen as unknown as Record<string, unknown>[]} columns={EXPORT_COLUMNS} filename={exportFilename('Pachedu_Care_Observations')} title="Pachedu Care Observations" /><Button size="sm" variant="danger" icon="delete" pending={deleting} onClick={removeMany}>Delete selected</Button></>} />
+      <BulkBar {...bulk.bar} actions={<><DownloadButton size="sm" label="Download selected" data={bulk.chosen} columns={EXPORT_COLUMNS} filename={exportFilename('Pachedu_Care_Observations')} title="Pachedu Care Observations" /><Button size="sm" variant="danger" icon="delete" pending={deleting} onClick={removeMany}>Delete selected</Button></>} />
       <DataRegion
         status={status}
         subject="Pachedu reports"

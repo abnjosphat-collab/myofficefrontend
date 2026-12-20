@@ -372,7 +372,7 @@ function PTOContent() {
         trailing={(<>
           {filtered.length > 0 && (
             <DownloadButton
-              data={filtered as unknown as Record<string, unknown>[]}
+              data={filtered}
               columns={EXPORT_COLUMNS}
               filename={exportFilename('PTO_Reports')}
               title="Planned Task Observation"
@@ -395,7 +395,7 @@ function PTOContent() {
         <Select className="w-40" aria-label="Filter by type" value={typeF} onValueChange={setTypeF} options={[{ value: ALL, label: 'All types' }, { value: 'Initial', label: 'Initial' }, { value: 'Follow up', label: 'Follow up' }]} />
       </Toolbar>
 
-      <BulkBar {...bulk.bar} actions={<><DownloadButton size="sm" label="Download selected" data={bulk.chosen as unknown as Record<string, unknown>[]} columns={EXPORT_COLUMNS} filename={exportFilename('PTO_Reports')} title="Planned Task Observation" statusColumn="status" statusColor={(_v, row) => exportStatusColor(String(row.status))} /><Button size="sm" variant="danger" icon="delete" pending={deleting} onClick={removeMany}>Delete selected</Button></>} />
+      <BulkBar {...bulk.bar} actions={<><DownloadButton size="sm" label="Download selected" data={bulk.chosen} columns={EXPORT_COLUMNS} filename={exportFilename('PTO_Reports')} title="Planned Task Observation" statusColumn="status" statusColor={(_v, row) => exportStatusColor(String(row.status))} /><Button size="sm" variant="danger" icon="delete" pending={deleting} onClick={removeMany}>Delete selected</Button></>} />
       <DataRegion
         status={status}
         subject="PTO reports"

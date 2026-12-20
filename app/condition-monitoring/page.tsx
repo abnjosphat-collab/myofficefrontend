@@ -135,7 +135,7 @@ function ConditionMonitoringContent() {
       <Toolbar
         trailing={displayed.length > 0 && (
           <DownloadButton
-            data={displayed as unknown as Record<string, unknown>[]}
+            data={displayed}
             columns={exportColumns}
             filename={exportFilename('Condition_Monitoring')}
             title="Condition Monitoring"
@@ -147,7 +147,7 @@ function ConditionMonitoringContent() {
         <Segmented label="Monitoring type" value={tab} onValueChange={setTab} options={TYPE_FILTERS} />
       </Toolbar>
 
-      <BulkBar {...bulk.bar} actions={<><DownloadButton size="sm" label="Download selected" data={bulk.chosen as unknown as Record<string, unknown>[]} columns={exportColumns} filename={exportFilename('Condition_Monitoring')} title="Condition Monitoring" statusColumn="result" statusColor={(_v, row) => EXPORT_TONE_HEX[RESULT_META[row.result as CMResult]?.tone ?? 'neutral']} /></>} />
+      <BulkBar {...bulk.bar} actions={<><DownloadButton size="sm" label="Download selected" data={bulk.chosen} columns={exportColumns} filename={exportFilename('Condition_Monitoring')} title="Condition Monitoring" statusColumn="result" statusColor={(_v, row) => EXPORT_TONE_HEX[RESULT_META[row.result as CMResult]?.tone ?? 'neutral']} /></>} />
       <DataRegion
         status={status}
         subject="monitoring records"
