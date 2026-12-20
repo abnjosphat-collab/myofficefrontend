@@ -1,7 +1,7 @@
 // app/sheq/page.tsx — SHEQ safety dashboard (read-only overview across the six safety modules)
 'use client';
 
-import { useCallback, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { PersonNameInput } from '@/components/ui-system';
 import Link from 'next/link';
 import { Bar, BarChart, CartesianGrid, Tooltip, XAxis, YAxis } from 'recharts';
@@ -16,8 +16,7 @@ import {
 import { formatDateTime, formatTime } from '@/lib/format';
 import { computeStats, rangeToFromTo, scoreLabel, weekLabel, weeklyActuals } from './stats';
 import type { Comment, ModuleKey, QuickRange } from './types';
-import { postSafetyAnalysis, useSheqDashboardData } from './useSheqDashboardData';
-import { priorityTone } from '@/lib/status';
+import { useSheqDashboardData } from './useSheqDashboardData';
 import { dialogKey, useResetOnOpen } from '@/lib/useResetOnOpen';
 
 const RANGES: { value: QuickRange | 'custom'; label: string }[] = [
@@ -49,15 +48,6 @@ const validTargets = (raw: unknown): Record<TargetKey, number> | undefined => {
 };
 const validNotes = (raw: unknown): Comment[] | undefined => (Array.isArray(raw) ? (raw as Comment[]).filter(c => c && typeof c.text === 'string' && typeof c.id === 'string') : undefined);
 
-interface AiResult {
-  summary?: string; overall_risk?: string; risk_score?: number; _records_analysed?: number; generated_at?: string;
-  problem_areas?: { title: string; severity?: string; description?: string; module?: string; location_or_dept?: string; count?: number }[];
-  recommendations?: { priority?: string; action: string; rationale?: string; owner?: string; target?: string }[];
-  trends?: { metric: string; direction?: string; insight?: string }[];
-  top_risk_locations?: string[]; top_risk_departments?: string[];
-}
-const RISK_TONE: Record<string, Tone> = { low: priorityTone('low'), medium: priorityTone('medium'), high: priorityTone('high'), critical: priorityTone('critical') };
-const PRIORITY_TONE: Record<string, Tone> = { immediate: 'danger', short_term: 'warning', long_term: 'info' };
 const summarise = (rows: { name: string; value: number }[]) => rows.map(r => `${r.name} ${r.value}`).join(', ') || 'no data';
 const pct = (n: number, d: number) => (d > 0 ? Math.round((n / d) * 100) : 0);
 
@@ -106,7 +96,7 @@ function SheqContent() {
   const confirm = useConfirm();
   const { scope } = useAuth();
   const narrow = useMediaQuery('(max-width: 480px)');
-  const { raw, loading, refreshing, loadError, failedSources, lastUpdated, refresh } = useSheqDashboardData();
+  const { raw, loading, loadError, failedSources, lastUpdated, refresh } = useSheqDashboardData();
   const loaded = lastUpdated !== null;
   const [tab, setTab] = useState('overview');
   const [range, setRange] = useState<QuickRange | 'custom'>('all');
@@ -117,9 +107,6 @@ function SheqContent() {
   const [notes, setNotes] = usePersistentState<Comment[]>('sheq_dash_notes', [], validNotes);
   const [noteText, setNoteText] = useState('');
   const [noteAuthor, setNoteAuthor] = useState('');
-  const [ai, setAi] = useState<AiResult | null>(null);
-  const [aiLoading, setAiLoading] = useState(false);
-  const [aiError, setAiError] = useState('');
   const [from, to] = useMemo(() => rangeToFromTo(range, customFrom, customTo), [range, customFrom, customTo]);
   const stats = useMemo(() => computeStats(raw, from, to), [raw, from, to]);
   const actuals = useMemo(() => weeklyActuals(raw), [raw]);
@@ -128,14 +115,6 @@ function SheqContent() {
   const everything = raw.nm.length + raw.ws.length + raw.vfl.length + raw.pto.length + raw.insp.length + raw.pach.length;
   const status = deriveDataStatus({ loaded, loading, error: loadError || null, errorStatus: null, count: everything, transient: false });
   const pending = loading && !loaded;
-
-  const runAnalysis = useCallback(async () => {
-    setAiLoading(true); setAiError('');
-    try {
-      setAi(await postSafetyAnalysis({ near_miss: raw.nm, work_stoppage: raw.ws, vfl: raw.vfl, pto: raw.pto, inspections: raw.insp, pachedu: raw.pach, period_label: range === 'all' ? 'all time' : range }) as AiResult);
-    } catch (e) { setAiError(`Analysis failed: ${(e as Error).message}`); }
-    finally { setAiLoading(false); }
-  }, [raw, range]);
 
   const addNote = () => {
     if (!noteText.trim()) return;
@@ -226,7 +205,6 @@ function SheqContent() {
             <TabsTrigger value="weekly" icon="target">Weekly targets</TabsTrigger>
             <TabsTrigger value="modules" icon="grid-view">Modules</TabsTrigger>
             <TabsTrigger value="analytics" icon="analytics">Analytics</TabsTrigger>
-            <TabsTrigger value="analysis" icon="shield">Analysis</TabsTrigger>
             <TabsTrigger value="notes" icon="draft" count={notes.length || undefined}>Notes</TabsTrigger>
           </TabsList>
 
@@ -348,69 +326,6 @@ function SheqContent() {
                 ))}
               </ul>
             </ChartPanel>
-          </TabsContent>
-
-          <TabsContent value="analysis" className="mt-5 flex flex-col gap-4">
-            <div className="flex flex-wrap items-center gap-3">
-              <Button variant="primary" icon="analytics" pending={aiLoading} disabled={loading || refreshing} onClick={runAnalysis}>{aiLoading ? 'Analysing' : ai ? 'Re-analyse' : 'Analyse'}</Button>
-              {ai?._records_analysed != null && <span className="font-sans text-caption text-ink-muted">{ai._records_analysed} records analysed across all modules</span>}
-            </div>
-            {aiError && <Notice tone="danger" title={aiError} />}
-            {!ai && !aiError && <p className="font-sans text-body-sm text-ink-muted">Run the analysis to see hotspots, trend direction, a risk score and prioritised recommendations. It reads every record, not only the selected period.</p>}
-            {ai && !aiLoading && (
-              <div className="flex flex-col gap-4">
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-                  <Card padding="lg" className="md:col-span-2"><h3 className="font-sans text-caption text-ink-muted">Executive summary</h3><p className="mt-1 font-sans text-body text-ink">{ai.summary}</p></Card>
-                  <Card padding="lg">
-                    <h3 className="font-sans text-caption text-ink-muted">Risk level</h3>
-                    <p className="font-display text-display font-semibold tabular text-ink">{ai.risk_score ?? 'n/a'}</p>
-                    <StatusBadge tone={RISK_TONE[ai.overall_risk ?? ''] ?? 'neutral'}>{(ai.overall_risk ?? 'unknown').toUpperCase()}</StatusBadge>
-                    {typeof ai.risk_score === 'number' && <Progress value={ai.risk_score} label="Risk score" className="mt-3" />}
-                  </Card>
-                </div>
-                {(ai.problem_areas ?? []).length > 0 && (
-                  <section aria-labelledby="ai-problems">
-                    <h3 id="ai-problems" className="mb-2 font-display text-section font-semibold text-ink">Problem areas</h3>
-                    <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                      {ai.problem_areas!.map((p, i) => (
-                        <li key={i}><Card className="h-full">
-                          <div className="flex items-start justify-between gap-2"><p className="font-sans text-body font-medium text-ink">{p.title}</p><StatusBadge tone={RISK_TONE[p.severity ?? ''] ?? 'neutral'}>{(p.severity ?? '').toUpperCase()}</StatusBadge></div>
-                          <p className="mt-1 font-sans text-body-sm text-ink-muted">{p.description}</p>
-                          <p className="mt-2 font-sans text-caption text-ink-muted">{[p.module, p.location_or_dept, p.count ? `${p.count} incidents` : ''].filter(Boolean).join(' · ')}</p>
-                        </Card></li>
-                      ))}
-                    </ul>
-                  </section>
-                )}
-                {(ai.recommendations ?? []).length > 0 && (
-                  <section aria-labelledby="ai-recs">
-                    <h3 id="ai-recs" className="mb-2 font-display text-section font-semibold text-ink">Recommendations</h3>
-                    <ol className="flex flex-col gap-2">
-                      {ai.recommendations!.map((r, i) => (
-                        <li key={i}><Card className="flex flex-wrap gap-3">
-                          <StatusBadge tone={PRIORITY_TONE[r.priority ?? ''] ?? 'info'}>{(r.priority ?? '').replace('_', ' ').toUpperCase()}</StatusBadge>
-                          <div className="min-w-0 flex-1"><p className="font-sans text-body font-medium text-ink">{r.action}</p><p className="font-sans text-body-sm text-ink-muted">{r.rationale}</p>
-                            {(r.owner || r.target) && <p className="mt-1 font-sans text-caption text-ink-muted">{[r.owner && `Owner: ${r.owner}`, r.target && `Target: ${r.target}`].filter(Boolean).join(' · ')}</p>}</div>
-                        </Card></li>
-                      ))}
-                    </ol>
-                  </section>
-                )}
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                  {(ai.trends ?? []).length > 0 && (
-                    <Card padding="lg"><h3 className="mb-2 font-sans text-caption text-ink-muted">Trends</h3>
-                      <ul className="flex flex-col gap-2">{ai.trends!.map((t, i) => <li key={i}><p className="font-sans text-body font-medium text-ink">{t.metric} <span className="font-normal text-ink-muted">({t.direction ?? 'stable'})</span></p><p className="font-sans text-body-sm text-ink-muted">{t.insight}</p></li>)}</ul></Card>
-                  )}
-                  {((ai.top_risk_locations ?? []).length > 0 || (ai.top_risk_departments ?? []).length > 0) && (
-                    <Card padding="lg"><h3 className="mb-2 font-sans text-caption text-ink-muted">Risk hotspots</h3>
-                      {(ai.top_risk_locations ?? []).length > 0 && <><p className="font-sans text-caption text-ink-muted">Locations</p><ul className="mb-2 list-disc pl-5 font-sans text-body text-ink">{ai.top_risk_locations!.map(l => <li key={l}>{l}</li>)}</ul></>}
-                      {(ai.top_risk_departments ?? []).length > 0 && <><p className="font-sans text-caption text-ink-muted">Departments</p><ul className="list-disc pl-5 font-sans text-body text-ink">{ai.top_risk_departments!.map(d => <li key={d}>{d}</li>)}</ul></>}
-                    </Card>
-                  )}
-                </div>
-                <p className="text-right font-sans text-caption text-ink-muted">Generated {ai.generated_at ? formatDateTime(ai.generated_at) : ''}. Review the recommendations with your safety team before acting.</p>
-              </div>
-            )}
           </TabsContent>
 
           <TabsContent value="notes" className="mt-5 flex flex-col gap-4">
