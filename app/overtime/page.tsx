@@ -7,11 +7,10 @@ import { toast } from 'sonner';
 import { AppShell } from '@/components/app-shell';
 import { Button, useConfirm, DataRegion, DataTable, EmptyState, IconButton, Input, Menu, MenuContent, MenuItem, MenuTrigger, MotionList, MotionListItem, Notice, PageHeader, Pagination, RecordCard, PersonAvatar, SearchField, Select, StatusBadge, Tabs, TabsContent, TabsList, TabsTrigger, Toolbar, UpdatedCaption, ViewToggle, VIEW_CARDS_TABLE, deriveDataStatus, isTransientStatus, lookupName, pageSlice, sortRows, useViewPreference, type Column, type SortState, FilterField, LoadingPulse, ZoomLink } from '@/components/ui-system';
 import { ApprovalGate, type SignatureResult } from '@/components/shared/ApprovalGate';
-import { DownloadButton, type DLColumn } from '@/components/shared/DownloadButton';
+import { DownloadButton } from '@/components/shared/DownloadButton';
 import { fmtDate } from '@/components/shared/utils';
 import { useEmployees } from '@/hooks/useLookups';
 import { exportFilename } from '@/lib/exportUtils';
-import { toLocalISODate } from '@/lib/dates';
 import { overtimeCostCentre, recordsForEngineeringCostCentreExport } from './calcOvertime';
 import { BulkOvertimeForm } from './BulkOvertimeForm';
 import { EmployeePicks, type PickedPerson } from './EmployeePicks';
@@ -23,7 +22,8 @@ import { BudgetView } from './BudgetView';
 import { SummariesView } from './SummariesView';
 import { OvertimeForm } from './OvertimeForm';
 import { NO_FILTERS, filterRecords, isFiltered, monthOptions, normalizeWeeklyName, recordHours, similarRecords, summarise, summarisePerson, timeSpan, type OTFilters } from './overtimeLogic';
-import { TYPE_LABELS, payoutMeta, planningMeta, statusMeta, typeMeta } from './overtimeMeta';
+import { TYPE_LABELS, statusMeta } from './overtimeMeta';
+import { Badges, EXPORT_COLUMNS, PersonStatsStrip, recentMonthOptions } from './pageParts';
 import { OT_TYPES, STATUSES, type OTRecord } from './types';
 import { WeeklySummary } from './WeeklySummary';
 import { TakeLieuLeaveDialog } from './TakeLieuLeaveDialog';
@@ -31,7 +31,6 @@ import { bulkUpdateOTStatus, createOT, deleteOT, fetchOTById, fetchTakenLieuLeav
 import { useConfirmDelete } from '@/lib/useConfirmDelete';
 import { summariseNames, useBulkDelete } from '@/lib/useBulkDelete';
 import { RegisterFlag, RegisterNotice, useRegisterCheck } from '@/components/shared/RegisterCheck';
-import { TotalsStrip } from '@/components/shared/timesheet/TotalsStrip';
 import { useAuth } from '@/lib/auth-context';
 import { deepSignDecision } from '@/lib/deepSign';
 import { useRecordDeepLink } from '@/lib/useRecordDeepLink';
@@ -40,58 +39,10 @@ import { mergeConfirmedOT } from './useOvertimeData';
 import { readStatusParam } from '@/lib/useDeepLink';
 import { normalizeTimesheetEmployeeCode } from '../timesheets/employeeCode';
 
-const EXPORT_COLUMNS: DLColumn[] = [
-  { key: 'employee_name', label: 'Employee', width: 20 }, { key: 'employee_id', label: 'ID', width: 20 }, { key: 'position', label: 'Position', width: 20 },
-  { key: 'cost_centre', label: 'Cost Centre', width: 24, format: (_v, row) => overtimeCostCentre(row as unknown as OTRecord) },
-  { key: 'overtime_type', label: 'Type', width: 20, format: v => TYPE_LABELS[v as keyof typeof TYPE_LABELS] ?? String(v) },
-  { key: 'date', label: 'Date', width: 20, format: v => fmtDate(v as string) }, { key: 'start_time', label: 'Start', width: 20 }, { key: 'end_time', label: 'End', width: 20 },
-  { key: 'reason', label: 'Reason', width: 20 }, { key: 'status', label: 'Status', width: 20 },
-];
 const ALL = 'all';
 const TYPE_OPTIONS = [{ value: ALL, label: 'All types' }, ...OT_TYPES.map(t => ({ value: t, label: TYPE_LABELS[t] }))];
 const ORDER = [{ value: 'desc', label: 'Newest first' }, { value: 'asc', label: 'Oldest first' }];
 const SIZES = [{ value: '25', label: '25 per page' }, { value: '50', label: '50 per page' }, { value: '100', label: '100 per page' }];
-
-function PersonStatsStrip({ name, range, summary: s }: { name: string; range: string; summary: import('./overtimeLogic').PersonOvertimeSummary }) {
-  const foot = [`${range} · any status`, s.excluded > 0 ? `excludes ${s.excluded} rejected or cancelled` : '', s.unmarked > 0 ? `${s.unmarked} unmarked counted as unplanned` : ''].filter(Boolean).join(' · ');
-  const countHours = (count: number, hours: number) => `${count} · ${hours.toFixed(1)}h`;
-  return (
-    <TotalsStrip
-      label={`Quick stats for ${name}`}
-      title={name}
-      figures={[
-        { value: String(s.instances), label: s.instances === 1 ? 'Instance' : 'Instances', dim: s.instances === 0 },
-        { value: `${s.hours.toFixed(1)}h`, label: 'Total hours', hero: true },
-        { value: countHours(s.planned.count, s.planned.hours), label: 'Planned', dim: s.planned.count === 0 },
-        { value: countHours(s.unplanned.count, s.unplanned.hours), label: 'Unplanned', dim: s.unplanned.count === 0 },
-        { value: String(s.pending), label: 'Pending', dim: s.pending === 0 },
-      ]}
-      foot={<p className="font-sans text-caption text-ink-muted">{foot}</p>}
-    />
-  );
-}
-
-function Badges({ r }: { r: OTRecord }) {
-  const type = typeMeta(r.overtime_type); const plan = planningMeta(r.planning_status); const pay = payoutMeta(r.payout_method);
-  return <>{<StatusBadge tone={type.tone}>{type.label}</StatusBadge>}{plan && <StatusBadge tone={plan.tone}>{plan.label}</StatusBadge>}{pay && <StatusBadge tone={pay.tone}>{pay.label}</StatusBadge>}</>;
-}
-
-function recentMonthOptions() {
-  const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Africa/Harare', year: 'numeric', month: '2-digit',
-  }).formatToParts();
-  const year = Number(parts.find(part => part.type === 'year')?.value);
-  const month = Number(parts.find(part => part.type === 'month')?.value);
-  return Array.from({ length: 12 }, (_, offset) => {
-    const start = new Date(year, month - offset - 1, 1);
-    const end = new Date(year, month - offset, 0);
-    const from = toLocalISODate(start);
-    return {
-      key: from.slice(0, 7), from, to: toLocalISODate(end),
-      label: new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' }).format(start),
-    };
-  });
-}
 
 function OvertimeContent() {
   const confirmDelete = useConfirmDelete();
