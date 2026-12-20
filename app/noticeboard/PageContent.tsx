@@ -361,7 +361,7 @@ function NoticeboardContent() {
         trailing={(<>
           {notices.length > 0 && (
             <DownloadButton
-              data={notices as unknown as Record<string, unknown>[]}
+              data={notices}
               columns={EXPORT_COLUMNS}
               filename={exportFilename('Noticeboard')}
               title="Noticeboard"
@@ -384,7 +384,7 @@ function NoticeboardContent() {
         <Select className="w-40" aria-label="Filter by priority" value={filters.priority} onValueChange={v => setFilter('priority', v)} options={[{ value: ALL, label: 'All priorities' }, ...PRIORITIES.map(p => ({ value: p, label: p }))]} />
       </Toolbar>
 
-      <BulkBar {...bulk.bar} actions={<><DownloadButton size="sm" label="Download selected" data={bulk.chosen as unknown as Record<string, unknown>[]} columns={EXPORT_COLUMNS} filename={exportFilename('Noticeboard')} title="Noticeboard" statusColumn="priority" statusColor={(_v, row) => exportPriorityColor(String(row.priority))} /><Button size="sm" variant="danger" icon="delete" pending={deleting} onClick={removeMany}>Delete selected</Button></>} />
+      <BulkBar {...bulk.bar} actions={<><DownloadButton size="sm" label="Download selected" data={bulk.chosen} columns={EXPORT_COLUMNS} filename={exportFilename('Noticeboard')} title="Noticeboard" statusColumn="priority" statusColor={(_v, row) => exportPriorityColor(String(row.priority))} /><Button size="sm" variant="danger" icon="delete" pending={deleting} onClick={removeMany}>Delete selected</Button></>} />
       <DataRegion
         status={status}
         subject="notices"

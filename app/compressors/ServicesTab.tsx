@@ -41,7 +41,7 @@ export function ServicesTab({ services, compressors, registerLoaded, onRetry, on
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
       <div className="lg:col-span-2">
-        <Panel title="Upcoming services" description="The next service interval each compressor has not yet reached." actions={services.data.length > 0 ? <DownloadButton data={services.data as unknown as Record<string, unknown>[]} columns={SERVICES_COLUMNS} filename={exportFilename('Compressor_Upcoming_Services')} title="Upcoming compressor services" /> : undefined}>
+        <Panel title="Upcoming services" description="The next service interval each compressor has not yet reached." actions={services.data.length > 0 ? <DownloadButton data={services.data} columns={SERVICES_COLUMNS} filename={exportFilename('Compressor_Upcoming_Services')} title="Upcoming compressor services" /> : undefined}>
           <SectionView section={services} subject="upcoming services" onRetry={onRetry}>
             {list => list.length === 0
               ? <EmptyState icon="success" title="All compressors are up to date" description="No compressor has a service interval ahead of it." />

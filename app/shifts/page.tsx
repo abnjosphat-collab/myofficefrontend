@@ -156,7 +156,7 @@ function ShiftsContent() {
         )}
         trailing={(<>
           <Select className="w-36" aria-label="Sort order" value={f.sort} onValueChange={v => set({ sort: v })} options={SORTS} />
-          {filtered.length > 0 && <DownloadButton data={filtered as unknown as Record<string, unknown>[]} columns={EXPORT} filename={exportFilename('Shifts')} title="Shifts" />}
+          {filtered.length > 0 && <DownloadButton data={filtered} columns={EXPORT} filename={exportFilename('Shifts')} title="Shifts" />}
           {tab === 'assignments' ? <ViewToggle value={view} onValueChange={setView} options={VIEW_CARDS_TABLE} /> : undefined}
         </>)}
       >
@@ -173,7 +173,7 @@ function ShiftsContent() {
         employees={employees} onNew={() => { setEditingDuty(null); setDutyOpen(true); }} onEdit={e => { setEditingDuty(e); setDutyOpen(true); }}
       />
 
-      <BulkBar {...bulk.bar} actions={<><DownloadButton size="sm" label="Download selected" data={bulk.chosen as unknown as Record<string, unknown>[]} columns={EXPORT} filename={exportFilename('Shifts')} title="Shifts" /><Button size="sm" variant="danger" icon="delete" pending={deleting} onClick={removeMany}>Delete selected</Button></>} />
+      <BulkBar {...bulk.bar} actions={<><DownloadButton size="sm" label="Download selected" data={bulk.chosen} columns={EXPORT} filename={exportFilename('Shifts')} title="Shifts" /><Button size="sm" variant="danger" icon="delete" pending={deleting} onClick={removeMany}>Delete selected</Button></>} />
       <DataRegion
         status={status} subject="shift assignments" error={list.error} onRetry={() => list.refetch()}
         empty={hasFilters

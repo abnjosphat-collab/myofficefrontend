@@ -13,8 +13,9 @@ export interface DLColumn {
   width?: number;
 }
 
-interface DownloadButtonProps {
-  data: Record<string, unknown>[];
+interface DownloadButtonProps<T = Record<string, unknown>> {
+  /** Rows to export. Any row shape works: columns address fields by key. */
+  data: readonly T[];
   columns: DLColumn[];
   filename: string;
   /** Heading shown in the PDF and as the Excel sheet name */
@@ -58,10 +59,12 @@ function getVal(row: Record<string, unknown>, col: DLColumn): string {
   return String(raw);
 }
 
-export function DownloadButton({
-  data, columns, filename, title, subtitle, className = '', formats = ['excel', 'pdf'], pdfColumns,
+export function DownloadButton<T = Record<string, unknown>>({
+  data: sourceData, columns, filename, title, subtitle, className = '', formats = ['excel', 'pdf'], pdfColumns,
   statusColumn, statusColor, iconOnly = false, label, size,
-}: DownloadButtonProps) {
+}: DownloadButtonProps<T>) {
+  // The one boundary cast: rows are addressed by column key below, whatever their static shape.
+  const data = sourceData as unknown as readonly Record<string, unknown>[];
   const pdfCols = pdfColumns ?? columns;
   // The trigger phases: idle â†’ pending â†’ success (held 1.2 s) â†’ idle around
   // both builds. A failed build toasts and returns to idle with no check.

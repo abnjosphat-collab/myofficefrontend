@@ -221,7 +221,7 @@ function NearMissContent() {
       <Toolbar
         trailing={filtered.length > 0 && (
           <DownloadButton
-            data={filtered as unknown as Record<string, unknown>[]}
+            data={filtered}
             columns={EXPORT_COLUMNS}
             filename={exportFilename('Near_Miss_Reports')}
             title="Near Miss Reports"
@@ -248,7 +248,7 @@ function NearMissContent() {
         </section>
       )}
 
-      <BulkBar {...bulk.bar} actions={<><DownloadButton size="sm" label="Download selected" data={bulk.chosen as unknown as Record<string, unknown>[]} columns={EXPORT_COLUMNS} filename={exportFilename('Near_Miss_Reports')} title="Near Miss Reports" /><Button size="sm" variant="danger" icon="delete" pending={deleting} onClick={removeMany}>Delete selected</Button></>} />
+      <BulkBar {...bulk.bar} actions={<><DownloadButton size="sm" label="Download selected" data={bulk.chosen} columns={EXPORT_COLUMNS} filename={exportFilename('Near_Miss_Reports')} title="Near Miss Reports" /><Button size="sm" variant="danger" icon="delete" pending={deleting} onClick={removeMany}>Delete selected</Button></>} />
       <DataRegion
         status={status}
         subject="near miss reports"

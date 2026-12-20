@@ -148,7 +148,7 @@ function Board({ completedBy }: { completedBy: string }) {
       )}
 
       <Toolbar
-        trailing={filtered.length > 0 && <DownloadButton data={filtered as unknown as Record<string, unknown>[]} columns={EXPORT_COLUMNS} filename={exportFilename('events_tasks')} title="Events & Tasks" />}
+        trailing={filtered.length > 0 && <DownloadButton data={filtered} columns={EXPORT_COLUMNS} filename={exportFilename('events_tasks')} title="Events & Tasks" />}
         filtered={hasFilters}
         onClear={clearFilters}
         activeCount={priorityF !== ALL ? 1 : 0}
@@ -162,7 +162,7 @@ function Board({ completedBy }: { completedBy: string }) {
         <Select className="w-40" aria-label="Filter by type" value={typeF} onValueChange={setTypeF} options={[{ value: ALL, label: 'All types' }, ...TASK_TYPES.map(v => ({ value: v, label: v }))]} />
       </Toolbar>
 
-      <BulkBar {...bulk.bar} actions={<><DownloadButton size="sm" label="Download selected" data={bulk.chosen as unknown as Record<string, unknown>[]} columns={EXPORT_COLUMNS} filename={exportFilename('events_tasks')} title="Events & Tasks" /><Button size="sm" variant="danger" icon="delete" pending={deleting} onClick={removeMany}>Delete selected</Button></>} />
+      <BulkBar {...bulk.bar} actions={<><DownloadButton size="sm" label="Download selected" data={bulk.chosen} columns={EXPORT_COLUMNS} filename={exportFilename('events_tasks')} title="Events & Tasks" /><Button size="sm" variant="danger" icon="delete" pending={deleting} onClick={removeMany}>Delete selected</Button></>} />
       <DataRegion
         status={status}
         subject="events and tasks"

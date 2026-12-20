@@ -321,7 +321,7 @@ function WorkStoppageContent() {
         trailing={(<>
           {filtered.length > 0 && (
             <DownloadButton
-              data={filtered as unknown as Record<string, unknown>[]}
+              data={filtered}
               columns={EXPORT_COLUMNS}
               filename={exportFilename('Work_Stoppage_Reports')}
               title="Work Stoppages"
@@ -341,7 +341,7 @@ function WorkStoppageContent() {
         <Select className="w-52" aria-label="Filter by action status" value={statusF} onValueChange={setStatusF} options={STATUS_FILTERS} />
       </Toolbar>
 
-      <BulkBar {...bulk.bar} actions={<><DownloadButton size="sm" label="Download selected" data={bulk.chosen as unknown as Record<string, unknown>[]} columns={EXPORT_COLUMNS} filename={exportFilename('Work_Stoppage_Reports')} title="Work Stoppages" /><Button size="sm" variant="danger" icon="delete" pending={deleting} onClick={removeMany}>Delete selected</Button></>} />
+      <BulkBar {...bulk.bar} actions={<><DownloadButton size="sm" label="Download selected" data={bulk.chosen} columns={EXPORT_COLUMNS} filename={exportFilename('Work_Stoppage_Reports')} title="Work Stoppages" /><Button size="sm" variant="danger" icon="delete" pending={deleting} onClick={removeMany}>Delete selected</Button></>} />
       <DataRegion
         status={status}
         subject="work stoppages"

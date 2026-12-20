@@ -280,7 +280,7 @@ function JobCardsContent() {
       <Toolbar
         trailing={filtered.length > 0 && (
           <DownloadButton
-            data={filtered as unknown as Record<string, unknown>[]}
+            data={filtered}
             columns={exportColumns}
             filename={exportFilename('Job_Cards')}
             title="Job Cards"
@@ -293,7 +293,7 @@ function JobCardsContent() {
         <Segmented label="Status" value={filter} onValueChange={setFilter} options={options} />
       </Toolbar>
 
-      <BulkBar {...bulk.bar} actions={<><DownloadButton size="sm" label="Download selected" data={bulk.chosen as unknown as Record<string, unknown>[]} columns={exportColumns} filename={exportFilename('Job_Cards')} title="Job Cards" statusColumn="status" statusColor={(_v, row) => EXPORT_TONE_HEX[statusMeta(row.status as string).tone]} /></>} />
+      <BulkBar {...bulk.bar} actions={<><DownloadButton size="sm" label="Download selected" data={bulk.chosen} columns={exportColumns} filename={exportFilename('Job_Cards')} title="Job Cards" statusColumn="status" statusColor={(_v, row) => EXPORT_TONE_HEX[statusMeta(row.status as string).tone]} /></>} />
       <DataRegion
         status={status}
         subject="job cards"

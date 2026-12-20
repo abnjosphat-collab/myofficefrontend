@@ -269,13 +269,13 @@ function TrainingContent() {
 
         <TabsContent value="register" className="mt-5 flex flex-col gap-4">
           <Toolbar filtered={hasFilters}
-            trailing={<DownloadButton data={withIds(certs) as unknown as Record<string, unknown>[]} columns={dlCols} filename={`TechEdge_Winder_Training_Certification_Register_${todayLocal()}`} title={EXPORT_TITLE} />}
+            trailing={<DownloadButton data={withIds(certs)} columns={dlCols} filename={`TechEdge_Winder_Training_Certification_Register_${todayLocal()}`} title={EXPORT_TITLE} />}
           >
             <SearchField value={search} onValueChange={setSearch} placeholder="Search employee, certification or ID" wrapperClassName="min-w-56 max-w-md flex-1" />
             <Select className="w-44" aria-label="Filter by status" value={statusFilter} onValueChange={setStatusFilter} options={[{ value: ALL, label: 'All statuses' }, { value: 'Valid', label: 'Valid' }, { value: 'Due Soon', label: 'Due soon' }, { value: 'Expired', label: 'Expired' }]} />
             <Select className="w-48" aria-label="Filter by department" value={deptFilter} onValueChange={setDeptFilter} options={[{ value: ALL, label: 'All departments' }, ...depts.map(d => ({ value: d, label: d }))]} />
           </Toolbar>
-          <BulkBar {...bulk.bar} actions={<><DownloadButton size="sm" label="Download selected" data={withIds(bulk.chosen) as unknown as Record<string, unknown>[]} columns={dlCols} filename={`TechEdge_Winder_Training_Certification_Register_${todayLocal()}`} title={EXPORT_TITLE} /><Button size="sm" variant="danger" icon="delete" pending={deleting} onClick={removeMany}>Delete selected</Button></>} />
+          <BulkBar {...bulk.bar} actions={<><DownloadButton size="sm" label="Download selected" data={withIds(bulk.chosen)} columns={dlCols} filename={`TechEdge_Winder_Training_Certification_Register_${todayLocal()}`} title={EXPORT_TITLE} /><Button size="sm" variant="danger" icon="delete" pending={deleting} onClick={removeMany}>Delete selected</Button></>} />
           <DataRegion
             status={registerStatus}
             subject="certifications"

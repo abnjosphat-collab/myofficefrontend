@@ -375,7 +375,7 @@ const toggleSelecting = () => { if (selecting) setSelected(new Set()); setSelect
             onClear={clear}
             activeCount={moreActive}
             trailing={(<>
-              {engineering.length > 0 && <DownloadButton data={engineering as unknown as Record<string, unknown>[]} columns={EXPORT_COLUMNS} filename={exportFilename('overtime_records')} title="Engineering Cost Centre Overtime Records" subtitle="Overtime charged to other departments is excluded." formats={['excel']} label="All overtime (Excel)" />}
+              {engineering.length > 0 && <DownloadButton data={engineering} columns={EXPORT_COLUMNS} filename={exportFilename('overtime_records')} title="Engineering Cost Centre Overtime Records" subtitle="Overtime charged to other departments is excluded." formats={['excel']} label="All overtime (Excel)" />}
               <ViewToggle value={view} onValueChange={setView} options={VIEW_CARDS_TABLE} />
             </>)}
             moreFilters={(

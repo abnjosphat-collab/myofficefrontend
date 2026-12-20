@@ -177,7 +177,7 @@ function ComplianceRegisterContent() {
       <Toolbar
         trailing={displayed.length > 0 && (
           <DownloadButton
-            data={displayed as unknown as Record<string, unknown>[]}
+            data={displayed}
             columns={exportColumns}
             filename={exportFilename('Compliance_Register')}
             title="Statutory Compliance Register"
@@ -189,7 +189,7 @@ function ComplianceRegisterContent() {
         <Segmented label="Status" value={filter} onValueChange={setFilter} options={FILTERS} />
       </Toolbar>
 
-      <BulkBar {...bulk.bar} actions={<><DownloadButton size="sm" label="Download selected" data={bulk.chosen as unknown as Record<string, unknown>[]} columns={exportColumns} filename={exportFilename('Compliance_Register')} title="Statutory Compliance Register" statusColumn="status" statusColor={(_v, row) => EXPORT_TONE_HEX[STATUS_META[row.status as Status]?.tone ?? 'neutral']} /><Button size="sm" variant="danger" icon="delete" onClick={async () => {
+      <BulkBar {...bulk.bar} actions={<><DownloadButton size="sm" label="Download selected" data={bulk.chosen} columns={exportColumns} filename={exportFilename('Compliance_Register')} title="Statutory Compliance Register" statusColumn="status" statusColor={(_v, row) => EXPORT_TONE_HEX[STATUS_META[row.status as Status]?.tone ?? 'neutral']} /><Button size="sm" variant="danger" icon="delete" onClick={async () => {
         if (!await confirm({ title: `Delete ${bulk.chosen.length} ${bulk.chosen.length === 1 ? 'item' : 'items'}?`, message: 'They are removed from the register. This cannot be undone.', confirmLabel: 'Delete', destructive: true })) return;
         try { for (const item of bulk.chosen) await remove(item.id); toast.success(`${bulk.chosen.length} ${bulk.chosen.length === 1 ? 'item' : 'items'} deleted.`); bulk.clear(); }
         catch (e) { toast.error(`Some items were not deleted: ${(e as Error).message}`); }

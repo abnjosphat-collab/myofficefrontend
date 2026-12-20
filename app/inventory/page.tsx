@@ -188,7 +188,7 @@ function InventoryPageContent() {
         trailing={(<>
           {filtered.length > 0 && (
             <DownloadButton
-              data={filtered as unknown as Record<string, unknown>[]}
+              data={filtered}
               columns={exportColumns}
               filename={exportFilename('Inventory')}
               title="Inventory"
@@ -204,7 +204,7 @@ function InventoryPageContent() {
         {categories.length > 0 && <Select className="w-44" aria-label="Filter by category" value={category} onValueChange={setCategory} options={[{ value: ALL, label: 'All categories' }, ...categories.map(c => ({ value: c, label: c }))]} />}
       </Toolbar>
 
-      <BulkBar {...bulk.bar} actions={<><DownloadButton size="sm" label="Download selected" data={bulk.chosen as unknown as Record<string, unknown>[]} columns={exportColumns} filename={exportFilename('Inventory')} title="Inventory" statusColumn="status" statusColor={(_v, row) => EXPORT_TONE_HEX[STATUS[stockStatus(row as unknown as InventoryItem)].tone]} /><Button size="sm" variant="danger" icon="delete" pending={deleting} onClick={removeMany}>Delete selected</Button></>} />
+      <BulkBar {...bulk.bar} actions={<><DownloadButton size="sm" label="Download selected" data={bulk.chosen} columns={exportColumns} filename={exportFilename('Inventory')} title="Inventory" statusColumn="status" statusColor={(_v, row) => EXPORT_TONE_HEX[STATUS[stockStatus(row as unknown as InventoryItem)].tone]} /><Button size="sm" variant="danger" icon="delete" pending={deleting} onClick={removeMany}>Delete selected</Button></>} />
       <DataRegion
         status={status} subject="inventory" error={list.error} onRetry={() => list.refetch()}
         empty={hasFilters

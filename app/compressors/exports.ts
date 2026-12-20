@@ -63,7 +63,7 @@ export const PERFORMANCE_COLUMNS: DLColumn[] = [
   { key: 'downtime_percentage', label: 'Downtime %', width: 12 },
   { key: 'service_count', label: 'Services', width: 10 },
 ];
-export const performanceRows = (m: PerformanceMetric[]) => m as unknown as Record<string, unknown>[];
+export const performanceRows = (m: PerformanceMetric[]) => m;
 
 /** The fleet summary as one table: how many compressors per status, per location and per age band. */
 export const SUMMARY_COLUMNS: DLColumn[] = [

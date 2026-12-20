@@ -301,7 +301,7 @@ function SafetyComplaintsContent() {
       <Toolbar
         trailing={filtered.length > 0 && (
           <DownloadButton
-            data={filtered as unknown as Record<string, unknown>[]}
+            data={filtered}
             columns={EXPORT_COLUMNS}
             filename={exportFilename('Safety_Complaints')}
             title="Safety Complaints"
@@ -327,7 +327,7 @@ function SafetyComplaintsContent() {
         <Select className="w-40" aria-label="Filter by priority" value={priorityF} onValueChange={setPriorityF} options={[{ value: ALL, label: 'All priorities' }, ...PRIORITIES.map(p => ({ value: p, label: cap(p) }))]} />
       </Toolbar>
 
-      <BulkBar {...bulk.bar} actions={<><DownloadButton size="sm" label="Download selected" data={bulk.chosen as unknown as Record<string, unknown>[]} columns={EXPORT_COLUMNS} filename={exportFilename('Safety_Complaints')} title="Safety Complaints" statusColumn="status" statusColor={(_v, row) => exportStatusColor(String(row.status))} /><Button size="sm" variant="danger" icon="delete" pending={deleting} onClick={removeMany}>Delete selected</Button></>} />
+      <BulkBar {...bulk.bar} actions={<><DownloadButton size="sm" label="Download selected" data={bulk.chosen} columns={EXPORT_COLUMNS} filename={exportFilename('Safety_Complaints')} title="Safety Complaints" statusColumn="status" statusColor={(_v, row) => exportStatusColor(String(row.status))} /><Button size="sm" variant="danger" icon="delete" pending={deleting} onClick={removeMany}>Delete selected</Button></>} />
       <DataRegion
         status={status}
         subject="safety complaints"

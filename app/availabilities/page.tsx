@@ -179,7 +179,7 @@ function AvailabilitiesContent() {
       {eqList.error && <Notice tone="warning" title="The equipment list could not be loaded" action={<Button size="sm" icon="refresh" onClick={() => eqList.refetch()}>Try again</Button>}>{eqList.error} Department and category filters are limited, and a record cannot be logged until it loads.</Notice>}
 
       <Toolbar
-        trailing={filtered.length > 0 && <DownloadButton data={filtered as unknown as Record<string, unknown>[]} columns={recordsExport} filename={`Availability_Records_${dateFrom}_to_${dateTo}`} title="Equipment Availability Records" subtitle={`Period: ${dateFrom} to ${dateTo}`} formats={['excel']} />}
+        trailing={filtered.length > 0 && <DownloadButton data={filtered} columns={recordsExport} filename={`Availability_Records_${dateFrom}_to_${dateTo}`} title="Equipment Availability Records" subtitle={`Period: ${dateFrom} to ${dateTo}`} formats={['excel']} />}
         filtered={hasFilters} onClear={clearFilters}
         activeCount={(catFilter !== ALL ? 1 : 0) + [dateFrom, dateTo].filter(Boolean).length}
         moreFilters={(
@@ -203,7 +203,7 @@ function AvailabilitiesContent() {
           <TabsTrigger value="records" icon="documents">Records</TabsTrigger>
         </TabsList>
 
-        <BulkBar {...bulk.bar} actions={<><DownloadButton size="sm" label="Download selected" data={bulk.chosen as unknown as Record<string, unknown>[]} columns={recordsExport} filename={`Availability_Records_${dateFrom}_to_${dateTo}`} title="Equipment Availability Records" subtitle={`Period: ${dateFrom} to ${dateTo}`} formats={['excel']} /><Button size="sm" variant="danger" icon="delete" pending={deleting} onClick={removeMany}>Delete selected</Button></>} />
+        <BulkBar {...bulk.bar} actions={<><DownloadButton size="sm" label="Download selected" data={bulk.chosen} columns={recordsExport} filename={`Availability_Records_${dateFrom}_to_${dateTo}`} title="Equipment Availability Records" subtitle={`Period: ${dateFrom} to ${dateTo}`} formats={['excel']} /><Button size="sm" variant="danger" icon="delete" pending={deleting} onClick={removeMany}>Delete selected</Button></>} />
         <DataRegion
           className="mt-4"
           status={status}
@@ -221,7 +221,7 @@ function AvailabilitiesContent() {
           <TabsContent value="period">
             <div className="mb-3 flex items-center justify-between gap-3">
               <Segmented label="Group by" value={period} onValueChange={v => setPeriod(v as Period)} options={PERIODS} />
-              {periodRows.length > 0 && <DownloadButton data={periodRows as unknown as Record<string, unknown>[]} columns={periodExport} filename={`Availability_by_${period}_${dateFrom}_to_${dateTo}`} title={`Availability by ${period}`} subtitle={`${dateFrom} to ${dateTo}`} formats={['excel']} />}
+              {periodRows.length > 0 && <DownloadButton data={periodRows} columns={periodExport} filename={`Availability_by_${period}_${dateFrom}_to_${dateTo}`} title={`Availability by ${period}`} subtitle={`${dateFrom} to ${dateTo}`} formats={['excel']} />}
             </div>
             <DataTable stillKey={listCalm} caption={`Availability by ${period}`} rows={periodRows} columns={PERIOD_COLS} getRowId={r => r.periodKey} />
           </TabsContent>

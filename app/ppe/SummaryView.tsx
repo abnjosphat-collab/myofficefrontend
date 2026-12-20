@@ -46,9 +46,9 @@ export function SummaryView({ records, employeeCount }: { records: PPERecord[]; 
       </MetricGrid>
       <section aria-label="Downloads" className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="flex items-center justify-between gap-3 rounded-card border border-line bg-surface px-4 py-3 shadow-card"><div className="min-w-0"><p className="font-sans text-label font-semibold text-ink">Full register</p><p className="font-sans text-caption text-ink-muted">Every record, with issue and expiry dates.</p></div>
-          <DownloadButton data={records as unknown as Record<string, unknown>[]} columns={REGISTER} pdfColumns={REGISTER_PDF} filename={exportFilename('PPE_Register')} title="PPE Register" subtitle={`${employeeCount} employees`} statusColumn="expiry_date" statusColor={colour} /></div>
+          <DownloadButton data={records} columns={REGISTER} pdfColumns={REGISTER_PDF} filename={exportFilename('PPE_Register')} title="PPE Register" subtitle={`${employeeCount} employees`} statusColumn="expiry_date" statusColor={colour} /></div>
         <div className="flex items-center justify-between gap-3 rounded-card border border-line bg-surface px-4 py-3 shadow-card"><div className="min-w-0"><p className="font-sans text-label font-semibold text-ink">Noticeboard summary</p><p className="font-sans text-caption text-ink-muted">To print and pin up: name, item, size, last and next issue, coloured red, amber or green.</p></div>
-          <DownloadButton data={noticeboard as unknown as Record<string, unknown>[]} columns={NOTICEBOARD} filename={exportFilename('PPE_Summary')} title="PPE Summary" subtitle="Who has what, and when it is due" statusColumn="expiry_date" statusColor={colour} /></div>
+          <DownloadButton data={noticeboard} columns={NOTICEBOARD} filename={exportFilename('PPE_Summary')} title="PPE Summary" subtitle="Who has what, and when it is due" statusColumn="expiry_date" statusColor={colour} /></div>
       </section>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <ChartPanel title="In use by type" description="Active items" summary={`Active PPE by type: ${byType.map(r => `${r.name} ${r.value}`).join('; ') || 'none'}.`}><Distribution rows={byType} empty="No active items." /></ChartPanel>
