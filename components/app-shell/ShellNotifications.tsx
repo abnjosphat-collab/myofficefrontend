@@ -8,9 +8,10 @@
 // as "nothing to report".
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { BellBadge, Button, Glyph, IconButton, MotionList, MotionListItem, Notice, Popover, PopoverContent, PopoverTrigger, Presence, cn, LoadingPulse } from '@/components/ui-system';
+import { playSound, useSoundPrefs } from '@/lib/notificationSound';
 import { useNotifications, type BellGroup, type Notification } from './useNotifications';
 import { useRiseKey } from './useRiseKey';
 import type { SourceResult } from './useDashboardData';
@@ -55,6 +56,19 @@ export function bellHasUrgentUnread(items: Array<Pick<Notification, 'unread' | '
   return items.some(n => n.unread && n.status === 'critical');
 }
 
+/** Pure — "just now" stands alone; longer spans take "ago" ("5 min ago", never "just now ago"). */
+export function bellTimeText(time: string): string {
+  if (!time) return '';
+  return time === 'just now' ? time : `${time} ago`;
+}
+
+/** Pure — the row's accessible name: action, its call to action, then module · time · person. */
+export function bellRowLabel(item: Pick<Notification, 'action' | 'actionLabel' | 'module' | 'time' | 'user'>): string {
+  const head = item.actionLabel ? `${item.action}. ${item.actionLabel}` : item.action;
+  const detail = [item.module, bellTimeText(item.time), item.user].filter(Boolean).join(' · ');
+  return detail ? `${head} — ${detail}` : head;
+}
+
 /** Pure — the bell's accessible label. When sources failed to load, the count
  * understates the inbox, so the label says so instead of sounding complete. */
 export function bellLabel(unreadCount: number, failedCount: number): string {
@@ -80,25 +94,29 @@ export function failedNoticeCopy(failed: SourceResult[]): { title: string; detai
   };
 }
 
-function BellRow({ item, onNavigate }: { item: Notification; onNavigate: (id: string) => void }) {
+function BellRow({ item, onNavigate, onMarkRead }: { item: Notification; onNavigate: (id: string) => void; onMarkRead: (id: string) => void }) {
+  const timeText = bellTimeText(item.time);
   return (
-    <MotionListItem as="li" className="border-b border-line-subtle last:border-b-0">
+    <MotionListItem as="li" className="flex items-start border-b border-line-subtle last:border-b-0">
       <Link
         href={item.href}
         onClick={() => onNavigate(item.id)}
-        aria-label={item.actionLabel ? `${item.action}. ${item.actionLabel}` : item.action}
-        className="focus-ring flex items-start gap-3 px-3.5 py-3 transition-colors hover:bg-surface-subtle"
+        aria-label={bellRowLabel(item)}
+        className="focus-ring flex min-w-0 flex-1 items-start gap-3 px-3.5 py-3 transition-colors hover:bg-surface-subtle"
       >
         <Glyph as={item.icon} size="md" className={cn('mt-0.5 shrink-0', item.status === 'critical' ? 'text-danger' : 'text-ink-muted')} />
         <div className="min-w-0 flex-1">
           <p className="font-sans text-body-sm text-ink">{item.action}</p>
           <p className="mt-0.5 font-sans text-caption text-ink-muted">
-            {item.module}{item.time ? ` · ${item.time} ago` : ''}{item.user ? ` · ${item.user}` : ''}
+            {item.module}{timeText ? ` · ${timeText}` : ''}{item.user ? ` · ${item.user}` : ''}
             {item.actionLabel ? <span className="font-semibold text-action"> · {item.actionLabel}</span> : null}
           </p>
         </div>
         <Presence visible={item.unread} fadeOnly><span className="mt-1.5 block size-2 shrink-0 rounded-full bg-action" aria-label="Unread" /></Presence>
       </Link>
+      <span className="shrink-0 pr-1.5 pt-2">
+        <IconButton icon="check" variant="ghost" size="sm" label={`Mark read: ${item.action}`} onClick={() => onMarkRead(item.id)} />
+      </span>
     </MotionListItem>
   );
 }
@@ -122,6 +140,28 @@ export function ShellNotifications() {
     [visible],
   );
   const onNavigate = (id: string) => { markRead([id]); setOpen(false); };
+  const onMarkRow = (id: string) => markRead([id]);
+
+  // Urgent arrivals sound once (Settings voice/mute), after the first loaded
+  // answer has seeded what is already there — and only after the person has
+  // interacted with the page, which browsers require for audio anyway.
+  const { muted: soundMuted, voice: soundVoice } = useSoundPrefs();
+  const urgentSeen = useRef<Set<string> | null>(null);
+  const interacted = useRef(false);
+  useEffect(() => {
+    const hear = () => { interacted.current = true; };
+    window.addEventListener('pointerdown', hear);
+    window.addEventListener('keydown', hear);
+    return () => { window.removeEventListener('pointerdown', hear); window.removeEventListener('keydown', hear); };
+  }, []);
+  useEffect(() => {
+    if (loading) return;
+    const urgentIds = notifications.filter(n => n.unread && n.status === 'critical').map(n => n.id);
+    if (urgentSeen.current === null) { urgentSeen.current = new Set(urgentIds); return; }
+    const fresh = urgentIds.some(id => !urgentSeen.current!.has(id));
+    urgentSeen.current = new Set(urgentIds);
+    if (fresh && !soundMuted && interacted.current) playSound('alert', soundVoice);
+  }, [notifications, loading, soundMuted, soundVoice]);
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -148,30 +188,34 @@ export function ShellNotifications() {
               </Notice>
             </div>
           )}
-          {loading ? (
+          {loading && notifications.length === 0 ? (
             <div className="p-3"><LoadingPulse compact label="Loading notifications" /></div>
           ) : visible.length === 0 ? (
             failedSources.length === 0 && <p className="px-4 py-8 text-center font-sans text-body-sm text-ink-muted">Nothing new. Approvals, notices and activity will appear here.</p>
           ) : (
             <div>
-              {groups.map(({ group, items }) => (
+              {groups.map(({ group, items }) => {
+                // Notices load whole (no producer slice); cap the panel display like every other group.
+                const shownItems = group === 'notices' ? items.slice(0, 5) : items;
+                return (
                 <section key={group} aria-labelledby={`bell-group-${group}`} className="border-b border-line-subtle last:border-b-0">
                   <div className="flex items-center justify-between gap-2 px-3.5 pb-1 pt-2.5">
                     <h3 id={`bell-group-${group}`} className="font-sans text-caption font-medium uppercase tracking-wide text-ink-muted">
-                      {GROUP_META[group].title} · {groupCountText(groupUnread?.[group] ?? items.length, items.length)}
+                      {GROUP_META[group].title} · {groupCountText(groupUnread?.[group] ?? items.length, shownItems.length)}
                     </h3>
                     <Link href={GROUP_META[group].viewAll} onClick={() => setOpen(false)} className="focus-ring shrink-0 rounded font-sans text-body-sm font-medium text-action hover:underline">
                       View all
                     </Link>
                   </div>
                   <MotionList as="ul">
-                    {items.map(item => <BellRow key={item.id} item={item} onNavigate={onNavigate} />)}
+                    {shownItems.map(item => <BellRow key={item.id} item={item} onNavigate={onNavigate} onMarkRead={onMarkRow} />)}
                   </MotionList>
                 </section>
-              ))}
+                );
+              })}
               {activityTail.length > 0 && (
                 <MotionList as="ul">
-                  {activityTail.map(item => <BellRow key={item.id} item={item} onNavigate={onNavigate} />)}
+                  {activityTail.map(item => <BellRow key={item.id} item={item} onNavigate={onNavigate} onMarkRead={onMarkRow} />)}
                 </MotionList>
               )}
             </div>

@@ -14,6 +14,7 @@ vi.mock('./useOperationalAlerts', () => ({
 vi.mock('./useNoticeAlerts', () => ({ useNoticeAlerts: vi.fn() }));
 vi.mock('./useMyWorkAlerts', () => ({ useMyWorkAlerts: vi.fn() }));
 vi.mock('@/lib/apiClient', () => ({ apiFetch: vi.fn() }));
+vi.mock('@/lib/auth-context', () => ({ useAuth: () => ({ user: { id: 'test-user' } }) }));
 
 import { apiFetch } from '@/lib/apiClient';
 const apiMock = vi.mocked(apiFetch);
