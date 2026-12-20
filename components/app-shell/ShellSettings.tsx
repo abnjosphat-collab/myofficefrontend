@@ -6,9 +6,9 @@
 // Sections: Account (name, password, the access this account already carries),
 // Appearance (+ the Motion choice), Layout, Notification sound, Security
 // (two-factor, embedded from the account menu's old dialog), Admin links for
-// admin accounts, and Data on this device (the reset paths). Everything here
-// is saved on this device except favourites/quick actions, which follow the
-// account (see useAppShellState) — the copy says so where it matters.
+// admin accounts, and Data on this device (the reset paths). Appearance,
+// layout, motion, sound, favourites and quick actions follow the account
+// across browsers (see useAppShellState); the Data section stays device-local.
 'use client';
 
 import { useState, useSyncExternalStore, type ReactNode } from 'react';
@@ -205,7 +205,7 @@ export function ShellSettings({
       open={open}
       onOpenChange={onOpenChange}
       title="Settings"
-      description="Your account, appearance, layout, sounds and security. Changes apply right away; most are saved on this device, and favourites follow your account."
+      description="Your account, appearance, layout, sounds and security. Changes apply right away and follow your account across browsers."
       size="md"
     >
       <div className="flex flex-col gap-5">

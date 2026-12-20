@@ -7,6 +7,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '@/lib/auth-context';
 import { planInitialSync, type ShellPreferences } from '@/lib/shellPreferences';
 import { saveShellPreferences } from '@/lib/supabase';
+import { getAppearanceSnapshot, setAppearance, subscribeAppearance } from '@/components/ui-system/appearance/appearanceStore';
+import { getDefaultView, getMotionPref, onPrefsChange, setDefaultView, setMotionPref } from '@/lib/prefs';
+import { getMuted, getVoice, setMuted, setVoice, SOUND_EVENT } from '@/lib/notificationSound';
 import { getEvents, recentModuleHrefs, USAGE_EVENT } from '@/lib/usage';
 import {
   CATEGORIES, ALL_MODULES_BY_HREF,
@@ -47,7 +50,8 @@ export function useAppShellState() {
   const [customizeOpen, setCustomizeOpen] = useState(false);
 
   // Account sync for the deliberate customizations (favorites, quick actions,
-  // sidebar collapsed): the localStorage writes below stay the instant cache,
+  // sidebar collapsed, appearance, default view, motion, sound): the
+  // localStorage writes below stay the instant cache,
   // and the same values mirror onto the person's profile row so they follow
   // the account across browsers. prefsRef tracks the last written value per
   // slice; saves are debounced and fire-and-forget — a failed save simply
@@ -56,9 +60,14 @@ export function useAppShellState() {
   const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const syncedForRef = useRef<string | null>(null);
   const prefsDirtyRef = useRef(false);
+  /** True while the account copy is being applied locally, so the device-pref
+   * subscriptions below fold values without queueing an upload straight back. */
+  const applyingRef = useRef(false);
+  const profileRef = useRef(profile);
+  profileRef.current = profile;
   const queuePrefsSync = () => {
     prefsDirtyRef.current = true;
-    const accountId = profile?.id;
+    const accountId = profileRef.current?.id;
     if (!accountId) return;
     if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
     syncTimerRef.current = setTimeout(() => {
@@ -115,10 +124,34 @@ export function useAppShellState() {
       dismissedAuto,
       dismissedBuiltin,
       sidebarCollapsed,
+      appearance: getAppearanceSnapshot(),
+      defaultView: getDefaultView(),
+      motion: getMotionPref(),
+      sound: { muted: getMuted(), voice: getVoice() },
     };
     // Deliberately mount-only (see comment above) — visibleCategories is read for its
     // value at that moment, not tracked reactively, same tradeoff as everything else here.
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Device-pref changes made anywhere in the app (Settings appearance/layout/sound,
+  // other tabs) fold into the account snapshot and queue an upload, so the choices
+  // follow the person across browsers. While the account copy is being applied
+  // (applyingRef) the fold is suppressed — those writes are the sync itself.
+  useEffect(() => {
+    const fold = () => {
+      if (applyingRef.current) return;
+      prefsRef.current.appearance = getAppearanceSnapshot();
+      prefsRef.current.defaultView = getDefaultView();
+      prefsRef.current.motion = getMotionPref();
+      prefsRef.current.sound = { muted: getMuted(), voice: getVoice() };
+      queuePrefsSync();
+    };
+    const offPrefs = onPrefsChange(fold);
+    const offAppearance = subscribeAppearance(fold);
+    window.addEventListener(SOUND_EVENT, fold);
+    return () => { offPrefs(); offAppearance(); window.removeEventListener(SOUND_EVENT, fold); };
+    // Mount-only: queuePrefsSync reads the account through profileRef.
   }, []);
 
   // Once per account per session: apply the account's stored customizations
@@ -164,6 +197,20 @@ export function useAppShellState() {
       writeJSON(SIDEBAR_COLLAPSED_KEY, prefs.sidebarCollapsed);
       prefsRef.current.sidebarCollapsed = prefs.sidebarCollapsed;
     }
+    // Device slices: absent keys keep this browser's value (see ShellPreferences);
+    // present keys apply through the same setters Settings uses, with the fold
+    // subscriptions suppressed so applying does not queue an upload straight back.
+    applyingRef.current = true;
+    try {
+      if (prefs.appearance) { setAppearance(prefs.appearance); prefsRef.current.appearance = prefs.appearance; }
+      if (prefs.defaultView) { setDefaultView(prefs.defaultView); prefsRef.current.defaultView = prefs.defaultView; }
+      if (prefs.motion) { setMotionPref(prefs.motion); prefsRef.current.motion = prefs.motion; }
+      if (prefs.sound) {
+        if (prefs.sound.muted !== undefined) setMuted(prefs.sound.muted);
+        if (prefs.sound.voice) setVoice(prefs.sound.voice);
+        prefsRef.current.sound = prefs.sound;
+      }
+    } finally { applyingRef.current = false; }
     prefsDirtyRef.current = false;
   }, [profile, visibleCategories]);
 

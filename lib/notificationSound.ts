@@ -31,6 +31,8 @@ const TIMBRE: Record<SoundVoice, { partials: Array<[number, number]>; wave: Osci
 const MUTE_KEY = 'compressors.floor.muted';
 const VOICE_KEY = 'compressors.floor.voice';
 const EVENT = 'oz-sound-changed';
+/** Window event fired by setVoice/setMuted (also listened to by the account sync). */
+export const SOUND_EVENT = EVENT;
 
 function readRaw(key: string): string | null {
   if (typeof window === 'undefined') return null;

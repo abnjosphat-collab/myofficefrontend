@@ -40,6 +40,31 @@ describe('parseShellPreferences', () => {
   it('keeps an explicitly empty list (a reset must be able to sync)', () => {
     expect(parseShellPreferences({ favorites: [] })).toEqual({ favorites: [] });
   });
+
+  it('keeps valid device slices (appearance, view, motion, sound)', () => {
+    expect(parseShellPreferences({
+      appearance: { version: 1, font: 'manrope', fontSize: 115, guidance: false, theme: 'mono', darkness: 'dark' },
+      defaultView: 'list',
+      motion: 'reduce',
+      sound: { muted: true, voice: 'marimba' },
+    })).toEqual({
+      appearance: { version: 1, font: 'manrope', fontSize: 115, guidance: false, theme: 'mono', darkness: 'dark' },
+      defaultView: 'list',
+      motion: 'reduce',
+      sound: { muted: true, voice: 'marimba' },
+    });
+  });
+
+  it('drops invalid device slices and keeps the valid remainder', () => {
+    expect(parseShellPreferences({
+      appearance: { version: 9, font: 'comic-sans' },
+      defaultView: 'mosaic',
+      motion: 'sometimes',
+      sound: { muted: 'yes', voice: 'airhorn' },
+      favorites: ['/ppe'],
+    })).toEqual({ favorites: ['/ppe'] });
+    expect(parseShellPreferences({ sound: { voice: 'chime' } })).toEqual({ sound: { voice: 'chime' } });
+  });
 });
 
 describe('planInitialSync', () => {
