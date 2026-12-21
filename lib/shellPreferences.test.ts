@@ -55,6 +55,31 @@ describe('parseShellPreferences', () => {
     });
   });
 
+  it('keeps valid input histories and shift presets, dropping malformed entries', () => {
+    expect(parseShellPreferences({
+      inputHistories: {
+        overtime_reason: [
+          { value: 'Crusher breakdown', count: 4, lastUsed: 100 },
+          { value: '', count: 1, lastUsed: 1 },
+          { value: 'Too many counts', count: 'many', lastUsed: 1 },
+          'not-an-entry',
+        ],
+        broken: 'nope',
+      },
+      shiftPresets: [
+        { start: '7:00', end: '17:00', useCount: 3, lastUsedAt: 50, userAdded: false },
+        { start: '07:00', end: '07:00', useCount: 1, lastUsedAt: 1 },
+        { start: '18:00', end: '04:00', useCount: 1, lastUsedAt: 9, userAdded: true, label: 'Late check' },
+      ],
+    })).toEqual({
+      inputHistories: { overtime_reason: [{ value: 'Crusher breakdown', count: 4, lastUsed: 100 }] },
+      shiftPresets: [
+        { start: '07:00', end: '17:00', useCount: 3, lastUsedAt: 50, userAdded: false },
+        { start: '18:00', end: '04:00', useCount: 1, lastUsedAt: 9, userAdded: true, label: 'Late check' },
+      ],
+    });
+  });
+
   it('drops invalid device slices and keeps the valid remainder', () => {
     expect(parseShellPreferences({
       appearance: { version: 9, font: 'comic-sans' },

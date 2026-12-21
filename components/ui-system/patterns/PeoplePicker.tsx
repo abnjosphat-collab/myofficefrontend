@@ -152,7 +152,7 @@ export interface PickedPerson { employee_id: string; name: string }
  * box once one person is chosen (a filter scoped to one person).
  * `department` reads that register (Mining) instead of Engineering.
  */
-export function PeoplePicker({ label, value, onChange, hint, single = false, placeholder, department, includeWithoutMineNumber = false }: {
+export function PeoplePicker({ label, value, onChange, hint, single = false, placeholder, department, includeWithoutMineNumber = false, inline = false }: {
   label: string;
   value: PickedPerson[];
   onChange: (people: PickedPerson[]) => void;
@@ -162,6 +162,10 @@ export function PeoplePicker({ label, value, onChange, hint, single = false, pla
   placeholder?: string;
   /** Read that register (Mining) instead of Engineering. */
   department?: string | null;
+  /** Drop the visible label/hint stack (the control keeps its aria-label; the
+   *  hint becomes the wrapper title). For filter toolbars, where a bare input
+   *  must sit on the same baseline as its label-less neighbours. */
+  inline?: boolean;
 }) {
   const employees = useEmployees(department);
   const [text, setText] = useState('');
@@ -183,12 +187,17 @@ export function PeoplePicker({ label, value, onChange, hint, single = false, pla
   };
   return (
     <div className="flex flex-col gap-2">
-      {!(single && value.length > 0) && (
+      {!(single && value.length > 0) && (inline ? (
+        <div title={hint} className="min-w-0">
+          <NameTypeahead aria-label={single ? label : `Add to ${label}`} text={text} onTextChange={setText} options={options} recent={recent}
+            onChoose={s => add(s.value)} emptyMessage={EMPTY_MESSAGE} placeholder={placeholder || 'Type a name or employee ID'} />
+        </div>
+      ) : (
       <Field label={label} optional description={hint}>
         <NameTypeahead aria-label={single ? label : `Add to ${label}`} text={text} onTextChange={setText} options={options} recent={recent}
           onChoose={s => add(s.value)} emptyMessage={EMPTY_MESSAGE} placeholder={placeholder || 'Type a name or employee ID'} />
       </Field>
-      )}
+      ))}
       {value.length > 0 && (
         <ul className="flex flex-wrap gap-1.5" aria-label={label}>
           {value.map(p => (

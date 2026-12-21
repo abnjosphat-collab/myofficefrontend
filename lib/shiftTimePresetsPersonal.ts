@@ -1,3 +1,8 @@
+// lib/shiftTimePresetsPersonal.ts — the person's own learned/saved shift time
+// ranges (overtime + timesheets pickers). Local storage is the instant source;
+// the account copy in shell_preferences (shiftPresets) keeps the same ranges
+// available on another browser/machine. Every account-sync failure degrades
+// to local-only.
 import {
   FREQUENT_SHIFT_TIME_PRESETS,
   normalizeClockTime,
@@ -8,8 +13,8 @@ export const PERSONAL_SHIFT_PRESETS_STORAGE_KEY = 'myoffice_personal_shift_prese
 export const SAVE_CURRENT_SHIFT_PRESET_ID = '__save_current__';
 
 /** Uses before a learned range appears in quick shift (saved custom always shows). */
-export const MIN_LEARN_USES = 2;
-export const MAX_PERSONAL_QUICK_SHIFTS = 8;
+export const MIN_LEARN_USES = 1;
+export const MAX_PERSONAL_QUICK_SHIFTS = 12;
 
 export type PersonalShiftEntry = {
   start: string;
@@ -100,6 +105,7 @@ export function parsePersonalShiftStore(raw: string | null): PersonalShiftStore 
 }
 
 export function loadPersonalShiftStore(): PersonalShiftStore {
+  ensureShiftAccountSync();
   if (typeof window === 'undefined') return { entries: [] };
   return parsePersonalShiftStore(localStorage.getItem(PERSONAL_SHIFT_PRESETS_STORAGE_KEY));
 }
@@ -107,6 +113,91 @@ export function loadPersonalShiftStore(): PersonalShiftStore {
 export function savePersonalShiftStore(store: PersonalShiftStore): void {
   if (typeof window === 'undefined') return;
   localStorage.setItem(PERSONAL_SHIFT_PRESETS_STORAGE_KEY, JSON.stringify(store));
+  scheduleShiftPersist();
+}
+
+/** Union two personal stores: per range keep the higher count/latest use; saved flags OR together. Pure. */
+export function mergePersonalShiftEntries(a: PersonalShiftEntry[], b: PersonalShiftEntry[]): PersonalShiftEntry[] {
+  const byKey = new Map<string, PersonalShiftEntry>();
+  for (const e of [...a, ...b]) {
+    const k = timeKey(e.start, e.end);
+    const prior = byKey.get(k);
+    if (!prior) { byKey.set(k, { ...e }); continue; }
+    const later = e.lastUsedAt >= prior.lastUsedAt ? e : prior;
+    byKey.set(k, {
+      start: prior.start,
+      end: prior.end,
+      useCount: Math.max(prior.useCount, e.useCount),
+      lastUsedAt: Math.max(prior.lastUsedAt, e.lastUsedAt),
+      userAdded: prior.userAdded || e.userAdded,
+      label: later.label ?? prior.label ?? e.label,
+    });
+  }
+  return [...byKey.values()].sort((x, y) => y.useCount - x.useCount || y.lastUsedAt - x.lastUsedAt).slice(0, 128);
+}
+
+// ── Account sync (shell_preferences.shiftPresets) ─────────────────────────────
+
+let shiftAccountUserId: string | null = null;
+let shiftSyncFor: string | null = null;
+let shiftSyncInFlight: Promise<void> | null = null;
+let shiftPersistTimer: ReturnType<typeof setTimeout> | null = null;
+let shiftPersistDirty = false;
+
+async function resolveShiftAccountUserId(): Promise<string | null> {
+  try {
+    const { getSessionUserId } = await import('@/lib/supabase');
+    return await getSessionUserId();
+  } catch { return null; }
+}
+
+function scheduleShiftPersist() {
+  shiftPersistDirty = true;
+  if (shiftPersistTimer) clearTimeout(shiftPersistTimer);
+  shiftPersistTimer = setTimeout(() => { void persistShiftPresetsToAccount(); }, 800);
+}
+
+async function persistShiftPresetsToAccount() {
+  if (!shiftPersistDirty) return;
+  const userId = shiftAccountUserId ?? await resolveShiftAccountUserId();
+  if (!userId) return; // stay dirty for the next trigger
+  shiftAccountUserId = userId;
+  try {
+    const { updateShellPreferences } = await import('@/lib/supabase');
+    const { parseShellPreferences } = await import('@/lib/shellPreferences');
+    const local = parsePersonalShiftStore(localStorage.getItem(PERSONAL_SHIFT_PRESETS_STORAGE_KEY)).entries;
+    const ok = await updateShellPreferences(userId, raw => {
+      const remote = parseShellPreferences(raw)?.shiftPresets ?? [];
+      return { ...raw, shiftPresets: mergePersonalShiftEntries(local, remote) };
+    });
+    if (ok) shiftPersistDirty = false;
+  } catch { /* retry on the next save */ }
+}
+
+/** Once per account: merge the account's ranges into this browser's store. */
+function ensureShiftAccountSync() {
+  if (shiftSyncInFlight || shiftSyncFor || typeof window === 'undefined') return;
+  shiftSyncInFlight = (async () => {
+    try {
+      const userId = await resolveShiftAccountUserId();
+      if (!userId) return;
+      shiftAccountUserId = userId;
+      if (shiftSyncFor === userId) return;
+      const { getProfile } = await import('@/lib/supabase');
+      const { parseShellPreferences } = await import('@/lib/shellPreferences');
+      const profile = await getProfile(userId);
+      const remote = parseShellPreferences(profile?.shell_preferences)?.shiftPresets ?? [];
+      shiftSyncFor = userId;
+      const local = parsePersonalShiftStore(localStorage.getItem(PERSONAL_SHIFT_PRESETS_STORAGE_KEY)).entries;
+      const merged = mergePersonalShiftEntries(local, remote);
+      if (JSON.stringify(merged) !== JSON.stringify(local)) {
+        localStorage.setItem(PERSONAL_SHIFT_PRESETS_STORAGE_KEY, JSON.stringify({ entries: merged }));
+        notifyPersonalShiftPresets();
+      }
+      if (shiftPersistDirty) void persistShiftPresetsToAccount();
+    } catch { /* local-only fallback */ }
+    finally { shiftSyncInFlight = null; }
+  })();
 }
 
 function upsertUsage(store: PersonalShiftStore, start: string, end: string, opts?: { userAdded?: boolean; label?: string }): PersonalShiftStore {

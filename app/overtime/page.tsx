@@ -342,7 +342,7 @@ const toggleSelecting = () => { if (selecting) setSelected(new Set()); setSelect
             {months.length > 0 && (
               <Select aria-label="Filter by month" className="w-44" value={activeMonth ?? ''} onValueChange={chooseMonth} options={monthChoices} />
             )}
-            <div className="min-w-52 max-w-md flex-1 basis-64"><EmployeePicks single includeWithoutMineNumber label="Employee" value={people} onChange={p => { setPeople(p.slice(0, 1)); setPage(1); }} hint="Show only this person's overtime." /></div>
+            <div className="min-w-52 max-w-md flex-1 basis-64"><EmployeePicks inline single includeWithoutMineNumber label="Employee" value={people} onChange={p => { setPeople(p.slice(0, 1)); setPage(1); }} hint="Show only this person's overtime." /></div>
           </Toolbar>
           {personStats && (
             <>

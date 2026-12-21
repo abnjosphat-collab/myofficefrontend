@@ -115,7 +115,7 @@ export function BulkOvertimeForm({ open, initial, records, onOpenChange, onCreat
         </div>
         <div className="flex flex-col gap-2">
           <Field label="Reason" optional><Textarea rows={2} value={form.reason} onChange={e => set({ reason: e.target.value })} placeholder="The same reason for everyone" /></Field>
-          <RecentChoices historyKey={REASON_HISTORY_KEY} onPick={v => set({ reason: v })} />
+          <RecentChoices historyKey={REASON_HISTORY_KEY} limit={8} onPick={v => set({ reason: v })} />
         </div>
         <Field label="Notes" optional><Input value={form.notes} onChange={e => set({ notes: e.target.value })} /></Field>
       </div>

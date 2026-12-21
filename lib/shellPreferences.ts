@@ -10,6 +10,7 @@
 import { parseAppearance, type Appearance } from '@/components/ui-system/appearance/appearance';
 import { VOICES, type SoundVoice } from './notificationSound';
 import type { ModuleView, MotionPref } from './prefs';
+import { normalizeClockTime } from './shiftTimePresets';
 
 export type { Appearance, ModuleView, MotionPref, SoundVoice };
 
@@ -29,6 +30,10 @@ export interface ShellPreferences {
   motion?: MotionPref;
   /** Notification sound choices (the Settings sound section). */
   sound?: { muted?: boolean; voice?: SoundVoice };
+  /** PredictiveInput histories by field key (reasons, locations, …), most-used first. */
+  inputHistories?: Record<string, Array<{ value: string; count: number; lastUsed: number }>>;
+  /** Learned/saved personal shift time ranges (overtime and timesheets pickers). */
+  shiftPresets?: Array<{ start: string; end: string; useCount: number; lastUsedAt: number; label?: string; userAdded: boolean }>;
 }
 
 function stringList(value: unknown): string[] | undefined {
@@ -70,6 +75,37 @@ export function parseShellPreferences(raw: unknown): ShellPreferences | null {
     if (typeof s.muted === 'boolean') sound.muted = s.muted;
     if (typeof s.voice === 'string' && s.voice in VOICES) sound.voice = s.voice as SoundVoice;
     if (Object.keys(sound).length > 0) parsed.sound = sound;
+  }
+  if (source.inputHistories && typeof source.inputHistories === 'object' && !Array.isArray(source.inputHistories)) {
+    const histories: NonNullable<ShellPreferences['inputHistories']> = {};
+    for (const [key, rawEntries] of Object.entries(source.inputHistories).slice(0, 64)) {
+      if (!Array.isArray(rawEntries)) continue;
+      const entries = rawEntries.slice(0, 40).flatMap(raw => {
+        if (!raw || typeof raw !== 'object') return [];
+        const e = raw as Record<string, unknown>;
+        const value = typeof e.value === 'string' ? e.value : '';
+        const count = typeof e.count === 'number' && Number.isFinite(e.count) ? Math.min(Math.max(e.count, 0), 1_000_000) : NaN;
+        const lastUsed = typeof e.lastUsed === 'number' && Number.isFinite(e.lastUsed) ? Math.max(e.lastUsed, 0) : NaN;
+        return value && value.length <= 1000 && Number.isFinite(count) && Number.isFinite(lastUsed) ? [{ value, count, lastUsed }] : [];
+      });
+      if (entries.length > 0) histories[key] = entries;
+    }
+    if (Object.keys(histories).length > 0) parsed.inputHistories = histories;
+  }
+  if (Array.isArray(source.shiftPresets)) {
+    const entries = source.shiftPresets.slice(0, 128).flatMap(raw => {
+      if (!raw || typeof raw !== 'object') return [];
+      const e = raw as Record<string, unknown>;
+      const start = typeof e.start === 'string' ? normalizeClockTime(e.start) : '';
+      const end = typeof e.end === 'string' ? normalizeClockTime(e.end) : '';
+      const useCount = typeof e.useCount === 'number' && Number.isFinite(e.useCount) ? Math.min(Math.max(e.useCount, 0), 1_000_000) : NaN;
+      const lastUsedAt = typeof e.lastUsedAt === 'number' && Number.isFinite(e.lastUsedAt) ? Math.max(e.lastUsedAt, 0) : NaN;
+      if (!start || !end || start === end || !Number.isFinite(useCount) || !Number.isFinite(lastUsedAt)) return [];
+      const entry: NonNullable<ShellPreferences['shiftPresets']>[number] = { start, end, useCount, lastUsedAt, userAdded: e.userAdded === true };
+      if (typeof e.label === 'string' && e.label.trim()) entry.label = e.label.trim().slice(0, 60);
+      return [entry];
+    });
+    if (entries.length > 0) parsed.shiftPresets = entries;
   }
   return Object.keys(parsed).length > 0 ? parsed : null;
 }

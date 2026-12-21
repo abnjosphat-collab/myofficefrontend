@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   mergeEffectiveShiftPresets,
+  mergePersonalShiftEntries,
   formatCompactShiftLabel,
   parsePersonalShiftStore,
   MIN_LEARN_USES,
@@ -29,6 +30,20 @@ describe('shiftTimePresetsPersonal', () => {
       start: '22:00', end: '23:30', useCount: 1, lastUsedAt: 1, userAdded: true, label: 'Late check',
     }]);
     expect(merged.some(p => p.label === 'Late check')).toBe(true);
+  });
+
+  it('unions two personal stores for account sync (max count, latest label, saved flag ORs)', () => {
+    const merged = mergePersonalShiftEntries(
+      [{ start: '07:00', end: '17:00', useCount: 2, lastUsedAt: 10, userAdded: false }],
+      [
+        { start: '7:00', end: '17:00', useCount: 5, lastUsedAt: 3, userAdded: false, label: 'Old label' },
+        { start: '18:00', end: '04:00', useCount: 1, lastUsedAt: 9, userAdded: true, label: 'Late check' },
+      ],
+    );
+    expect(merged).toEqual([
+      { start: '07:00', end: '17:00', useCount: 5, lastUsedAt: 10, userAdded: false, label: 'Old label' },
+      { start: '18:00', end: '04:00', useCount: 1, lastUsedAt: 9, userAdded: true, label: 'Late check' },
+    ]);
   });
 
   it('parses stored JSON safely', () => {
