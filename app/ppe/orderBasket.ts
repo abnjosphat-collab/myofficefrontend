@@ -104,10 +104,13 @@ export function buildBasket(records: PPERecord[], stored: OrderListEntry[], regi
   const withSection = <T extends OrderListEntry>(line: T): T => ({ ...line, section: sectionOf(line, register, recordSections) });
   const excluded = stored.filter(e => e.kind === 'excluded');
   const shutOut = new Set(excluded.map(e => e.record_id));
+  // Lines already ordered have left To order for the Ordered stage (see orderStages): their records must not
+  // rejoin as automatic lines, and the stored lines themselves no longer show here.
+  const orderedIds = new Set(stored.filter(e => e.ordered_at).map(e => e.record_id));
   // An exclusion holds only while the record still carries the expiry it was excluded at: a renewal breaks the pair and the line returns.
-  const auto = dueNow(records, register, todayISO).filter(r => !shutOut.has(exclusionId(String(r.id), r.expiry_date)));
+  const auto = dueNow(records, register, todayISO).filter(r => !shutOut.has(exclusionId(String(r.id), r.expiry_date)) && !orderedIds.has(String(r.id)));
   const autoIds = new Set(auto.map(r => String(r.id)));
-  const allManual = stored.filter(e => (e.kind ?? 'line') === 'line');
+  const allManual = stored.filter(e => (e.kind ?? 'line') === 'line' && !e.ordered_at);
   // A flagged line is for the item its record holds now; once that item has been renewed (a new expiry, not due soon),
   // the line was fulfilled outside the list and must not be ordered again.
   const recordsById = new Map(records.map(r => [String(r.id), r]));
@@ -127,7 +130,7 @@ export function buildBasket(records: PPERecord[], stored: OrderListEntry[], regi
   // Legacy (kind-less) lines outside the automatic set — kept or removed from the banner. Records that are gone, back in date, or
   // off the register all land here: the action is the same either way.
   const notDueLegacy = manual.filter(e => e.kind === undefined && !autoIds.has(e.record_id));
-  const free = stored.filter(e => e.kind === 'free');
+  const free = stored.filter(e => e.kind === 'free' && !e.ordered_at);
   const lines: BasketLine[] = [
     ...auto.map(r => ({ ...entryOf(r), kind: 'line' as const, qty: 1, origin: 'auto' as const })),
     // A kept line shows its item's current expiry when it stored none (lines moved off one browser's list carried none).
@@ -136,6 +139,64 @@ export function buildBasket(records: PPERecord[], stored: OrderListEntry[], regi
   ].map(withSection);
   const manualCount = lines.filter(l => l.origin === 'manual').length;
   return { lines, counts: { auto: auto.length, manual: manualCount, free: free.length, excluded: excluded.length }, excluded, twins, notDueLegacy, renewed };
+}
+
+/** The Ordered stage (21 Dec 2026) split out of the stored lines, in flow order: ordered and waiting to go
+ *  onto a collection slip, issued and waiting for the issued slip, and the slips already generated. A line can
+ *  appear in its collection slip and later in an issued slip; the two groupings are independent. Exclusions
+ *  and unordered lines never appear. */
+export interface OrderSlip { slipId: string; slippedAt: string | null; entries: OrderListEntry[]; issuedCount: number; complete: boolean }
+export interface IssuedSlip { slipId: string; slippedAt: string | null; entries: OrderListEntry[] }
+export function orderStages(entries: readonly OrderListEntry[]): { awaiting: OrderListEntry[]; pool: OrderListEntry[]; collectionSlips: OrderSlip[]; issuedSlips: IssuedSlip[] } {
+  const awaiting: OrderListEntry[] = [];
+  const pool: OrderListEntry[] = [];
+  const bySlip = new Map<string, OrderListEntry[]>();
+  const byIssuedSlip = new Map<string, OrderListEntry[]>();
+  for (const e of entries) {
+    if (e.kind === 'excluded' || !e.ordered_at) continue;
+    if (e.slip_id) {
+      const list = bySlip.get(e.slip_id);
+      if (list) list.push(e); else bySlip.set(e.slip_id, [e]);
+    }
+    if (e.issued_slip_id) {
+      const list = byIssuedSlip.get(e.issued_slip_id);
+      if (list) list.push(e); else byIssuedSlip.set(e.issued_slip_id, [e]);
+    } else if (e.issued_at) pool.push(e);
+    else if (!e.slip_id) awaiting.push(e);
+  }
+  const collectionSlips: OrderSlip[] = [...bySlip.entries()].map(([slipId, list]) => {
+    const issuedCount = list.filter(e => e.issued_at).length;
+    return {
+      slipId,
+      slippedAt: list.map(e => e.slipped_at || '').sort().at(-1) || null,
+      entries: list,
+      issuedCount,
+      complete: issuedCount === list.length,
+    };
+  }).sort((a, b) => (b.slippedAt || '').localeCompare(a.slippedAt || '') || b.slipId.localeCompare(a.slipId));
+  const issuedSlips: IssuedSlip[] = [...byIssuedSlip.entries()].map(([slipId, list]) => ({
+    slipId,
+    slippedAt: list.map(e => e.issued_slipped_at || '').sort().at(-1) || null,
+    entries: list,
+  })).sort((a, b) => (b.slippedAt || '').localeCompare(a.slippedAt || '') || b.slipId.localeCompare(a.slipId));
+  return { awaiting, pool, collectionSlips, issuedSlips };
+}
+
+/** The next slip's id for today: SLIP-YYYYMMDD-<n> (collection) or ISS-YYYYMMDD-<n> (issued),
+ *  n counting today's existing slips of that kind. */
+const nextSlipSeq = (ids: readonly (string | null | undefined)[], prefix: string) => ids.reduce((max, id) => {
+  if (!id?.startsWith(prefix)) return max;
+  const n = parseInt(id.slice(prefix.length), 10);
+  return Number.isFinite(n) ? Math.max(max, n) : max;
+}, 0) + 1;
+
+export function slipIdFor(entries: readonly OrderListEntry[], todayISO: string): string {
+  const prefix = `SLIP-${todayISO.replaceAll('-', '')}-`;
+  return `${prefix}${nextSlipSeq(entries.map(e => e.slip_id), prefix)}`;
+}
+export function issuedSlipIdFor(entries: readonly OrderListEntry[], todayISO: string): string {
+  const prefix = `ISS-${todayISO.replaceAll('-', '')}-`;
+  return `${prefix}${nextSlipSeq(entries.map(e => e.issued_slip_id), prefix)}`;
 }
 
 /** The Monday–Sunday week `offset` weeks after the one containing `dateISO` (0 = this week). ISO strings in and out. */

@@ -55,12 +55,12 @@ export function ChooseSoonDialog({ open, records, onClose, onAdd }: { open: bool
   return (
     <Dialog
       open={open} onOpenChange={o => { if (!o) onClose(); }} size="lg" title="Choose from due soon"
-      description="Items expiring in the next 30 days that are not on the order list yet."
-      footer={<DetailActions onClose={onClose}><Button variant="primary" disabled={picked.length === 0} onClick={() => { onAdd(picked); onClose(); }}>{picked.length > 0 ? `Add ${picked.length} to the order list` : 'Add to the order list'}</Button></DetailActions>}
+      description="Items expiring in the next 30 days that are not on the to-order list yet."
+      footer={<DetailActions onClose={onClose}><Button variant="primary" disabled={picked.length === 0} onClick={() => { onAdd(picked); onClose(); }}>{picked.length > 0 ? `Add ${picked.length} to To order` : 'Add to To order'}</Button></DetailActions>}
     >
       <OptionChecklist
         label="Due soon" options={options} value={picked} onChange={setPicked}
-        searchPlaceholder="Search name or item" emptyText="Nothing is due soon that is not on the order list yet."
+        searchPlaceholder="Search name or item" emptyText="Nothing is due soon that is not on the to-order list yet."
         noneText="Nothing picked yet." chipsLabel="Picked items" labelOf={v => labels.get(v) ?? v}
         searchAside={<Select aria-label="PPE type" className="w-44 shrink-0" value={type} onValueChange={setType} options={[{ value: ALL, label: 'All types' }, ...types.map(t => ({ value: t, label: typeName(t) }))]} />}
       />

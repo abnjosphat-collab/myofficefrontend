@@ -88,6 +88,24 @@ describe('useOrderList (shared on the server)', () => {
     expect(result.current.entries).toHaveLength(0);
   });
 
+  it('stamps lifecycle marks at once on screen and posts them to /stamp', async () => {
+    post.mockResolvedValue({ stamped: 1 });
+    const { result } = await loaded([line('r1'), line('r2')]);
+    act(() => result.current.stamp(['r1'], { ordered_at: '2026-12-21' }));
+    expect(result.current.entries[0]).toMatchObject({ ordered_at: '2026-12-21' });
+    expect(post).toHaveBeenCalledWith('/api/ppe-order-list/stamp', { record_ids: ['r1'], ordered_at: '2026-12-21' });
+  });
+
+  it('stamps fulfilled ordered lines issued instead of dropping them', async () => {
+    post.mockResolvedValue({ ok: true });
+    const { result } = await loaded([line('r1', { ordered_at: '2026-12-20' }), line('r2')]);
+    act(() => result.current.removeFulfilled('C1', 'safety_shoes', '8'));
+    expect(result.current.entries.map(e => e.record_id)).toEqual(['r1']);
+    expect(result.current.entries[0].issued_at).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(post).toHaveBeenCalledWith('/api/ppe-order-list/stamp', { record_ids: ['r1'], issued_at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) });
+    expect(post).toHaveBeenCalledWith('/api/ppe-order-list/remove', { record_ids: ['r2'] });
+  });
+
   it('updates a stored line at once on screen and patches it on the server', async () => {
     patch.mockResolvedValue({});
     const { result } = await loaded([line('r1', { kind: 'line', qty: 1 })]);

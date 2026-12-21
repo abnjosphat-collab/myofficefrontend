@@ -39,3 +39,10 @@ select option {
   --error-bg: var(--mo-danger-soft);     --error-border: var(--mo-danger-line);     --error-text: var(--mo-danger);
 }
 
+/* PPE collection/issued slips: printing shows only the slip sheet (the dialog body), not the app around it. */
+@media print {
+  body * { visibility: hidden; }
+  .slip-sheet, .slip-sheet * { visibility: visible; }
+  .slip-sheet { position: absolute; inset: 0 auto auto 0; width: 100%; max-height: none !important; overflow: visible !important; }
+}
+

@@ -1,5 +1,6 @@
-// app/ppe/page.tsx — personal protective equipment: who holds what, what is overdue or about to be, an order list for restocking, the
-// replacement matrix that sets expiry dates, and the summaries and downloads. Everything on the page comes from the issued records.
+// app/ppe/page.tsx — personal protective equipment: who holds what, what is overdue or about to be, To order and Ordered
+// lists for restocking (collection slip before collection, issued slip after), the replacement matrix that sets expiry
+// dates, and the summaries and downloads. Everything on the page comes from the issued records.
 'use client';
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -25,11 +26,13 @@ import { GapsView } from './GapsView';
 import { MatrixDialog } from './MatrixDialog';
 import { PPETable } from './PPETable';
 import { OrderListView, type BasketAddables } from './OrderListView';
+import { OrderedView } from './OrderedView';
+import { toOrderEntry } from './DueItems';
 import { PPEBulkIssueForm } from './PPEBulkIssueForm';
 import { PPEIssueForm } from './PPEIssueForm';
 import { EmployeePPEDetail, PPEItemDetail, type ItemActions } from './PPEItemViews';
 import { NO_EMPLOYEE_FILTERS, filterEmployees, groupByEmployee, renewalTarget, sectionCounts, standing, summarise, type EmployeeFilters, type EmployeeView } from './ppeLogic';
-import { addableInWindow, addableSoon, buildBasket, coveredRecordIds, excludedRecordIds, weekWindow, type BasketRegister } from './orderBasket';
+import { addableInWindow, addableSoon, buildBasket, coveredRecordIds, excludedRecordIds, orderStages, weekWindow, type BasketLine, type BasketRegister } from './orderBasket';
 import { NO_TYPE_FILTER, loadTypeFilter, matchesTypeFilter, saveTypeFilter, typeOptions, type TypeFilter } from './ppeTypes';
 import { typeName } from './ppeMeta';
 import { SummaryView } from './SummaryView';
@@ -164,18 +167,25 @@ function PPEContent() {
     const h = holders.find(x => old ? x.records.some(r => r.id === old.id) : !!e.employee_id && x.employee_id === e.employee_id) ?? null;
     setForm({ record: null, employee: h, fulfils: e.record_id, prefill: { id: '', employee_id: h?.employee_id ?? e.employee_id, employee_db_id: old?.employee_db_id ?? h?.employee_db_id, employee_name: e.employee_name, position: h?.position ?? '', department: '', ppe_type: e.ppe_type, item_name: e.item_name, size: e.size, issue_date: todayLocal(), expiry_date: null, condition: 'good', status: 'active', notes: old?.notes ?? '', issued_by: old?.issued_by ?? '', location: old?.location ?? 'Workshop', mine_section: h?.section ?? '' } });
   };
+  // Closing out a line an issue fulfilled: an ordered line is stamped issued (it joins the issued-slip pool);
+  // any other line simply drops off To order, as before.
+  const closeOrderLine = (recordId: string) => {
+    const ent = order.entries.find(e => e.record_id === recordId);
+    if (ent?.ordered_at && !ent.issued_slip_id) order.stamp([recordId], { issued_at: todayLocal() });
+    else order.remove(recordId);
+  };
   const save = async (data: FormState, id?: string) => {
-    // Issuing from the order list renews the item that was on it: that record is updated in place and reads "In date" again, with its next
+    // Issuing from Ordered renews the item that was on it: that record is updated in place and reads "In date" again, with its next
     // due date counted from the new issue date. It is not marked "returned": a worn-out or expired item is kept by the person.
     const renewed = id ? undefined : renewalTarget(records, form?.fulfils, data);
-    if (id) { await updatePPERecord(id, data); order.remove(id); }
+    if (id) { await updatePPERecord(id, data); closeOrderLine(id); }
     else if (renewed) await updatePPERecord(String(renewed.id), { ...data, ...(renewed.updated_at ? { expected_updated_at: renewed.updated_at } : {}) });
     // A fresh Mining issue is one atomic event: the server projects the register row from it, so the card, the log
     // and the summary all update from the same write and a retried tap cannot duplicate it. Order-list renewals and
     // Engineering issues keep the record path above.
     else if (miningView) await postPPEEvent(toEventBody({ employee_id: data.employee_id, employee_db_id: data.employee_db_id, size: data.size, ppe_type: data.ppe_type, issue_date: data.issue_date, quantity: data.quantity ?? 1 }), 'Mining');
     else await createPPERecord(data);
-    if (form?.fulfils) order.remove(form.fulfils);
+    if (form?.fulfils) closeOrderLine(form.fulfils);
     if (data.employee_id) order.removeFulfilled(data.employee_id, data.ppe_type, data.size);
     reload();
   };
@@ -220,7 +230,26 @@ function PPEContent() {
     if (first) toast.error(`${ids.length - ok} could not be archived: ${(first.reason as Error).message}`);
     await recs.refetch();
   };
-  const addToOrder = (entries: OrderListEntry[]) => { const addable = entries.filter(e => !covered.has(e.record_id)); const fresh = addable.filter(e => !order.has(e.record_id)).length; order.addMany(addable); toast.success(fresh ? `${fresh} ${fresh === 1 ? 'item' : 'items'} added to the order list.` : 'Already on the order list.'); };
+  const addToOrder = (entries: OrderListEntry[]) => { const addable = entries.filter(e => !covered.has(e.record_id)); const fresh = addable.filter(e => !order.has(e.record_id)).length; order.addMany(addable); toast.success(fresh ? `${fresh} ${fresh === 1 ? 'item' : 'items'} added to To order.` : 'Already on To order.'); };
+  // Marking ordered: stored lines are stamped; automatic lines (no stored entry yet) are created already stamped.
+  const markOrderedLines = (lines: BasketLine[]) => {
+    const today = todayLocal();
+    const storedIds = lines.filter(l => order.has(l.record_id)).map(l => l.record_id);
+    const fresh: OrderListEntry[] = lines.filter(l => !order.has(l.record_id)).flatMap(l => {
+      const r = records.find(x => String(x.id) === l.record_id);
+      return r ? [{ ...toOrderEntry(r), ordered_at: today }] : [];
+    });
+    if (storedIds.length) order.stamp(storedIds, { ordered_at: today });
+    if (fresh.length) order.addMany(fresh);
+    const n = storedIds.length + fresh.length;
+    if (n) toast.success(`${n} ${n === 1 ? 'item' : 'items'} marked ordered. Find ${n === 1 ? 'it' : 'them'} on the Ordered tab.`);
+  };
+  const markAllOrdered = async () => {
+    if (!basket.lines.length) return;
+    if (!await confirm({ title: `Mark all ${basket.lines.length} lines ordered?`, message: 'Every line on To order moves to Ordered, ready for a collection slip. Lines can be sent back individually.', confirmLabel: 'Mark all ordered' })) return;
+    markOrderedLines(basket.lines);
+  };
+  const stages = useMemo(() => orderStages(order.entries), [order.entries]);
   const keepManual = (ids: string[]) => { ids.forEach(id => order.update(id, { kind: 'line', source: 'manual' })); };
   const actions: ItemActions = {
     onView: r => setItemId(String(r.id)), onEdit: openEdit, onDelete: remove, onToggleNotRequired: toggleNotRequired, onToggleArchive: toggleArchive,
@@ -287,7 +316,7 @@ function PPEContent() {
           ) : (
             <StatusBadge tone="info">Mining register</StatusBadge>
           )}
-          {miningView && <p className="font-sans text-caption text-ink-muted">Showing the Mining register. Issues, the order list and the summary cover Mining people only; the budget stays with Engineering.</p>}
+          {miningView && <p className="font-sans text-caption text-ink-muted">Showing the Mining register. Issues, To order, Ordered and the summary cover Mining people only; the budget stays with Engineering.</p>}
         </div>
       )}
 
@@ -327,7 +356,8 @@ function PPEContent() {
           <TabsTrigger value="due" icon="overdue">Due items</TabsTrigger>
           {miningView && <TabsTrigger value="log" icon="history">Issue log</TabsTrigger>}
         {miningView && <TabsTrigger value="gaps" icon="search">Gaps</TabsTrigger>}
-          <TabsTrigger value="order" icon="cart" count={order.loaded ? basketView.lines.length : undefined}>Order list</TabsTrigger>
+          <TabsTrigger value="order" icon="cart" count={order.loaded ? basketView.lines.length : undefined}>To order</TabsTrigger>
+          <TabsTrigger value="ordered" icon="task" count={order.loaded && stages.awaiting.length + stages.pool.length > 0 ? stages.awaiting.length + stages.pool.length : undefined}>Ordered</TabsTrigger>
           <TabsTrigger value="summary" icon="analytics">Summary</TabsTrigger>
           {!miningView && <TabsTrigger value="rainsuit" icon="ppe">Rainsuits</TabsTrigger>}
           {!miningView && <TabsTrigger value="budget" icon="cost">Budget</TabsTrigger>}
@@ -398,9 +428,25 @@ function PPEContent() {
         <TabsContent value="order" className="mt-4">
           <DataRegion
             status={deriveDataStatus({ loaded: order.loaded, loading: order.loading, error: order.error, errorStatus: order.errorStatus, count: 1, transient: isTransientStatus(order.errorStatus) })}
-            subject="the order list" error={order.error} onRetry={() => { void order.refetch(); }}
+            subject="the to-order list" error={order.error} onRetry={() => { void order.refetch(); }}
           >
-            <OrderListView basket={basketView} addables={addables} typeFilter={typeFilter} typeOptions={typeOpts} onTypeFilterChange={patchTypeFilter} registerSections={registerSections}onIssue={issueFromOrder} onRemove={order.remove} onRemoveMany={order.removeMany} onExclude={line => { order.exclude(line); toast.success('Excluded from the automatic list. Restore it below to bring it back.'); }} onRestore={order.restore} onUpdate={order.update} onKeepManual={keepManual} onAddMany={addToOrder} onAddFree={draft => { order.addFree(draft); toast.success('Free line added to the order list.'); }} onClearManual={order.clearManual} allowFreeLines={!miningView} />
+            <OrderListView basket={basketView} addables={addables} typeFilter={typeFilter} typeOptions={typeOpts} onTypeFilterChange={patchTypeFilter} registerSections={registerSections} onMarkOrdered={line => markOrderedLines([line])} onMarkAllOrdered={() => void markAllOrdered()} onRemove={order.remove} onRemoveMany={order.removeMany} onExclude={line => { order.exclude(line); toast.success('Excluded from the automatic list. Restore it below to bring it back.'); }} onRestore={order.restore} onUpdate={order.update} onKeepManual={keepManual} onAddMany={addToOrder} onAddFree={draft => { order.addFree(draft); toast.success('Free line added to To order.'); }} onClearManual={order.clearManual} allowFreeLines={!miningView} />
+          </DataRegion>
+        </TabsContent>
+        <TabsContent value="ordered" className="mt-4">
+          <DataRegion
+            status={deriveDataStatus({ loaded: order.loaded, loading: order.loading, error: order.error, errorStatus: order.errorStatus, count: 1, transient: isTransientStatus(order.errorStatus) })}
+            subject="ordered items" error={order.error} onRetry={() => { void order.refetch(); }}
+          >
+            <OrderedView
+              entries={order.entries} sections={basketRegister.sections}
+              onIssue={issueFromOrder}
+              onMarkIssued={entry => order.stamp([entry.record_id], { issued_at: todayLocal() })}
+              onUnorder={entry => order.stamp([entry.record_id], { ordered_at: '' })}
+              onGenerateCollectionSlip={slipId => order.stamp(stages.awaiting.map(e => e.record_id), { slip_id: slipId, slipped_at: new Date().toISOString() })}
+              onGenerateIssuedSlip={slipId => order.stamp(stages.pool.map(e => e.record_id), { issued_slip_id: slipId, issued_slipped_at: new Date().toISOString() })}
+              onGoToOrder={() => setTab('order')}
+            />
           </DataRegion>
         </TabsContent>
         <TabsContent value="summary" className="mt-4">{recs.loaded ? <SummaryView records={visibleRecords} employeeCount={visibleHolders.length} /> : (recs.error ? <p className="font-sans text-body-sm text-ink-muted">The PPE records could not be loaded; see the Employees tab.</p> : <LoadingPulse compact label="Loading PPE records" />)}</TabsContent>
