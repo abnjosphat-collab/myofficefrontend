@@ -20,7 +20,9 @@ const norm = (v?: string) => (v ?? '').trim().replace(/\s+/g, ' ').toLowerCase()
 
 /** One entry per person on the register, each with the records stamped with their number; a register person with no PPE
  * gets a blank card. Record ids that match nobody become unmatched pseudo-holders. Records group by normalised id so
- * 'pm453' and 'PM453' never split into two cards. Archived people appear only when they hold something. */
+ * 'pm453' and 'PM453' never split into two cards. Archived people appear only when they hold something. Numberless
+ * register people (dummy numbers removed): their older blank-number records attach by exact name — the same rule
+ * lib/registerMatch calls linked — instead of spawning one pseudo-holder per record. */
 export function groupByEmployee(records: PPERecord[], roster: EmployeeRow[]): EmployeeWithPPE[] {
   const rest = new Map<string, PPERecord[]>();
   const register = employeeRegisterById(roster);
@@ -42,6 +44,24 @@ export function groupByEmployee(records: PPERecord[], roster: EmployeeRow[]): Em
       position: e.position || first?.position || '', section: e.section || first?.mine_section || '',
       archived: e.archived === true, records: recs,
     });
+  }
+  // Attach leftover blank-number buckets (no mine number, no row id) to the
+  // numberless roster holder of the same name. A blank record naming a numbered
+  // person stays a pseudo-holder: the register rule calls that number-differs.
+  const numberlessByName = new Map<string, EmployeeWithPPE>();
+  for (const h of holders) {
+    if (!normalizeEmployeeId(h.employee_id)) {
+      const n = norm(h.employee_name);
+      if (n && !numberlessByName.has(n)) numberlessByName.set(n, h);
+    }
+  }
+  if (numberlessByName.size > 0) {
+    for (const [key, recs] of [...rest]) {
+      const first = recs[0];
+      if (first.employee_db_id || normalizeEmployeeId(first.employee_id)) continue;
+      const target = numberlessByName.get(norm(first.employee_name));
+      if (target) { target.records.push(...recs); rest.delete(key); }
+    }
   }
   for (const recs of rest.values()) {
     const first = recs[0];
