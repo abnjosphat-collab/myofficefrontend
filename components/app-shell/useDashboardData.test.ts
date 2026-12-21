@@ -8,10 +8,16 @@ import { createElement, type PropsWithChildren } from 'react';
 
 vi.mock('./fetchOrNull', () => ({ fetchOrNull: vi.fn() }));
 
+const authState = vi.hoisted(() => ({ manager: true }));
+vi.mock('@/lib/auth-context', () => ({
+  useAuth: () => ({ isAtLeast: () => authState.manager }),
+}));
+
 const fetchMock = vi.mocked(fetchOrNull);
 
 beforeEach(() => {
   vi.clearAllMocks();
+  authState.manager = true;
   invalidateApiLists();
   fetchMock.mockImplementation((async (url: string) => {
     const u = String(url);
@@ -22,15 +28,17 @@ beforeEach(() => {
       return [{ id: 9, machine_name: 'Pump 3', created_at: '2026-10-17T10:00:00Z', priority: 'high', artisan_name: 'Bob' }];
     }
     if (u.includes('/api/employees')) return [];
+    if (u.includes('/api/ppe/stats/summary')) return { expiring_soon: 2, expired: 1 };
+    if (u.includes('/api/overtime?status=pending')) return [{ id: 1 }, { id: 2 }];
+    if (u.includes('/api/leaves?status=pending')) return [{ id: 1 }];
     if (u.includes('/summary')) return { pending: 0, in_progress: 0 };
-    if (u.includes('/api/equipment')) return [];
     if (u.includes('/overview')) return { metrics: {} };
     return [];
   }) as never);
 });
 
 describe('dashboard navigation', () => {
-  it('shares six reads across consumers, reuses them after navigation, and refreshes after expiry', async () => {
+  it('shares eight reads across consumers, reuses them after navigation, and refreshes after expiry', async () => {
     const clock = vi.spyOn(Date, 'now');
     const started = new Date('2026-12-05T10:00:00Z').getTime();
     clock.mockReturnValue(started);
@@ -40,17 +48,17 @@ describe('dashboard navigation', () => {
       const first = mount();
       const second = mount();
       await waitFor(() => expect(second.result.current.loading).toBe(false));
-      expect(fetchMock).toHaveBeenCalledTimes(6);
+      expect(fetchMock).toHaveBeenCalledTimes(8);
       first.unmount();
       second.unmount();
       const reopened = mount();
       await waitFor(() => expect(reopened.result.current.loading).toBe(false));
-      expect(fetchMock).toHaveBeenCalledTimes(6);
+      expect(fetchMock).toHaveBeenCalledTimes(8);
       reopened.unmount();
       clock.mockReturnValue(started + PAGE_CACHE_MAX_AGE_MS);
       const expired = mount();
       await waitFor(() => expect(expired.result.current.loading).toBe(false));
-      expect(fetchMock).toHaveBeenCalledTimes(12);
+      expect(fetchMock).toHaveBeenCalledTimes(16);
     } finally {
       clock.mockRestore();
     }
@@ -70,14 +78,37 @@ describe('useDashboardData team count', () => {
       }
       if (u.includes('/api/maintenance/work-orders?limit=6')) return [];
       if (u.includes('/api/breakdowns/get-breakdowns')) return [];
+      if (u.includes('/api/ppe/stats/summary')) return { expiring_soon: 0, expired: 0 };
       if (u.includes('/summary')) return { pending: 0, in_progress: 0 };
-      if (u.includes('/api/equipment')) return [];
       if (u.includes('/overview')) return { metrics: {} };
       return [];
     }) as never);
     const { result } = renderHook(() => useDashboardData());
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.stats.employeeCount).toBe(2);
+  });
+});
+
+describe('useDashboardData approval and PPE figures', () => {
+  it('counts pending overtime and leave, and expired plus expiring-soon PPE', async () => {
+    const { result } = renderHook(() => useDashboardData());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.stats.approvalsAsked).toBe(true);
+    expect(result.current.stats.pendingOvertime).toBe(2);
+    expect(result.current.stats.pendingLeave).toBe(1);
+    expect(result.current.stats.ppeExpiring).toBe(3);
+  });
+
+  it('does not ask the approval queues below manager', async () => {
+    authState.manager = false;
+    const { result } = renderHook(() => useDashboardData());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.stats.approvalsAsked).toBe(false);
+    expect(result.current.stats.pendingOvertime).toBeNull();
+    expect(result.current.stats.pendingLeave).toBeNull();
+    const asked = fetchMock.mock.calls.map(c => String(c[0]));
+    expect(asked.some(u => u.includes('/api/overtime?status=pending'))).toBe(false);
+    expect(asked.some(u => u.includes('/api/leaves?status=pending'))).toBe(false);
   });
 });
 
@@ -100,8 +131,8 @@ describe('useDashboardData sources and retry (U3.3)', () => {
     }
     if (u.includes('/api/breakdowns/get-breakdowns')) return bd();
     if (u.includes('/api/employees')) return [];
+    if (u.includes('/api/ppe/stats/summary')) return { expiring_soon: 0, expired: 0 };
     if (u.includes('/summary')) return { pending: 0, in_progress: 0 };
-    if (u.includes('/api/equipment')) return [];
     if (u.includes('/overview')) return { metrics: {} };
     return [];
   }) as never);

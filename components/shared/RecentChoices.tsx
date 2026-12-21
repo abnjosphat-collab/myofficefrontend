@@ -20,9 +20,11 @@ export function RecentChoices({ historyKey, onPick, limit = 4, label = 'Recently
   const choices = useMemo(() => { try { return loadHistory(historyKey).slice(0, limit).map(e => e.value); } catch { return []; } }, [historyKey, limit, version]);
   if (choices.length === 0) return null;
   return (
-    <div role="group" aria-label={label} className="flex flex-wrap items-center gap-1.5">
-      <span className="font-sans text-caption text-ink-muted">{label}:</span>
-      {choices.map(c => <Button key={c} size="sm" variant="ghost" className="max-w-full truncate" title={c} onClick={() => onPick(c)}>{c.length > 40 ? `${c.slice(0, 39)}…` : c}</Button>)}
+    <div role="group" aria-label={label} className="flex flex-col gap-1.5">
+      <span className="font-sans text-caption font-medium text-ink-muted">{label}</span>
+      <div className="flex flex-wrap gap-1.5">
+        {choices.map(c => <Button key={c} size="sm" variant="secondary" className="max-w-56 truncate rounded-full" title={c} onClick={() => onPick(c)}>{c.length > 40 ? `${c.slice(0, 39)}…` : c}</Button>)}
+      </div>
     </div>
   );
 }

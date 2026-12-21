@@ -3,7 +3,9 @@
 const DATA = {
   '/api/employees': [{ id: 1 }, { id: 2 }, { id: 3 }],
   '/api/maintenance/work-orders/stats/summary': { pending: 2, in_progress: 1 },
-  '/api/equipment': [{ status: 'operational' }, { status: 'down' }],
+  '/api/overtime': [{ id: 1 }, { id: 2 }],
+  '/api/leaves': [{ id: 1 }],
+  '/api/ppe/stats/summary': { expiring_soon: 3, expired: 2 },
   '/api/breakdowns/dashboard/overview': { metrics: { open_breakdowns: 4 } },
 };
 
@@ -17,7 +19,7 @@ const spec = {
     await page.waitForTimeout(800);
     check(/\b3\b/.test(await tile('Team members')), 'team members come from the service', await tile('Team members'));
     check(/\b3\b/.test(await tile('Active work orders')), 'active work orders = pending + in progress');
-    check(/50%/.test(await tile('Equipment available')) && /\b4\b/.test(await tile('Open breakdowns')), 'equipment availability and open breakdowns come from the service');
+    check(/\b2\b/.test(await tile('Overtime waiting')) && /\b1\b/.test(await tile('Leave waiting')) && /\b5\b/.test(await tile('PPE expiring')) && /\b4\b/.test(await tile('Open breakdowns')), 'overtime, leave, PPE and breakdown figures come from the service');
     const body = await page.locator('main').innerText();
     check(!/All systems operational|FY2026|Your business, unified|\b156\b|1\.2k/.test(body), 'no invented status line, fiscal label, slogan or module metrics');
     check(!(await page.getByText('Getting started').isVisible().catch(() => false)), 'there is no standing tips banner');
@@ -87,7 +89,7 @@ const spec = {
     await page.goto(new URL('/', page.url()).toString(), { waitUntil: 'load' });
     await page.getByRole('heading', { level: 1, name: 'Home' }).waitFor({ timeout: 8000 });
   },
-  empty: { data: { '/api/employees': [], '/api/maintenance/work-orders/stats/summary': { pending: 0, in_progress: 0 }, '/api/equipment': [], '/api/breakdowns/dashboard/overview': { metrics: {} } }, text: 'No data' },
+  empty: { data: { '/api/employees': [], '/api/maintenance/work-orders/stats/summary': { pending: 0, in_progress: 0 }, '/api/overtime': [], '/api/leaves': [], '/api/ppe/stats/summary': { expiring_soon: 0, expired: 0 }, '/api/breakdowns/dashboard/overview': { metrics: {} } }, text: 'No data' },
 };
 
 export default spec;

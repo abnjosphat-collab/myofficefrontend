@@ -2,12 +2,12 @@
 // ranking as the sidebar search, plus quick actions, in one centered field with
 // typeahead suggestions that navigate. Wired to the shared shell query so typing
 // here also filters the module grid below; choosing a result navigates and clears.
-// While empty, an aria-hidden overlay types example searches over the field.
+// The empty field carries one static example line (no typing animation — motion
+// on a standing field only distracts); recent searches still open on focus.
 'use client';
 
 import { useCallback, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { SEARCH_EXAMPLES, useTypewriterPlaceholder } from './useTypewriterPlaceholder';
 import { DestinationSearch, type DestinationResult } from '@/components/ui-system';
 import { clearSearchHistory, getSearchHistory, trackSearch } from '@/lib/usage';
 import { rankModules, rankQuickActions, searchWords } from '@/lib/moduleSearch';
@@ -42,8 +42,6 @@ export function HomeSearch({ value, onValueChange, visibleCategories }: {
 }) {
   const router = useRouter();
   const [history, setHistory] = useState<string[]>([]);
-  const idle = value.trim() === '';
-  const typed = useTypewriterPlaceholder(SEARCH_EXAMPLES, idle);
 
   const matches = useMemo<HomeResult[]>(() => {
     if (searchWords(value).length === 0) return [];
@@ -75,7 +73,7 @@ export function HomeSearch({ value, onValueChange, visibleCategories }: {
     <div className="relative mx-auto w-full max-w-2xl" onFocusCapture={refreshHistory}>
       <DestinationSearch
         label="Search MyOffice"
-        placeholder=""
+        placeholder="Search modules and actions — try “leave”"
         hint="Searches module names, descriptions, tags and quick actions."
         value={value}
         onValueChange={onValueChange}
@@ -84,15 +82,6 @@ export function HomeSearch({ value, onValueChange, visibleCategories }: {
         onClearIdle={() => { clearSearchHistory(); refreshHistory(); }}
         onChoose={choose}
       />
-      {idle && (
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 left-0 right-3 flex select-none items-center overflow-hidden whitespace-nowrap pl-9 font-sans text-body text-ink-subtle"
-        >
-          <span className="truncate">{typed}</span>
-          <span className="typewriter-caret ml-px shrink-0" />
-        </span>
-      )}
     </div>
   );
 }

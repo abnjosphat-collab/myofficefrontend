@@ -91,15 +91,16 @@ describe('HomeSearch', () => {
     expect(push).not.toHaveBeenCalled();
   });
 
-  it('shows the typed guide overlay while idle and hides it while typing', () => {
-    const { container, rerender } = render(<HomeSearch value="" onValueChange={() => {}} visibleCategories={categories} />);
-    expect(container.querySelector('.typewriter-caret')).toBeInTheDocument();
-    rerender(<HomeSearch value="leave" onValueChange={() => {}} visibleCategories={categories} />);
-    expect(container.querySelector('.typewriter-caret')).not.toBeInTheDocument();
+  it('carries one static example in the empty field, with no typing animation', () => {
+    const { container } = render(<HomeSearch value="" onValueChange={() => {}} visibleCategories={categories} />);
+    expect(screen.getByPlaceholderText(/Search modules and actions/)).toBeInTheDocument();
+    expect(container.querySelector('.typewriter-caret')).toBeNull();
   });
 
-  it('types example searches into the guide', async () => {
-    render(<HomeSearch value="" onValueChange={() => {}} visibleCategories={categories} />);
-    await screen.findByText(/Try/, {}, { timeout: 3000 });
+  it('adds no animated guide text while typing', () => {
+    const { container, rerender } = render(<HomeSearch value="" onValueChange={() => {}} visibleCategories={categories} />);
+    rerender(<HomeSearch value="leave" onValueChange={() => {}} visibleCategories={categories} />);
+    expect(screen.queryByText(/Try “/)).toBeNull();
+    expect(container.querySelector('.typewriter-caret')).toBeNull();
   });
 });

@@ -1,7 +1,8 @@
 // components/app-shell/ShellNotifications.tsx — the bell. One list, one place (the old shell had
 // a second copy in the bottom bar). The panel is an unread inbox only: opening it changes nothing,
 // a row marks itself read when it is clicked (and leaves the panel), and the header offers Mark
-// all read. The badge and group headers count the true unread over each whole backlog (the panel
+// all read. The header also names the live unread total, so every mark-read counts it down by
+// one in plain sight. The badge and group headers count the true unread over each whole backlog (the panel
 // shows a slice; "showing X of Y" says so when the slice hides rows); unrelated history lives
 // behind each group's View-all link. Backlog sources render grouped; the activity tail below
 // stays a plain list, as before. A failed source is reported in the panel instead of being shown
@@ -172,9 +173,14 @@ export function ShellNotifications() {
         {unreadCount > 0 && <BellBadge value={unreadCount} urgent={urgentUnread ?? bellHasUrgentUnread(notifications)} />}
       </span>
       <PopoverContent align="end" className="w-[22rem] p-0">
-        <div className="flex items-center justify-between border-b border-line-subtle px-3.5 py-2.5">
+        <div className="flex items-center justify-between gap-2 border-b border-line-subtle px-3.5 py-2.5">
           <h2 className="font-display text-title font-semibold text-ink">Notifications</h2>
-          {unreadCount > 0 && <Button variant="ghost" size="sm" onClick={() => markAllRead()}>Mark all read</Button>}
+          {unreadCount > 0 && (
+            <span className="flex shrink-0 items-center gap-2">
+              <span role="status" className="font-sans text-caption tabular-nums text-ink-muted">{unreadCount} unread</span>
+              <Button variant="ghost" size="sm" onClick={() => markAllRead()}>Mark all read</Button>
+            </span>
+          )}
         </div>
         <div className="max-h-[min(24rem,70dvh)] overflow-y-auto">
           {failedSources.length > 0 && (
