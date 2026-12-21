@@ -129,6 +129,28 @@ describe('ShellNotifications failure panel', () => {
   });
 });
 
+describe('ShellNotifications unread count', () => {
+  beforeEach(() => { hook.mockReset(); markReadSpy.mockReset(); });
+
+  const value = (unreadCount: number, notifications: Notification[]) => ({
+    notifications, unreadCount, groupUnread: {} as Record<BellGroup, number>, urgentUnread: false,
+    loading: false, failed: false, markAllRead: () => {}, markRead: markReadSpy,
+    totals: emptyTotals(), failedSources: [], retry: async () => {}, retryAll: async () => {},
+  });
+
+  it('shows the live total and counts down by one when a row is marked read', () => {
+    hook.mockReturnValue(value(2, [n('leave-1', 'leave'), n('leave-2', 'leave')]));
+    const { rerender } = render(<ShellNotifications />);
+    fireEvent.click(screen.getByRole('button', { name: /Notifications/ }));
+    expect(screen.getByRole('status')).toHaveTextContent('2 unread');
+    fireEvent.click(screen.getByRole('button', { name: /Mark read: leave-1/ }));
+    expect(markReadSpy).toHaveBeenCalledWith(['leave-1']);
+    hook.mockReturnValue(value(1, [n('leave-2', 'leave')]));
+    rerender(<ShellNotifications />);
+    expect(screen.getByRole('status')).toHaveTextContent('1 unread');
+  });
+});
+
 describe('bellTimeText and bellRowLabel', () => {
   it('never says "just now ago"', () => {
     expect(bellTimeText('just now')).toBe('just now');

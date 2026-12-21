@@ -7,7 +7,8 @@
 // "score", server/API/cache latency with no health-check endpoint) are NOT faked —
 // see DASHBOARD_STATS in app/page.tsx for what's shown instead.
 //
-// This hook hits 4 endpoints directly and derives everything client-side. If/when
+// This hook reads a handful of endpoints through the shared shell cache and
+// derives everything client-side (the PPE expiry figure is server-counted). If/when
 // a proper aggregation endpoint (e.g. GET /api/dashboard/stats) is deployed, swap
 // the body of `load()` for a single fetch — the return shape here should stay the
 // same so call sites don't need to change.
@@ -15,6 +16,7 @@
 
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { API_BASE } from '@/lib/config';
+import { useAuth } from '@/lib/auth-context';
 import { useAutoRefresh } from '@/lib/useAutoRefresh';
 import { fetchOrNull } from './fetchOrNull';
 import { readShellData } from './readShellData';
@@ -27,8 +29,15 @@ import {
 export interface DashboardStats {
   employeeCount: number | null;
   activeWorkOrders: number | null;
-  equipmentAvailablePct: number | null;
   openBreakdowns: number | null;
+  /** Pending overtime approvals. Null when unasked (not manager+) or the source failed; `approvalsAsked` tells the two apart. */
+  pendingOvertime: number | null;
+  /** Pending leave approvals, same contract as pendingOvertime. */
+  pendingLeave: number | null;
+  /** Active PPE records expired or expiring within 30 days (server-counted). */
+  ppeExpiring: number | null;
+  /** Whether the approval queues were asked at all (manager+ accounts only, like the bell). */
+  approvalsAsked: boolean;
 }
 
 /** Which bell group an activity item belongs to. Producers tag it; the bell reads it; the dashboard page ignores it. */
@@ -61,7 +70,8 @@ export interface ActivityItem {
 }
 
 const EMPTY_STATS: DashboardStats = {
-  employeeCount: null, activeWorkOrders: null, equipmentAvailablePct: null, openBreakdowns: null,
+  employeeCount: null, activeWorkOrders: null, openBreakdowns: null,
+  pendingOvertime: null, pendingLeave: null, ppeExpiring: null, approvalsAsked: false,
 };
 
 export function timeAgo(iso?: string | null): string {
@@ -80,8 +90,8 @@ export function timeAgo(iso?: string | null): string {
 // The fields this hook reads from each endpoint (all optional: a partial row must not break the homepage).
 interface WorkOrderStats { pending?: number; in_progress?: number }
 interface EmployeeRow { archived?: boolean | null }
-interface EquipmentRow { status?: string | null }
 interface BreakdownOverview { metrics?: { open_breakdowns?: number } }
+interface PpeStatsSummary { expiring_soon?: number; expired?: number }
 interface WorkOrderRow { id: number | string; work_order_number?: string | null; job_request_details?: string | null; created_at?: string | null; date_raised?: string | null; status?: string | null; requested_by?: string }
 interface BreakdownRow { id: number | string; machine_name?: string | null; machine_id?: string | null; created_at?: string | null; breakdown_date?: string | null; priority?: string | null; artisan_name?: string }
 
@@ -91,31 +101,40 @@ interface DashboardLoadResult { stats: DashboardStats; activity: ActivityItem[];
 const DASH_URLS = {
   employees: `${API_BASE}/api/employees?view=lookup`,
   woStats: `${API_BASE}/api/maintenance/work-orders/stats/summary`,
-  equipment: `${API_BASE}/api/equipment`,
   breakdownOverview: `${API_BASE}/api/breakdowns/dashboard/overview`,
   // Only the newest 6 are ever shown (sliced below) — no reason to pull
   // the entire table over the wire on every page load.
   workOrders: `${API_BASE}/api/maintenance/work-orders?limit=6`,
   breakdowns: `${API_BASE}/api/breakdowns/get-breakdowns?limit=6`,
+  // Pending-approval counts. Same URLs the bell reads, so the shared shell
+  // cache answers both from one fetch. Asked only for manager+ (below).
+  overtimePending: `${API_BASE}/api/overtime?status=pending`,
+  leavePending: `${API_BASE}/api/leaves?status=pending`,
+  // Server-counted PPE expiry figure — one small JSON answer, not the register.
+  ppeStats: `${API_BASE}/api/ppe/stats/summary`,
 };
 
 /** One answer per endpoint, loosely typed at the boundary; buildDash re-asserts each shape. */
 export interface DashRaw {
   employees: unknown;
   woStats: unknown;
-  equipment: unknown;
   breakdownOverview: unknown;
   workOrders: unknown;
   breakdowns: unknown;
+  overtimePending: unknown;
+  leavePending: unknown;
+  ppeStats: unknown;
 }
 
 const DASH_FETCH = {
   employees: () => fetchOrNull<unknown[]>(DASH_URLS.employees),
   woStats: () => fetchOrNull<WorkOrderStats>(DASH_URLS.woStats),
-  equipment: () => fetchOrNull<EquipmentRow[]>(DASH_URLS.equipment),
   breakdownOverview: () => fetchOrNull<BreakdownOverview>(DASH_URLS.breakdownOverview),
   workOrders: () => fetchOrNull<WorkOrderRow[]>(DASH_URLS.workOrders),
   breakdowns: () => fetchOrNull<BreakdownRow[] | { data?: BreakdownRow[] }>(DASH_URLS.breakdowns),
+  overtimePending: () => fetchOrNull<unknown[]>(DASH_URLS.overtimePending),
+  leavePending: () => fetchOrNull<unknown[]>(DASH_URLS.leavePending),
+  ppeStats: () => fetchOrNull<PpeStatsSummary>(DASH_URLS.ppeStats),
 };
 
 const DASHBOARD_REFRESH_MS = 120_000;
@@ -124,13 +143,18 @@ function readDashboardSource(scope: string | null, source: keyof DashRaw, maxAge
   return readShellData<unknown>(scope, DASH_URLS[source], maxAge, DASH_FETCH[source]).catch(() => null);
 }
 
-async function loadDashboardData(scope: string | null): Promise<DashRaw> {
+async function loadDashboardData(scope: string | null, approvalsAsked: boolean): Promise<DashRaw> {
   const read = (source: keyof DashRaw) => readDashboardSource(scope, source, PAGE_CACHE_MAX_AGE_MS);
-  const [employees, woStats, equipment, breakdownOverview, workOrders, breakdowns] = await Promise.all([
-    read('employees'), read('woStats'), read('equipment'),
+  // Approval queues are manager+ (the bell asks the same way); unasked reads
+  // as an empty answer here and is told apart by `approvalsAsked` in buildDash.
+  const [employees, woStats, breakdownOverview, workOrders, breakdowns, overtimePending, leavePending, ppeStats] = await Promise.all([
+    read('employees'), read('woStats'),
     read('breakdownOverview'), read('workOrders'), read('breakdowns'),
+    approvalsAsked ? read('overtimePending') : Promise.resolve<unknown>([]),
+    approvalsAsked ? read('leavePending') : Promise.resolve<unknown>([]),
+    read('ppeStats'),
   ]);
-  return { employees, woStats, equipment, breakdownOverview, workOrders, breakdowns };
+  return { employees, woStats, breakdownOverview, workOrders, breakdowns, overtimePending, leavePending, ppeStats };
 }
 
 /** Pure — whether each bell-feeding dashboard endpoint answered. */
@@ -142,11 +166,11 @@ export function dashActivitySources(raw: DashRaw): SourceResult[] {
 }
 
 /** Pure — stats + activity from one answer per endpoint. Shared by the initial load and per-source retries. */
-function buildDash(raw: DashRaw): DashboardLoadResult {
+function buildDash(raw: DashRaw, approvalsAsked: boolean): DashboardLoadResult {
   const employees = raw.employees as EmployeeRow[] | null;
   const woStats = raw.woStats as WorkOrderStats | null;
-  const equipment = raw.equipment as EquipmentRow[] | null;
   const breakdownOverview = raw.breakdownOverview as BreakdownOverview | null;
+  const ppeStats = raw.ppeStats as PpeStatsSummary | null;
   const workOrders = raw.workOrders as WorkOrderRow[] | null;
   const breakdowns = raw.breakdowns as BreakdownRow[] | { data?: BreakdownRow[] } | null;
 
@@ -161,18 +185,18 @@ function buildDash(raw: DashRaw): DashboardLoadResult {
     ? (woStats.pending ?? 0) + (woStats.in_progress ?? 0)
     : null;
 
-  // Equipment status vocabulary in the DB is inconsistent ("operational" is what's
-  // actually seeded, though the API model default is "Available") — match either.
-  let equipmentAvailablePct: number | null = null;
-  if (Array.isArray(equipment) && equipment.length > 0) {
-    const available = equipment.filter(e => {
-      const s = (e.status || '').toLowerCase();
-      return s === 'available' || s === 'operational';
-    }).length;
-    equipmentAvailablePct = Math.round((available / equipment.length) * 100);
-  }
-
   const openBreakdowns = breakdownOverview?.metrics?.open_breakdowns ?? null;
+
+  // Pending-approval counts are list lengths (the answers are already fetched
+  // for the bell); unasked (not manager+) stays null so the tile hides instead
+  // of implying an empty queue, and a failed answer is null = "No data".
+  const pendingOvertime = approvalsAsked ? (Array.isArray(raw.overtimePending) ? raw.overtimePending.length : null) : null;
+  const pendingLeave = approvalsAsked ? (Array.isArray(raw.leavePending) ? raw.leavePending.length : null) : null;
+
+  // PPE expiring = already expired + due within 30 days, server-counted.
+  const ppeExpiring = ppeStats && typeof ppeStats.expiring_soon === 'number' && typeof ppeStats.expired === 'number'
+    ? ppeStats.expiring_soon + ppeStats.expired
+    : null;
 
   // Activity feed: merge the newest work orders + breakdowns into one timeline.
   const woItems: ActivityItem[] = Array.isArray(workOrders)
@@ -212,7 +236,7 @@ function buildDash(raw: DashRaw): DashboardLoadResult {
     .slice(0, 8);
 
   return {
-    stats: { employeeCount, activeWorkOrders, equipmentAvailablePct, openBreakdowns },
+    stats: { employeeCount, activeWorkOrders, openBreakdowns, pendingOvertime, pendingLeave, ppeExpiring, approvalsAsked },
     activity,
     // A null response means the request failed (safeJson swallows it); an empty feed is a valid answer.
     activityFailed: workOrders === null || breakdowns === null,
@@ -221,9 +245,11 @@ function buildDash(raw: DashRaw): DashboardLoadResult {
 
 export function useDashboardData() {
   const scope = useContext(ApiListScope);
+  const { isAtLeast } = useAuth();
+  const approvalsAsked = isAtLeast('manager');
   const [snapshot, setSnapshot] = useState<{ scope: string | null; raw: DashRaw } | null>(null);
   const raw = snapshot?.scope === scope ? snapshot.raw : null;
-  const result = useMemo(() => raw ? buildDash(raw) : null, [raw]);
+  const result = useMemo(() => raw ? buildDash(raw, approvalsAsked) : null, [raw, approvalsAsked]);
   const sources = useMemo(() => raw ? dashActivitySources(raw) : [], [raw]);
 
   /** Re-fetch one bell-feeding endpoint (a bell Retry); other endpoints keep their answers. */
@@ -241,7 +267,7 @@ export function useDashboardData() {
    *  the source is honestly named as failed. */
   const reloadAllQuiet = useCallback(async () => {
     if (!raw) return;
-    const fresh = await loadDashboardData(scope);
+    const fresh = await loadDashboardData(scope, approvalsAsked);
     const updates: Partial<DashRaw> = {};
     for (const key of Object.keys(fresh) as (keyof DashRaw)[]) {
       if (fresh[key] != null) {
@@ -253,7 +279,7 @@ export function useDashboardData() {
       }
     }
     setSnapshot(prev => prev?.scope === scope ? { scope, raw: { ...prev.raw, ...updates } } : prev);
-  }, [scope, raw]);
+  }, [scope, raw, approvalsAsked]);
 
   useAutoRefresh(reloadAllQuiet, { every: DASHBOARD_REFRESH_MS });
 
@@ -261,11 +287,11 @@ export function useDashboardData() {
     let cancelled = false;
 
     quietFails.current = {};
-    void loadDashboardData(scope).then(raw => {
+    void loadDashboardData(scope, approvalsAsked).then(raw => {
       if (!cancelled) setSnapshot({ scope, raw });
     });
     return () => { cancelled = true; };
-  }, [scope]);
+  }, [scope, approvalsAsked]);
 
   return {
     stats: result?.stats ?? EMPTY_STATS,
