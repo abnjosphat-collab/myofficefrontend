@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addableInWindow, addableSoon, buildBasket, coveredRecordIds, dueNow, excludedRecordIds, exclusionId, freeLineId, weekWindow, type BasketRegister } from './orderBasket';
+import { addableInWindow, addableSoon, buildBasket, coveredRecordIds, dueNow, excludedRecordIds, exclusionId, freeLineId, issuedSlipIdFor, orderStages, slipIdFor, weekWindow, type BasketRegister } from './orderBasket';
 import type { OrderListEntry } from './calcPPE';
 import type { PPERecord } from './types';
 
@@ -209,5 +209,44 @@ describe('buildBasket renewed lines', () => {
     const b = buildBasket([], [line('free:1', { kind: 'free', employee_id: '', employee_name: '' }), line('404', { kind: 'line' })], register, TODAY);
     expect(b.renewed).toEqual([]);
     expect(b.lines.map(l => l.record_id).sort()).toEqual(['404', 'free:1']);
+  });
+
+  it('keeps ordered lines off To order, and their records out of the automatic lines', () => {
+    const b = buildBasket([rec('1'), rec('2')], [line('1', { ordered_at: '2026-10-21' })], register, TODAY);
+    expect(b.lines.map(l => l.record_id)).toEqual(['2']);
+    expect(b.counts.auto).toBe(1);
+  });
+
+  it('keeps an ordered free line off To order', () => {
+    const b = buildBasket([], [line('free:1', { kind: 'free', employee_id: '', employee_name: '', ordered_at: '2026-10-21' })], register, TODAY);
+    expect(b.lines).toEqual([]);
+  });
+});
+
+describe('orderStages', () => {
+  it('partitions awaiting, pool, collection slips and issued slips (exclusions and unordered lines never appear)', () => {
+    const entries = [
+      line('a', { ordered_at: '2026-10-20' }),
+      line('b', { ordered_at: '2026-10-20', slip_id: 'SLIP-20261020-1', slipped_at: '2026-10-20T08:00:00Z' }),
+      line('c', { ordered_at: '2026-10-19', slip_id: 'SLIP-20261020-1', slipped_at: '2026-10-20T08:00:00Z', issued_at: '2026-10-21' }),
+      line('d', { ordered_at: '2026-10-18', slip_id: 'SLIP-20261019-1', slipped_at: '2026-10-19T08:00:00Z', issued_at: '2026-10-19', issued_slip_id: 'ISS-20261019-1', issued_slipped_at: '2026-10-19T09:00:00Z' }),
+      line('x', { kind: 'excluded' }),
+      line('u', {}),
+    ];
+    const s = orderStages(entries);
+    expect(s.awaiting.map(e => e.record_id)).toEqual(['a']);
+    expect(s.pool.map(e => e.record_id)).toEqual(['c']);
+    expect(s.collectionSlips).toHaveLength(2);
+    expect(s.collectionSlips[0]).toMatchObject({ slipId: 'SLIP-20261020-1', issuedCount: 1, complete: false });
+    expect(s.collectionSlips[1]).toMatchObject({ slipId: 'SLIP-20261019-1', complete: true });
+    expect(s.issuedSlips).toHaveLength(1);
+    expect(s.issuedSlips[0].slipId).toBe('ISS-20261019-1');
+    expect(s.issuedSlips[0].entries.map(e => e.record_id)).toEqual(['d']);
+  });
+
+  it('numbers the next slips after the highest of today\'s existing ones', () => {
+    const entries = [line('a', { slip_id: 'SLIP-20261022-1' }), line('b', { slip_id: 'SLIP-20261022-3', issued_slip_id: 'ISS-20261022-1' }), line('c', { slip_id: 'SLIP-20261021-9' })];
+    expect(slipIdFor(entries, TODAY)).toBe('SLIP-20261022-4');
+    expect(issuedSlipIdFor(entries, TODAY)).toBe('ISS-20261022-2');
   });
 });

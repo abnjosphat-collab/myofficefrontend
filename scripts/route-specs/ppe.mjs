@@ -32,6 +32,7 @@ const spec = {
       return [...ORDER.values()];
     },
     'POST /api/ppe-order-list/remove': request => { for (const id of request.postDataJSON().record_ids) ORDER.delete(id); return { ok: true }; },
+    'POST /api/ppe-order-list/stamp': request => { const { record_ids, ...patch } = request.postDataJSON(); for (const id of record_ids) { const e = ORDER.get(id); if (e) ORDER.set(id, { ...e, ...patch }); } return { stamped: record_ids.length }; },
     '/api/ppe/matrix': request => (request.method() === 'PUT' ? { updated: 2 } : { safety_shoes: 12, helmet: 24 }),
     '/api/employees/': EMPLOYEES,
     '/api/employees': EMPLOYEES,
@@ -257,13 +258,13 @@ const spec = {
     check(await due.getByRole('row').count() === 3, 'two overdue items are listed', String(await due.getByRole('row').count()));
     check(!(await due.getByText('Eve Epsilon').isVisible().catch(() => false)), 'due never lists an archived holder, even while shown');
     await shot(page, 'due@1440');
-    check(await page.getByRole('tab', { name: /^Order list\s*1$/ }).isVisible(), 'the overdue on-register item is on the basket on its own (the off-register one never joins automatically)');
+    check(await page.getByRole('tab', { name: /^To order\s*1$/ }).isVisible(), 'the overdue on-register item is on the basket on its own (the off-register one never joins automatically)');
     const postsBefore = calls.filter(c => c.method === 'POST' && c.pathname === '/api/ppe-order-list').length;
     check((await due.getByRole('checkbox').count()) === 0, 'no tick boxes before select mode');
     await page.getByRole('button', { name: 'Select', exact: true }).click();
     await due.getByRole('checkbox').nth(1).check();
-    await page.getByRole('button', { name: 'Add to the order list' }).click();
-    await page.getByText('Already on the order list.').waitFor({ timeout: 5000 });
+    await page.getByRole('button', { name: 'Add to To order' }).click();
+    await page.getByText('Already on To order.').waitFor({ timeout: 5000 });
     check(calls.filter(c => c.method === 'POST' && c.pathname === '/api/ppe-order-list').length === postsBefore && ORDER.size === 0, 'flagging an already-covered item sends nothing to the server');
 
     // flagging an item that is only due soon adds it by hand
@@ -271,8 +272,8 @@ const spec = {
     const soon = page.getByRole('table', { name: 'PPE expiring soon' });
     await soon.waitFor({ timeout: 5000 });
     await soon.getByRole('checkbox').nth(1).check();
-    await page.getByRole('button', { name: 'Add to the order list' }).click();
-    check(await page.getByRole('tab', { name: /^Order list\s*2$/ }).isVisible(), 'flagging a due-soon item adds it to the basket by hand');
+    await page.getByRole('button', { name: 'Add to To order' }).click();
+    check(await page.getByRole('tab', { name: /^To order\s*2$/ }).isVisible(), 'flagging a due-soon item adds it to the basket by hand');
     const stored = () => calls.some(c => c.method === 'POST' && c.pathname === '/api/ppe-order-list' && c.body.entries.length === 1 && c.body.entries[0].record_id === '2') && ORDER.size === 1;
     for (let i = 0; i < 50 && !stored(); i += 1) await page.waitForTimeout(200);
     check(stored(), 'the flagged item is stored on the shared order list');
@@ -286,7 +287,7 @@ const spec = {
     check(calls.some(c => c.method === 'PATCH' && c.pathname.startsWith('/api/ppe/') && c.body.status === 'not_required'), 'marking not required patches only the status');
 
     // the type lens narrows due + basket, and the browser remembers it
-    check(await page.getByRole('tab', { name: /^Order list\s*2$/ }).isVisible(), 'before the lens the basket holds the automatic shoes and the flagged helmet');
+    check(await page.getByRole('tab', { name: /^To order\s*2$/ }).isVisible(), 'before the lens the basket holds the automatic shoes and the flagged helmet');
     await page.getByRole('button', { name: 'PPE types filter: All types' }).click();
     await page.getByRole('group', { name: 'Which values to show' }).getByRole('button', { name: 'All except these' }).click();
     await page.getByRole('checkbox', { name: /Safety Shoes/ }).check();
@@ -299,8 +300,8 @@ const spec = {
     check(await due.getByRole('row').count() === 2, 'excluding a type empties the due list of it (the overall stays)', String(await due.getByRole('row').count()));
     check(await page.getByRole('button', { name: 'Reset' }).isVisible(), 'clearing local filters keeps the lens');
     check(await page.getByRole('group', { name: 'Which items' }).getByRole('button', { name: /^Overdue \(1\)/ }).isVisible(), 'the due counts follow the lens');
-    await page.getByRole('tab', { name: /^Order list/ }).click();
-    check(await page.getByRole('tab', { name: /^Order list\s*1$/ }).isVisible(), 'the basket count follows the lens (the automatic shoes hide, the flagged helmet stays)');
+    await page.getByRole('tab', { name: /^To order/ }).click();
+    check(await page.getByRole('tab', { name: /^To order\s*1$/ }).isVisible(), 'the basket count follows the lens (the automatic shoes hide, the flagged helmet stays)');
     await page.reload();
     await page.getByRole('tab', { name: 'Due items' }).click();
     await due.waitFor({ timeout: 5000 });
@@ -325,25 +326,41 @@ const spec = {
     await page.getByRole('button', { name: 'PPE types filter: All types' }).click();
     await page.getByRole('checkbox', { name: /Rain Suit/ }).check();
     await page.keyboard.press('Escape');
-    await page.getByRole('tab', { name: /^Order list/ }).click();
+    await page.getByRole('tab', { name: /^To order/ }).click();
     check(await page.getByText('Nothing matches the type lens').isVisible(), 'the order tab honours the lens set on the due tab instead of pretending the list is empty');
     await shot(page, 'basket-lens-empty@1440');
     await page.getByRole('button', { name: 'Reset' }).click();
     await page.getByRole('button', { name: 'PPE types filter: All types' }).waitFor({ timeout: 5000 });
-    check(await page.getByRole('tab', { name: /^Order list\s*2$/ }).isVisible(), 'resetting brings the order lines back');
+    check(await page.getByRole('tab', { name: /^To order\s*2$/ }).isVisible(), 'resetting brings the order lines back');
 
     // order list
-    await page.getByRole('tab', { name: /^Order list/ }).click();
+    await page.getByRole('tab', { name: /^To order/ }).click();
     const poToggle = page.getByRole('button', { name: /Purchase order lines/ });
     check(await poToggle.isVisible() && await poToggle.getAttribute('aria-expanded') === 'false', 'the purchase order lines start collapsed');
     check(!(await page.getByRole('list', { name: 'Purchase order lines', exact: true }).isVisible()), 'collapsed lines are hidden so they do not get in the way');
     await poToggle.click();
     check(await page.getByRole('list', { name: 'Purchase order lines', exact: true }).isVisible(), 'opening the section shows the purchase order lines');
     await shot(page, 'order@1440');
-    check(await page.getByText('Shared order list').isVisible(), 'the order list says it is shared');
-    // issuing from the order list renews the item in place (new issue date, expiry from the matrix, still active = In date); nothing is marked returned
+    check(await page.getByText('Shared to-order list').isVisible(), 'the order list says it is shared');
+    // ordered before issue: mark ordered, generate the collection slip (before collection), then issue from the slip.
     // (the first row is the automatic overdue line; the stored manual line is the due-soon one added above)
+    check(await page.getByRole('button', { name: 'Issue', exact: true }).count() === 0, 'no Issue button on To order — issue comes after ordering');
     const dueId = '1';
+    await page.getByRole('button', { name: 'Mark ordered', exact: true }).first().click();
+    for (let i = 0; i < 50 && !ORDER.get(dueId)?.ordered_at; i += 1) await page.waitForTimeout(200);
+    check(!!ORDER.get(dueId)?.ordered_at, 'marking a line ordered stores the ordered stamp on the shared list');
+    await page.getByRole('tab', { name: /^Ordered/ }).click();
+    await page.getByText('Ordered, waiting for collection').waitFor({ timeout: 5000 });
+    await shot(page, 'ordered@1440');
+    await page.getByRole('button', { name: 'Generate collection slip' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Generate slip' }).click();
+    const slip = dialog(/Collection slip SLIP-/);
+    await slip.waitFor({ timeout: 5000 });
+    check(await slip.getByText('Ann Alpha').isVisible(), 'the collection slip names whose item it is, for the stores trip');
+    await page.waitForTimeout(700);
+    await shot(page, 'collection-slip@1440');
+    await slip.getByRole('button', { name: 'Close', exact: true }).click();
+    // issuing from the collection slip renews the item in place (new issue date, expiry from the matrix, still active = In date); nothing is marked returned
     const before = calls.length;
     await page.getByRole('button', { name: 'Issue', exact: true }).first().click();
     const issue = dialog('Issue PPE');
@@ -354,12 +371,22 @@ const spec = {
     for (let i = 0; i < 50 && !calls.slice(before).some(c => c.method === 'PATCH' && c.pathname === `/api/ppe/${dueId}`); i += 1) await page.waitForTimeout(200);
     const after = calls.slice(before);
     const renew = after.find(c => c.method === 'PATCH' && c.pathname === `/api/ppe/${dueId}`);
-    check(!!renew && renew.body.status === 'active' && !!renew.body.issue_date, 'issuing from the order list updates that record in place: still active (In date), with the new issue date', JSON.stringify(after.map(c => `${c.method} ${c.pathname}`)));
+    check(!!renew && renew.body.status === 'active' && !!renew.body.issue_date, 'issuing from Ordered updates that record in place: still active (In date), with the new issue date', JSON.stringify(after.map(c => `${c.method} ${c.pathname}`)));
     check(!after.some(c => c.method === 'PATCH' && c.body?.status === 'returned') && !after.some(c => c.method === 'POST' && c.pathname === '/api/ppe'), 'nothing is marked returned and no second record is created');
-    await page.getByRole('tab', { name: /^Order list/ }).click();
-    await page.getByRole('table', { name: 'Items on the order list' }).getByRole('row', { name: /MSA V-Gard/ }).getByRole('button', { name: 'Remove' }).click();
-    for (let i = 0; i < 50 && !(ORDER.size === 0 && calls.some(c => c.method === 'POST' && c.pathname === '/api/ppe-order-list/remove')); i += 1) await page.waitForTimeout(200);
-    check(ORDER.size === 0 && calls.some(c => c.method === 'POST' && c.pathname === '/api/ppe-order-list/remove'), 'removing an item removes it from the shared list on the server');
+    check(after.some(c => c.method === 'POST' && c.pathname === '/api/ppe-order-list/stamp' && c.body.record_ids.includes(dueId) && !!c.body.issued_at), 'the issued line is stamped into the next issued slip instead of being dropped');
+    // the separate issued slip receipts everything issued since the last one
+    await page.getByRole('button', { name: 'Generate issued slip' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Generate issued slip' }).click();
+    const issuedSlip = dialog(/Issued slip ISS-/);
+    await issuedSlip.waitFor({ timeout: 5000 });
+    check(await issuedSlip.getByText('Ann Alpha').isVisible(), 'the issued slip receipts what was handed over, person by person');
+    await page.waitForTimeout(700);
+    await shot(page, 'issued-slip@1440');
+    await issuedSlip.getByRole('button', { name: 'Close', exact: true }).click();
+    await page.getByRole('tab', { name: /^To order/ }).click();
+    await page.getByRole('table', { name: 'Items to order' }).getByRole('row', { name: /MSA V-Gard/ }).getByRole('button', { name: 'Remove' }).click();
+    for (let i = 0; i < 50 && !(ORDER.get('2') === undefined && calls.some(c => c.method === 'POST' && c.pathname === '/api/ppe-order-list/remove')); i += 1) await page.waitForTimeout(200);
+    check(ORDER.get('2') === undefined && calls.some(c => c.method === 'POST' && c.pathname === '/api/ppe-order-list/remove'), 'removing an item removes it from the shared list on the server');
 
     // matrix
     await page.getByRole('button', { name: 'More' }).click();
@@ -470,6 +497,7 @@ const data2base = {
     return [...ORDER2.values()];
   },
   'POST /api/ppe-order-list/remove': request => { for (const id of request.postDataJSON().record_ids) ORDER2.delete(id); return { ok: true }; },
+  'POST /api/ppe-order-list/stamp': request => { const { record_ids, ...patch } = request.postDataJSON(); for (const id of record_ids) { const e = ORDER2.get(id); if (e) ORDER2.set(id, { ...e, ...patch }); } return { stamped: record_ids.length }; },
   '/api/ppe/matrix': { safety_shoes: 12, helmet: 24 },
   '/api/employees/': EMPLOYEES,
   '/api/employees': EMPLOYEES,
@@ -483,19 +511,19 @@ const basketSpec = {
   data: data2,
   async ready(page, calls, { check, shot }) {
     const dialog = name => page.getByRole('dialog', { name });
-    const orderTable = () => page.getByRole('table', { name: 'Items on the order list' });
-    const tabCount = async () => Number((await page.getByRole('tab', { name: /^Order list/ }).textContent()).match(/\d+/)[0]);
+    const orderTable = () => page.getByRole('table', { name: 'Items to order' });
+    const tabCount = async () => Number((await page.getByRole('tab', { name: /^To order/ }).textContent()).match(/\d+/)[0]);
 
     // this Thursday's record joins on its own once Thursday comes (or is today): the opening count depends on the weekday
     const thuCovered = thisThu <= day(0);
     const openCount = thuCovered ? 4 : 3;
     // opens with the automatic line(s), the manual line and the free line; the twin and the legacy row wait in the banner
-    await page.getByRole('tab', { name: /^Order list/ }).click();
+    await page.getByRole('tab', { name: /^To order/ }).click();
     await orderTable().waitFor({ timeout: 5000 });
     check(await tabCount() === openCount, 'the basket opens with the automatic, manual and free lines', String(await tabCount()));
     check(await page.getByText('already covered by the automatic list').isVisible(), 'the banner names the twin already covered');
     check(await page.getByText('not due yet').isVisible(), 'the banner names the legacy line not due yet');
-    check(await page.getByText('Shared order list').isVisible(), 'the basket says it is shared');
+    check(await page.getByText('Shared to-order list').isVisible(), 'the basket says it is shared');
 
     // the type lens narrows the basket, the week helper and the choose picker
     await page.getByRole('button', { name: 'PPE types filter: All types' }).click();
@@ -553,7 +581,7 @@ const basketSpec = {
     await page.getByRole('button', { name: 'Remove twins' }).click();
     await pw3;
     check(!ORDER2.has('11') && calls.some(c => c.method === 'POST' && c.pathname === '/api/ppe-order-list/remove' && c.body.record_ids.includes('11')), 'removing twins drops the stored twin from the server');
-    check(!(await page.getByText('Tidy the order list').isVisible().catch(() => false)), 'the banner goes away once everything is tidied');
+    check(!(await page.getByText('Tidy To order').isVisible().catch(() => false)), 'the banner goes away once everything is tidied');
     check(await tabCount() === openCount, 'the automatic line stays: only its stored twin went', String(await tabCount()));
 
     // week adds are computed for the actual weekday (this Thursday may already be past, hence covered)
@@ -580,7 +608,7 @@ const basketSpec = {
     check(await cf.getByText('Add 1 item due next week?').isVisible(), 'adding next week asks first, naming what will change');
     await shot(page, 'basket-add-confirm@1440');
     const pw5 = page.waitForResponse(r => r.url().endsWith('/api/ppe-order-list') && r.request().method() === 'POST');
-    await cf.getByRole('button', { name: 'Add to the order list' }).click();
+    await cf.getByRole('button', { name: 'Add to To order' }).click();
     await pw5;
     check(ORDER2.has('15'), 'confirming stores the next-week record');
 
@@ -591,10 +619,10 @@ const basketSpec = {
     await ch.waitFor({ timeout: 5000 });
     await ch.getByRole('checkbox', { name: /Gum Boots/ }).check();
     const pw6 = page.waitForResponse(r => r.url().endsWith('/api/ppe-order-list') && r.request().method() === 'POST');
-    await ch.getByRole('button', { name: /Add 1 to the order list/ }).click();
+    await ch.getByRole('button', { name: /Add 1 to To order/ }).click();
     await pw6;
     check(ORDER2.has('16'), 'choosing from due soon stores the picked record');
-    check(!(await page.getByText('Tidy the order list').isVisible().catch(() => false)), 'freshly added lines are stamped manual and raise no tidy banner');
+    check(!(await page.getByText('Tidy To order').isVisible().catch(() => false)), 'freshly added lines are stamped manual and raise no tidy banner');
 
     // a free line is stored under a free: id, shows with edit but no issue
     await page.getByRole('button', { name: 'Add items' }).click();
@@ -635,17 +663,26 @@ const basketSpec = {
     await pw9;
     check(!ORDER2.has(exId) && await tabCount() === before, 'restoring lifts the shut-out and the automatic line returns');
 
-    // issuing a manual line renews its record in place and drops the fulfilled line from the server
-    await orderTable().getByRole('row', { name: /Atlas gloves/ }).getByRole('button', { name: 'Issue' }).click();
+    // issuing a manual line comes after ordering: mark ordered, generate the collection slip, then issue from it;
+    // issuing renews its record in place and stamps the line issued for the issued slip
+    await orderTable().getByRole('row', { name: /Atlas gloves/ }).getByRole('button', { name: 'Mark ordered' }).click();
+    await page.getByRole('tab', { name: /^Ordered/ }).click();
+    await page.getByRole('button', { name: 'Generate collection slip' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Generate slip' }).click();
+    const slip2 = dialog(/Collection slip SLIP-/);
+    await slip2.waitFor({ timeout: 5000 });
+    await slip2.getByRole('button', { name: 'Close', exact: true }).click();
     const iss = dialog('Issue PPE');
+    await page.getByRole('button', { name: 'Issue', exact: true }).first().click();
     await iss.waitFor({ timeout: 5000 });
-    const pw10 = page.waitForResponse(r => r.url().includes('/api/ppe-order-list/remove') && r.request().method() === 'POST');
+    const pw10 = page.waitForResponse(r => r.url().includes('/api/ppe-order-list/stamp') && r.request().method() === 'POST');
     await iss.getByRole('button', { name: 'Issue PPE' }).click();
     await pw10;
     check(calls.some(c => c.method === 'PATCH' && c.pathname === '/api/ppe/13'), 'issuing a manual line renews its record in place');
-    check(!ORDER2.has('13') && calls.some(c => c.method === 'POST' && c.pathname === '/api/ppe-order-list/remove' && (c.body.record_ids ?? []).includes('13')), 'issuing drops the fulfilled manual line from the server');
+    check(!!ORDER2.get('13')?.issued_at && calls.some(c => c.method === 'POST' && c.pathname === '/api/ppe-order-list/stamp' && (c.body.record_ids ?? []).includes('13') && !!c.body.issued_at), 'issuing stamps the ordered manual line issued instead of dropping it');
 
     // clearing by hand keeps the exclusions and drops everything else
+    await page.getByRole('tab', { name: /^To order/ }).click();
     await page.getByRole('button', { name: 'Clear added lines' }).click();
     const cc = page.getByRole('alertdialog');
     await cc.waitFor({ timeout: 5000 });
@@ -655,7 +692,7 @@ const basketSpec = {
     await cc.waitFor({ state: 'hidden', timeout: 5000 });
     const rest = [...ORDER2.keys()];
     check(rest.length > 0 && rest.every(k => k.startsWith('x:')), 'clearing by hand keeps the exclusions and drops everything else', rest.join(','));
-    check(await page.getByRole('tab', { name: new RegExp(`^Order list\\s*${thuCovered ? 2 : 1}$`) }).isVisible(), 'only the automatic lines are left');
+    check(await page.getByRole('tab', { name: new RegExp(`^To order\\s*${thuCovered ? 2 : 1}$`) }).isVisible(), 'only the automatic lines are left');
     await shot(page, 'basket-cleared@1440');
   },
 };

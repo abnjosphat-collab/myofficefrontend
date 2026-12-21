@@ -10,6 +10,7 @@ import { useCallback, useEffect, useRef } from 'react';
 import { toast } from 'sonner';
 import { api } from '@/lib/apiClient';
 import { withDepartment } from '@/lib/api';
+import { todayLocal } from '@/lib/dates';
 import { useApiList } from '@/lib/useApiList';
 import { orderEntryFulfilled, type OrderListEntry } from './calcPPE';
 import { exclusionId, freeLineId } from './orderBasket';
@@ -30,6 +31,10 @@ export interface OrderLinePatch {
   qty?: number; size?: string; note?: string;
   /** Only to graduate a legacy line (stored without kind); anything else is refused. */
   kind?: 'line'; source?: 'manual';
+}
+
+export interface OrderStampPatch {
+  ordered_at?: string; issued_at?: string; slip_id?: string; slipped_at?: string; issued_slip_id?: string; issued_slipped_at?: string;
 }
 
 export interface FreeLineDraft {
@@ -95,6 +100,13 @@ export function useOrderList(department?: string | null) {
     change(prev => prev.map(e => (e.record_id === recordId ? { ...e, ...patch } : e)), () => api.patch(`${path}/${recordId}`, patch));
   }, [change, path]);
 
+  /** Lifecycle stamps (ordered / issued / slip) applied to named lines in one write; an empty string clears a stamp. */
+  const stamp = useCallback((recordIds: string[], patch: OrderStampPatch) => {
+    if (!recordIds.length) return;
+    const ids = new Set(recordIds);
+    change(prev => prev.map(e => (ids.has(e.record_id) ? { ...e, ...patch } : e)), () => api.post(`${path}/stamp`, { record_ids: recordIds, ...patch }));
+  }, [change, path]);
+
   /** Shut an automatic line out: stored under "x:<id>:<expiry>" so a renewal (new expiry) brings it back. */
   const exclude = useCallback((entry: OrderListEntry) => {
     addMany([{ ...entry, record_id: exclusionId(entry.record_id, entry.expiry_date), kind: 'excluded', source: 'manual' }]);
@@ -105,10 +117,15 @@ export function useOrderList(department?: string | null) {
     addMany([{ record_id: freeLineId(), employee_id: '', employee_name: draft.employee_name ?? '', ppe_type: draft.ppe_type, item_name: draft.item_name, size: draft.size ?? '', qty: draft.qty ?? 1, note: draft.note ?? '', ...(draft.section ? { section: draft.section } : {}), kind: 'free', source: 'manual' }]);
   }, [addMany]);
 
-  /** Drop order lines fulfilled by a newly issued item (same employee + type + size). */
+  /** Close out order lines fulfilled by a newly issued item (same employee + type + size): unordered lines
+   *  drop off To order; ordered lines are stamped issued instead, so they land in the next collection slip. */
   const removeFulfilled = useCallback((employeeId: string, ppeType: string, size: string) => {
-    removeMany(latest.current.filter(e => orderEntryFulfilled(e, employeeId, ppeType, size)).map(e => e.record_id));
-  }, [removeMany]);
+    const matches = latest.current.filter(e => orderEntryFulfilled(e, employeeId, ppeType, size));
+    const stampIds = matches.filter(e => e.ordered_at && !e.issued_slip_id).map(e => e.record_id);
+    const dropIds = matches.filter(e => !(e.ordered_at && !e.issued_slip_id)).map(e => e.record_id);
+    if (stampIds.length) stamp(stampIds, { issued_at: todayLocal() });
+    if (dropIds.length) removeMany(dropIds);
+  }, [removeMany, stamp]);
 
   /** Empty what was added by hand (manual + free lines); exclusions stay — they are decisions, not clutter. */
   const clearManual = useCallback(() => {
@@ -119,5 +136,5 @@ export function useOrderList(department?: string | null) {
 
   const has = useCallback((recordId: string) => entries.some(e => e.record_id === recordId), [entries]);
 
-  return { entries, addMany, remove, removeMany, removeFulfilled, exclude, restore, update, addFree, clearManual, has, loading: list.loading, loaded: list.loaded, error: list.error, errorStatus: list.errorStatus, refetch };
+  return { entries, addMany, remove, removeMany, removeFulfilled, exclude, restore, update, stamp, addFree, clearManual, has, loading: list.loading, loaded: list.loaded, error: list.error, errorStatus: list.errorStatus, refetch };
 }

@@ -154,6 +154,14 @@ export interface OrderListEntry {
   /** The ordering section (Electrical, Mechanical, ...). Stored only on free lines (chosen when added); on a person's line
    *  buildBasket sets it from the person's current register section, so a section move is never stale on the list. */
   section?: string;
+  /** Lifecycle stamps (21 Dec 2026): when the line was actually ordered, when it was issued to its person, and the
+   *  collection slip it was sealed onto (with when). ISO dates/timestamps; absent until stamped. */
+  ordered_at?: string | null;
+  issued_at?: string | null;
+  slip_id?: string | null;
+  slipped_at?: string | null;
+  issued_slip_id?: string | null;
+  issued_slipped_at?: string | null;
 }
 
 export type OrderListSortKey = 'expiry' | 'employee' | 'type' | 'item' | 'added' | 'section';

@@ -1,11 +1,12 @@
-// app/ppe/OrderListView.tsx — the order basket: overdue items join on their own; what someone flags by hand (early items, free
-// lines) and what is shut out (exclusions) is shared on the server, so everyone who signs in sees the same list. The top shows it
-// the way a purchase order needs it, one line per item and size with how many and for whom (downloadable); below, each line can be
-// issued, edited, or removed, and shut-out lines can be restored.
+// app/ppe/OrderListView.tsx — "To order": the basket of needs. Overdue items join on their own; what someone flags by hand
+// (early items, free lines) and what is shut out (exclusions) is shared on the server, so everyone who signs in sees the same
+// list. The top shows it the way a purchase order needs it, one line per item and size with how many and for whom
+// (downloadable); each line below can be marked ordered (actual orders live on the Ordered tab — Issue comes after the items
+// are ordered), edited, or removed. Lines already ordered leave this list for OrderedView.
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Button, DataTable, DataRegion, EmptyState, Icon, MoreMenu, MultiSelectFilter, Notice, SearchField, Select, StatusBadge, useConfirm, ZoomLink, type Column, type FilterOption } from '@/components/ui-system';
+import { Button, DataTable, DataRegion, EmptyState, Icon, MoreMenu, MultiSelectFilter, Notice, SearchField, Select, StatusBadge, useConfirm, type Column, type FilterOption } from '@/components/ui-system';
 import { DownloadButton, type DLColumn } from '@/components/shared/DownloadButton';
 import { fmtDate } from '@/components/shared/utils';
 import { exportFilename } from '@/lib/exportUtils';
@@ -49,11 +50,11 @@ export interface BasketAddables {
   soon: PPERecord[];
 }
 
-export function OrderListView({ basket, addables, typeFilter, typeOptions, onTypeFilterChange, registerSections = [], onIssue, onRemove, onRemoveMany, onExclude, onRestore, onUpdate, onKeepManual, onAddMany, onAddFree, onClearManual, allowFreeLines = true }: {
+export function OrderListView({ basket, addables, typeFilter, typeOptions, onTypeFilterChange, registerSections = [], onMarkOrdered, onMarkAllOrdered, onRemove, onRemoveMany, onExclude, onRestore, onUpdate, onKeepManual, onAddMany, onAddFree, onClearManual, allowFreeLines = true }: {
   basket: Basket; addables: BasketAddables; typeFilter: TypeFilter; typeOptions: FilterOption[]; onTypeFilterChange: (patch: Partial<TypeFilter>) => void;
   /** Every section on the personnel register (offered when adding a free line). */
   registerSections?: string[];
-  onIssue: (line: BasketLine) => void;
+  onMarkOrdered: (line: BasketLine) => void; onMarkAllOrdered: () => void;
   onRemove: (id: string) => void; onRemoveMany: (ids: string[]) => void;
   onExclude: (line: BasketLine) => void; onRestore: (id: string) => void;
   onUpdate: (id: string, patch: OrderLinePatch) => void; onKeepManual: (ids: string[]) => void;
@@ -97,7 +98,7 @@ export function OrderListView({ basket, addables, typeFilter, typeOptions, onTyp
     if (w.records.length === 0) return;
     if (which === 'nextWeek') {
       const names = w.records.slice(0, 4).map(r => `${r.item_name || typeName(r.ppe_type)} for ${r.employee_name}`);
-      const ok = await confirm({ title: `Add ${w.records.length} ${w.records.length === 1 ? 'item' : 'items'} due next week?`, message: `${w.records.length === 1 ? 'It joins' : 'They join'} the order list now, before ${w.records.length === 1 ? 'it is' : 'they are'} due (${fmtDate(w.from)} – ${fmtDate(w.to)}): ${names.join('; ')}${w.records.length > 4 ? `, and ${w.records.length - 4} more` : ''}.`, confirmLabel: 'Add to the order list' });
+      const ok = await confirm({ title: `Add ${w.records.length} ${w.records.length === 1 ? 'item' : 'items'} due next week?`, message: `${w.records.length === 1 ? 'It joins' : 'They join'} To order now, before ${w.records.length === 1 ? 'it is' : 'they are'} due (${fmtDate(w.from)} – ${fmtDate(w.to)}): ${names.join('; ')}${w.records.length > 4 ? `, and ${w.records.length - 4} more` : ''}.`, confirmLabel: 'Add to To order' });
       if (!ok) return;
     }
     onAddMany(w.records.map(toOrderEntry));
@@ -113,7 +114,7 @@ export function OrderListView({ basket, addables, typeFilter, typeOptions, onTyp
   ];
   const rowActions = (l: BasketLine) => (
     <span className="inline-flex gap-1">
-      {l.origin !== 'free' && <ZoomLink zoomId="ppe:new" inline><Button size="sm" icon="plus" onClick={() => onIssue(l)}>Issue</Button></ZoomLink>}
+      <Button size="sm" icon="cart" onClick={() => onMarkOrdered(l)}>Mark ordered</Button>
       {l.origin === 'auto' && <Button size="sm" variant="ghost" onClick={() => onExclude(l)}>Exclude</Button>}
       {l.origin !== 'auto' && <Button size="sm" variant="ghost" onClick={() => setEditing(l)}>Edit</Button>}
       {l.origin !== 'auto' && <Button size="sm" variant="ghost" onClick={() => onRemove(l.record_id)}>Remove</Button>}
@@ -127,14 +128,14 @@ export function OrderListView({ basket, addables, typeFilter, typeOptions, onTyp
     <div className="flex flex-col gap-4">
       {nothing ? (
         typeFilter.types.length > 0 ? (
-          <EmptyState icon="search" title="Nothing matches the type lens" description="No order lines of these types. Reset the lens to see the whole list." action={<Button variant="ghost" icon="close" onClick={() => onTypeFilterChange({ types: [], mode: 'include' })}>Reset</Button>} />
+          <EmptyState icon="search" title="Nothing matches the type lens" description="No to-order lines of these types. Reset the lens to see the whole list." action={<Button variant="ghost" icon="close" onClick={() => onTypeFilterChange({ types: [], mode: 'include' })}>Reset</Button>} />
         ) : (
-          <EmptyState icon="cart" title="The order list is empty" description="Overdue items join on their own. To order ahead of time, choose what to add." action={<Button icon="plus" onClick={() => setChooseOpen(true)}>Choose from due soon</Button>} />
+          <EmptyState icon="cart" title="Nothing to order yet" description="Overdue items join on their own. To order ahead of time, choose what to add." action={<Button icon="plus" onClick={() => setChooseOpen(true)}>Choose from due soon</Button>} />
         )
       ) : (
         <>
           {(twins.length > 0 || notDueLegacy.length > 0 || renewed.length > 0) && (
-            <Notice tone="warning" title="Tidy the order list">
+            <Notice tone="warning" title="Tidy To order">
               {renewed.length > 0 && (
                 <span>{renewed.length} {renewed.length === 1 ? 'line is' : 'lines are'} for items already renewed since {renewed.length === 1 ? 'it was' : 'they were'} flagged ({summariseRenewed(renewed)}), so {renewed.length === 1 ? 'it is' : 'they are'} not ordered. <Button size="sm" className="ml-1" onClick={() => onRemoveMany(renewed.map(e => e.record_id))}>Remove {renewed.length === 1 ? 'it' : 'them'}</Button></span>
               )}
@@ -148,9 +149,9 @@ export function OrderListView({ basket, addables, typeFilter, typeOptions, onTyp
               )}
             </Notice>
           )}
-          {lines.length > 0 && <Notice tone="info" title="Shared order list">{lines.length} {lines.length === 1 ? 'item' : 'items'} ({bits.join(', ')}), {poLines.length} purchase order {poLines.length === 1 ? 'line' : 'lines'}. Everyone who signs in sees this same list; overdue items join it on their own.</Notice>}
+          {lines.length > 0 && <Notice tone="info" title="Shared to-order list">{lines.length} {lines.length === 1 ? 'item' : 'items'} ({bits.join(', ')}), {poLines.length} purchase order {poLines.length === 1 ? 'line' : 'lines'}. Everyone who signs in sees this same list; overdue items join it on their own. Mark a line ordered once it is actually placed — it then moves to the Ordered tab.</Notice>}
           <div className="flex flex-wrap items-center gap-3">
-            <SearchField value={search} onValueChange={setSearch} placeholder="Search the order list" wrapperClassName="min-w-48 max-w-sm flex-1" />
+            <SearchField value={search} onValueChange={setSearch} placeholder="Search to-order list" wrapperClassName="min-w-48 max-w-sm flex-1" />
             <MultiSelectFilter label="PPE types" unit="types" allLabel="All types" options={typeOptions} value={typeFilter.types} onChange={types => onTypeFilterChange({ types })} mode={typeFilter.mode} onModeChange={mode => onTypeFilterChange({ mode })} />
             <Select aria-label="Section" className="w-44" value={section} onValueChange={setSection} options={[{ value: ALL, label: 'All sections' }, ...sections.map(([s, n]) => ({ value: s, label: `${s} (${n})` }))]} />
             <Select aria-label="Size" className="w-32" value={size} onValueChange={setSize} options={[{ value: ALL, label: 'All sizes' }, ...sizes.map(s => ({ value: s, label: s }))]} />
@@ -163,11 +164,14 @@ export function OrderListView({ basket, addables, typeFilter, typeOptions, onTyp
               { label: 'Choose from due soon…', icon: 'search', onSelect: () => setChooseOpen(true) },
               ...(allowFreeLines ? [{ label: 'Add a free line…', icon: 'plus' as const, onSelect: () => setFreeOpen(true) }] : []),
             ]} />
-            {manualCount > 0 && <Button variant="danger-quiet" icon="delete" className="ml-auto" onClick={clear}>Clear added lines</Button>}
+            <span className="ml-auto flex items-center gap-2">
+              <Button size="sm" icon="cart" disabled={lines.length === 0} onClick={() => onMarkAllOrdered()}>Mark all ordered</Button>
+              {manualCount > 0 && <Button variant="danger-quiet" icon="delete" onClick={clear}>Clear added lines</Button>}
+            </span>
           </div>
 
           {lines.length > 0 ? (
-            <DataRegion status={rows.length ? 'ready' : 'empty'} subject="order list" empty={<EmptyState icon="search" title="Nothing matches" description="Try fewer filters." />}>
+            <DataRegion status={rows.length ? 'ready' : 'empty'} subject="to-order list" empty={<EmptyState icon="search" title="Nothing matches" description="Try fewer filters." />}>
               <section aria-labelledby="po-h" className="flex flex-col gap-2 rounded-card border border-line bg-surface p-4 shadow-card">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 id="po-h" className="font-display text-title font-semibold text-ink">
@@ -175,7 +179,7 @@ export function OrderListView({ basket, addables, typeFilter, typeOptions, onTyp
                       <Icon name={linesOpen ? 'chevron-up' : 'chevron-down'} size="md" />Purchase order lines<span className="font-sans text-body-sm font-normal text-ink-muted">{poLines.length} {poLines.length === 1 ? 'line' : 'lines'}</span>
                     </button>
                   </h2>
-                  {linesOpen && <DownloadButton data={groups.map(g => ({ section: g.section, item_name: g.item_name, size: g.size, count: g.count, people: g.people.join(', ') }))} columns={splitBySection ? COLUMNS_EXPORT_BY_SECTION : COLUMNS_EXPORT} filename={exportFilename(splitBySection ? 'PPE_Order_List' : `PPE_Order_List_${section.replace(/\W+/g, '_')}`)} title={splitBySection ? 'PPE Order List' : `PPE Order List: ${section}`} subtitle={`${shownQty} items`} />}
+                  {linesOpen && <DownloadButton data={groups.map(g => ({ section: g.section, item_name: g.item_name, size: g.size, count: g.count, people: g.people.join(', ') }))} columns={splitBySection ? COLUMNS_EXPORT_BY_SECTION : COLUMNS_EXPORT} filename={exportFilename(splitBySection ? 'PPE_To_Order' : `PPE_To_Order_${section.replace(/\W+/g, '_')}`)} title={splitBySection ? 'PPE To Order' : `PPE To Order: ${section}`} subtitle={`${shownQty} items`} />}
                 </div>
                 <ul id="po-lines" hidden={!linesOpen} className="flex flex-col gap-3" aria-label="Purchase order lines">
                   {groupsBySection.map(block => (
@@ -188,10 +192,10 @@ export function OrderListView({ basket, addables, typeFilter, typeOptions, onTyp
                   ))}
                 </ul>
               </section>
-              <DataTable stillKey={listCalm} caption="Items on the order list" rows={rows} columns={COLUMNS} getRowId={l => l.record_id} rowActions={rowActions} />
+              <DataTable stillKey={listCalm} caption="Items to order" rows={rows} columns={COLUMNS} getRowId={l => l.record_id} rowActions={rowActions} />
             </DataRegion>
           ) : (
-            typeFilter.types.length > 0 ? <p className="font-sans text-body-sm text-ink-muted">No order lines of these types — reset the lens above to see everything.</p> : <p className="font-sans text-body-sm text-ink-muted">No order lines right now — everything due is shut out below, or nothing is due.</p>
+            typeFilter.types.length > 0 ? <p className="font-sans text-body-sm text-ink-muted">No to-order lines of these types — reset the lens above to see everything.</p> : <p className="font-sans text-body-sm text-ink-muted">No lines to order right now — everything due is shut out below, or nothing is due.</p>
           )}
 
           {visibleExcluded.length > 0 && (

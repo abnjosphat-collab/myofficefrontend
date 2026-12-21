@@ -53,9 +53,9 @@ describe('ChooseSoonDialog', () => {
     const user = userEvent.setup();
     const onAdd = vi.fn();
     render(<ChooseSoonDialog open records={records} onClose={() => {}} onAdd={onAdd} />);
-    expect(screen.getByRole('button', { name: 'Add to the order list' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Add to To order' })).toBeDisabled();
     await user.click(screen.getByRole('checkbox', { name: /Bob Beta/ }));
-    await user.click(screen.getByRole('button', { name: 'Add 1 to the order list' }));
+    await user.click(screen.getByRole('button', { name: 'Add 1 to To order' }));
     expect(onAdd).toHaveBeenCalledWith(['2']);
   });
 
@@ -81,7 +81,7 @@ describe('ChooseSoonDialog', () => {
 
   it('says so when nothing is due soon', () => {
     render(<ChooseSoonDialog open records={[]} onClose={() => {}} onAdd={() => {}} />);
-    expect(screen.getByText('Nothing is due soon that is not on the order list yet.')).toBeInTheDocument();
+    expect(screen.getByText('Nothing is due soon that is not on the to-order list yet.')).toBeInTheDocument();
   });
 });
 

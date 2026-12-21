@@ -66,7 +66,7 @@ export function DueItems({ records, counts, actions, onBulkNotRequired, onAddToO
 
       <BulkBar {...bulk.bar} actions={(
         <>
-          <Button size="sm" icon="cart" disabled={chosen.length === 0} onClick={() => { onAddToOrder(chosen.map(toOrderEntry)); bulk.clear(); }}>Add to the order list</Button>
+          <Button size="sm" icon="cart" disabled={chosen.length === 0} onClick={() => { onAddToOrder(chosen.map(toOrderEntry)); bulk.clear(); }}>Add to To order</Button>
           <Button size="sm" icon="close" pending={busy} disabled={chosen.length === 0} onClick={markNotRequired}>Mark not required</Button>
         </>
       )} />
