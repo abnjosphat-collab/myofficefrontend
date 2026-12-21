@@ -132,7 +132,10 @@ function PPEContent() {
   const effF = useMemo(() => (scope ? { ...f, section: scope } : f), [f, scope]);
   const inSection = useMemo(() => (effF.section === ALL ? activeHolders : activeHolders.filter(h => normalizeSection(h.section) === effF.section)), [activeHolders, effF.section]);
   const sectionRecords = useMemo(() => inSection.flatMap(h => h.records), [inSection]);
-  const unmatched = useMemo(() => holders.filter(h => h.unmatched === true || (!h.employee_db_id && register.matchOf(h) !== 'linked')), [holders, register]);
+  // A pseudo-holder the register rule itself links (blank record number, same-named
+  // numberless register person) is not flagged: groupByEmployee normally attaches
+  // those records to the person, and this keeps any remainder honest too.
+  const unmatched = useMemo(() => holders.filter(h => register.matchOf(h) !== 'linked' && (h.unmatched === true || !h.employee_db_id)), [holders, register]);
   const unmatchedRecordIds = useMemo(() => unmatched.flatMap(h => h.records.map(r => r.id)), [unmatched]);
   const shown = useMemo(() => filterEmployees(unmatchedOnly ? unmatched : visibleHolders, effF), [visibleHolders, unmatched, unmatchedOnly, effF]);
   const listCalm = JSON.stringify([effF, unmatchedOnly, showArchived]);

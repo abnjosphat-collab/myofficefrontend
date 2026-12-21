@@ -58,6 +58,27 @@ describe('who holds what', () => {
     expect(hs.find(h => h.employee_id === 'C1')?.archived).toBe(false);
     expect(groupByEmployee(rows, []).every(h => h.archived === false)).toBe(true);
   });
+  it('attaches blank-number records to the numberless register person of the same name', () => {
+    const numberless: EmployeeRow[] = [
+      { employee_id: '', employee_name: 'Tafadzwa Matangira', position: 'Fitter', department: '', section: 'Electrical' },
+      { employee_id: 'C9', employee_name: 'Zed Nine', position: 'Welder', department: '', section: 'Mechanical' },
+    ];
+    const blankRows = [
+      rec({ id: '10', employee_id: '', employee_name: 'Tafadzwa Matangira', employee_db_id: null }),
+      rec({ id: '11', employee_id: '   ', employee_name: 'tafadzwa  matangira', employee_db_id: null, ppe_type: 'gloves' }),
+    ];
+    const hs = groupByEmployee(blankRows, numberless);
+    expect(hs).toHaveLength(2);
+    const tafadzwa = hs.find(h => h.employee_name === 'Tafadzwa Matangira');
+    expect(tafadzwa?.unmatched).toBeUndefined();
+    expect(tafadzwa?.records.map(r => r.id)).toEqual(['10', '11']);
+  });
+  it('keeps a blank-number record naming a numbered person as an unmatched pseudo-holder', () => {
+    const hs = groupByEmployee([rec({ id: '12', employee_id: '', employee_name: 'Ann Alpha', employee_db_id: null })], roster);
+    const pseudo = hs.find(h => h.unmatched === true);
+    expect(pseudo?.records.map(r => r.id)).toEqual(['12']);
+    expect(hs.find(h => h.employee_id === 'C1')?.records).toHaveLength(0);
+  });
   it('filters by view, section and search, and counts sections in order', () => {
     const ids = (f: Partial<typeof NO_EMPLOYEE_FILTERS>) => filterEmployees(holders, { ...NO_EMPLOYEE_FILTERS, ...f }).map(h => h.employee_id);
     expect(ids({ view: 'soon' })).toEqual(['C1']);
