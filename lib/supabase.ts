@@ -141,6 +141,38 @@ export async function saveShellPreferences(
 }
 
 /**
+ * The signed-in user's id for non-React storage syncs (input histories,
+ * shift presets). React surfaces should read session state from useAuth();
+ * this is the sanctioned funnel for module-level code with no hook access.
+ * Resolves null when signed out or the session cannot be read.
+ */
+export async function getSessionUserId(): Promise<string | null> {
+  try {
+    const { data } = await supabase.auth.getSession();
+    return data.session?.user?.id ?? null;
+  } catch { return null; }
+}
+
+/**
+ * Read-modify-write for one slice of the account preferences: fetches the
+ * current JSONB fresh (so a slice written from another device/tab is never
+ * clobbered by a stale in-memory copy), hands the raw object to `mutate`,
+ * and saves the result. Resolves false on any failure — callers keep their
+ * local copy authoritative and retry later, like saveShellPreferences.
+ */
+export async function updateShellPreferences(
+  userId: string,
+  mutate: (raw: Record<string, unknown>) => Record<string, unknown>,
+): Promise<boolean> {
+  const profile = await getProfile(userId).catch(() => null);
+  const stored = profile?.shell_preferences;
+  const raw: Record<string, unknown> = stored && typeof stored === 'object' && !Array.isArray(stored)
+    ? (stored as Record<string, unknown>)
+    : {};
+  return saveShellPreferences(userId, mutate({ ...raw }) as ShellPreferences);
+}
+
+/**
  * Removes any persisted Supabase session from this browser. Sign-out calls
  * this after revoking server-side; it also runs when the revoke itself fails
  * (flaky network), so a dead session can never resurrect on the next load.

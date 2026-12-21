@@ -131,7 +131,7 @@ export function OvertimeForm({ open, record, records, onOpenChange, onSave }: {
 
         <div className="flex flex-col gap-2">
           <Field label="Reason" optional><Textarea rows={3} value={form.reason} onChange={e => set({ reason: e.target.value })} placeholder="What the overtime was for" /></Field>
-          <RecentChoices historyKey={REASON_HISTORY_KEY} onPick={v => set({ reason: v })} />
+          <RecentChoices historyKey={REASON_HISTORY_KEY} limit={8} onPick={v => set({ reason: v })} />
         </div>
         <Field label="Notes" optional><Input value={form.notes} onChange={e => set({ notes: e.target.value })} placeholder="Anything else worth recording" /></Field>
 

@@ -23,7 +23,7 @@ interface HistoryEntry { value: string; count: number; lastUsed: number }
 // silently resetting the first time this ships.
 const byFrequencyThenRecency = (a: HistoryEntry, b: HistoryEntry) => b.count - a.count || b.lastUsed - a.lastUsed;
 
-export function loadHistory(key: string): HistoryEntry[] {
+function readHistoryRaw(key: string): HistoryEntry[] {
   if (typeof window === 'undefined') return [];
   try {
     const raw = JSON.parse(localStorage.getItem(`prd_hist_${key}`) ?? '[]');
@@ -35,17 +35,116 @@ export function loadHistory(key: string): HistoryEntry[] {
   } catch { return []; }
 }
 
+function writeHistory(key: string, entries: HistoryEntry[]) {
+  if (typeof window === 'undefined') return;
+  try { localStorage.setItem(`prd_hist_${key}`, JSON.stringify(entries.slice(0, MAX_HISTORY))); } catch { /* storage unavailable */ }
+}
+
+/** Fired when the account sync merges remote histories into this browser's storage. */
+export const HISTORY_EVENT = 'oz-input-history-changed';
+
+/** Union two histories: per value keep the higher count and the latest use. Pure. */
+export function mergeHistoryEntries(a: HistoryEntry[], b: HistoryEntry[]): HistoryEntry[] {
+  const byValue = new Map<string, HistoryEntry>();
+  for (const e of [...a, ...b]) {
+    const prior = byValue.get(e.value);
+    byValue.set(e.value, prior
+      ? { value: e.value, count: Math.max(prior.count, e.count), lastUsed: Math.max(prior.lastUsed, e.lastUsed) }
+      : { ...e });
+  }
+  return Array.from(byValue.values()).sort(byFrequencyThenRecency).slice(0, MAX_HISTORY);
+}
+
+/** Read one field's history: most-used first, ties to the most recently used.
+ *  Also kicks the once-per-account sync that merges the account copy in. */
+export function loadHistory(key: string): HistoryEntry[] {
+  ensureAccountSync();
+  return readHistoryRaw(key);
+}
+
 export function saveToHistory(key: string, value: string) {
   if (!value.trim()) return;
-  const existing = loadHistory(key);
-  const match = existing.find(e => e.value === value);
-  const rest = existing.filter(e => e.value !== value);
-  const entry: HistoryEntry = { value, count: (match?.count ?? 0) + 1, lastUsed: Date.now() };
-  // Ranked by frequency first (most-typed floats up over time), recency
-  // breaks ties — so a value used 10 times still ranks above one used
-  // once yesterday.
-  const updated = [entry, ...rest].sort(byFrequencyThenRecency).slice(0, MAX_HISTORY);
-  localStorage.setItem(`prd_hist_${key}`, JSON.stringify(updated));
+  try {
+    const existing = readHistoryRaw(key);
+    const match = existing.find(e => e.value === value);
+    const rest = existing.filter(e => e.value !== value);
+    const entry: HistoryEntry = { value, count: (match?.count ?? 0) + 1, lastUsed: Date.now() };
+    // Ranked by frequency first (most-typed floats up over time), recency
+    // breaks ties — so a value used 10 times still ranks above one used
+    // once yesterday.
+    writeHistory(key, [entry, ...rest].sort(byFrequencyThenRecency));
+    dirtyHistoryKeys.add(key);
+    scheduleHistoryPersist();
+  } catch { /* storage unavailable — suggestions are a convenience, not worth surfacing */ }
+}
+
+// ── Account sync ──────────────────────────────────────────────────────────────
+// Histories also live in the account's shell_preferences (inputHistories), so
+// recent/most-used suggestions follow the person across browsers. Local storage
+// stays the instant source; every failure here degrades to local-only, as before.
+
+let accountUserId: string | null = null;
+let accountSyncFor: string | null = null;
+let accountSyncInFlight: Promise<void> | null = null;
+const dirtyHistoryKeys = new Set<string>();
+let persistTimer: ReturnType<typeof setTimeout> | null = null;
+
+async function resolveAccountUserId(): Promise<string | null> {
+  try {
+    const { getSessionUserId } = await import('@/lib/supabase');
+    return await getSessionUserId();
+  } catch { return null; }
+}
+
+function scheduleHistoryPersist() {
+  if (persistTimer) clearTimeout(persistTimer);
+  persistTimer = setTimeout(() => { void persistHistoriesToAccount(); }, 800);
+}
+
+async function persistHistoriesToAccount() {
+  const keys = [...dirtyHistoryKeys];
+  if (keys.length === 0) return;
+  const userId = accountUserId ?? await resolveAccountUserId();
+  if (!userId) return; // keep dirty keys for the next trigger
+  accountUserId = userId;
+  try {
+    const { updateShellPreferences } = await import('@/lib/supabase');
+    const { parseShellPreferences } = await import('@/lib/shellPreferences');
+    const ok = await updateShellPreferences(userId, raw => {
+      const remote = parseShellPreferences(raw)?.inputHistories ?? {};
+      const merged: Record<string, HistoryEntry[]> = { ...remote };
+      for (const k of keys) merged[k] = mergeHistoryEntries(readHistoryRaw(k), remote[k] ?? []);
+      return { ...raw, inputHistories: merged };
+    });
+    if (ok) for (const k of keys) dirtyHistoryKeys.delete(k);
+  } catch { /* retry on the next save */ }
+}
+
+/** Once per account: merge the account's histories into this browser's storage. */
+function ensureAccountSync() {
+  if (accountSyncInFlight || accountSyncFor) return;
+  accountSyncInFlight = (async () => {
+    try {
+      const userId = await resolveAccountUserId();
+      if (!userId) return;
+      accountUserId = userId;
+      if (accountSyncFor === userId) return;
+      const { getProfile } = await import('@/lib/supabase');
+      const { parseShellPreferences } = await import('@/lib/shellPreferences');
+      const profile = await getProfile(userId);
+      const remote = parseShellPreferences(profile?.shell_preferences)?.inputHistories ?? {};
+      accountSyncFor = userId;
+      let changed = false;
+      for (const [key, entries] of Object.entries(remote)) {
+        const local = readHistoryRaw(key);
+        const merged = mergeHistoryEntries(local, entries);
+        if (JSON.stringify(merged) !== JSON.stringify(local)) { writeHistory(key, merged); changed = true; }
+      }
+      if (changed && typeof window !== 'undefined') window.dispatchEvent(new Event(HISTORY_EVENT));
+      if (dirtyHistoryKeys.size > 0) void persistHistoriesToAccount();
+    } catch { /* local-only fallback */ }
+    finally { accountSyncInFlight = null; }
+  })();
 }
 
 export interface PredictiveInputProps {
@@ -126,6 +225,13 @@ export function PredictiveInput({
   const fieldId = idProp ?? generatedFieldId;
 
   useEffect(() => setMounted(true), []);
+
+  // Refresh suggestions when the account sync merges remote histories in.
+  useEffect(() => {
+    const refresh = () => setHistory(loadHistory(historyKey));
+    window.addEventListener(HISTORY_EVENT, refresh);
+    return () => window.removeEventListener(HISTORY_EVENT, refresh);
+  }, [historyKey]);
 
   const reposition = useCallback(() => {
     const el = wrapRef.current;

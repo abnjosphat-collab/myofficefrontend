@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { useState } from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { PredictiveInput, type PredictiveInputProps } from './PredictiveInput';
+import { PredictiveInput, mergeHistoryEntries, type PredictiveInputProps } from './PredictiveInput';
 
 // PredictiveInput is a controlled component (value/onChange props) — this wrapper
 // gives each test a real, typeable input instead of a frozen `value`.
@@ -13,6 +13,20 @@ function Controlled(props: Omit<PredictiveInputProps, 'value' | 'onChange'> & { 
 
 beforeEach(() => {
   localStorage.clear();
+});
+
+describe('mergeHistoryEntries (account sync union)', () => {
+  it('keeps the higher count and latest use per value, most-used first', () => {
+    const merged = mergeHistoryEntries(
+      [{ value: 'Crusher breakdown', count: 2, lastUsed: 10 }, { value: 'Only local', count: 1, lastUsed: 5 }],
+      [{ value: 'Crusher breakdown', count: 5, lastUsed: 3 }, { value: 'Only remote', count: 1, lastUsed: 99 }],
+    );
+    expect(merged).toEqual([
+      { value: 'Crusher breakdown', count: 5, lastUsed: 10 },
+      { value: 'Only remote', count: 1, lastUsed: 99 },
+      { value: 'Only local', count: 1, lastUsed: 5 },
+    ]);
+  });
 });
 
 describe('PredictiveInput', () => {
