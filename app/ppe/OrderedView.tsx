@@ -1,18 +1,19 @@
 // app/ppe/OrderedView.tsx — "Ordered": what was actually placed, in flow order.
-// Due items start on To order; marking a line ordered brings it here. The collection slip is generated
-// BEFORE collection and taken to stores (grouped by person, so stores can see whose item is whose);
-// only once the items are found in stores can a line be Issued, which stamps it into the issued pool.
-// Generating the issued slip then seals that pool onto a separate receipt. Both slips stay printable
-// and downloadable from the history. Issue never appears before Ordered.
+// Due items start on To order; marking a line ordered brings it here. The items for one stores trip are
+// ticked here, and the collection slip is generated for exactly those BEFORE collection and taken to
+// stores (grouped by person, so stores can see whose item is whose); only once the items are found in
+// stores can a line be Issued, which stamps it into the issued pool. Generating the issued slip then
+// seals that pool onto a separate receipt. Both slips stay printable and downloadable from the history.
+// Issue never appears before Ordered. Slip numbers are simple (1, 2, 3…); the date and time sit at the
+// top of the printed slip.
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Button, Dialog, EmptyState, Notice, ZoomLink, useConfirm } from '@/components/ui-system';
+import { Button, Checkbox, Dialog, EmptyState, Notice, ZoomLink, useConfirm } from '@/components/ui-system';
 import { DownloadButton, type DLColumn } from '@/components/shared/DownloadButton';
-import { fmtDate } from '@/components/shared/utils';
+import { fmtDate, fmtDateTime } from '@/components/shared/utils';
 import { exportFilename } from '@/lib/exportUtils';
 import { normalizeSection } from '@/lib/sections';
-import { todayLocal } from '@/lib/dates';
 import { type OrderListEntry } from './calcPPE';
 import { formatMineNumber } from '@/lib/registerMatch';
 import { issuedSlipIdFor, orderStages, slipIdFor } from './orderBasket';
@@ -57,8 +58,10 @@ const slipRows = (entries: OrderListEntry[]) => entries.map(e => ({
   ordered: e.ordered_at ? fmtDate(e.ordered_at) : '', issued: e.issued_at ? fmtDate(e.issued_at) : 'Not yet issued',
 }));
 
-/** One slip document (collection before the stores trip, issued receipt after): people, their items, signature space. */
-function SlipDialog({ title, description, entries, sections, onClose }: { title: string; description?: string; entries: OrderListEntry[] | null; sections?: Map<string, string>; onClose: () => void }) {
+/** One slip document (collection before the stores trip, issued receipt after): people, their items, signature space.
+ *  The sheet carries its own heading with the slip number and the date and time at the top, because only the
+ *  sheet prints — the dialog chrome around it does not reach the paper. */
+function SlipDialog({ title, description, kind, when, entries, sections, onClose }: { title: string; description?: string; kind: 'collection' | 'issued'; when: string | null; entries: OrderListEntry[] | null; sections?: Map<string, string>; onClose: () => void }) {
   const groups = useMemo(() => (entries ? byPerson(entries, sections) : []), [entries, sections]);
   return (
     <Dialog
@@ -72,6 +75,10 @@ function SlipDialog({ title, description, entries, sections, onClose }: { title:
     >
       {entries && (
         <div className="slip-sheet flex max-h-[70dvh] flex-col gap-5 overflow-y-auto pr-1">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-line pb-3">
+            <p className="font-display text-title font-semibold text-ink">{title}</p>
+            <p className="font-sans text-body-sm text-ink-muted">{when ? fmtDateTime(when) : ''}{when ? ' · ' : ''}{countsLabel(entries)}</p>
+          </div>
           {groups.map(g => (
             <section key={g.key} className="flex flex-col gap-1.5">
               <h3 className="font-display text-title font-semibold text-ink">{g.name} <span className="font-sans text-body-sm font-normal text-ink-muted">{formatMineNumber(g.employeeId)}{g.section && g.section !== 'Unassigned' ? ` · ${g.section}` : ''}</span></h3>
@@ -79,13 +86,19 @@ function SlipDialog({ title, description, entries, sections, onClose }: { title:
                 {g.lines.map(e => (
                   <li key={e.record_id} className="flex flex-wrap items-baseline gap-x-3 py-2 font-sans text-body-sm">
                     <span className="font-medium text-ink">{e.item_name || typeName(e.ppe_type)}{e.size && <span className="text-ink-muted">, size {e.size}</span>}{(e.qty ?? 1) > 1 && <span className="font-semibold text-ink"> × {e.qty}</span>}</span>
-                    <span className="min-w-0 flex-1 text-right text-caption text-ink-muted">Ordered {fmtDate(e.ordered_at || '')} · {e.issued_at ? `Issued ${fmtDate(e.issued_at)}` : 'Not yet issued'}</span>
+                    {kind === 'issued' && <span className="min-w-0 flex-1 text-right text-caption text-ink-muted">{e.issued_at ? `Issued ${fmtDate(e.issued_at)}` : ''}</span>}
                   </li>
                 ))}
               </ul>
-              <p className="font-sans text-body-sm text-ink-muted">Collected by: ______________________ &nbsp;&nbsp; Stores: ______________________ &nbsp;&nbsp; Date: ____________</p>
             </section>
           ))}
+          <p className="flex flex-wrap gap-x-8 gap-y-2 border-t border-line pt-3 font-sans text-body-sm text-ink-muted">
+            {kind === 'collection' ? <>
+              <span>Collected by: ______________________</span><span>Stores: ______________________</span><span>Date: ____________</span>
+            </> : <>
+              <span>Issued by: ______________________</span><span>Received by: ______________________</span><span>Date: ____________</span>
+            </>}
+          </p>
         </div>
       )}
     </Dialog>
@@ -102,8 +115,8 @@ export function OrderedView({ entries, sections, onIssue, onMarkIssued, onUnorde
   /** Free lines have no PPE record to issue against: issuing one only stamps it issued. */
   onMarkIssued: (entry: OrderListEntry) => void;
   onUnorder: (entry: OrderListEntry) => void;
-  /** Seal every awaiting line onto a collection slip with this id (taken to stores before collection). */
-  onGenerateCollectionSlip: (slipId: string) => void;
+  /** Seal the ticked awaiting lines onto a collection slip with this id (taken to stores before collection). */
+  onGenerateCollectionSlip: (slipId: string, recordIds: string[]) => void;
   /** Seal every issued-but-unslipped line onto an issued slip with this id. */
   onGenerateIssuedSlip: (slipId: string) => void;
   onGoToOrder: () => void;
@@ -116,19 +129,32 @@ export function OrderedView({ entries, sections, onIssue, onMarkIssued, onUnorde
   const openEntries = !openDoc ? null : openDoc.kind === 'collection'
     ? collectionSlips.find(s => s.slipId === openDoc.id)?.entries ?? null
     : issuedSlips.find(s => s.slipId === openDoc.id)?.entries ?? null;
+  const openWhen = !openDoc ? null : openDoc.kind === 'collection'
+    ? collectionSlips.find(s => s.slipId === openDoc.id)?.slippedAt ?? null
+    : issuedSlips.find(s => s.slipId === openDoc.id)?.slippedAt ?? null;
   const openSlips = collectionSlips.filter(s => !s.complete);
   const doneSlips = collectionSlips.filter(s => s.complete);
 
+  // The items for this stores trip: ticked by hand, so one slip carries one trip — not everything ordered.
+  const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
+  const selectedEntries = useMemo(() => awaiting.filter(e => selectedIds.has(e.record_id)), [awaiting, selectedIds]);
+  const toggleSelected = (recordId: string, on: boolean) => setSelectedIds(prev => {
+    const next = new Set(prev);
+    if (on) next.add(recordId); else next.delete(recordId);
+    return next;
+  });
+
   const generateCollection = async () => {
-    if (awaiting.length === 0) return;
-    const slipId = slipIdFor(entries, todayLocal());
-    if (!await confirm({ title: `Generate collection slip ${slipId}?`, message: `${qtyOf(awaiting)} ordered ${itemsWord(qtyOf(awaiting))} for ${peopleCount(awaiting)} ${peopleWord(peopleCount(awaiting))} move${qtyOf(awaiting) === 1 ? 's' : ''} onto this slip, ready to take to stores. Items stay on the slip until issued.`, confirmLabel: 'Generate slip' })) return;
-    onGenerateCollectionSlip(slipId);
+    if (selectedEntries.length === 0) return;
+    const slipId = slipIdFor(entries);
+    if (!await confirm({ title: `Generate collection slip ${slipId}?`, message: `${qtyOf(selectedEntries)} ordered ${itemsWord(qtyOf(selectedEntries))} for ${peopleCount(selectedEntries)} ${peopleWord(peopleCount(selectedEntries))} move${qtyOf(selectedEntries) === 1 ? 's' : ''} onto this slip, ready to take to stores. Items stay on the slip until issued; everything else stays waiting here.`, confirmLabel: 'Generate slip' })) return;
+    onGenerateCollectionSlip(slipId, selectedEntries.map(e => e.record_id));
+    setSelectedIds(new Set());
     setOpenDoc({ kind: 'collection', id: slipId });
   };
   const generateIssued = async () => {
     if (pool.length === 0) return;
-    const slipId = issuedSlipIdFor(entries, todayLocal());
+    const slipId = issuedSlipIdFor(entries);
     if (!await confirm({ title: `Generate issued slip ${slipId}?`, message: `${qtyOf(pool)} issued ${itemsWord(qtyOf(pool))} for ${peopleCount(pool)} ${peopleWord(peopleCount(pool))} move${qtyOf(pool) === 1 ? 's' : ''} onto this issued slip. It stays available to print or download any time.`, confirmLabel: 'Generate issued slip' })) return;
     onGenerateIssuedSlip(slipId);
     setOpenDoc({ kind: 'issued', id: slipId });
@@ -145,18 +171,21 @@ export function OrderedView({ entries, sections, onIssue, onMarkIssued, onUnorde
   return (
     <div className="flex flex-col gap-4">
       <Notice tone="info" title="Ordered items">
-        {countsLabel(awaiting)} waiting for a collection slip · {qtyOf(pool)} issued {itemsWord(qtyOf(pool))} waiting for the issued slip. The collection slip is generated before collection and taken to stores; issue each item only once it is found in stores.
+        {countsLabel(awaiting)} waiting for a collection slip · {qtyOf(pool)} issued {itemsWord(qtyOf(pool))} waiting for the issued slip. Tick the items for this stores trip, then generate their slip and take it to stores; issue each item only once it is found there.
       </Notice>
 
       {awaiting.length > 0 && (
         <section aria-labelledby="await-h" className="flex flex-col gap-2 rounded-card border border-line bg-surface p-4 shadow-card">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 id="await-h" className="font-display text-title font-semibold text-ink">Ordered, waiting for collection <span className="font-sans text-body-sm font-normal text-ink-muted">{countsLabel(awaiting)}</span></h2>
-            <span className="flex items-center gap-2">
+            <h2 id="await-h" className="font-display text-title font-semibold text-ink">Ordered, waiting for collection <span className="font-sans text-body-sm font-normal text-ink-muted">{countsLabel(awaiting)}{selectedEntries.length > 0 ? ` · ${selectedEntries.length} selected` : ''}</span></h2>
+            <span className="flex flex-wrap items-center gap-2">
+              <Button size="sm" variant="ghost" onClick={() => setSelectedIds(new Set(awaiting.map(e => e.record_id)))}>Select all</Button>
+              {selectedEntries.length > 0 && <Button size="sm" variant="ghost" onClick={() => setSelectedIds(new Set())}>Clear</Button>}
               <DownloadButton data={slipRows(awaiting)} columns={SLIP_DOWNLOAD_COLUMNS} filename={exportFilename('PPE_Ordered_Awaiting_Collection')} title="PPE Ordered — awaiting collection" subtitle={`${qtyOf(awaiting)} items`} />
-              <Button icon="file-text" onClick={() => void generateCollection()}>Generate collection slip</Button>
+              <Button icon="file-text" disabled={selectedEntries.length === 0} onClick={() => void generateCollection()}>Generate collection slip</Button>
             </span>
           </div>
+          {selectedEntries.length === 0 && <p className="font-sans text-caption text-ink-muted">Tick the items going to stores on this trip — the slip carries only those.</p>}
           <ul className="flex flex-col gap-3" aria-label="Ordered items awaiting collection">
             {awaitingGroups.map(g => (
               <li key={g.key}>
@@ -164,6 +193,7 @@ export function OrderedView({ entries, sections, onIssue, onMarkIssued, onUnorde
                 <ul className="flex flex-col divide-y divide-line-subtle">
                   {g.lines.map(e => (
                     <li key={e.record_id} className="flex flex-wrap items-center gap-x-3 py-1.5 font-sans text-body-sm">
+                      <Checkbox aria-label={`Select ${itemLabel(e)} for ${g.name}`} checked={selectedIds.has(e.record_id)} onChange={ev => toggleSelected(e.record_id, ev.target.checked)} />
                       <span className="min-w-0 flex-1 text-ink">{itemLabel(e)}</span>
                       <span className="shrink-0 text-caption text-ink-muted">Ordered {fmtDate(e.ordered_at || '')}</span>
                       <Button size="sm" variant="ghost" icon="undo" onClick={() => onUnorder(e)}>Back to To order</Button>
@@ -179,7 +209,7 @@ export function OrderedView({ entries, sections, onIssue, onMarkIssued, onUnorde
       {openSlips.map(slip => (
         <section key={slip.slipId} aria-label={`Collection slip ${slip.slipId}`} className="flex flex-col gap-2 rounded-card border border-line bg-surface p-4 shadow-card">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-display text-title font-semibold text-ink">Collection slip {slip.slipId} <span className="font-sans text-body-sm font-normal text-ink-muted">{slip.slippedAt ? fmtDate(slip.slippedAt) : ''} · {countsLabel(slip.entries)} · {slip.issuedCount} of {slip.entries.length} issued</span></h2>
+            <h2 className="font-display text-title font-semibold text-ink">Collection slip {slip.slipId} <span className="font-sans text-body-sm font-normal text-ink-muted">{slip.slippedAt ? fmtDateTime(slip.slippedAt) : ''} · {countsLabel(slip.entries)} · {slip.issuedCount} of {slip.entries.length} issued</span></h2>
             <Button size="sm" variant="ghost" icon="file-text" onClick={() => setOpenDoc({ kind: 'collection', id: slip.slipId })}>View slip</Button>
           </div>
           <ul className="flex flex-col gap-3">
@@ -225,13 +255,13 @@ export function OrderedView({ entries, sections, onIssue, onMarkIssued, onUnorde
           <ul className="flex flex-col divide-y divide-line-subtle" aria-label="Generated slips">
             {doneSlips.map(s => (
               <li key={`c-${s.slipId}`} className="flex flex-wrap items-center gap-x-3 py-2 font-sans text-body-sm">
-                <span className="font-semibold text-ink">{s.slipId}</span><span className="text-ink-muted">Collection · {s.slippedAt ? fmtDate(s.slippedAt) : ''} · {countsLabel(s.entries)} · fully issued</span>
+                <span className="font-semibold text-ink">{s.slipId}</span><span className="text-ink-muted">Collection · {s.slippedAt ? fmtDateTime(s.slippedAt) : ''} · {countsLabel(s.entries)} · fully issued</span>
                 <span className="min-w-0 flex-1" /><Button size="sm" variant="ghost" icon="file-text" onClick={() => setOpenDoc({ kind: 'collection', id: s.slipId })}>View slip</Button>
               </li>
             ))}
             {issuedSlips.map(s => (
               <li key={`i-${s.slipId}`} className="flex flex-wrap items-center gap-x-3 py-2 font-sans text-body-sm">
-                <span className="font-semibold text-ink">{s.slipId}</span><span className="text-ink-muted">Issued · {s.slippedAt ? fmtDate(s.slippedAt) : ''} · {countsLabel(s.entries)}</span>
+                <span className="font-semibold text-ink">{s.slipId}</span><span className="text-ink-muted">Issued · {s.slippedAt ? fmtDateTime(s.slippedAt) : ''} · {countsLabel(s.entries)}</span>
                 <span className="min-w-0 flex-1" /><Button size="sm" variant="ghost" icon="file-text" onClick={() => setOpenDoc({ kind: 'issued', id: s.slipId })}>View slip</Button>
               </li>
             ))}
@@ -242,6 +272,7 @@ export function OrderedView({ entries, sections, onIssue, onMarkIssued, onUnorde
       <SlipDialog
         title={openDoc ? `${openDoc.kind === 'collection' ? 'Collection slip' : 'Issued slip'} ${openDoc.id}` : ''}
         description={openDoc?.kind === 'collection' ? 'Take this slip to stores to collect the items below.' : openDoc ? 'Receipt of items issued to their people.' : undefined}
+        kind={openDoc?.kind ?? 'collection'} when={openWhen}
         entries={openEntries} sections={sections} onClose={() => setOpenDoc(null)}
       />
     </div>

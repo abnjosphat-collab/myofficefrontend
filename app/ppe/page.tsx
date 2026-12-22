@@ -443,7 +443,7 @@ function PPEContent() {
               onIssue={issueFromOrder}
               onMarkIssued={entry => order.stamp([entry.record_id], { issued_at: todayLocal() })}
               onUnorder={entry => order.stamp([entry.record_id], { ordered_at: '' })}
-              onGenerateCollectionSlip={slipId => order.stamp(stages.awaiting.map(e => e.record_id), { slip_id: slipId, slipped_at: new Date().toISOString() })}
+              onGenerateCollectionSlip={(slipId, recordIds) => order.stamp(recordIds, { slip_id: slipId, slipped_at: new Date().toISOString() })}
               onGenerateIssuedSlip={slipId => order.stamp(stages.pool.map(e => e.record_id), { issued_slip_id: slipId, issued_slipped_at: new Date().toISOString() })}
               onGoToOrder={() => setTab('order')}
             />
