@@ -293,6 +293,13 @@ const spec = {
       await pickBox.fill('Eve');
       await page.getByRole('option', { name: /Eve Epsilon/ }).click();
       await dialog.getByLabel('Date').fill(local(-1));
+      // The run day varies: on a public holiday the form opens preset to Holiday 07:00-17:00, so set
+      // the type and times this check asserts explicitly instead of inheriting the day's preset.
+      const typeBox = dialog.getByRole('combobox', { name: 'Overtime type' });
+      await typeBox.click();
+      await page.getByRole('option', { name: 'Regular', exact: true }).click();
+      await dialog.getByLabel(/^Start time/).fill('17:00');
+      await dialog.getByLabel(/^End time/).fill('20:00');
       await dialog.getByLabel(/^Reason/).fill('Replace conveyor belt');
     },
     async kept(dialog) { return (await dialog.getByLabel(/^Employee ID/).inputValue()) === 'C5' && (await dialog.getByLabel(/^Reason/).inputValue()) === 'Replace conveyor belt'; },

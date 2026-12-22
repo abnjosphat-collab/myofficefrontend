@@ -1,12 +1,9 @@
 // /: home. Real figures only; the live operations figures, the module directory (favourites from each module's menu, list view, search, bulk
 // pinning) and tips on demand. No quick actions or category tabs: the sidebar's Favourites and groups already are those. Nothing is invented.
 const DATA = {
-  '/api/employees': [{ id: 1 }, { id: 2 }, { id: 3 }],
-  '/api/maintenance/work-orders/stats/summary': { pending: 2, in_progress: 1 },
   '/api/overtime': [{ id: 1 }, { id: 2 }],
   '/api/leaves': [{ id: 1 }],
   '/api/ppe/stats/summary': { expiring_soon: 3, expired: 2 },
-  '/api/breakdowns/dashboard/overview': { metrics: { open_breakdowns: 4 } },
 };
 
 const spec = {
@@ -15,11 +12,10 @@ const spec = {
   data: DATA,
   async ready(page, _calls, { check, shot }) {
     const tile = async label => (await page.locator('main').getByText(label, { exact: true }).first().locator('xpath=../../..').innerText()).replace(/\s+/g, ' ');
-    await page.getByText('Team members', { exact: true }).waitFor({ timeout: 5000 });
+    await page.getByText('PPE near due', { exact: true }).waitFor({ timeout: 5000 });
     await page.waitForTimeout(800);
-    check(/\b3\b/.test(await tile('Team members')), 'team members come from the service', await tile('Team members'));
-    check(/\b3\b/.test(await tile('Active work orders')), 'active work orders = pending + in progress');
-    check(/\b2\b/.test(await tile('Overtime waiting')) && /\b1\b/.test(await tile('Leave waiting')) && /\b5\b/.test(await tile('PPE expiring')) && /\b4\b/.test(await tile('Open breakdowns')), 'overtime, leave, PPE and breakdown figures come from the service');
+    check(/\b2\b/.test(await tile('Overtime waiting')) && /\b1\b/.test(await tile('Leave waiting')) && /\b2\b/.test(await tile('PPE due')) && /\b3\b/.test(await tile('PPE near due')), 'overtime, leave, PPE due and PPE near-due figures come from the service');
+    check(!(await page.getByText('Open breakdowns', { exact: true }).isVisible().catch(() => false)) && !(await page.getByText('Active work orders', { exact: true }).isVisible().catch(() => false)), 'breakdowns and work orders are no longer Operations today tiles');
     const body = await page.locator('main').innerText();
     check(!/All systems operational|FY2026|Your business, unified|\b156\b|1\.2k/.test(body), 'no invented status line, fiscal label, slogan or module metrics');
     check(!(await page.getByText('Getting started').isVisible().catch(() => false)), 'there is no standing tips banner');
@@ -89,7 +85,7 @@ const spec = {
     await page.goto(new URL('/', page.url()).toString(), { waitUntil: 'load' });
     await page.getByRole('heading', { level: 1, name: 'Home' }).waitFor({ timeout: 8000 });
   },
-  empty: { data: { '/api/employees': [], '/api/maintenance/work-orders/stats/summary': { pending: 0, in_progress: 0 }, '/api/overtime': [], '/api/leaves': [], '/api/ppe/stats/summary': { expiring_soon: 0, expired: 0 }, '/api/breakdowns/dashboard/overview': { metrics: {} } }, text: 'No data' },
+  empty: { data: { '/api/overtime': [], '/api/leaves': [] }, text: 'No data' },
 };
 
 export default spec;

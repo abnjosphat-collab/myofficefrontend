@@ -27,15 +27,14 @@ import {
 } from '@/components/ui-system';
 
 export interface DashboardStats {
-  employeeCount: number | null;
-  activeWorkOrders: number | null;
-  openBreakdowns: number | null;
   /** Pending overtime approvals. Null when unasked (not manager+) or the source failed; `approvalsAsked` tells the two apart. */
   pendingOvertime: number | null;
   /** Pending leave approvals, same contract as pendingOvertime. */
   pendingLeave: number | null;
-  /** Active PPE records expired or expiring within 30 days (server-counted). */
-  ppeExpiring: number | null;
+  /** Active PPE records already expired — due now (server-counted). */
+  ppeDue: number | null;
+  /** Active PPE records expiring within 30 days (server-counted). */
+  ppeNearDue: number | null;
   /** Whether the approval queues were asked at all (manager+ accounts only, like the bell). */
   approvalsAsked: boolean;
 }
@@ -70,8 +69,7 @@ export interface ActivityItem {
 }
 
 const EMPTY_STATS: DashboardStats = {
-  employeeCount: null, activeWorkOrders: null, openBreakdowns: null,
-  pendingOvertime: null, pendingLeave: null, ppeExpiring: null, approvalsAsked: false,
+  pendingOvertime: null, pendingLeave: null, ppeDue: null, ppeNearDue: null, approvalsAsked: false,
 };
 
 export function timeAgo(iso?: string | null): string {
@@ -88,9 +86,6 @@ export function timeAgo(iso?: string | null): string {
 }
 
 // The fields this hook reads from each endpoint (all optional: a partial row must not break the homepage).
-interface WorkOrderStats { pending?: number; in_progress?: number }
-interface EmployeeRow { archived?: boolean | null }
-interface BreakdownOverview { metrics?: { open_breakdowns?: number } }
 interface PpeStatsSummary { expiring_soon?: number; expired?: number }
 interface WorkOrderRow { id: number | string; work_order_number?: string | null; job_request_details?: string | null; created_at?: string | null; date_raised?: string | null; status?: string | null; requested_by?: string }
 interface BreakdownRow { id: number | string; machine_name?: string | null; machine_id?: string | null; created_at?: string | null; breakdown_date?: string | null; priority?: string | null; artisan_name?: string }
@@ -99,9 +94,6 @@ interface DashboardLoadResult { stats: DashboardStats; activity: ActivityItem[];
 
 // The dashboard and notification shell can mount together or on separate routes.
 const DASH_URLS = {
-  employees: `${API_BASE}/api/employees?view=lookup`,
-  woStats: `${API_BASE}/api/maintenance/work-orders/stats/summary`,
-  breakdownOverview: `${API_BASE}/api/breakdowns/dashboard/overview`,
   // Only the newest 6 are ever shown (sliced below) — no reason to pull
   // the entire table over the wire on every page load.
   workOrders: `${API_BASE}/api/maintenance/work-orders?limit=6`,
@@ -116,9 +108,6 @@ const DASH_URLS = {
 
 /** One answer per endpoint, loosely typed at the boundary; buildDash re-asserts each shape. */
 export interface DashRaw {
-  employees: unknown;
-  woStats: unknown;
-  breakdownOverview: unknown;
   workOrders: unknown;
   breakdowns: unknown;
   overtimePending: unknown;
@@ -127,9 +116,6 @@ export interface DashRaw {
 }
 
 const DASH_FETCH = {
-  employees: () => fetchOrNull<unknown[]>(DASH_URLS.employees),
-  woStats: () => fetchOrNull<WorkOrderStats>(DASH_URLS.woStats),
-  breakdownOverview: () => fetchOrNull<BreakdownOverview>(DASH_URLS.breakdownOverview),
   workOrders: () => fetchOrNull<WorkOrderRow[]>(DASH_URLS.workOrders),
   breakdowns: () => fetchOrNull<BreakdownRow[] | { data?: BreakdownRow[] }>(DASH_URLS.breakdowns),
   overtimePending: () => fetchOrNull<unknown[]>(DASH_URLS.overtimePending),
@@ -147,14 +133,13 @@ async function loadDashboardData(scope: string | null, approvalsAsked: boolean):
   const read = (source: keyof DashRaw) => readDashboardSource(scope, source, PAGE_CACHE_MAX_AGE_MS);
   // Approval queues are manager+ (the bell asks the same way); unasked reads
   // as an empty answer here and is told apart by `approvalsAsked` in buildDash.
-  const [employees, woStats, breakdownOverview, workOrders, breakdowns, overtimePending, leavePending, ppeStats] = await Promise.all([
-    read('employees'), read('woStats'),
-    read('breakdownOverview'), read('workOrders'), read('breakdowns'),
+  const [workOrders, breakdowns, overtimePending, leavePending, ppeStats] = await Promise.all([
+    read('workOrders'), read('breakdowns'),
     approvalsAsked ? read('overtimePending') : Promise.resolve<unknown>([]),
     approvalsAsked ? read('leavePending') : Promise.resolve<unknown>([]),
     read('ppeStats'),
   ]);
-  return { employees, woStats, breakdownOverview, workOrders, breakdowns, overtimePending, leavePending, ppeStats };
+  return { workOrders, breakdowns, overtimePending, leavePending, ppeStats };
 }
 
 /** Pure — whether each bell-feeding dashboard endpoint answered. */
@@ -167,25 +152,9 @@ export function dashActivitySources(raw: DashRaw): SourceResult[] {
 
 /** Pure — stats + activity from one answer per endpoint. Shared by the initial load and per-source retries. */
 function buildDash(raw: DashRaw, approvalsAsked: boolean): DashboardLoadResult {
-  const employees = raw.employees as EmployeeRow[] | null;
-  const woStats = raw.woStats as WorkOrderStats | null;
-  const breakdownOverview = raw.breakdownOverview as BreakdownOverview | null;
   const ppeStats = raw.ppeStats as PpeStatsSummary | null;
   const workOrders = raw.workOrders as WorkOrderRow[] | null;
   const breakdowns = raw.breakdowns as BreakdownRow[] | { data?: BreakdownRow[] } | null;
-
-  // The register keeps departures as archived rows — the homepage counts
-  // active team members only, matching the personnel register's Active staff
-  // view (summarise) and the shared useEmployees lookup.
-  const employeeCount = Array.isArray(employees)
-    ? employees.filter(e => e?.archived !== true).length
-    : null;
-
-  const activeWorkOrders = woStats
-    ? (woStats.pending ?? 0) + (woStats.in_progress ?? 0)
-    : null;
-
-  const openBreakdowns = breakdownOverview?.metrics?.open_breakdowns ?? null;
 
   // Pending-approval counts are list lengths (the answers are already fetched
   // for the bell); unasked (not manager+) stays null so the tile hides instead
@@ -193,10 +162,9 @@ function buildDash(raw: DashRaw, approvalsAsked: boolean): DashboardLoadResult {
   const pendingOvertime = approvalsAsked ? (Array.isArray(raw.overtimePending) ? raw.overtimePending.length : null) : null;
   const pendingLeave = approvalsAsked ? (Array.isArray(raw.leavePending) ? raw.leavePending.length : null) : null;
 
-  // PPE expiring = already expired + due within 30 days, server-counted.
-  const ppeExpiring = ppeStats && typeof ppeStats.expiring_soon === 'number' && typeof ppeStats.expired === 'number'
-    ? ppeStats.expiring_soon + ppeStats.expired
-    : null;
+  // PPE due (already expired) and near due (expiring within 30 days), server-counted and shown separately.
+  const ppeDue = ppeStats && typeof ppeStats.expired === 'number' ? ppeStats.expired : null;
+  const ppeNearDue = ppeStats && typeof ppeStats.expiring_soon === 'number' ? ppeStats.expiring_soon : null;
 
   // Activity feed: merge the newest work orders + breakdowns into one timeline.
   const woItems: ActivityItem[] = Array.isArray(workOrders)
@@ -236,7 +204,7 @@ function buildDash(raw: DashRaw, approvalsAsked: boolean): DashboardLoadResult {
     .slice(0, 8);
 
   return {
-    stats: { employeeCount, activeWorkOrders, openBreakdowns, pendingOvertime, pendingLeave, ppeExpiring, approvalsAsked },
+    stats: { pendingOvertime, pendingLeave, ppeDue, ppeNearDue, approvalsAsked },
     activity,
     // A null response means the request failed (safeJson swallows it); an empty feed is a valid answer.
     activityFailed: workOrders === null || breakdowns === null,

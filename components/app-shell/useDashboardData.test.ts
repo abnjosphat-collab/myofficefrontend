@@ -38,7 +38,7 @@ beforeEach(() => {
 });
 
 describe('dashboard navigation', () => {
-  it('shares eight reads across consumers, reuses them after navigation, and refreshes after expiry', async () => {
+  it('shares five reads across consumers, reuses them after navigation, and refreshes after expiry', async () => {
     const clock = vi.spyOn(Date, 'now');
     const started = new Date('2026-12-05T10:00:00Z').getTime();
     clock.mockReturnValue(started);
@@ -48,55 +48,32 @@ describe('dashboard navigation', () => {
       const first = mount();
       const second = mount();
       await waitFor(() => expect(second.result.current.loading).toBe(false));
-      expect(fetchMock).toHaveBeenCalledTimes(8);
+      expect(fetchMock).toHaveBeenCalledTimes(5);
       first.unmount();
       second.unmount();
       const reopened = mount();
       await waitFor(() => expect(reopened.result.current.loading).toBe(false));
-      expect(fetchMock).toHaveBeenCalledTimes(8);
+      expect(fetchMock).toHaveBeenCalledTimes(5);
       reopened.unmount();
       clock.mockReturnValue(started + PAGE_CACHE_MAX_AGE_MS);
       const expired = mount();
       await waitFor(() => expect(expired.result.current.loading).toBe(false));
-      expect(fetchMock).toHaveBeenCalledTimes(16);
+      expect(fetchMock).toHaveBeenCalledTimes(10);
     } finally {
       clock.mockRestore();
     }
   });
 });
 
-describe('useDashboardData team count', () => {
-  it('excludes archived staff so the homepage matches the Active staff register', async () => {
-    fetchMock.mockImplementation((async (url: string) => {
-      const u = String(url);
-      if (u.includes('/api/employees')) {
-        return [
-          { id: 1, first_name: 'Ann', archived: false },
-          { id: 2, first_name: 'Bob', archived: true },
-          { id: 3, first_name: 'Cat' },
-        ];
-      }
-      if (u.includes('/api/maintenance/work-orders?limit=6')) return [];
-      if (u.includes('/api/breakdowns/get-breakdowns')) return [];
-      if (u.includes('/api/ppe/stats/summary')) return { expiring_soon: 0, expired: 0 };
-      if (u.includes('/summary')) return { pending: 0, in_progress: 0 };
-      if (u.includes('/overview')) return { metrics: {} };
-      return [];
-    }) as never);
-    const { result } = renderHook(() => useDashboardData());
-    await waitFor(() => expect(result.current.loading).toBe(false));
-    expect(result.current.stats.employeeCount).toBe(2);
-  });
-});
-
 describe('useDashboardData approval and PPE figures', () => {
-  it('counts pending overtime and leave, and expired plus expiring-soon PPE', async () => {
+  it('counts pending overtime and leave, and PPE due and near due separately', async () => {
     const { result } = renderHook(() => useDashboardData());
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.stats.approvalsAsked).toBe(true);
     expect(result.current.stats.pendingOvertime).toBe(2);
     expect(result.current.stats.pendingLeave).toBe(1);
-    expect(result.current.stats.ppeExpiring).toBe(3);
+    expect(result.current.stats.ppeDue).toBe(1);
+    expect(result.current.stats.ppeNearDue).toBe(2);
   });
 
   it('does not ask the approval queues below manager', async () => {
@@ -166,7 +143,7 @@ describe('useDashboardData sources and retry (U3.3)', () => {
     await waitFor(() => expect(result.current.activity.some(a => a.id === 'bd-9')).toBe(true));
     expect(callsFor('/api/breakdowns/get-breakdowns')).toBe(2);
     expect(callsFor('/api/maintenance/work-orders?limit=6')).toBe(1);
-    expect(callsFor('/api/employees')).toBe(1);
+    expect(callsFor('/api/employees')).toBe(0); // the team count was removed with the old Operations tiles
     expect(result.current.activityFailed).toBe(false);
   });
 });
