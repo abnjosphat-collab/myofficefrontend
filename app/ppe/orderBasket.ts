@@ -182,21 +182,22 @@ export function orderStages(entries: readonly OrderListEntry[]): { awaiting: Ord
   return { awaiting, pool, collectionSlips, issuedSlips };
 }
 
-/** The next slip's id for today: SLIP-YYYYMMDD-<n> (collection) or ISS-YYYYMMDD-<n> (issued),
- *  n counting today's existing slips of that kind. */
-const nextSlipSeq = (ids: readonly (string | null | undefined)[], prefix: string) => ids.reduce((max, id) => {
-  if (!id?.startsWith(prefix)) return max;
-  const n = parseInt(id.slice(prefix.length), 10);
-  return Number.isFinite(n) ? Math.max(max, n) : max;
-}, 0) + 1;
+/** Simple slip numbers (owner, 22 Dec 2026): 1, 2, 3… across the whole history of that slip kind,
+ *  not per day. The count is the distinct slips already issued (legacy SLIP-YYYYMMDD-<n> ids count
+ *  as slips used, so numbering never goes backwards); the plain-number guard keeps a mixed history
+ *  from ever reissuing a number. The date and time live on the slip's own stamp, not in its number. */
+const nextSlipNumber = (ids: readonly (string | null | undefined)[]): string => {
+  const used = new Set(ids.filter((id): id is string => !!id));
+  let n = used.size + 1;
+  while (used.has(String(n))) n += 1;
+  return String(n);
+};
 
-export function slipIdFor(entries: readonly OrderListEntry[], todayISO: string): string {
-  const prefix = `SLIP-${todayISO.replaceAll('-', '')}-`;
-  return `${prefix}${nextSlipSeq(entries.map(e => e.slip_id), prefix)}`;
+export function slipIdFor(entries: readonly OrderListEntry[]): string {
+  return nextSlipNumber(entries.map(e => e.slip_id));
 }
-export function issuedSlipIdFor(entries: readonly OrderListEntry[], todayISO: string): string {
-  const prefix = `ISS-${todayISO.replaceAll('-', '')}-`;
-  return `${prefix}${nextSlipSeq(entries.map(e => e.issued_slip_id), prefix)}`;
+export function issuedSlipIdFor(entries: readonly OrderListEntry[]): string {
+  return nextSlipNumber(entries.map(e => e.issued_slip_id));
 }
 
 /** The Monday–Sunday week `offset` weeks after the one containing `dateISO` (0 = this week). ISO strings in and out. */

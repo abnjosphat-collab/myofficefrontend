@@ -352,9 +352,12 @@ const spec = {
     await page.getByRole('tab', { name: /^Ordered/ }).click();
     await page.getByText('Ordered, waiting for collection').waitFor({ timeout: 5000 });
     await shot(page, 'ordered@1440');
+    // the slip carries only the ticked items for this trip (here: just the one just marked ordered)
+    check(await page.getByRole('button', { name: 'Generate collection slip' }).isDisabled(), 'no ticked items, no collection slip yet');
+    await page.getByRole('checkbox', { name: /Select .* for Ann Alpha/ }).first().check();
     await page.getByRole('button', { name: 'Generate collection slip' }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Generate slip' }).click();
-    const slip = dialog(/Collection slip SLIP-/);
+    const slip = dialog(/Collection slip \d+/);
     await slip.waitFor({ timeout: 5000 });
     check(await slip.getByText('Ann Alpha').isVisible(), 'the collection slip names whose item it is, for the stores trip');
     await page.waitForTimeout(700);
@@ -377,7 +380,7 @@ const spec = {
     // the separate issued slip receipts everything issued since the last one
     await page.getByRole('button', { name: 'Generate issued slip' }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Generate issued slip' }).click();
-    const issuedSlip = dialog(/Issued slip ISS-/);
+    const issuedSlip = dialog(/Issued slip \d+/);
     await issuedSlip.waitFor({ timeout: 5000 });
     check(await issuedSlip.getByText('Ann Alpha').isVisible(), 'the issued slip receipts what was handed over, person by person');
     await page.waitForTimeout(700);
@@ -667,9 +670,10 @@ const basketSpec = {
     // issuing renews its record in place and stamps the line issued for the issued slip
     await orderTable().getByRole('row', { name: /Atlas gloves/ }).getByRole('button', { name: 'Mark ordered' }).click();
     await page.getByRole('tab', { name: /^Ordered/ }).click();
+    await page.getByRole('checkbox', { name: /Select .* for Ann Alpha/ }).check();
     await page.getByRole('button', { name: 'Generate collection slip' }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Generate slip' }).click();
-    const slip2 = dialog(/Collection slip SLIP-/);
+    const slip2 = dialog(/Collection slip \d+/);
     await slip2.waitFor({ timeout: 5000 });
     await slip2.getByRole('button', { name: 'Close', exact: true }).click();
     const iss = dialog('Issue PPE');

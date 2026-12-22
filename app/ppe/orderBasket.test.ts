@@ -244,9 +244,14 @@ describe('orderStages', () => {
     expect(s.issuedSlips[0].entries.map(e => e.record_id)).toEqual(['d']);
   });
 
-  it('numbers the next slips after the highest of today\'s existing ones', () => {
+  it('numbers the next slips simply, continuing after every slip already issued', () => {
     const entries = [line('a', { slip_id: 'SLIP-20261022-1' }), line('b', { slip_id: 'SLIP-20261022-3', issued_slip_id: 'ISS-20261022-1' }), line('c', { slip_id: 'SLIP-20261021-9' })];
-    expect(slipIdFor(entries, TODAY)).toBe('SLIP-20261022-4');
-    expect(issuedSlipIdFor(entries, TODAY)).toBe('ISS-20261022-2');
+    // Three legacy collection slips exist, so the next simple number is 4; one legacy issued slip, so 2.
+    expect(slipIdFor(entries)).toBe('4');
+    expect(issuedSlipIdFor(entries)).toBe('2');
+    expect(slipIdFor([])).toBe('1');
+    expect(issuedSlipIdFor([])).toBe('1');
+    // A plain-number history never reissues a number it has already used.
+    expect(slipIdFor([line('a', { slip_id: '1' }), line('b', { slip_id: '3' })])).toBe('4');
   });
 });

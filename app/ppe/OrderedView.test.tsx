@@ -37,12 +37,25 @@ describe('OrderedView', () => {
     expect(onUnorder).not.toHaveBeenCalled();
   });
 
-  it('generates the collection slip only after confirming', async () => {
+  it('generates the collection slip for the ticked items only, after confirming', async () => {
     const user = userEvent.setup();
-    const { onGenerateCollectionSlip } = setup([entry('a')]);
+    const { onGenerateCollectionSlip } = setup([entry('a'), entry('b', { employee_id: 'C2', employee_name: 'Ben Beta', ppe_type: 'gloves', item_name: 'Gloves' })]);
+    const generate = screen.getByRole('button', { name: /Generate collection slip/ });
+    expect(generate).toBeDisabled();
+    await user.click(screen.getByRole('checkbox', { name: /Select Helmet, size L for Ann Alpha/ }));
+    expect(generate).not.toBeDisabled();
+    await user.click(generate);
+    await user.click(await screen.findByRole('button', { name: /^Generate slip$/ }));
+    expect(onGenerateCollectionSlip).toHaveBeenCalledWith('1', ['a']);
+  });
+
+  it('selects every awaiting item at once when asked', async () => {
+    const user = userEvent.setup();
+    const { onGenerateCollectionSlip } = setup([entry('a'), entry('b', { employee_id: 'C2', employee_name: 'Ben Beta', ppe_type: 'gloves', item_name: 'Gloves' })]);
+    await user.click(screen.getByRole('button', { name: /^Select all$/ }));
     await user.click(screen.getByRole('button', { name: /Generate collection slip/ }));
     await user.click(await screen.findByRole('button', { name: /^Generate slip$/ }));
-    expect(onGenerateCollectionSlip).toHaveBeenCalledWith(expect.stringMatching(/^SLIP-\d{8}-1$/));
+    expect(onGenerateCollectionSlip).toHaveBeenCalledWith('1', expect.arrayContaining(['a', 'b']));
   });
 
   it('offers Issue on collection-slip lines, and Mark issued on free lines', async () => {
@@ -64,6 +77,6 @@ describe('OrderedView', () => {
     expect(screen.getByText(/Issued, waiting for the issued slip/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /Generate issued slip/ }));
     await user.click(await screen.findByRole('button', { name: /^Generate issued slip$/ }));
-    expect(onGenerateIssuedSlip).toHaveBeenCalledWith(expect.stringMatching(/^ISS-\d{8}-1$/));
+    expect(onGenerateIssuedSlip).toHaveBeenCalledWith('1');
   });
 });
