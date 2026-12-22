@@ -1,4 +1,4 @@
-import { apiListGeneration, freshApiSnapshot, loadApiSnapshot, resourceCacheKey } from '@/lib/apiListCache';
+import { freshApiSnapshot, loadApiSnapshot, resourceCacheKey } from '@/lib/apiListCache';
 
 /** Share recent successful responses across shell mounts and simultaneous refreshes. */
 export async function readShellData<T>(
@@ -11,12 +11,12 @@ export async function readShellData<T>(
   const key = resourceCacheKey(scope, path);
   const cached = freshApiSnapshot<T>(key, maxAge);
   if (cached) return cached.data;
-  const generation = apiListGeneration();
   const snapshot = await loadApiSnapshot(key, read, data => data != null);
-  if (generation !== apiListGeneration()) {
-    // A write or session transition superseded this result. The next shell
-    // refresh can request a new one under its confirmed account.
-    throw new Error('The data changed while loading.');
-  }
+  // A write elsewhere during the read bumps the cache generation, which stops
+  // this answer being CACHED (loadApiSnapshot's job) — but the data itself is
+  // fresh from the network and must still reach the caller. Throwing it away
+  // (the old behaviour) made bell sources report "failed" after any concurrent
+  // write even though the read succeeded (owner audit, 22 Dec 2026). Callers
+  // scope-guard their state, so a superseded answer cannot leak across accounts.
   return snapshot.data;
 }

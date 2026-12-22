@@ -4,7 +4,7 @@ import { useDashboardData } from './useDashboardData';
 import { useOperationalAlerts } from './useOperationalAlerts';
 import { useNoticeAlerts } from './useNoticeAlerts';
 import { useMyWorkAlerts } from './useMyWorkAlerts';
-import { countUnseen, useNotifications, type Notification } from './useNotifications';
+import { countUnseen, countUnseenEntities, entityKeyOf, expandSiblingIds, useNotifications, type Notification } from './useNotifications';
 
 vi.mock('./useDashboardData', () => ({ useDashboardData: vi.fn() }));
 vi.mock('./useOperationalAlerts', () => ({
@@ -102,6 +102,29 @@ describe('useNotifications totals and merge (U3.2)', () => {
     expect(result.current.notifications.map(n => n.id)).toEqual(['leave-1', 'leave-2', 'notice-1', 'wo-1']);
   });
 
+  it('ignores the legacy unscoped seen cache but honours the per-account one', async () => {
+    window.localStorage.setItem('oz_notifSeen', JSON.stringify(['leave-1']));
+    window.localStorage.setItem('oz_notifSeen:test-user', JSON.stringify(['leave-2']));
+    const { result } = renderHook(() => useNotifications());
+    await waitFor(() => expect(result.current.notifications.find(n => n.id === 'leave-2')?.unread).toBe(false));
+    expect(result.current.notifications.find(n => n.id === 'leave-1')?.unread).toBe(true);
+  });
+
+  it('posts large read queues in chunks of at most 500', async () => {
+    const { result } = renderHook(() => useNotifications());
+    const ids = Array.from({ length: 501 }, (_, i) => `bulk-${i}`);
+    act(() => { result.current.markRead(ids); });
+    await waitFor(() => {
+      const posts = apiMock.mock.calls.filter(([p]) => String(p).includes('/api/notifications/read'));
+      const sent = posts.flatMap(([, init]) => (JSON.parse(String((init as RequestInit | undefined)?.body ?? '{}')).ids as string[]));
+      expect(sent.length).toBe(501);
+    });
+    const posts = apiMock.mock.calls.filter(([p]) => String(p).includes('/api/notifications/read'));
+    for (const [, init] of posts) {
+      expect((JSON.parse(String((init as RequestInit | undefined)?.body ?? '{}')).ids as string[]).length).toBeLessThanOrEqual(500);
+    }
+  });
+
   it('marks one row read on click and all on mark-all', async () => {
     const { result } = renderHook(() => useNotifications());
     expect(result.current.unreadCount).toBe(11);
@@ -171,6 +194,63 @@ describe('useNotifications assigned-to-me (M8)', () => {
     expect(result.current.failedSources[0]).toEqual({ source: 'mywork', label: 'Assigned to me', ok: false });
     result.current.retry('mywork');
     expect(reloadMyWork).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('one work order, one notification (entity dedupe)', () => {
+  it('shows and counts the same work order once across mywork, overdue and activity', async () => {
+    myWorkMock.mockReturnValue({
+      alerts: [{ id: 'wo-mine-7', group: 'mywork', action: 'mine', module: 'M', icon: (() => null), time: '', timestamp: 3, status: 'pending', href: '/maintenance?open=7' }],
+      loading: false, failed: false, total: { total: 1, shown: 1 }, backlogIds: ['wo-mine-7'],
+      sources: [{ source: 'mywork', label: 'Assigned to me', ok: true }], reloadSource: reloadMyWork,
+    });
+    opMock.mockReturnValue({
+      alerts: [{ id: 'wo-overdue-7', group: 'workorders', action: 'overdue', module: 'M', icon: (() => null), time: '', timestamp: 2, status: 'critical', href: '/maintenance?open=7' }],
+      loading: false, failed: false, totals: OP_TOTALS,
+      backlogIdsByGroup: { pw: [], leave: [], overtime: [], sheq: [], workorders: ['wo-overdue-7'], signoff: [], tasks: [], feedback: [] },
+      sources: [], reloadSource: reloadOp, reloadSources: reloadOps,
+    });
+    dashMock.mockReturnValue({
+      stats: { pendingOvertime: null, pendingLeave: null, ppeDue: null, ppeNearDue: null, approvalsAsked: false },
+      activity: [{ id: 'wo-7', group: 'activity', action: 'activity', module: 'M', icon: (() => null), time: '', timestamp: 1, status: 'normal', href: '/maintenance?open=7' }],
+      loading: false, activityFailed: false, sources: [], reloadSource: reloadDash,
+    });
+    noticeMock.mockReturnValue({ notices: [], alerts: [], loading: false, failed: false, sources: [], reload: reloadNotices });
+    const { result } = renderHook(() => useNotifications());
+    const woRows = result.current.notifications.filter(n => entityKeyOf(n.id) === 'wo:7');
+    expect(woRows).toHaveLength(1);
+    expect(woRows[0].id).toBe('wo-mine-7'); // your own job outranks the shared queues
+    expect(result.current.unreadCount).toBe(1);
+    act(() => { result.current.markRead(['wo-mine-7']); });
+    await waitFor(() => expect(result.current.unreadCount).toBe(0));
+    await waitFor(() => {
+      const posts = apiMock.mock.calls.filter(([p]) => String(p).includes('/api/notifications/read'));
+      const sent = posts.flatMap(([, init]) => (JSON.parse(String((init as RequestInit | undefined)?.body ?? '{}')).ids as string[]));
+      expect(sent).toEqual(expect.arrayContaining(['wo-mine-7', 'wo-overdue-7', 'wo-7']));
+    });
+    expect(result.current.notifications.find(n => entityKeyOf(n.id) === 'wo:7')?.unread).toBe(false);
+  });
+});
+
+describe('notification entity helpers', () => {
+  it('maps every work-order producer id to one entity and leaves other ids alone', () => {
+    expect(entityKeyOf('wo-mine-7')).toBe('wo:7');
+    expect(entityKeyOf('wo-overdue-7')).toBe('wo:7');
+    expect(entityKeyOf('wo-signoff-7')).toBe('wo:7');
+    expect(entityKeyOf('wo-7')).toBe('wo:7');
+    expect(entityKeyOf('leave-7')).toBe('leave-7');
+    expect(entityKeyOf('notice-7')).toBe('notice-7');
+  });
+
+  it('expands a mark to sibling ids and keeps ids outside the universe', () => {
+    expect(expandSiblingIds(['wo-mine-7'], ['wo-7', 'wo-overdue-7', 'leave-1']).sort()).toEqual(['wo-7', 'wo-mine-7', 'wo-overdue-7']);
+    expect(expandSiblingIds(['bulk-1'], ['leave-1'])).toEqual(['bulk-1']);
+  });
+
+  it('counts unseen entities, not producer ids', () => {
+    expect(countUnseenEntities(['wo-7', 'wo-mine-7', 'leave-1'], new Set())).toBe(2);
+    expect(countUnseenEntities(['wo-7', 'wo-mine-7'], new Set(['wo-7']))).toBe(0);
+    expect(countUnseenEntities(undefined, new Set())).toBe(0);
   });
 });
 

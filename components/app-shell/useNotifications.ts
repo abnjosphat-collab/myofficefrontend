@@ -22,11 +22,21 @@ const SEEN_KEY = 'oz_notifSeen';
 /** Pre-fix unscoped pending queue. Never flushed under another account: dropped on first per-account sync. */
 const LEGACY_PENDING_KEY = 'oz_notifPending';
 const pendingKey = (userId: string) => `oz_notifPending:${userId}`;
+/** Seen cache is per account (owner audit, 22 Dec 2026): the old single unscoped key showed the
+ *  previous account's reads on a shared browser until the server sync landed — and indefinitely
+ *  when it could not. Signed-out renders keep the legacy key; the server copy replaces it per
+ *  account on sync, and the legacy key is removed then. */
+const seenKeyFor = (userId: string | null) => (userId ? `oz_notifSeen:${userId}` : SEEN_KEY);
+/** Local seen/pending caps, matching the server's per-account retention (backend KEEP). 500 was
+ *  too small: marks aged out while their items were still in a live backlog and resurrected. */
+const SEEN_CAP = 5000;
+/** Per-request post size for read saves (the server payload limit); larger queues post in chunks. */
+const READ_POST_CHUNK = 500;
 const SEEN_EVENT = 'oz-notif-seen-changed';
 
 /** The stored list exactly as written: a string, so React can compare snapshots by value. */
-function readSeenRaw(): string {
-  try { return window.localStorage.getItem(SEEN_KEY) ?? ''; } catch { return ''; }
+function readSeenRaw(key: string = SEEN_KEY): string {
+  try { return window.localStorage.getItem(key) ?? ''; } catch { return ''; }
 }
 
 function parseSeen(raw: string): string[] {
@@ -36,9 +46,9 @@ function parseSeen(raw: string): string[] {
   } catch { return []; }
 }
 
-function readSeen(): string[] {
+function readSeen(key: string = SEEN_KEY): string[] {
   if (typeof window === 'undefined') return [];
-  return parseSeen(readSeenRaw());
+  return parseSeen(readSeenRaw(key));
 }
 
 // Another tab (storage) or another component on this page (SEEN_EVENT) changed the list.
@@ -51,12 +61,12 @@ function subscribeSeen(onChange: () => void) {
   };
 }
 
-function writeSeen(ids: string[]) {
+function writeSeen(ids: string[], key: string = SEEN_KEY) {
   if (typeof window === 'undefined') return;
   try {
-    // Cap so the seen-list can't grow unbounded as activity ids churn (matches the server's keep-newest-500).
-    const capped = ids.slice(-500);
-    window.localStorage.setItem(SEEN_KEY, JSON.stringify(capped));
+    // Cap so the seen-list can't grow unbounded as activity ids churn (matches the server's retention).
+    const capped = ids.slice(-SEEN_CAP);
+    window.localStorage.setItem(key, JSON.stringify(capped));
     // Defer so a caller inside another component's setState batch (e.g. the bell
     // toggle) doesn't synchronously setState in every useNotifications subscriber.
     queueMicrotask(() => window.dispatchEvent(new CustomEvent(SEEN_EVENT)));
@@ -73,30 +83,38 @@ function readPendingFor(key: string): string[] {
 
 function writePendingFor(key: string, ids: string[]) {
   if (typeof window === 'undefined') return;
-  try { window.localStorage.setItem(key, JSON.stringify(ids.slice(-500))); } catch { /* storage unavailable — non-fatal */ }
+  try { window.localStorage.setItem(key, JSON.stringify(ids.slice(-SEEN_CAP))); } catch { /* storage unavailable — non-fatal */ }
 }
 
 let syncForUser: string | null = null;
-let flushInFlight: Promise<void> | null = null;
+/** Last successful server sync per account (epoch ms): focus re-syncs are throttled to this window. */
+const lastSyncAt = new Map<string, number>();
+const RESYNC_MS = 30_000;
+/** One flush in flight per account; a second account's queue never waits on (or is dropped by) the first's. */
+const flushInFlight = new Map<string, Promise<void>>();
 let lastPendingToast = 0;
 /** Ids marked read in this page load, by account. A sync that lands after its save succeeded must not wipe it back to unread. */
 const markedThisLoad = new Map<string, string>();
 
-/** POSTs one account's queued read ids to the server; ids stay queued (and read locally) until the server confirms. */
+/** POSTs one account's queued read ids to the server (in per-request chunks); ids stay queued
+ *  (and read locally) until the server confirms each chunk. */
 function flushPending(userId: string | null): Promise<void> {
   if (!userId) return Promise.resolve();
-  if (flushInFlight) return flushInFlight;
+  const existing = flushInFlight.get(userId);
+  if (existing) return existing;
   const key = pendingKey(userId);
   const run = (async () => {
     try {
-      const ids = readPendingFor(key);
-      if (ids.length === 0) return;
-      const res = await apiFetch('/api/notifications/read', {
-        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ids }),
-      });
-      if (!res.ok) throw new Error('read save failed');
-      const done = new Set(ids);
-      writePendingFor(key, readPendingFor(key).filter(id => !done.has(id)));
+      for (;;) {
+        const ids = readPendingFor(key).slice(0, READ_POST_CHUNK);
+        if (ids.length === 0) return;
+        const res = await apiFetch('/api/notifications/read', {
+          method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ids }),
+        });
+        if (!res.ok) throw new Error('read save failed');
+        const done = new Set(ids);
+        writePendingFor(key, readPendingFor(key).filter(id => !done.has(id)));
+      }
     } catch {
       if (Date.now() - lastPendingToast > 60_000) {
         lastPendingToast = Date.now();
@@ -104,8 +122,8 @@ function flushPending(userId: string | null): Promise<void> {
       }
     }
   })();
-  flushInFlight = run;
-  void run.finally(() => { if (flushInFlight === run) flushInFlight = null; });
+  flushInFlight.set(userId, run);
+  void run.finally(() => { if (flushInFlight.get(userId) === run) flushInFlight.delete(userId); });
   return run;
 }
 
@@ -117,24 +135,27 @@ function queuePending(ids: string[], userId: string | null) {
   void flushPending(userId);
 }
 
-/** One server sync per account per page load: the account's read ids become the
- *  local seen set (plus anything still queued offline for that account), so
- *  another account sharing this browser — signed in without a reload — starts
- *  from its own reads, not the previous account's, and never flushes the
- *  previous account's queued ids under its own token. */
-async function syncReads(userId: string | null): Promise<void> {
+/** Server sync of the account's read ids into its scoped local seen set (union: server ids,
+ *  anything still queued offline for that account, this load's marks, and what this device
+ *  already had — a re-sync never un-reads anything). Runs once per account per page load, then
+ *  again on focus throttled to RESYNC_MS, so reads made on another machine land here without a
+ *  reload. Another account sharing this browser starts from its own scoped set, never the
+ *  previous account's, and never flushes the previous account's queued ids under its own token. */
+async function syncReads(userId: string | null, force = false): Promise<void> {
   if (!userId || typeof window === 'undefined') return;
-  if (syncForUser === userId) return;
+  if (syncForUser === userId && (!force || Date.now() - (lastSyncAt.get(userId) ?? 0) < RESYNC_MS)) return;
   syncForUser = userId;
   const key = pendingKey(userId);
-  try { window.localStorage.removeItem(LEGACY_PENDING_KEY); } catch { /* storage unavailable */ }
+  const seenKey = seenKeyFor(userId);
+  try { window.localStorage.removeItem(LEGACY_PENDING_KEY); window.localStorage.removeItem(SEEN_KEY); } catch { /* storage unavailable */ }
   try {
     const res = await apiFetch('/api/notifications/reads');
     if (!res.ok) throw new Error('reads load failed');
     const data = await res.json().catch(() => null) as { ids?: unknown } | null;
     const serverIds = Array.isArray(data?.ids) ? data.ids.filter((x): x is string => typeof x === 'string') : [];
     const mineMarked = [...markedThisLoad].filter(([, u]) => u === userId).map(([id]) => id);
-    writeSeen(Array.from(new Set([...serverIds, ...readPendingFor(key), ...mineMarked])));
+    writeSeen(Array.from(new Set([...readSeen(seenKey), ...serverIds, ...readPendingFor(key), ...mineMarked])), seenKey);
+    lastSyncAt.set(userId, Date.now());
     void flushPending(userId);
   } catch {
     syncForUser = null;
@@ -159,6 +180,34 @@ export function countUnseen(ids: readonly string[] | undefined, seen: ReadonlySe
   return n;
 }
 
+/** Pure — the underlying record a notification id belongs to. One work order surfaces under up to
+ *  four producer ids (assigned-to-me `wo-mine-`, overdue `wo-overdue-`, awaiting sign-off
+ *  `wo-signoff-`, activity tail `wo-`); counting or marking those as separate notifications
+ *  inflated the badge and left sibling rows unread after a click (owner audit, 22 Dec 2026). */
+export function entityKeyOf(id: string): string {
+  const wo = /^(?:wo-mine-|wo-overdue-|wo-signoff-|wo-)(.+)$/.exec(id);
+  return wo ? `wo:${wo[1]}` : id;
+}
+
+/** Pure — the given ids plus every sibling id in the universe belonging to the same entities. */
+export function expandSiblingIds(ids: readonly string[], universe: readonly string[]): string[] {
+  const wanted = new Set(ids.map(entityKeyOf));
+  return Array.from(new Set([...ids, ...universe.filter(id => wanted.has(entityKeyOf(id)))]));
+}
+
+/** Pure — distinct entities in an id list that no seen id belongs to (an entity is read when
+ *  any of its producer ids was marked, even before sibling expansion runs). */
+export function countUnseenEntities(ids: readonly string[] | undefined, seen: ReadonlySet<string>): number {
+  if (!ids) return 0;
+  const seenEntities = new Set([...seen].map(entityKeyOf));
+  const entities = new Set<string>();
+  for (const id of ids) {
+    const key = entityKeyOf(id);
+    if (!seenEntities.has(key)) entities.add(key);
+  }
+  return entities.size;
+}
+
 /** Groups whose every backlog row is critical: any unseen id there makes the bell urgent. */
 const CRITICAL_GROUPS: readonly BellGroup[] = ['sheq', 'workorders', 'tasks'];
 
@@ -167,22 +216,24 @@ const EMPTY_OP_BACKLOG: Record<OpGroup, string[]> = {
 };
 
 /** Share read status; syncs the account's server reads once per account per
- *  page load and retries queued saves on focus. */
+ *  page load, re-syncs (throttled) and retries queued saves on focus. */
 export function useNotificationReadState() {
   const { user } = useAuth();
   const userId = user?.id ?? null;
-  const seenRaw = useSyncExternalStore(subscribeSeen, readSeenRaw, () => '');
+  const seenKey = seenKeyFor(userId);
+  const getSeenRaw = useCallback(() => readSeenRaw(seenKey), [seenKey]);
+  const seenRaw = useSyncExternalStore(subscribeSeen, getSeenRaw, () => '');
   const seenSet = useMemo(() => new Set(parseSeen(seenRaw)), [seenRaw]);
   useEffect(() => {
     void syncReads(userId);
-    const retry = () => { void syncReads(userId); void flushPending(userId); };
+    const retry = () => { void syncReads(userId, true); void flushPending(userId); };
     window.addEventListener('focus', retry);
     return () => window.removeEventListener('focus', retry);
   }, [userId]);
   const markRead = useCallback((ids: string[]) => {
-    writeSeen(Array.from(new Set([...readSeen(), ...ids])));
+    writeSeen(Array.from(new Set([...readSeen(seenKey), ...ids])), seenKey);
     queuePending(ids, userId);
-  }, [userId]);
+  }, [userId, seenKey]);
   return { seenSet, markRead };
 }
 
@@ -204,10 +255,35 @@ export function useNotifications() {
   // Notices come next — still worth seeing promptly, but not a personal approval queue.
   const merged = useMemo(() => [...myWorkAlerts, ...alerts, ...noticeAlerts, ...activity], [myWorkAlerts, alerts, noticeAlerts, activity]);
 
-  const notifications = useMemo<Notification[]>(
-    () => merged.map(a => ({ ...a, unread: !seenSet.has(a.id) })),
-    [merged, seenSet],
-  );
+  // Every id any producer currently knows (loaded rows plus both backlogs): the universe the
+  // entity-level read state is expanded over.
+  const universe = useMemo(() => Array.from(new Set([
+    ...merged.map(a => a.id),
+    ...OP_GROUPS.flatMap(g => opBacklog[g] ?? []),
+    ...myBacklog,
+  ])), [merged, opBacklog, myBacklog]);
+
+  // An entity is read when any of its producer ids was marked (sibling marks land together now,
+  // but older seen sets may hold only one): expand the seen set over the universe.
+  const effectiveSeen = useMemo(() => {
+    const seenEntities = new Set<string>();
+    for (const id of universe) if (seenSet.has(id)) seenEntities.add(entityKeyOf(id));
+    if (seenEntities.size === 0) return seenSet;
+    const out = new Set(seenSet);
+    for (const id of universe) if (seenEntities.has(entityKeyOf(id))) out.add(id);
+    return out;
+  }, [seenSet, universe]);
+
+  // One row per underlying record (first producer wins — your own jobs outrank the shared
+  // queues, which outrank the activity tail, per the merge order above).
+  const notifications = useMemo<Notification[]>(() => {
+    const byEntity = new Map<string, Notification>();
+    for (const a of merged) {
+      const key = entityKeyOf(a.id);
+      if (!byEntity.has(key)) byEntity.set(key, { ...a, unread: !effectiveSeen.has(a.id) });
+    }
+    return [...byEntity.values()];
+  }, [merged, effectiveSeen]);
 
   // True unread per group, over the whole backlog — not just the slice the
   // panel shows. Notices load whole, so theirs is the loaded unread count.
@@ -219,22 +295,24 @@ export function useNotifications() {
     const loadedUnread = (g: BellGroup) => notifications.filter(n => n.group === g && n.unread).length;
     for (const g of OP_GROUPS) {
       const ids = opBacklog[g];
-      out[g] = ids && ids.length > 0 ? countUnseen(ids, seenSet) : loadedUnread(g);
+      out[g] = ids && ids.length > 0 ? countUnseenEntities(ids, effectiveSeen) : loadedUnread(g);
     }
-    out.mywork = myBacklog.length > 0 ? countUnseen(myBacklog, seenSet) : loadedUnread('mywork');
-    out.notices = noticeAlerts.filter(n => !seenSet.has(n.id)).length;
+    out.mywork = myBacklog.length > 0 ? countUnseenEntities(myBacklog, effectiveSeen) : loadedUnread('mywork');
+    out.notices = noticeAlerts.filter(n => !effectiveSeen.has(n.id)).length;
     return out;
-  }, [opBacklog, myBacklog, noticeAlerts, seenSet, notifications]);
+  }, [opBacklog, myBacklog, noticeAlerts, effectiveSeen, notifications]);
 
-  const tailUnread = useMemo(
-    () => notifications.filter(n => n.unread && (n.group === 'activity' || !n.group)).length,
-    [notifications],
-  );
-
-  const unreadCount = useMemo(
-    () => tailUnread + Object.values(groupUnread).reduce((sum, n) => sum + n, 0),
-    [groupUnread, tailUnread],
-  );
+  // The badge counts distinct records, not producer ids: one work order in two queues is one
+  // unread notification (its group headers still count their own queue's unseen entities).
+  const unreadCount = useMemo(() => {
+    const entities = new Set<string>();
+    const addUnseen = (ids: readonly string[]) => { for (const id of ids) if (!effectiveSeen.has(id)) entities.add(entityKeyOf(id)); };
+    for (const g of OP_GROUPS) addUnseen(opBacklog[g] ?? []);
+    addUnseen(myBacklog);
+    addUnseen(noticeAlerts.map(n => n.id));
+    for (const n of notifications) if (n.unread) entities.add(entityKeyOf(n.id));
+    return entities.size;
+  }, [opBacklog, myBacklog, noticeAlerts, notifications, effectiveSeen]);
 
   /** Urgent when a loaded critical row is unread, or unseen backlog remains in a critical group. */
   const urgentUnread = useMemo(
@@ -295,5 +373,11 @@ export function useNotifications() {
   // remain, retry every 15 s and on focus; the loop disables itself the moment all heal.
   useAutoRefresh(retryAll, { every: 15_000, focus: true, enabled: failedSources.length > 0 });
 
-  return { notifications, unreadCount, groupUnread, urgentUnread, loading, failed, markAllRead, markRead, totals, failedSources, retry, retryAll };
+  // Marks expand to every sibling id of the same record, so one click settles the entity in
+  // every queue and on every device (the panel's row click and check button both land here).
+  const markReadExpanded = useCallback((ids: string[]) => {
+    markRead(expandSiblingIds(ids, universe));
+  }, [markRead, universe]);
+
+  return { notifications, unreadCount, groupUnread, urgentUnread, loading, failed, markAllRead, markRead: markReadExpanded, totals, failedSources, retry, retryAll };
 }
