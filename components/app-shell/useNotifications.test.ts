@@ -46,7 +46,7 @@ beforeEach(() => {
   window.localStorage.clear();
   apiMock.mockResolvedValue(jsonRes({ ids: [] }));
   dashMock.mockReturnValue({
-    stats: { employeeCount: null, activeWorkOrders: null, openBreakdowns: null, pendingOvertime: null, pendingLeave: null, ppeExpiring: null, approvalsAsked: false },
+    stats: { pendingOvertime: null, pendingLeave: null, ppeDue: null, ppeNearDue: null, approvalsAsked: false },
     activity: [item('wo-1', 'activity')], loading: false, activityFailed: false,
     sources: [
       { source: 'activity-workorders', label: 'Work order activity', ok: true },
