@@ -363,6 +363,15 @@ const spec = {
     await page.waitForTimeout(700);
     await shot(page, 'collection-slip@1440');
     await slip.getByRole('button', { name: 'Close', exact: true }).click();
+    // the slip date can be adjusted afterwards: restamps the slip lines, items unchanged, header date follows
+    await page.getByRole('button', { name: 'Adjust date' }).first().click();
+    const adj = dialog(/Adjust collection slip \d+ date/);
+    await adj.waitFor({ timeout: 5000 });
+    await adj.getByLabel(/Slip date and time/).fill('2026-12-20T08:30');
+    await adj.getByRole('button', { name: 'Save date' }).click();
+    for (let i = 0; i < 50 && !String(ORDER.get(dueId)?.slipped_at || '').startsWith('2026-12-20'); i += 1) await page.waitForTimeout(200);
+    check(String(ORDER.get(dueId)?.slipped_at || '').startsWith('2026-12-20') && !!ORDER.get(dueId)?.slip_id, 'adjusting the slip date restamps the slip on the shared list', JSON.stringify(ORDER.get(dueId)));
+    check(await page.getByText(/20 Dec 2026/).first().isVisible(), 'the slip heading shows the adjusted date');
     // issuing from the collection slip renews the item in place (new issue date, expiry from the matrix, still active = In date); nothing is marked returned
     const before = calls.length;
     await page.getByRole('button', { name: 'Issue', exact: true }).first().click();

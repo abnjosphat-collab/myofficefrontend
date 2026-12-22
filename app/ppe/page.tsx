@@ -445,6 +445,7 @@ function PPEContent() {
               onUnorder={entry => order.stamp([entry.record_id], { ordered_at: '' })}
               onGenerateCollectionSlip={(slipId, recordIds) => order.stamp(recordIds, { slip_id: slipId, slipped_at: new Date().toISOString() })}
               onGenerateIssuedSlip={slipId => order.stamp(stages.pool.map(e => e.record_id), { issued_slip_id: slipId, issued_slipped_at: new Date().toISOString() })}
+              onAdjustSlipDate={(kind, recordIds, whenIso) => order.stamp(recordIds, kind === 'collection' ? { slipped_at: whenIso } : { issued_slipped_at: whenIso })}
               onGoToOrder={() => setTab('order')}
             />
           </DataRegion>

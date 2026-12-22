@@ -5,15 +5,16 @@
 // stores can a line be Issued, which stamps it into the issued pool. Generating the issued slip then
 // seals that pool onto a separate receipt. Both slips stay printable and downloadable from the history.
 // Issue never appears before Ordered. Slip numbers are simple (1, 2, 3…); the date and time sit at the
-// top of the printed slip.
+// top of the printed slip and can be adjusted afterwards (restamps the slip, never its items).
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Button, Checkbox, Dialog, EmptyState, Notice, ZoomLink, useConfirm } from '@/components/ui-system';
+import { Button, Checkbox, Dialog, EmptyState, Field, Input, Notice, ZoomLink, useConfirm } from '@/components/ui-system';
 import { DownloadButton, type DLColumn } from '@/components/shared/DownloadButton';
 import { fmtDate, fmtDateTime } from '@/components/shared/utils';
 import { exportFilename } from '@/lib/exportUtils';
 import { normalizeSection } from '@/lib/sections';
+import { toLocalISODate } from '@/lib/dates';
 import { type OrderListEntry } from './calcPPE';
 import { formatMineNumber } from '@/lib/registerMatch';
 import { issuedSlipIdFor, orderStages, slipIdFor } from './orderBasket';
@@ -61,7 +62,7 @@ const slipRows = (entries: OrderListEntry[]) => entries.map(e => ({
 /** One slip document (collection before the stores trip, issued receipt after): people, their items, signature space.
  *  The sheet carries its own heading with the slip number and the date and time at the top, because only the
  *  sheet prints — the dialog chrome around it does not reach the paper. */
-function SlipDialog({ title, description, kind, when, entries, sections, onClose }: { title: string; description?: string; kind: 'collection' | 'issued'; when: string | null; entries: OrderListEntry[] | null; sections?: Map<string, string>; onClose: () => void }) {
+function SlipDialog({ title, description, kind, when, entries, sections, onClose, onAdjustDate }: { title: string; description?: string; kind: 'collection' | 'issued'; when: string | null; entries: OrderListEntry[] | null; sections?: Map<string, string>; onClose: () => void; onAdjustDate?: () => void }) {
   const groups = useMemo(() => (entries ? byPerson(entries, sections) : []), [entries, sections]);
   return (
     <Dialog
@@ -69,6 +70,7 @@ function SlipDialog({ title, description, kind, when, entries, sections, onClose
       title={title} description={description}
       footer={entries ? <>
         <Button onClick={onClose}>Close</Button>
+        {onAdjustDate && <Button icon="calendar" onClick={onAdjustDate}>Adjust date</Button>}
         <DownloadButton data={slipRows(entries)} columns={SLIP_DOWNLOAD_COLUMNS} filename={exportFilename(title.replace(/\W+/g, '_'))} title={title} subtitle={`${qtyOf(entries)} items`} />
         <Button icon="print" onClick={() => window.print()}>Print slip</Button>
       </> : undefined}
@@ -105,9 +107,47 @@ function SlipDialog({ title, description, kind, when, entries, sections, onClose
   );
 }
 
+const pad2 = (n: number) => String(n).padStart(2, '0');
+/** Stored ISO stamp → the local `datetime-local` input value (blank when there is no stamp). */
+const toLocalInput = (iso: string | null): string => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? '' : `${toLocalISODate(d)}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+};
+/** `datetime-local` input value → stored ISO stamp (null when blank/invalid). */
+const fromLocalInput = (value: string): string | null => {
+  if (!value) return null;
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+};
+
+interface SlipDateTarget { kind: 'collection' | 'issued'; slipId: string; when: string | null; recordIds: string[] }
+
+/** Adjust one slip's printed date and time (owner, 22 Dec): restamps every line on the slip; items never change.
+ *  Mounted only while a slip is being adjusted (keyed by the slip), so the input seeds from that slip's stamp. */
+function SlipDateDialog({ target, onClose, onSave }: { target: SlipDateTarget; onClose: () => void; onSave: (kind: 'collection' | 'issued', recordIds: string[], whenIso: string) => void }) {
+  const [value, setValue] = useState(() => toLocalInput(target.when));
+  const iso = fromLocalInput(value);
+  return (
+    <Dialog
+      open onOpenChange={o => { if (!o) onClose(); }}
+      title={`Adjust ${target.kind} slip ${target.slipId} date`}
+      description="This restamps the date and time printed on the slip. The items on it do not change."
+      footer={<>
+        <Button onClick={onClose}>Cancel</Button>
+        <Button icon="check" disabled={!iso} onClick={() => { if (iso) { onSave(target.kind, target.recordIds, iso); onClose(); } }}>Save date</Button>
+      </>}
+    >
+      <Field label="Slip date and time">
+        <Input type="datetime-local" aria-label="Slip date and time" value={value} onChange={e => setValue(e.target.value)} />
+      </Field>
+    </Dialog>
+  );
+}
+
 type OpenDoc = { kind: 'collection' | 'issued'; id: string } | null;
 
-export function OrderedView({ entries, sections, onIssue, onMarkIssued, onUnorder, onGenerateCollectionSlip, onGenerateIssuedSlip, onGoToOrder }: {
+export function OrderedView({ entries, sections, onIssue, onMarkIssued, onUnorder, onGenerateCollectionSlip, onGenerateIssuedSlip, onAdjustSlipDate, onGoToOrder }: {
   entries: OrderListEntry[];
   /** Current register section by normalised mine number (for the person headings). */
   sections?: Map<string, string>;
@@ -119,6 +159,8 @@ export function OrderedView({ entries, sections, onIssue, onMarkIssued, onUnorde
   onGenerateCollectionSlip: (slipId: string, recordIds: string[]) => void;
   /** Seal every issued-but-unslipped line onto an issued slip with this id. */
   onGenerateIssuedSlip: (slipId: string) => void;
+  /** Restamp one slip's date/time onto every line carrying it (owner adjustment after generation). */
+  onAdjustSlipDate: (kind: 'collection' | 'issued', recordIds: string[], whenIso: string) => void;
   onGoToOrder: () => void;
 }) {
   const confirm = useConfirm();
@@ -134,6 +176,8 @@ export function OrderedView({ entries, sections, onIssue, onMarkIssued, onUnorde
     : issuedSlips.find(s => s.slipId === openDoc.id)?.slippedAt ?? null;
   const openSlips = collectionSlips.filter(s => !s.complete);
   const doneSlips = collectionSlips.filter(s => s.complete);
+  const [adjusting, setAdjusting] = useState<SlipDateTarget | null>(null);
+  const openAdjust = (kind: 'collection' | 'issued', slipId: string, when: string | null, recordIds: string[]) => { setOpenDoc(null); setAdjusting({ kind, slipId, when, recordIds }); };
 
   // The items for this stores trip: ticked by hand, so one slip carries one trip — not everything ordered.
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
@@ -210,7 +254,10 @@ export function OrderedView({ entries, sections, onIssue, onMarkIssued, onUnorde
         <section key={slip.slipId} aria-label={`Collection slip ${slip.slipId}`} className="flex flex-col gap-2 rounded-card border border-line bg-surface p-4 shadow-card">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-display text-title font-semibold text-ink">Collection slip {slip.slipId} <span className="font-sans text-body-sm font-normal text-ink-muted">{slip.slippedAt ? fmtDateTime(slip.slippedAt) : ''} · {countsLabel(slip.entries)} · {slip.issuedCount} of {slip.entries.length} issued</span></h2>
-            <Button size="sm" variant="ghost" icon="file-text" onClick={() => setOpenDoc({ kind: 'collection', id: slip.slipId })}>View slip</Button>
+            <span className="flex items-center gap-2">
+              <Button size="sm" variant="ghost" icon="calendar" onClick={() => openAdjust('collection', slip.slipId, slip.slippedAt, slip.entries.map(e => e.record_id))}>Adjust date</Button>
+              <Button size="sm" variant="ghost" icon="file-text" onClick={() => setOpenDoc({ kind: 'collection', id: slip.slipId })}>View slip</Button>
+            </span>
           </div>
           <ul className="flex flex-col gap-3">
             {byPerson(slip.entries, sections).map(g => (
@@ -256,13 +303,13 @@ export function OrderedView({ entries, sections, onIssue, onMarkIssued, onUnorde
             {doneSlips.map(s => (
               <li key={`c-${s.slipId}`} className="flex flex-wrap items-center gap-x-3 py-2 font-sans text-body-sm">
                 <span className="font-semibold text-ink">{s.slipId}</span><span className="text-ink-muted">Collection · {s.slippedAt ? fmtDateTime(s.slippedAt) : ''} · {countsLabel(s.entries)} · fully issued</span>
-                <span className="min-w-0 flex-1" /><Button size="sm" variant="ghost" icon="file-text" onClick={() => setOpenDoc({ kind: 'collection', id: s.slipId })}>View slip</Button>
+                <span className="min-w-0 flex-1" /><Button size="sm" variant="ghost" icon="calendar" onClick={() => openAdjust('collection', s.slipId, s.slippedAt, s.entries.map(e => e.record_id))}>Adjust date</Button><Button size="sm" variant="ghost" icon="file-text" onClick={() => setOpenDoc({ kind: 'collection', id: s.slipId })}>View slip</Button>
               </li>
             ))}
             {issuedSlips.map(s => (
               <li key={`i-${s.slipId}`} className="flex flex-wrap items-center gap-x-3 py-2 font-sans text-body-sm">
                 <span className="font-semibold text-ink">{s.slipId}</span><span className="text-ink-muted">Issued · {s.slippedAt ? fmtDateTime(s.slippedAt) : ''} · {countsLabel(s.entries)}</span>
-                <span className="min-w-0 flex-1" /><Button size="sm" variant="ghost" icon="file-text" onClick={() => setOpenDoc({ kind: 'issued', id: s.slipId })}>View slip</Button>
+                <span className="min-w-0 flex-1" /><Button size="sm" variant="ghost" icon="calendar" onClick={() => openAdjust('issued', s.slipId, s.slippedAt, s.entries.map(e => e.record_id))}>Adjust date</Button><Button size="sm" variant="ghost" icon="file-text" onClick={() => setOpenDoc({ kind: 'issued', id: s.slipId })}>View slip</Button>
               </li>
             ))}
           </ul>
@@ -274,7 +321,11 @@ export function OrderedView({ entries, sections, onIssue, onMarkIssued, onUnorde
         description={openDoc?.kind === 'collection' ? 'Take this slip to stores to collect the items below.' : openDoc ? 'Receipt of items issued to their people.' : undefined}
         kind={openDoc?.kind ?? 'collection'} when={openWhen}
         entries={openEntries} sections={sections} onClose={() => setOpenDoc(null)}
+        onAdjustDate={openDoc && openEntries ? () => openAdjust(openDoc.kind, openDoc.id, openWhen, openEntries.map(e => e.record_id)) : undefined}
       />
+      {adjusting && (
+        <SlipDateDialog key={`${adjusting.kind}:${adjusting.slipId}`} target={adjusting} onClose={() => setAdjusting(null)} onSave={onAdjustSlipDate} />
+      )}
     </div>
   );
 }
