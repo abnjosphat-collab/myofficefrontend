@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ConfirmProvider } from '@/components/ui-system';
 import { OrderedView } from './OrderedView';
@@ -13,7 +13,7 @@ const entry = (id: string, over: Partial<OrderListEntry> = {}): OrderListEntry =
 function setup(entries: OrderListEntry[]) {
   const props = {
     onIssue: vi.fn(), onMarkIssued: vi.fn(), onUnorder: vi.fn(),
-    onGenerateCollectionSlip: vi.fn(), onGenerateIssuedSlip: vi.fn(), onGoToOrder: vi.fn(),
+    onGenerateCollectionSlip: vi.fn(), onGenerateIssuedSlip: vi.fn(), onAdjustSlipDate: vi.fn(), onGoToOrder: vi.fn(),
   };
   render(<ConfirmProvider><OrderedView entries={entries} {...props} /></ConfirmProvider>);
   return props;
@@ -68,6 +68,29 @@ describe('OrderedView', () => {
     expect(onIssue).toHaveBeenCalledWith(expect.objectContaining({ record_id: 'b' }));
     await user.click(screen.getByRole('button', { name: /Mark issued/ }));
     expect(onMarkIssued).toHaveBeenCalledWith(expect.objectContaining({ record_id: 'free:1' }));
+  });
+
+  it('adjusts a collection slip date, restamping every line on the slip', async () => {
+    const user = userEvent.setup();
+    const slipped = entry('b', { slip_id: '1', slipped_at: '2026-12-21T08:00:00Z' });
+    const { onAdjustSlipDate } = setup([slipped]);
+    await user.click(screen.getByRole('button', { name: /Adjust date/ }));
+    const input = await screen.findByLabelText(/Slip date and time/);
+    fireEvent.change(input, { target: { value: '2026-12-19T07:30' } });
+    await user.click(screen.getByRole('button', { name: /^Save date$/ }));
+    expect(onAdjustSlipDate).toHaveBeenCalledWith('collection', ['b'], new Date('2026-12-19T07:30').toISOString());
+  });
+
+  it('adjusts an issued slip date from its history row', async () => {
+    const user = userEvent.setup();
+    const issued = entry('c', { issued_at: '2026-12-21', slip_id: '1', slipped_at: '2026-12-21T08:00:00Z', issued_slip_id: '1', issued_slipped_at: '2026-12-21T09:00:00Z' });
+    const { onAdjustSlipDate } = setup([issued]);
+    // Both the finished collection slip and the issued slip carry an Adjust date button; take the issued one.
+    await user.click(screen.getAllByRole('button', { name: /Adjust date/ })[1]);
+    const input = await screen.findByLabelText(/Slip date and time/);
+    fireEvent.change(input, { target: { value: '2026-12-20T06:15' } });
+    await user.click(screen.getByRole('button', { name: /^Save date$/ }));
+    expect(onAdjustSlipDate).toHaveBeenCalledWith('issued', ['c'], new Date('2026-12-20T06:15').toISOString());
   });
 
   it('generates the issued slip from the issued pool after confirming', async () => {
