@@ -12,7 +12,7 @@ const entry = (id: string, over: Partial<OrderListEntry> = {}): OrderListEntry =
 
 function setup(entries: OrderListEntry[]) {
   const props = {
-    onIssue: vi.fn(), onMarkIssued: vi.fn(), onUnorder: vi.fn(),
+    onIssue: vi.fn(), onMarkIssued: vi.fn(), onToggleFollowUp: vi.fn(), onUnorder: vi.fn(),
     onGenerateCollectionSlip: vi.fn(), onGenerateIssuedSlip: vi.fn(), onAdjustSlipDate: vi.fn(), onGoToOrder: vi.fn(),
   };
   render(<ConfirmProvider><OrderedView entries={entries} {...props} /></ConfirmProvider>);
@@ -25,6 +25,25 @@ describe('OrderedView', () => {
     expect(screen.getByText('Nothing ordered yet')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Go to To order/ }) instanceof HTMLButtonElement).toBe(true);
     expect(onGoToOrder).not.toHaveBeenCalled();
+  });
+
+  it('flags an awaiting line for follow-up, and shows a flagged slip line as following up', async () => {
+    const user = userEvent.setup();
+    const { onToggleFollowUp } = setup([entry('a')]);
+    const flag = screen.getByRole('button', { name: /^Follow up$/ });
+    expect(flag).toHaveAttribute('aria-pressed', 'false');
+    await user.click(flag);
+    expect(onToggleFollowUp).toHaveBeenCalledWith('a', true);
+  });
+
+  it('shows the pressed state on a flagged slip line next to Issue, and unticking clears it', async () => {
+    const user = userEvent.setup();
+    const { onToggleFollowUp } = setup([entry('a', { slip_id: '1', slipped_at: '2026-12-21T08:00:00', follow_up: true })]);
+    const flag = screen.getByRole('button', { name: /^Following up$/ });
+    expect(flag).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: /^Issue$/ })).toBeVisible();
+    await user.click(flag);
+    expect(onToggleFollowUp).toHaveBeenCalledWith('a', false);
   });
 
   it('groups awaiting lines by person with no Issue action before a collection slip', () => {
