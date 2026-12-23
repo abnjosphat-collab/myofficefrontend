@@ -40,10 +40,21 @@ export function PPEIssueForm({ open, record, prefill, employee, matrix, onOpenCh
   const [touched, setTouched] = useState(false);
   // One form per record, per order-list prefill and per employee it was opened for.
   const key = open ? `${record?.id ?? (prefill ? `prefill-${prefill.employee_id}-${prefill.ppe_type}` : 'new')}-${employee?.employee_db_id ?? employee?.employee_id ?? ''}` : null;
-  useResetOnOpen(key, () => { setTouched(false); setTouchedExpiry(false); const seed = record ?? prefill; setForm(seed ? seedOf(seed, employee) : { ...blank(), employee_name: employee?.employee_name ?? '', employee_id: employee?.employee_id ?? '', employee_db_id: employee?.employee_db_id, position: employee?.position ?? '', mine_section: employee?.section ?? '' }); });
+  useResetOnOpen(key, () => {
+    setTouched(false);
+    const seed = record ?? prefill;
+    setForm(seed ? seedOf(seed, employee) : { ...blank(), employee_name: employee?.employee_name ?? '', employee_id: employee?.employee_id ?? '', employee_db_id: employee?.employee_db_id, position: employee?.position ?? '', mine_section: employee?.section ?? '' });
+    // A stored expiry that differs from the matrix date for the seeded issue date was typed by hand (or set under
+    // an older matrix): it counts as touched, so the form keeps showing and saving it instead of silently
+    // replacing it with the computed date on every edit. One equal to the computed date stays untouched, so
+    // renewals still follow the issue date.
+    const seededExpiry = seed?.expiry_date || '';
+    const seededComputed = seed ? expiryFor(seed.ppe_type, seed.issue_date || todayLocal(), matrix) : undefined;
+    setTouchedExpiry(!!seededExpiry && seededComputed !== undefined && seededExpiry !== seededComputed);
+  });
   const editing = !!record;
   const set = (patch: Partial<FormState>) => setForm(f => ({ ...f, ...patch }));
-  // Until someone types an expiry, it follows the issue date and type (an old record included, so fixing its date recalculates it).
+  // Until someone types an expiry, it follows the issue date and type (an old record included, so fixing its date recalculates it) — unless the stored expiry already differs from the computed date, which counts as typed by hand (see the seed above).
   const computed = expiryFor(form.ppe_type, form.issue_date, matrix);
   const expiry = touchedExpiry || computed === undefined ? form.expiry_date : computed;
   const oneSize = oneSizeFor(form.ppe_type);

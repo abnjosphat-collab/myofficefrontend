@@ -1,7 +1,7 @@
 // app/ppe/PPEIssueForm.test.tsx — the person comes only from the register picker: no typed ID/name/position
 // inputs, an empty submit names the picker, and re-linking an unmatched record saves the new register number.
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ConfirmProvider } from '@/components/ui-system';
 import { PPEIssueForm } from './PPEIssueForm';
@@ -163,5 +163,33 @@ describe('PPEIssueForm bonus issue', () => {
     render(<ConfirmProvider><PPEIssueForm open record={null} prefill={null} employee={null} matrix={{}} onOpenChange={() => {}} onSave={async () => {}} /></ConfirmProvider>);
     expect(screen.queryByRole('checkbox', { name: /Bonus issue/ })).toBeNull();
     expect(screen.getByRole('checkbox', { name: /Premature failure/ })).toBeVisible();
+  });
+});
+
+describe('PPEIssueForm edit expiry seed', () => {
+  const shoes = (over: Partial<PPERecord> = {}) => issue({
+    employee_id: 'C100', employee_name: 'Ann Alpha', position: 'Fitter', mine_section: 'Mechanical',
+    ppe_type: 'safety_shoes', item_name: 'Bata Industrial', issue_date: '2026-09-14', expiry_date: '2026-12-13', ...over,
+  });
+
+  it('keeps a stored expiry that differs from the matrix date, and saves it back untouched', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn(async () => {});
+    const record = shoes();
+    render(<ConfirmProvider><PPEIssueForm open record={record} prefill={null} employee={holder({ employee_id: 'C100', employee_name: 'Ann Alpha', position: 'Fitter', section: 'Mechanical', records: [record] })} matrix={{ safety_shoes: 12 }} onOpenChange={() => {}} onSave={onSave} /></ConfirmProvider>);
+    expect(screen.getByLabelText(/^Expiry date/)).toHaveValue('2026-12-13');
+    await user.type(screen.getByLabelText(/^Notes/), 'Checked the boots');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ expiry_date: '2026-12-13' }), '9');
+  });
+
+  it('still follows the matrix when the issue date changes on a record whose expiry matches it', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn(async () => {});
+    const record = shoes({ expiry_date: '2027-09-14' });
+    render(<ConfirmProvider><PPEIssueForm open record={record} prefill={null} employee={holder({ employee_id: 'C100', employee_name: 'Ann Alpha', position: 'Fitter', section: 'Mechanical', records: [record] })} matrix={{ safety_shoes: 12 }} onOpenChange={() => {}} onSave={onSave} /></ConfirmProvider>);
+    fireEvent.change(screen.getByLabelText(/^Issue date/), { target: { value: '2026-10-14' } });
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ issue_date: '2026-10-14', expiry_date: '2027-10-14' }), '9');
   });
 });
