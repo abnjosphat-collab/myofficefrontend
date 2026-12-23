@@ -3,6 +3,8 @@
 // replacement matrix until someone types their own. The server stamps the person's details from the register on save.
 // A refused save shows inside the dialog and keeps what was typed. "Premature failure" marks an issue that replaces an
 // item which failed before its expiry, with an optional note of what failed (the Employees tab can show only these).
+// A bonus issue is an extra issue recorded over an existing holding: it lands in the history only and never
+// moves the next due date. Offered only when renewing or editing, never on a first issue (which must anchor).
 'use client';
 
 import { useState } from 'react';
@@ -19,13 +21,14 @@ import { CONDITIONS, STATUSES, TYPE_OPTIONS, oneSizeFor } from './ppeMeta';
 import type { EmployeeWithPPE, FormState, PPERecord } from './types';
 import { useResetOnOpen } from '@/lib/useResetOnOpen';
 
-const blank = (): FormState => ({ employee_name: '', employee_id: '', position: '', ppe_type: 'helmet', item_name: '', size: 'OSFA', issue_date: todayLocal(), expiry_date: '', condition: 'good', status: 'active', notes: '', issued_by: '', location: 'Workshop', mine_section: '' });
+const blank = (): FormState => ({ employee_name: '', employee_id: '', position: '', ppe_type: 'helmet', item_name: '', size: 'OSFA', issue_date: todayLocal(), expiry_date: '', condition: 'good', status: 'active', notes: '', issued_by: '', location: 'Workshop', mine_section: '', bonus_issue: false });
 const seedOf = (r: PPERecord, employee: EmployeeWithPPE | null): FormState => ({
   employee_name: employee?.employee_name || r.employee_name || '', employee_id: employee?.employee_id || r.employee_id || '', position: employee?.position || r.position || '', ppe_type: r.ppe_type || 'helmet',
   employee_db_id: r.employee_db_id ?? employee?.employee_db_id,
   item_name: r.item_name || '', size: r.size || '', issue_date: r.issue_date || todayLocal(), expiry_date: r.expiry_date || '', condition: r.condition || 'good', status: r.status || 'active',
   notes: r.notes || '', issued_by: r.issued_by || '', location: r.location || 'Workshop', mine_section: r.mine_section || '',
   premature_failure: r.premature_failure === true, failure_reason: r.failure_reason || '',
+  bonus_issue: false,
 });
 
 export function PPEIssueForm({ open, record, prefill, employee, matrix, onOpenChange, onSave, department }: {
@@ -50,6 +53,7 @@ export function PPEIssueForm({ open, record, prefill, employee, matrix, onOpenCh
   const err = (k: keyof typeof problems) => (touched ? problems[k] : undefined);
   // Mining issues move through the atomic event path, which needs a positive whole quantity; the Engineering record
   // path has no quantity, so the field — and the value — only exist for a new Mining issue.
+  const showBonus = editing || !!prefill;
   const miningQty = !editing && department === 'Mining';
   const qtyProblem = miningQty && (form.quantity === undefined || !Number.isInteger(form.quantity) || (form.quantity as number) < 1) ? 'Enter a whole number of 1 or more.' : undefined;
   // Editing a record whose number matches nobody is a re-link: saving writes the picked register number.
@@ -92,14 +96,15 @@ export function PPEIssueForm({ open, record, prefill, employee, matrix, onOpenCh
           {miningQty && <Field label="Quantity" required error={touched ? qtyProblem : undefined} description="How many items change hands."><Input type="number" min={1} step={1} value={form.quantity ?? 1} onChange={e => set({ quantity: e.target.value === '' ? undefined : Math.floor(Number(e.target.value)) })} /></Field>}
           <Field label="Issued by" optional><PersonNameInput value={form.issued_by} onChange={v => set({ issued_by: v })} placeholder="Type to search employees" /></Field>
           <Field label="Issue date" required error={err('issue_date')}><Input type="date" value={form.issue_date} onChange={e => set({ issue_date: e.target.value })} /></Field>
-          <Field label="Expiry date" optional error={err('expiry_date')} description={!touchedExpiry && computed !== undefined ? (matrix[form.ppe_type] > 0 ? `Worked out from the matrix: ${matrix[form.ppe_type]} months. Type a date to override.` : 'This type does not expire.') : 'Typed by hand.'}>
-            <Input type="date" value={expiry} onChange={e => { setTouchedExpiry(true); set({ expiry_date: e.target.value }); }} />
+          <Field label="Expiry date" optional error={err('expiry_date')} description={form.bonus_issue === true ? 'Stays as it is — a bonus issue does not move the next due date.' : !touchedExpiry && computed !== undefined ? (matrix[form.ppe_type] > 0 ? `Worked out from the matrix: ${matrix[form.ppe_type]} months. Type a date to override.` : 'This type does not expire.') : 'Typed by hand.'}>
+            <Input type="date" value={expiry} disabled={form.bonus_issue === true} onChange={e => { setTouchedExpiry(true); set({ expiry_date: e.target.value }); }} />
           </Field>
           <Field label="Condition"><Select aria-label="Condition" value={form.condition} onValueChange={v => set({ condition: v })} options={CONDITIONS.map(c => ({ value: c.value, label: c.label }))} /></Field>
           <Field label="Status"><Select aria-label="Status" value={form.status} onValueChange={v => set({ status: v })} options={STATUSES.map(s => ({ value: s.value, label: s.label }))} /></Field>
           <Field label="Location" optional><Input value={form.location} onChange={e => set({ location: e.target.value })} placeholder="Workshop" /></Field>
           <div className="flex flex-col gap-3 sm:col-span-2">
-            <Checkbox label="Premature failure" description="This replaces an item that failed before its expiry date." checked={form.premature_failure === true} onChange={e => set({ premature_failure: e.target.checked })} />
+            {showBonus && <Checkbox label="Bonus issue" description="An extra issue. The next due date does not change." checked={form.bonus_issue === true} onChange={e => set({ bonus_issue: e.target.checked, ...(e.target.checked ? { premature_failure: false, failure_reason: '' } : {}) })} />}
+            <Checkbox label="Premature failure" description="This replaces an item that failed before its expiry date." checked={form.premature_failure === true} onChange={e => set({ premature_failure: e.target.checked, ...(e.target.checked ? { bonus_issue: false } : {}) })} />
             {form.premature_failure === true && <Field label="What failed" optional description="For example: sole split after three weeks."><Input value={form.failure_reason ?? ''} maxLength={300} onChange={e => set({ failure_reason: e.target.value })} /></Field>}
           </div>
           <Field label="Notes" optional className="sm:col-span-2"><Textarea rows={2} value={form.notes} onChange={e => set({ notes: e.target.value })} /></Field>

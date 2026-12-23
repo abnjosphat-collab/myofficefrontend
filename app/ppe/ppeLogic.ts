@@ -164,13 +164,23 @@ export function expiryFor(type: string, issued: string, matrix: Record<string, n
 }
 
 /** The person comes only from the register picker (name and position follow the pick; the server stamps them). */
-export function formProblems(f: Pick<FormState, 'employee_id' | 'employee_db_id' | 'item_name' | 'ppe_type' | 'issue_date' | 'expiry_date'>) {
+export function formProblems(f: Pick<FormState, 'employee_id' | 'employee_db_id' | 'item_name' | 'ppe_type' | 'issue_date' | 'expiry_date' | 'bonus_issue'>) {
   const out: Partial<Record<'employee_id' | 'item_name' | 'issue_date' | 'expiry_date', string>> = {};
   if (!f.employee_db_id && !f.employee_id.trim()) out.employee_id = 'Pick the person from the register.';
   if (!f.item_name.trim()) out.item_name = 'Enter the item or brand.';
   if (!f.issue_date) out.issue_date = 'Choose the issue date.';
-  if (f.expiry_date && f.issue_date && f.expiry_date < f.issue_date) out.expiry_date = 'The expiry cannot be before the issue date.';
+  // A bonus issue's expiry is never used (the anchor's expiry stands), so its order against the issue date is no problem.
+  if (!f.bonus_issue && f.expiry_date && f.issue_date && f.expiry_date < f.issue_date) out.expiry_date = 'The expiry cannot be before the issue date.';
   return out;
+}
+
+/** Bonus (extra) issues recorded since the anchor issue: the trailing bonus entries in the history. They never
+ * moved the anchor's issue date or expiry, so the count resets whenever a normal issue renews the record. */
+export function trailingBonusCount(r: Pick<PPERecord, 'issue_history'>): number {
+  const history = r.issue_history ?? [];
+  let n = 0;
+  for (let i = history.length - 1; i >= 0 && history[i].bonus_issue === true; i--) n++;
+  return n;
 }
 
 /** How many of these people already hold this kind of PPE issued on this day and still open: the client-side echo of

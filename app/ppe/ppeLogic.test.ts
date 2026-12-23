@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { indexRegister, matchToRegister } from '@/lib/registerMatch';
-import { NO_DUE_FILTERS, NO_EMPLOYEE_FILTERS, countBulkIssueDupes, dueItems, expiryFor, filterEmployees, formProblems, groupByEmployee, nearestDue, renewalTarget, sectionCounts, sizeCounts, standing, summarise } from './ppeLogic';
+import { NO_DUE_FILTERS, NO_EMPLOYEE_FILTERS, countBulkIssueDupes, dueItems, expiryFor, filterEmployees, formProblems, groupByEmployee, nearestDue, renewalTarget, sectionCounts, sizeCounts, standing, summarise, trailingBonusCount } from './ppeLogic';
 import { enrichPPERecords } from './calcPPE';
 import { conditionMeta, statusMeta, typeName } from './ppeMeta';
 import { todayLocal, addMonths } from '@/lib/dates';
@@ -241,5 +241,21 @@ describe('premature failures view', () => {
       rec({ id: '3', employee_id: 'C3', employee_name: 'Cy Gamma', premature_failure: false }),
     ], []);
     expect(filterEmployees(holders, { ...NO_EMPLOYEE_FILTERS, view: 'premature' }).map(h => h.employee_id)).toEqual(['C2']);
+  });
+});
+
+describe('trailingBonusCount', () => {
+  const bonus = (issue_date: string) => ({ issue_date, expiry_date: null, item_name: 'Helmet', size: '', issued_by: '', condition: 'good', notes: '', status: 'active', bonus_issue: true });
+  const normal = (issue_date: string) => ({ issue_date, expiry_date: '2027-01-01', item_name: 'Helmet', size: '', issued_by: '', condition: 'good', notes: '', status: 'active' });
+  it('counts only the bonus issues since the anchor issue', () => {
+    expect(trailingBonusCount(rec({ issue_history: [] }))).toBe(0);
+    expect(trailingBonusCount(rec({}))).toBe(0);
+    expect(trailingBonusCount(rec({ issue_history: [normal('2025-01-01'), bonus('2026-02-01'), bonus('2026-03-01')] }))).toBe(2);
+    expect(trailingBonusCount(rec({ issue_history: [bonus('2026-02-01'), normal('2026-03-01')] }))).toBe(0);
+  });
+  it('a bonus save has no expiry-order problem', () => {
+    const base = { employee_id: 'C1', employee_db_id: undefined, item_name: 'Helmet', ppe_type: 'helmet', issue_date: '2026-05-01', expiry_date: '2026-01-01' };
+    expect(formProblems({ ...base, bonus_issue: false }).expiry_date).toBe('The expiry cannot be before the issue date.');
+    expect(formProblems({ ...base, bonus_issue: true }).expiry_date).toBeUndefined();
   });
 });

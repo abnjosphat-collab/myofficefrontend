@@ -30,6 +30,8 @@ export interface PPEIssueHistoryEntry {
   issued_by: string | null; condition: string | null;
   notes: string | null; status: string | null;
   premature_failure?: boolean; failure_reason?: string | null;
+  /** An extra (bonus) issue recorded over this record: it never moved the anchor issue or its expiry. */
+  bonus_issue?: boolean;
 }
 
 export interface EmployeeRow {
@@ -90,5 +92,7 @@ export interface FormState {
   condition: string; status: string; notes: string;
   issued_by: string; location: string; mine_section: string;
   premature_failure?: boolean; failure_reason?: string;
+  /** Marks this save as an extra (bonus) issue: history only, the next due date stays put. */
+  bonus_issue?: boolean;
   expected_updated_at?: string;
 }
