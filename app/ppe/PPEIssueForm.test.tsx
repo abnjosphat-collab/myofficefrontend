@@ -144,3 +144,24 @@ describe('PPEIssueForm premature failure', () => {
     expect(screen.getByLabelText(/^What failed/)).toHaveValue('Torn at the knee');
   });
 });
+
+describe('PPEIssueForm bonus issue', () => {
+  it('records an edit as a bonus issue, clearing premature and locking the expiry', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn(async () => {});
+    const record = issue({ employee_id: 'C100', employee_name: 'Ann Alpha', position: 'Fitter', mine_section: 'Mechanical', premature_failure: true, failure_reason: 'Torn at the knee' });
+    render(<ConfirmProvider><PPEIssueForm open record={record} prefill={null} employee={holder({ employee_id: 'C100', employee_name: 'Ann Alpha', position: 'Fitter', section: 'Mechanical', records: [record] })} matrix={{}} onOpenChange={() => {}} onSave={onSave} /></ConfirmProvider>);
+    expect(screen.getByRole('checkbox', { name: /Premature failure/ })).toBeChecked();
+    await user.click(screen.getByRole('checkbox', { name: /Bonus issue/ }));
+    expect(screen.getByRole('checkbox', { name: /Premature failure/ })).not.toBeChecked();
+    expect(screen.getByLabelText(/^Expiry date/)).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ bonus_issue: true, premature_failure: false }), '9');
+  });
+
+  it('offers no bonus choice on a first issue', () => {
+    render(<ConfirmProvider><PPEIssueForm open record={null} prefill={null} employee={null} matrix={{}} onOpenChange={() => {}} onSave={async () => {}} /></ConfirmProvider>);
+    expect(screen.queryByRole('checkbox', { name: /Bonus issue/ })).toBeNull();
+    expect(screen.getByRole('checkbox', { name: /Premature failure/ })).toBeVisible();
+  });
+});

@@ -78,4 +78,29 @@ describe('EmployeePPEDetail', () => {
     );
     expect(screen.queryByRole('button', { name: 'Archive all items' })).not.toBeInTheDocument();
   });
+
+  it('highlights bonus issues since the anchor and words their history line', () => {
+    const history = [
+      { issue_date: '2026-03-01', item_name: 'MSA V-Gard', size: '', expiry_date: null, issued_by: 'Stores', condition: 'good', premature_failure: false, notes: '', failure_reason: '', status: 'active', bonus_issue: true },
+    ];
+    render(
+      <EmployeePPEDetail
+        employee={employee([rec('1', { issue_history: history })])}
+        onClose={() => {}} onIssue={() => {}} actions={actions()}
+      />,
+    );
+    expect(screen.getByText('Bonus issue · due unchanged')).toBeVisible();
+    fireEvent.click(screen.getByText(/Earlier issues \(1\)/));
+    expect(screen.getByText(/bonus issue — next due unchanged/)).toBeInTheDocument();
+  });
+
+  it('shows no bonus badge for an ordinary record', () => {
+    render(
+      <EmployeePPEDetail
+        employee={employee([rec('1')])}
+        onClose={() => {}} onIssue={() => {}} actions={actions()}
+      />,
+    );
+    expect(screen.queryByText(/Bonus issue/)).toBeNull();
+  });
 });

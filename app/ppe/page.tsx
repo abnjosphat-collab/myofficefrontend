@@ -31,7 +31,7 @@ import { toOrderEntry } from './DueItems';
 import { PPEBulkIssueForm } from './PPEBulkIssueForm';
 import { PPEIssueForm } from './PPEIssueForm';
 import { EmployeePPEDetail, PPEItemDetail, type ItemActions } from './PPEItemViews';
-import { NO_EMPLOYEE_FILTERS, filterEmployees, groupByEmployee, renewalTarget, sectionCounts, standing, summarise, type EmployeeFilters, type EmployeeView } from './ppeLogic';
+import { NO_EMPLOYEE_FILTERS, filterEmployees, groupByEmployee, renewalTarget, sectionCounts, standing, summarise, trailingBonusCount, type EmployeeFilters, type EmployeeView } from './ppeLogic';
 import { addableInWindow, addableSoon, buildBasket, coveredRecordIds, excludedRecordIds, orderStages, weekWindow, type BasketLine, type BasketRegister } from './orderBasket';
 import { NO_TYPE_FILTER, loadTypeFilter, matchesTypeFilter, saveTypeFilter, typeOptions, type TypeFilter } from './ppeTypes';
 import { typeName } from './ppeMeta';
@@ -178,15 +178,24 @@ function PPEContent() {
     // Issuing from Ordered renews the item that was on it: that record is updated in place and reads "In date" again, with its next
     // due date counted from the new issue date. It is not marked "returned": a worn-out or expired item is kept by the person.
     const renewed = id ? undefined : renewalTarget(records, form?.fulfils, data);
-    if (id) { await updatePPERecord(id, data); closeOrderLine(id); }
-    else if (renewed) await updatePPERecord(String(renewed.id), { ...data, ...(renewed.updated_at ? { expected_updated_at: renewed.updated_at } : {}) });
+    // Slips stay optional: a direct issue reconciles the order list below, so no collection slip is needed
+    // for the data to stay sound. A bonus issue never closes a line — the scheduled due date still stands.
+    const bonus = data.bonus_issue === true;
+    let savedId: string | undefined = id;
+    if (id) { await updatePPERecord(id, data); }
+    else if (renewed) { await updatePPERecord(String(renewed.id), { ...data, ...(renewed.updated_at ? { expected_updated_at: renewed.updated_at } : {}) }); savedId = String(renewed.id); }
     // A fresh Mining issue is one atomic event: the server projects the register row from it, so the card, the log
     // and the summary all update from the same write and a retried tap cannot duplicate it. Order-list renewals and
     // Engineering issues keep the record path above.
-    else if (miningView) await postPPEEvent(toEventBody({ employee_id: data.employee_id, employee_db_id: data.employee_db_id, size: data.size, ppe_type: data.ppe_type, issue_date: data.issue_date, quantity: data.quantity ?? 1 }), 'Mining');
-    else await createPPERecord(data);
-    if (form?.fulfils) closeOrderLine(form.fulfils);
-    if (data.employee_id) order.removeFulfilled(data.employee_id, data.ppe_type, data.size);
+    else if (miningView) { const event = (await postPPEEvent(toEventBody({ employee_id: data.employee_id, employee_db_id: data.employee_db_id, size: data.size, ppe_type: data.ppe_type, issue_date: data.issue_date, quantity: data.quantity ?? 1 }), 'Mining')) as { record_id?: string | number | null } | null | undefined; savedId = event?.record_id != null ? String(event.record_id) : undefined; }
+    else { const created = (await createPPERecord(data)) as { id?: string | number } | null | undefined; savedId = created?.id != null ? String(created.id) : undefined; }
+    if (!bonus) {
+      if (form?.fulfils && form.fulfils !== savedId) closeOrderLine(form.fulfils);
+      // Close by the resulting record id (a folded re-issue keeps its id), so direct issues reconcile the
+      // order list even for a person with no mine number or a corrected size; the sweep below mops up the rest.
+      if (savedId) closeOrderLine(savedId);
+      if (data.employee_id) order.removeFulfilled(data.employee_id, data.ppe_type, data.size);
+    }
     reload();
   };
   const remove = async (r: PPERecord) => {
@@ -395,7 +404,7 @@ function PPEContent() {
                   <ZoomLink zoomId={`ppe:holder:${ppePersonKey(h)}`} className="h-full">
                   <RecordCard
                     eyebrow={formatMineNumber(h.employee_id)} title={h.employee_name} subtitle={h.position || undefined} openLabel={`Open the PPE held by ${h.employee_name}`} onOpen={() => setHolderId(ppePersonKey(h))} selected={h === personTarget} statusPlacement="footer" status={<>{badges(h)}<RegisterFlag match={h.employee_db_id && !h.unmatched ? 'linked' : register.matchOf(h)} />{h.archived === true && <StatusBadge tone="neutral">Archived</StatusBadge>}</>}
-                    facts={[...(h.records.length > 0 ? [{ label: 'Items', value: `${h.records.filter(r => r.status === 'active').length} active of ${h.records.length}` }] : []), ...(() => { const last = h.records.filter(r => r.issue_date).sort((a, b) => (b.issue_date ?? '').localeCompare(a.issue_date ?? ''))[0]; return last ? [{ label: 'Last issued', value: fmtDate(last.issue_date || '') }] : []; })(), ...(h.section ? [{ label: 'Section', value: normalizeSection(h.section) }] : []), ...(h.records.some(r => r.premature_failure === true) ? [{ label: 'Premature failures', value: h.records.filter(r => r.premature_failure === true).map(r => typeName(r.ppe_type)).join(', ') }] : [])]}
+                    facts={[...(h.records.length > 0 ? [{ label: 'Items', value: `${h.records.filter(r => r.status === 'active').length} active of ${h.records.length}` }] : []), ...(() => { const last = h.records.filter(r => r.issue_date).sort((a, b) => (b.issue_date ?? '').localeCompare(a.issue_date ?? ''))[0]; return last ? [{ label: 'Last issued', value: fmtDate(last.issue_date || '') }] : []; })(), ...(h.section ? [{ label: 'Section', value: normalizeSection(h.section) }] : []), ...(h.records.some(r => r.premature_failure === true) ? [{ label: 'Premature failures', value: h.records.filter(r => r.premature_failure === true).map(r => typeName(r.ppe_type)).join(', ') }] : []), ...(h.records.some(r => trailingBonusCount(r) > 0) ? [{ label: 'Bonus issues', value: h.records.filter(r => trailingBonusCount(r) > 0).map(r => typeName(r.ppe_type)).join(', ') }] : [])]}
                     action={h.archived !== true ? <ZoomLink zoomId="ppe:new" inline><IconButton icon="plus" size="sm" variant="ghost" label={`Add PPE for ${h.employee_name}`} onClick={() => openIssue(h)} /></ZoomLink> : undefined}
                   />
                   </ZoomLink>

@@ -7,7 +7,7 @@ import { Button, Dialog, EmptyState, Icon, IconButton, Menu, MenuContent, MenuIt
 import { fmtDate } from '@/components/shared/utils';
 import { formatMineNumber } from '@/lib/registerMatch';
 import { normalizeSection } from '@/lib/sections';
-import { STANDING_LABEL, standing, type Standing } from './ppeLogic';
+import { STANDING_LABEL, standing, trailingBonusCount, type Standing } from './ppeLogic';
 import { conditionMeta, statusMeta, typeName } from './ppeMeta';
 import type { EmployeeWithPPE, PPEIssueHistoryEntry, PPERecord } from './types';
 
@@ -23,6 +23,12 @@ export function StandingBadge({ r }: { r: PPERecord }) {
 /** Marks an issue that replaced an item which failed before its expiry; nothing for an ordinary issue. */
 export function PrematureBadge({ r }: { r: PPERecord }) {
   return r.premature_failure === true ? <StatusBadge tone="warning">Premature failure</StatusBadge> : null;
+}
+
+/** Marks extra (bonus) issues recorded since the anchor issue; they never moved the next due date. */
+export function BonusBadge({ r }: { r: PPERecord }) {
+  const n = trailingBonusCount(r);
+  return n > 0 ? <StatusBadge tone="info">{n === 1 ? 'Bonus issue · due unchanged' : `Bonus issues ×${n} · due unchanged`}</StatusBadge> : null;
 }
 
 export function ItemMenu({ r, a }: { r: PPERecord; a: ItemActions }) {
@@ -52,7 +58,7 @@ function EarlierIssueList({ history, ppeType, label }: { history: PPEIssueHistor
     <ul className="mt-1 flex flex-col gap-1" aria-label={label}>
       {entries.map((h, i) => (
         <li key={i} className="rounded-control border border-line-subtle bg-surface px-2.5 py-1.5">
-          <p className="font-sans text-caption text-ink-muted tabular">{h.issue_date ? fmtDate(h.issue_date) : 'Date not recorded'} — {h.item_name || typeName(ppeType)}{h.size ? `, size ${h.size}` : ''}{h.expiry_date ? `, expired ${fmtDate(h.expiry_date)}` : ', no expiry'}{h.issued_by ? `, issued by ${h.issued_by}` : ''}{h.condition ? `, ${conditionMeta(h.condition).label}` : ''}{h.premature_failure === true ? ', premature failure' : ''}</p>
+          <p className="font-sans text-caption text-ink-muted tabular">{h.issue_date ? fmtDate(h.issue_date) : 'Date not recorded'} — {h.item_name || typeName(ppeType)}{h.size ? `, size ${h.size}` : ''}{h.bonus_issue === true ? ', bonus issue — next due unchanged' : h.expiry_date ? `, expired ${fmtDate(h.expiry_date)}` : ', no expiry'}{h.issued_by ? `, issued by ${h.issued_by}` : ''}{h.condition ? `, ${conditionMeta(h.condition).label}` : ''}{h.premature_failure === true ? ', premature failure' : ''}</p>
           {h.notes && <p className="font-sans text-caption text-ink-muted [overflow-wrap:anywhere]">Notes: {h.notes}</p>}
           {h.failure_reason && <p className="font-sans text-caption text-ink-muted [overflow-wrap:anywhere]">What failed: {h.failure_reason}</p>}
         </li>
@@ -96,6 +102,7 @@ export function EmployeePPEDetail({ employee, onClose, onIssue, actions, readOnl
                 )}
               </div>
               <PrematureBadge r={r} />
+              <BonusBadge r={r} />
               <StandingBadge r={r} />
               {readOnly ? <ZoomLink zoomId={`ppe:item:${r.id}`} inline><IconButton icon="eye" size="sm" variant="ghost" label={`View details for ${r.item_name || typeName(r.ppe_type)}, ${r.employee_name}`} onClick={() => actions.onView(r)} /></ZoomLink> : <ItemMenu r={r} a={actions} />}
             </li>
@@ -121,7 +128,7 @@ export function PPEItemDetail({ item: r, onClose, onEdit, readOnly = false }: { 
       footer={r && (<DetailActions onClose={onClose} onEdit={readOnly ? undefined : () => onEdit(r)} />)}>
       {r && cond && (
         <div className="flex flex-col gap-4">
-          <div className="flex flex-wrap items-center gap-2"><StandingBadge r={r} /><StatusBadge tone={cond.tone}>{cond.label}</StatusBadge><PrematureBadge r={r} /></div>
+          <div className="flex flex-wrap items-center gap-2"><StandingBadge r={r} /><StatusBadge tone={cond.tone}>{cond.label}</StatusBadge><PrematureBadge r={r} /><BonusBadge r={r} /></div>
           <FactList>
             <Fact label="Item or brand">{r.item_name}</Fact><Fact label="Size">{r.size}</Fact>
             <Fact label="Issued">{fmtDate(r.issue_date)}</Fact><Fact label="Expires">{r.expiry_date ? fmtDate(r.expiry_date) : 'Does not expire'}</Fact>
