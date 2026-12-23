@@ -18,7 +18,7 @@ import { fmtDate } from '@/components/shared/utils';
 import { latestUpdated } from '@/lib/format';
 import { formatMineNumber } from '@/lib/registerMatch';
 import { normalizeSection } from '@/lib/sections';
-import { compareSections, enrichPPERecords, normalizeEmployeeId, ppePersonKey, type OrderListEntry } from './calcPPE';
+import { compareSections, enrichPPERecords, followUpGroups, normalizeEmployeeId, ppePersonKey, type OrderListEntry } from './calcPPE';
 import { DueItems } from './DueItems';
 import { RainsuitView } from './RainsuitView';
 import { IssueLogView } from './IssueLogView';
@@ -27,6 +27,7 @@ import { MatrixDialog } from './MatrixDialog';
 import { PPETable } from './PPETable';
 import { OrderListView, type BasketAddables } from './OrderListView';
 import { OrderedView } from './OrderedView';
+import { FollowupsView } from './FollowupsView';
 import { toOrderEntry } from './DueItems';
 import { PPEBulkIssueForm } from './PPEBulkIssueForm';
 import { PPEIssueForm } from './PPEIssueForm';
@@ -100,6 +101,8 @@ function PPEContent() {
     const lines = b.lines.filter(l => matchesTypeFilter(l.ppe_type, typeFilter));
     return { ...b, lines, counts: { auto: lines.filter(l => l.origin === 'auto').length, manual: lines.filter(l => l.origin === 'manual').length, free: lines.filter(l => l.origin === 'free').length, excluded: b.excluded.length }, twins: basket.twins, notDueLegacy: basket.notDueLegacy, renewed: basket.renewed };
   }, [visibleByType, order.entries, basketRegister, today, basket, typeFilter]);
+  const followUps = useMemo(() => followUpGroups(order.entries, today), [order.entries, today]);
+  const followUpCount = followUps.reduce((n, g) => n + g.lines.length, 0);
   const thisWeek = useMemo(() => weekWindow(today, 0), [today]);
   const nextWeek = useMemo(() => weekWindow(today, 1), [today]);
   const addables = useMemo<BasketAddables>(() => ({
@@ -367,6 +370,7 @@ function PPEContent() {
         {miningView && <TabsTrigger value="gaps" icon="search">Gaps</TabsTrigger>}
           <TabsTrigger value="order" icon="cart" count={order.loaded ? basketView.lines.length : undefined}>To order</TabsTrigger>
           <TabsTrigger value="ordered" icon="task" count={order.loaded && stages.awaiting.length + stages.pool.length > 0 ? stages.awaiting.length + stages.pool.length : undefined}>Ordered</TabsTrigger>
+          <TabsTrigger value="followups" count={order.loaded && followUpCount > 0 ? followUpCount : undefined} countTone="warning">Follow-ups</TabsTrigger>
           <TabsTrigger value="summary" icon="analytics">Summary</TabsTrigger>
           {!miningView && <TabsTrigger value="rainsuit" icon="ppe">Rainsuits</TabsTrigger>}
           {!miningView && <TabsTrigger value="budget" icon="cost">Budget</TabsTrigger>}
@@ -439,7 +443,7 @@ function PPEContent() {
             status={deriveDataStatus({ loaded: order.loaded, loading: order.loading, error: order.error, errorStatus: order.errorStatus, count: 1, transient: isTransientStatus(order.errorStatus) })}
             subject="the to-order list" error={order.error} onRetry={() => { void order.refetch(); }}
           >
-            <OrderListView basket={basketView} addables={addables} typeFilter={typeFilter} typeOptions={typeOpts} onTypeFilterChange={patchTypeFilter} registerSections={registerSections} onMarkOrdered={line => markOrderedLines([line])} onMarkAllOrdered={() => void markAllOrdered()} onRemove={order.remove} onRemoveMany={order.removeMany} onExclude={line => { order.exclude(line); toast.success('Excluded from the automatic list. Restore it below to bring it back.'); }} onRestore={order.restore} onUpdate={order.update} onKeepManual={keepManual} onAddMany={addToOrder} onAddFree={draft => { order.addFree(draft); toast.success('Free line added to To order.'); }} onClearManual={order.clearManual} allowFreeLines={!miningView} />
+            <OrderListView basket={basketView} addables={addables} typeFilter={typeFilter} typeOptions={typeOpts} onTypeFilterChange={patchTypeFilter} registerSections={registerSections} onMarkOrdered={line => markOrderedLines([line])} onMarkAllOrdered={() => void markAllOrdered()} onRemove={order.remove} onRemoveMany={order.removeMany} onExclude={line => { order.exclude(line); toast.success('Excluded from the automatic list. Restore it below to bring it back.'); }} onRestore={order.restore} onUpdate={order.update} onToggleFollowUp={order.toggleFollowUp} onKeepManual={keepManual} onAddMany={addToOrder} onAddFree={draft => { order.addFree(draft); toast.success('Free line added to To order.'); }} onClearManual={order.clearManual} allowFreeLines={!miningView} />
           </DataRegion>
         </TabsContent>
         <TabsContent value="ordered" className="mt-4">
@@ -449,7 +453,7 @@ function PPEContent() {
           >
             <OrderedView
               entries={order.entries} sections={basketRegister.sections}
-              onIssue={issueFromOrder}
+              onIssue={issueFromOrder} onToggleFollowUp={order.toggleFollowUp}
               onMarkIssued={entry => order.stamp([entry.record_id], { issued_at: todayLocal() })}
               onUnorder={entry => order.stamp([entry.record_id], { ordered_at: '' })}
               onGenerateCollectionSlip={(slipId, recordIds) => order.stamp(recordIds, { slip_id: slipId, slipped_at: new Date().toISOString() })}
@@ -457,6 +461,14 @@ function PPEContent() {
               onAdjustSlipDate={(kind, recordIds, whenIso) => order.stamp(recordIds, kind === 'collection' ? { slipped_at: whenIso } : { issued_slipped_at: whenIso })}
               onGoToOrder={() => setTab('order')}
             />
+          </DataRegion>
+        </TabsContent>
+        <TabsContent value="followups" className="mt-4">
+          <DataRegion
+            status={deriveDataStatus({ loaded: order.loaded, loading: order.loading, error: order.error, errorStatus: order.errorStatus, count: 1, transient: isTransientStatus(order.errorStatus) })}
+            subject="follow-ups" error={order.error} onRetry={() => { void order.refetch(); }}
+          >
+            <FollowupsView groups={followUps} onToggleFollowUp={order.toggleFollowUp} onIssue={issueFromOrder} />
           </DataRegion>
         </TabsContent>
         <TabsContent value="summary" className="mt-4">{recs.loaded ? <SummaryView records={visibleRecords} employeeCount={visibleHolders.length} /> : (recs.error ? <p className="font-sans text-body-sm text-ink-muted">The PPE records could not be loaded; see the Employees tab.</p> : <LoadingPulse compact label="Loading PPE records" />)}</TabsContent>

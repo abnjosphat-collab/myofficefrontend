@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { toLocalISODate } from '@/lib/dates';
-import { isExpiringSoon, isExpired, computeComplianceRate, computeSizeBreakdown, thisWeekRange, groupOrderList, filterOrderList, sortOrderList, orderEntryFulfilled, enrichPPERecord, employeeRegisterById, type OrderListEntry } from './calcPPE';
+import { isExpiringSoon, isExpired, computeComplianceRate, computeSizeBreakdown, thisWeekRange, groupOrderList, filterOrderList, sortOrderList, orderEntryFulfilled, followUpGroups, enrichPPERecord, employeeRegisterById, type OrderListEntry } from './calcPPE';
 import type { PPERecord } from './types';
 
 beforeAll(() => { process.env.TZ = 'Africa/Johannesburg'; });
@@ -314,5 +314,37 @@ describe('order list by section', () => {
 
   it('sorts by section in register order', () => {
     expect(sortOrderList(lines, 'section').map(l => l.record_id)).toEqual(['2', '1', '3', 'free:1']);
+  });
+});
+
+describe('followUpGroups', () => {
+  const e = (record_id: string, over: Partial<OrderListEntry> = {}): OrderListEntry => ({
+    record_id, employee_id: 'C1', employee_name: 'Ann Alpha', ppe_type: 'helmet', item_name: 'Helmet', size: 'L', qty: 1, ...over,
+  });
+  it('groups flagged, unissued lines by person, longest waiting first', () => {
+    const groups = followUpGroups([
+      e('a1', { follow_up: true, ordered_at: '2026-12-11' }),
+      e('a2', { follow_up: true, added_at: '2026-12-20T08:00:00Z', ppe_type: 'safety_shoes', item_name: 'Boots' }),
+      e('b1', { follow_up: true, employee_id: 'C2', employee_name: 'Ben Beta', ordered_at: '2026-12-01' }),
+    ], '2026-12-21');
+    expect(groups.map(g => g.employee_name)).toEqual(['Ben Beta', 'Ann Alpha']);
+    expect(groups[0].longestWaiting).toBe(20);
+    expect(groups[1].lines.map(l => [l.entry.record_id, l.waitingDays])).toEqual([['a1', 10], ['a2', 1]]);
+  });
+  it('leaves out unflagged, issued, free and excluded lines', () => {
+    const groups = followUpGroups([
+      e('a', { follow_up: true, issued_at: '2026-12-20' }),
+      e('b', { follow_up: false }),
+      e('c', { follow_up: true, kind: 'free', employee_id: '', employee_name: '' }),
+      e('d', { follow_up: true, kind: 'excluded' }),
+      e('e', { follow_up: true, added_at: '2026-12-21T08:00:00Z' }),
+    ], '2026-12-21');
+    expect(groups).toHaveLength(1);
+    expect(groups[0].lines.map(l => l.entry.record_id)).toEqual(['e']);
+    expect(groups[0].lines[0].waitingDays).toBe(0);
+  });
+  it('prefers the ordered date over the added date when both are present', () => {
+    const groups = followUpGroups([e('a', { follow_up: true, ordered_at: '2026-12-19', added_at: '2026-12-01T08:00:00Z' })], '2026-12-21');
+    expect(groups[0].lines[0].waitingDays).toBe(2);
   });
 });

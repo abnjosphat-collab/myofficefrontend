@@ -68,6 +68,24 @@ describe('useOrderList (shared on the server)', () => {
     expect(post).toHaveBeenCalledWith('/api/ppe-order-list/remove', { record_ids: ['r1'] });
   });
 
+  it('flags and unflags a line for follow-up through the patch endpoint', async () => {
+    patch.mockResolvedValue({});
+    const { result } = await loaded([line('r1')]);
+    act(() => result.current.toggleFollowUp('r1', true));
+    expect(result.current.entries[0].follow_up).toBe(true);
+    expect(patch).toHaveBeenCalledWith('/api/ppe-order-list/r1', { follow_up: true });
+    act(() => result.current.toggleFollowUp('r1', false));
+    expect(result.current.entries[0].follow_up).toBe(false);
+    expect(patch).toHaveBeenCalledWith('/api/ppe-order-list/r1', { follow_up: false });
+  });
+
+  it('clears the follow-up flag on screen when a line is stamped issued', async () => {
+    post.mockResolvedValue({ ok: true });
+    const { result } = await loaded([line('r1', { follow_up: true, ordered_at: '2026-12-20' })]);
+    act(() => result.current.stamp(['r1'], { issued_at: '2026-12-21' }));
+    expect(result.current.entries[0]).toMatchObject({ issued_at: '2026-12-21', follow_up: false });
+  });
+
   it('clearManual empties what was added by hand but keeps exclusions', async () => {
     post.mockResolvedValue({ ok: true });
     const { result } = await loaded([line('1', { kind: 'line' }), line('free:x', { kind: 'free', employee_id: '' }), line('x:2:2026-10-01', { kind: 'excluded' })]);

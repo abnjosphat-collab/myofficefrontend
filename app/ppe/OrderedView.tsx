@@ -19,6 +19,7 @@ import { type OrderListEntry } from './calcPPE';
 import { formatMineNumber } from '@/lib/registerMatch';
 import { issuedSlipIdFor, orderStages, slipIdFor } from './orderBasket';
 import { typeName } from './ppeMeta';
+import { FollowUpToggle } from './FollowupsView';
 
 const personKeyOf = (e: OrderListEntry) => `${e.employee_id || ''}|${e.employee_name || ''}`;
 
@@ -147,13 +148,14 @@ function SlipDateDialog({ target, onClose, onSave }: { target: SlipDateTarget; o
 
 type OpenDoc = { kind: 'collection' | 'issued'; id: string } | null;
 
-export function OrderedView({ entries, sections, onIssue, onMarkIssued, onUnorder, onGenerateCollectionSlip, onGenerateIssuedSlip, onAdjustSlipDate, onGoToOrder }: {
+export function OrderedView({ entries, sections, onIssue, onMarkIssued, onToggleFollowUp, onUnorder, onGenerateCollectionSlip, onGenerateIssuedSlip, onAdjustSlipDate, onGoToOrder }: {
   entries: OrderListEntry[];
   /** Current register section by normalised mine number (for the person headings). */
   sections?: Map<string, string>;
   onIssue: (entry: OrderListEntry) => void;
   /** Free lines have no PPE record to issue against: issuing one only stamps it issued. */
   onMarkIssued: (entry: OrderListEntry) => void;
+  onToggleFollowUp: (id: string, on: boolean) => void;
   onUnorder: (entry: OrderListEntry) => void;
   /** Seal the ticked awaiting lines onto a collection slip with this id (taken to stores before collection). */
   onGenerateCollectionSlip: (slipId: string, recordIds: string[]) => void;
@@ -240,7 +242,7 @@ export function OrderedView({ entries, sections, onIssue, onMarkIssued, onUnorde
                       <Checkbox aria-label={`Select ${itemLabel(e)} for ${g.name}`} checked={selectedIds.has(e.record_id)} onChange={ev => toggleSelected(e.record_id, ev.target.checked)} />
                       <span className="min-w-0 flex-1 text-ink">{itemLabel(e)}</span>
                       <span className="shrink-0 text-caption text-ink-muted">Ordered {fmtDate(e.ordered_at || '')}</span>
-                      <Button size="sm" variant="ghost" icon="undo" onClick={() => onUnorder(e)}>Back to To order</Button>
+                      {e.kind !== 'free' && <FollowUpToggle entry={e} onToggle={onToggleFollowUp} />}<Button size="sm" variant="ghost" icon="undo" onClick={() => onUnorder(e)}>Back to To order</Button>
                     </li>
                   ))}
                 </ul>
@@ -267,7 +269,7 @@ export function OrderedView({ entries, sections, onIssue, onMarkIssued, onUnorde
                   {g.lines.map(e => (
                     <li key={e.record_id} className="flex flex-wrap items-center gap-x-3 py-1.5 font-sans text-body-sm">
                       <span className={`min-w-0 flex-1 ${e.issued_at ? 'text-ink-muted' : 'text-ink'}`}>{itemLabel(e)}{e.issued_at ? <span className="text-caption"> · Issued {fmtDate(e.issued_at)}</span> : null}</span>
-                      {!e.issued_at && issueButton(e)}
+                      {!e.issued_at && <>{e.kind !== 'free' && <FollowUpToggle entry={e} onToggle={onToggleFollowUp} />}{issueButton(e)}</>}
                     </li>
                   ))}
                 </ul>

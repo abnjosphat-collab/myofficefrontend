@@ -30,7 +30,7 @@ const clearLocal = () => { try { localStorage.removeItem(LOCAL_KEY); } catch { /
 export interface OrderLinePatch {
   qty?: number; size?: string; note?: string;
   /** Only to graduate a legacy line (stored without kind); anything else is refused. */
-  kind?: 'line'; source?: 'manual';
+  kind?: 'line'; source?: 'manual'; follow_up?: boolean;
 }
 
 export interface OrderStampPatch {
@@ -100,11 +100,14 @@ export function useOrderList(department?: string | null) {
     change(prev => prev.map(e => (e.record_id === recordId ? { ...e, ...patch } : e)), () => api.patch(`${path}/${recordId}`, patch));
   }, [change, path]);
 
+  /** Flags (or unflags) a line for follow-up: chase whether this person actually got the item. */
+  const toggleFollowUp = useCallback((id: string, followUp: boolean) => { update(id, { follow_up: followUp }); }, [update]);
+
   /** Lifecycle stamps (ordered / issued / slip) applied to named lines in one write; an empty string clears a stamp. */
   const stamp = useCallback((recordIds: string[], patch: OrderStampPatch) => {
     if (!recordIds.length) return;
     const ids = new Set(recordIds);
-    change(prev => prev.map(e => (ids.has(e.record_id) ? { ...e, ...patch } : e)), () => api.post(`${path}/stamp`, { record_ids: recordIds, ...patch }));
+    change(prev => prev.map(e => (ids.has(e.record_id) ? { ...e, ...patch, ...(patch.issued_at ? { follow_up: false } : {}) } : e)), () => api.post(`${path}/stamp`, { record_ids: recordIds, ...patch }));
   }, [change, path]);
 
   /** Shut an automatic line out: stored under "x:<id>:<expiry>" so a renewal (new expiry) brings it back. */
@@ -136,5 +139,5 @@ export function useOrderList(department?: string | null) {
 
   const has = useCallback((recordId: string) => entries.some(e => e.record_id === recordId), [entries]);
 
-  return { entries, addMany, remove, removeMany, removeFulfilled, exclude, restore, update, stamp, addFree, clearManual, has, loading: list.loading, loaded: list.loaded, error: list.error, errorStatus: list.errorStatus, refetch };
+  return { entries, addMany, remove, removeMany, removeFulfilled, exclude, restore, update, toggleFollowUp, stamp, addFree, clearManual, has, loading: list.loading, loaded: list.loaded, error: list.error, errorStatus: list.errorStatus, refetch };
 }

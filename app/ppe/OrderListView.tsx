@@ -14,6 +14,7 @@ import { normalizeSection } from '@/lib/sections';
 import { compareSections, filterOrderList, groupOrderList, isExpired, isExpiringSoon, normSize, sortOrderList, type OrderGroupRow, type OrderListEntry, type OrderListSortKey, type OrderListUrgency } from './calcPPE';
 import { toOrderEntry } from './DueItems';
 import { ChooseSoonDialog, FreeLineDialog, LineEditDialog } from './OrderLineDialogs';
+import { FollowUpToggle } from './FollowupsView';
 import { type Basket, type BasketLine } from './orderBasket';
 import { typeName } from './ppeMeta';
 import { matchesTypeFilter, type TypeFilter } from './ppeTypes';
@@ -50,14 +51,14 @@ export interface BasketAddables {
   soon: PPERecord[];
 }
 
-export function OrderListView({ basket, addables, typeFilter, typeOptions, onTypeFilterChange, registerSections = [], onMarkOrdered, onMarkAllOrdered, onRemove, onRemoveMany, onExclude, onRestore, onUpdate, onKeepManual, onAddMany, onAddFree, onClearManual, allowFreeLines = true }: {
+export function OrderListView({ basket, addables, typeFilter, typeOptions, onTypeFilterChange, registerSections = [], onMarkOrdered, onMarkAllOrdered, onRemove, onRemoveMany, onExclude, onRestore, onUpdate, onToggleFollowUp, onKeepManual, onAddMany, onAddFree, onClearManual, allowFreeLines = true }: {
   basket: Basket; addables: BasketAddables; typeFilter: TypeFilter; typeOptions: FilterOption[]; onTypeFilterChange: (patch: Partial<TypeFilter>) => void;
   /** Every section on the personnel register (offered when adding a free line). */
   registerSections?: string[];
   onMarkOrdered: (line: BasketLine) => void; onMarkAllOrdered: () => void;
   onRemove: (id: string) => void; onRemoveMany: (ids: string[]) => void;
   onExclude: (line: BasketLine) => void; onRestore: (id: string) => void;
-  onUpdate: (id: string, patch: OrderLinePatch) => void; onKeepManual: (ids: string[]) => void;
+  onUpdate: (id: string, patch: OrderLinePatch) => void; onToggleFollowUp: (id: string, on: boolean) => void; onKeepManual: (ids: string[]) => void;
   onAddMany: (entries: OrderListEntry[]) => void; onAddFree: (draft: FreeLineDraft) => void; onClearManual: () => void;
   /** Free lines carry no person, so they always land outside a department register: hidden there. */
   allowFreeLines?: boolean;
@@ -109,12 +110,13 @@ export function OrderListView({ basket, addables, typeFilter, typeOptions, onTyp
     { id: 'who', header: 'For', sticky: true, cell: l => <div><p className="font-medium text-ink">{l.employee_name || 'Free line'}</p><p className="text-caption text-ink-muted">{l.employee_id}</p></div> },
     { id: 'item', header: 'Item', cell: l => <div className="[overflow-wrap:anywhere]"><p>{typeName(l.ppe_type)}{l.size && <span className="text-ink-muted">, size {l.size}</span>}{(l.qty ?? 1) > 1 && <span className="font-semibold text-ink"> × {l.qty}</span>}</p><p className="text-caption text-ink-muted">{l.item_name}</p>{l.note && <p className="text-caption text-ink-muted">{l.note}</p>}</div> },
     { id: 'section', header: 'Section', hideBelow: 'md', cell: l => <span className="whitespace-nowrap">{normalizeSection(l.section)}</span> },
-    { id: 'state', header: 'State', cell: l => (isExpired(l.expiry_date) ? <StatusBadge tone="danger">Overdue</StatusBadge> : isExpiringSoon(l.expiry_date) ? <StatusBadge tone="warning">Expiring soon</StatusBadge> : <StatusBadge tone="info">{l.expiry_date ? 'In date' : 'No expiry'}</StatusBadge>) },
+    { id: 'state', header: 'State', cell: l => <span className="inline-flex flex-col items-start gap-1">{isExpired(l.expiry_date) ? <StatusBadge tone="danger">Overdue</StatusBadge> : isExpiringSoon(l.expiry_date) ? <StatusBadge tone="warning">Expiring soon</StatusBadge> : <StatusBadge tone="info">{l.expiry_date ? 'In date' : 'No expiry'}</StatusBadge>}{l.follow_up === true && <StatusBadge tone="warning">Follow-up</StatusBadge>}</span> },
     { id: 'expires', header: 'Expires', hideBelow: 'md', cell: l => <span className="whitespace-nowrap tabular">{l.expiry_date ? fmtDate(l.expiry_date) : 'None'}</span> },
   ];
   const rowActions = (l: BasketLine) => (
     <span className="inline-flex gap-1">
       <Button size="sm" icon="cart" onClick={() => onMarkOrdered(l)}>Mark ordered</Button>
+      {l.origin === 'manual' && <FollowUpToggle entry={l} onToggle={onToggleFollowUp} />}
       {l.origin === 'auto' && <Button size="sm" variant="ghost" onClick={() => onExclude(l)}>Exclude</Button>}
       {l.origin !== 'auto' && <Button size="sm" variant="ghost" onClick={() => setEditing(l)}>Edit</Button>}
       {l.origin !== 'auto' && <Button size="sm" variant="ghost" onClick={() => onRemove(l.record_id)}>Remove</Button>}

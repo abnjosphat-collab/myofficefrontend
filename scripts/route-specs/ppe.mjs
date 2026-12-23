@@ -33,6 +33,7 @@ const spec = {
     },
     'POST /api/ppe-order-list/remove': request => { for (const id of request.postDataJSON().record_ids) ORDER.delete(id); return { ok: true }; },
     'POST /api/ppe-order-list/stamp': request => { const { record_ids, ...patch } = request.postDataJSON(); for (const id of record_ids) { const e = ORDER.get(id); if (e) ORDER.set(id, { ...e, ...patch }); } return { stamped: record_ids.length }; },
+    'PATCH /api/ppe-order-list/2': request => { const e = ORDER.get('2'); if (!e) return { __status: 404, body: { detail: 'That order line is not on the list. (fixture)' } }; const next = { ...e, ...request.postDataJSON() }; ORDER.set('2', next); return next; },
     '/api/ppe/matrix': request => (request.method() === 'PUT' ? { updated: 2 } : { safety_shoes: 12, helmet: 24 }),
     '/api/employees/': EMPLOYEES,
     '/api/employees': EMPLOYEES,
@@ -285,6 +286,17 @@ const spec = {
     await page.getByRole('button', { name: 'Mark not required' }).click();
     for (let i = 0; i < 50 && !calls.some(c => c.method === 'PATCH' && c.pathname.startsWith('/api/ppe/') && c.body.status === 'not_required'); i += 1) await page.waitForTimeout(200);
     check(calls.some(c => c.method === 'PATCH' && c.pathname.startsWith('/api/ppe/') && c.body.status === 'not_required'), 'marking not required patches only the status');
+
+    // flagging the stored line for follow-up puts its person on the Follow-ups tab until it is issued
+    await page.getByRole('tab', { name: /^To order/ }).click();
+    await page.getByRole('table', { name: 'Items to order' }).getByRole('row', { name: /MSA V-Gard/ }).getByRole('button', { name: /^Follow up$/ }).click();
+    for (let i = 0; i < 50 && ORDER.get('2')?.follow_up !== true; i += 1) await page.waitForTimeout(200);
+    check(ORDER.get('2')?.follow_up === true && calls.some(c => c.method === 'PATCH' && c.pathname === '/api/ppe-order-list/2' && c.body.follow_up === true), 'flagging a line patches follow_up on the server');
+    check(await page.getByRole('tab', { name: /^Follow-ups\s*1$/ }).isVisible(), 'the Follow-ups tab counts the flagged line');
+    await page.getByRole('tab', { name: /^Follow-ups/ }).click();
+    await page.waitForTimeout(600);
+    check(await page.getByRole('heading', { name: /Ann Alpha/ }).isVisible().catch(() => false), 'the follow-up list groups the flagged line under its person');
+    await page.getByRole('tab', { name: /^Due items/ }).click();
 
     // the type lens narrows due + basket, and the browser remembers it
     check(await page.getByRole('tab', { name: /^To order\s*2$/ }).isVisible(), 'before the lens the basket holds the automatic shoes and the flagged helmet');

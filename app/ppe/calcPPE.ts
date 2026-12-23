@@ -162,6 +162,8 @@ export interface OrderListEntry {
   slipped_at?: string | null;
   issued_slip_id?: string | null;
   issued_slipped_at?: string | null;
+  /** Clerk flagged this line to chase whether the person actually got the item; cleared when stamped issued. */
+  follow_up?: boolean;
 }
 
 export type OrderListSortKey = 'expiry' | 'employee' | 'type' | 'item' | 'added' | 'section';
@@ -251,4 +253,36 @@ export function groupOrderList(entries: OrderListEntry[], { bySection = false }:
     byKey.set(key, row);
   });
   return [...byKey.values()].sort((a, b) => compareSections(a.section, b.section) || b.count - a.count || a.item_name.localeCompare(b.item_name));
+}
+
+/** One flagged line in the follow-up list, with how long it has been waiting since it was ordered (or added). */
+export interface FollowUpLine { entry: OrderListEntry; waitingDays: number }
+
+/** Flagged lines grouped by person: the clerk chases the person once, however many items are outstanding. */
+export interface FollowUpGroup { key: string; employee_id: string; employee_name: string; lines: FollowUpLine[]; longestWaiting: number }
+
+const waitingDays = (entry: OrderListEntry, today: string): number => {
+  const ref = (entry.ordered_at || entry.added_at || '').slice(0, 10);
+  const from = Date.parse(`${ref}T00:00:00Z`);
+  const to = Date.parse(`${today.slice(0, 10)}T00:00:00Z`);
+  return Number.isFinite(from) && Number.isFinite(to) ? Math.max(0, Math.round((to - from) / 86400000)) : 0;
+};
+
+/** The lines flagged for follow-up and not yet issued, grouped by person, longest-waiting first. Free and
+ * excluded lines carry no person to chase, so they never appear; issued lines clear themselves server-side
+ * and are excluded here too. */
+export function followUpGroups(entries: readonly OrderListEntry[], today: string): FollowUpGroup[] {
+  const groups = new Map<string, FollowUpGroup>();
+  for (const entry of entries) {
+    if (entry.follow_up !== true || entry.issued_at || entry.kind === 'free' || entry.kind === 'excluded') continue;
+    const key = entry.employee_id || entry.employee_name || entry.record_id;
+    const group = groups.get(key) ?? { key, employee_id: entry.employee_id, employee_name: entry.employee_name, lines: [], longestWaiting: 0 };
+    group.lines.push({ entry, waitingDays: waitingDays(entry, today) });
+    groups.set(key, group);
+  }
+  for (const group of groups.values()) {
+    group.lines.sort((a, b) => b.waitingDays - a.waitingDays);
+    group.longestWaiting = group.lines[0]?.waitingDays ?? 0;
+  }
+  return [...groups.values()].sort((a, b) => b.longestWaiting - a.longestWaiting || a.employee_name.localeCompare(b.employee_name));
 }
