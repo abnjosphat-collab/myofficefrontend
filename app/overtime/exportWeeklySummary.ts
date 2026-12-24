@@ -36,7 +36,7 @@ export async function downloadWeeklySummary(view: View, from: string, to: string
     // being harsh.
     const HEADER_FILL = EXPORT_BRAND_ARGB;
     const HEADER_BORDER = 'FF9FC4DE';
-    const STRIPE_FILL = 'FFF6F9FB';
+    const STRIPE_FILL = 'FFEDF3EE';
 
     ws.mergeCells(1, 1, 1, totalCols);
     const title = ws.getCell(1, 1);
@@ -87,7 +87,7 @@ export async function downloadWeeklySummary(view: View, from: string, to: string
     totalRow.eachCell({ includeEmpty: true }, (c, col) => {
       const isTotalCol = col === TOTAL_COL;
       c.font = { name: FONT, bold: true, size: 10, color: { argb: isTotalCol ? 'FFFFFFFF' : EXPORT_BRAND_ARGB } };
-      c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: isTotalCol ? EXPORT_BRAND_ARGB : 'FFE4EEF5' } };
+      c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: isTotalCol ? EXPORT_BRAND_ARGB : 'FFE2EBE4' } };
       c.alignment = { horizontal: col === NAME_COL ? 'left' : 'center', vertical: 'middle' };
       c.border = { top: { style: 'medium', color: { argb: HEADER_BORDER } } };
     });
@@ -142,14 +142,14 @@ export async function downloadWeeklySummary(view: View, from: string, to: string
         empCell.value = `${emp.employee_name}${emp.position ? ' · ' + emp.position : ''} — ${fmtHours(emp.total)}h`;
         empCell.font = { name: FONT, bold: true, size: 10, color: { argb: EXPORT_BRAND_ARGB } };
         empCell.alignment = { horizontal: 'left', vertical: 'middle', indent: 1 };
-        empCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE4EEF5' } };
+        empCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2EBE4' } };
         cursor++;
 
         if (emp.instances.length === 0) {
           ws.mergeCells(cursor, 2, cursor, totalCols);
           const noneCell = ws.getCell(cursor, 2);
           noneCell.value = "No individual instances logged for this week's hours.";
-          noneCell.font = { name: FONT, italic: true, size: 9, color: { argb: 'FF8AA0B4' } };
+          noneCell.font = { name: FONT, italic: true, size: 9, color: { argb: 'FF52625A' } };
           noneCell.alignment = { horizontal: 'left', indent: 2 };
           cursor++;
         } else {

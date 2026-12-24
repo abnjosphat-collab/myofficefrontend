@@ -173,7 +173,7 @@ export function makeExporters({ employees, timesheets, approvedOvertime, getHour
           if (e && LEAVE_STATUSES.has(e.status as StatusKey)) {
             cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: EXCEL_BW.leaveBg } };
           } else if (e && DOUBLE_TIME_STATUSES.has(e.status as StatusKey)) {
-            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF5F0E6' } };
+            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2EBE4' } };
             cell.font = { name: FONT, size: 8, bold: true, color: { argb: EXCEL_BW.black } };
           } else if (ZERO_HOUR_STATUSES.has(e?.status as StatusKey)) {
             cell.font = { name: FONT, size: 7, italic: true, color: { argb: EXCEL_BW.black } };

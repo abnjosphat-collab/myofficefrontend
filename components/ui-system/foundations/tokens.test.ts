@@ -256,6 +256,86 @@ describe('mono dark token contrast', () => {
 });
 
 
+// Sage floor: the composition users actually see in the default appearance is
+// the :root base merged with html[data-floor-theme='sage'] in floor-themes.css
+// (mounted app-wide by FloorProvider). The batteries above never composed it,
+// so sage-only regressions (muted text 4.05:1 on the hover ground, selected
+// soft 1.04:1 against the canvas) shipped silently. This one merges the same
+// two files the browser cascades.
+const floorCss = readFileSync(
+  join(process.cwd(), 'components/shared/floor/floor-themes.css'),
+  'utf8',
+);
+
+const sageTokens = (): Record<string, string> => {
+  const merged: Record<string, string> = {};
+  for (const m of css.matchAll(/--([a-z0-9-]+):\s*(#[0-9a-fA-F]{6})/g)) merged[m[1]] = m[2];
+  const block = /html\[data-floor-theme='sage'\]\s*\{([^}]*)\}/.exec(floorCss);
+  if (!block) throw new Error('sage floor block not found in floor-themes.css');
+  for (const m of block[1].matchAll(/--([a-z0-9-]+):\s*(#[0-9a-fA-F]{6})/g)) merged[m[1]] = m[2];
+  return merged;
+};
+
+describe('sage floor token contrast', () => {
+  const tokens = sageTokens();
+  const at = (name: string): string => {
+    const value = tokens[name];
+    if (!value) throw new Error(`token --${name} missing for sage floor`);
+    return value;
+  };
+  const textGrounds = ['mo-canvas', 'mo-surface', 'mo-surface-raised', 'mo-surface-subtle', 'mo-soft',
+    'mo-surface-muted', 'mo-surface-interactive', 'mo-surface-interactive-hover', 'mo-action-soft',
+    'mo-action-soft-hover', 'mo-neutral-soft'];
+
+  it('ink, muted and subtle hold 4.5:1 on every ground they sit on', () => {
+    for (const text of ['mo-ink', 'mo-ink-muted', 'mo-ink-subtle']) {
+      for (const ground of textGrounds) {
+        expect(ratio(at(text), at(ground)), `${text} on ${ground}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+
+  it('status text holds 4.5:1 on its soft fill, the card ground and the canvas', () => {
+    for (const name of ['success', 'warning', 'danger', 'info', 'neutral']) {
+      expect(ratio(at(`mo-${name}`), at(`mo-${name}-soft`)), name).toBeGreaterThanOrEqual(4.5);
+      expect(ratio(at(`mo-${name}`), at('mo-surface')), `${name} on surface`).toBeGreaterThanOrEqual(4.5);
+      expect(ratio(at(`mo-${name}`), at('mo-canvas')), `${name} on canvas`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('line-control and focus hold 3:1 on every ground controls sit on (WCAG 1.4.11)', () => {
+    for (const line of ['mo-line-control', 'mo-focus']) {
+      for (const ground of textGrounds) {
+        expect(ratio(at(line), at(ground)), `${line} on ${ground}`).toBeGreaterThanOrEqual(3);
+      }
+    }
+  });
+
+  it('selected softs read against the sage canvas and keep their text legible', () => {
+    // Was 1.04:1 (action-soft on canvas) — a selected row was indistinguishable from the page.
+    expect(ratio(at('mo-action-soft'), at('mo-canvas')), 'selected on canvas').toBeGreaterThanOrEqual(1.18);
+    expect(ratio(at('mo-action-soft'), at('mo-surface')), 'selected on card').toBeGreaterThanOrEqual(1.3);
+    expect(ratio(at('mo-action-soft-hover'), at('mo-canvas')), 'selected hover on canvas').toBeGreaterThanOrEqual(1.25);
+    expect(luminance(at('mo-action-soft-hover')), 'hover is deeper than rest').toBeLessThan(luminance(at('mo-action-soft')));
+    for (const text of ['mo-ink', 'mo-action', 'mo-ink-muted', 'mo-ink-subtle']) {
+      for (const ground of ['mo-action-soft', 'mo-action-soft-hover']) {
+        expect(ratio(at(text), at(ground)), `${text} on ${ground}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+
+  it('chart series hold 3:1 on sage card grounds; axis text holds 4.5:1', () => {
+    // Charts sit in ChartPanel cards (surface), never directly on the canvas.
+    for (let slot = 1; slot <= 8; slot += 1) {
+      for (const ground of ['mo-surface', 'mo-surface-raised', 'mo-surface-subtle']) {
+        expect(ratio(at(`mo-chart-${slot}`), at(ground)), `chart-${slot} on ${ground}`).toBeGreaterThanOrEqual(3);
+      }
+    }
+    expect(ratio(at('mo-chart-axis'), at('mo-surface')), 'axis').toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+
 // Motion springs: the CSS linear() curves generated from motion/presets.ts.
 // The generator is the single source — this battery pins its output, not the
 // numbers themselves (change a preset, re-run the script, commit both files).

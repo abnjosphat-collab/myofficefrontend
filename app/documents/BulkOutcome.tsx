@@ -3,7 +3,7 @@
 // the toast stays the headline, this dialog is the record. Nothing is swallowed.
 'use client';
 
-import { Button, Dialog, Notice } from '@/components/ui-system';
+import { Button, Dialog, Icon } from '@/components/ui-system';
 import { toBulkOutcomes } from './documentLogic';
 import type { BulkResult } from './types';
 
@@ -25,7 +25,13 @@ export function BulkOutcomeDialog({ outcome, names, onClose }: {
     >
       <div className="flex flex-col gap-3">
         {failed.length === 0 ? (
-          <Notice tone="info" title="All done">{`All ${done.length} ${done.length === 1 ? 'file' : 'files'} went through.`}</Notice>
+          <div role="status" className="flex items-center gap-3 rounded-card border border-success-line bg-success-soft px-3.5 py-2.5">
+            <Icon name="success" size="lg" weight="emphasis" className="text-success" />
+            <div className="min-w-0 flex-1">
+              <p className="font-sans text-label font-semibold text-success">All done</p>
+              <p className="mt-0.5 font-sans text-body-sm text-ink">{`All ${done.length} ${done.length === 1 ? 'file' : 'files'} went through.`}</p>
+            </div>
+          </div>
         ) : (
           <ul className="flex flex-col gap-2">
             {failed.map(f => (

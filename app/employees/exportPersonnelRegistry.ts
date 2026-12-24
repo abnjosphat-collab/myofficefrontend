@@ -74,7 +74,7 @@ function paintDataRow(
 
   exRow.eachCell({ includeEmpty: true }, (cell, colNumber) => {
     cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
-    cell.font = { color: { argb: 'FF1A2F44' }, size: 10, name: 'Calibri' };
+    cell.font = { color: { argb: 'FF1B2923' }, size: 10, name: 'Calibri' };
     cell.alignment = {
       vertical: 'middle',
       horizontal: LEFT_ALIGN_COLS.has(colNumber) ? 'left' : 'center',
@@ -138,7 +138,7 @@ export async function exportPersonnelRegistryExcel(employees: Employee[], filena
       `Grouped by designation · ${employees.length} employee${employees.length !== 1 ? 's' : ''} · ${generated}`,
     ]);
     subRow.height = 18;
-    subRow.getCell(1).font = { size: 10, color: { argb: 'FF5C6B7A' }, italic: true, name: 'Calibri' };
+    subRow.getCell(1).font = { size: 10, color: { argb: 'FF52625A' }, italic: true, name: 'Calibri' };
     subRow.getCell(1).alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
     ws.mergeCells(2, 1, 2, COL_COUNT);
 
@@ -158,8 +158,8 @@ export async function exportPersonnelRegistryExcel(employees: Employee[], filena
         indent: LEFT_ALIGN_COLS.has(colNumber) ? 1 : 0,
       };
       cell.border = {
-        top: { style: 'thin', color: { argb: 'FF1A3650' } },
-        bottom: { style: 'medium', color: { argb: 'FF86BBD8' } },
+        top: { style: 'thin', color: { argb: 'FF233B31' } },
+        bottom: { style: 'medium', color: { argb: 'FFA9BFAE' } },
       };
     });
 
@@ -173,12 +173,12 @@ export async function exportPersonnelRegistryExcel(employees: Employee[], filena
       ws.mergeCells(banner.number, 1, banner.number, 6);
       ws.mergeCells(banner.number, 7, banner.number, COL_COUNT);
 
-      const bannerFill = { type: 'pattern' as const, pattern: 'solid' as const, fgColor: { argb: 'FFE8EEF3' } };
+      const bannerFill = { type: 'pattern' as const, pattern: 'solid' as const, fgColor: { argb: 'FFE2EBE4' } };
       banner.getCell(1).fill = bannerFill;
       banner.getCell(7).fill = bannerFill;
       banner.getCell(1).font = { bold: true, size: 11, color: { argb: EXPORT_BRAND_ARGB }, name: 'Calibri' };
       banner.getCell(1).alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
-      banner.getCell(7).font = { size: 9, color: { argb: 'FF5C6B7A' }, name: 'Calibri' };
+      banner.getCell(7).font = { size: 9, color: { argb: 'FF52625A' }, name: 'Calibri' };
       banner.getCell(7).alignment = { vertical: 'middle', horizontal: 'right', indent: 1 };
       banner.getCell(1).border = {
         top: { style: 'thin', color: { argb: RULE } },

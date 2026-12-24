@@ -46,7 +46,7 @@ describe('exportRosterExcel', () => {
     expect(header.height).toBe(24);
     const font = header.getCell(1).font;
     expect(font).toMatchObject({ bold: true, size: 11, name: 'Calibri' });
-    expect(header.getCell(1).fill).toMatchObject({ fgColor: { argb: 'FF2A4D69' } });
+    expect(header.getCell(1).fill).toMatchObject({ fgColor: { argb: 'FF233B31' } });
   });
 
   it('shades trade banners and sets data rows in Calibri 10', async () => {

@@ -10,7 +10,7 @@ import { EXPORT_BRAND_ARGB, EXPORT_BRAND_RGB, saveExcelWorkbook } from '@/lib/ex
 import { monthlyOvertimeFilename, type MonthlyOvertimeSummary } from './monthlyOvertime';
 
 const FONT = 'Calibri';
-const BORDER = { style: 'thin' as const, color: { argb: 'FF94A3B8' } };
+const BORDER = { style: 'thin' as const, color: { argb: 'FFA9BFAE' } };
 const CELL_BORDER = { top: BORDER, left: BORDER, bottom: BORDER, right: BORDER };
 const HEADERS = ['Date', 'Day', 'Start', 'End', 'Hours', 'Reason'];
 const fmtHours = (n: number): string => (n || 0).toFixed(2);
@@ -44,7 +44,7 @@ export async function buildMonthlyOvertimeWorkbook(summary: MonthlyOvertimeSumma
     const labelCell = row.getCell(1);
     labelCell.value = label;
     labelCell.font = { name: FONT, bold: true, size: 9 };
-    labelCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE8EEF3' } };
+    labelCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2EBE4' } };
     labelCell.border = CELL_BORDER;
     const valueCell = row.getCell(3);
     valueCell.value = value;
@@ -76,7 +76,7 @@ export async function buildMonthlyOvertimeWorkbook(summary: MonthlyOvertimeSumma
     const stripe = i % 2 === 1;
     row.eachCell({ includeEmpty: true }, c => {
       c.font = { name: FONT, size: 9 };
-      c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: stripe ? 'FFF6F9FB' : 'FFFFFFFF' } };
+      c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: stripe ? 'FFEDF3EE' : 'FFFFFFFF' } };
       c.border = CELL_BORDER;
       c.alignment = { vertical: 'middle', wrapText: true };
     });
@@ -90,7 +90,7 @@ export async function buildMonthlyOvertimeWorkbook(summary: MonthlyOvertimeSumma
   totalsRow.values = ['TOTAL', '', '', '', summary.totals.hours, summary.entries.length ? '' : 'No overtime entries in this period.'];
   totalsRow.eachCell({ includeEmpty: true }, c => {
     c.font = { name: FONT, bold: true, size: 9, color: { argb: EXPORT_BRAND_ARGB } };
-    c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE4EEF5' } };
+    c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2EBE4' } };
     c.border = CELL_BORDER;
     c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
   });

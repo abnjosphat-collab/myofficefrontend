@@ -9,17 +9,19 @@ import type { ActivityEntry, BulkResult, DatePreset, DocFilters, DocFolder, Docu
 export { formatFileSize as formatSize };
 
 // ── Kinds of file ────────────────────────────────────────────────────────────────────────────────────────────────────
+// File kinds are identity, not status: every kind wears the neutral tone and is told apart by icon and
+// label, so operational status colours (danger/warning/success) keep their one meaning everywhere.
 export const FILE_TYPES: Record<string, { label: string; plural: string; icon: IconMeaning; tone: Tone }> = {
-  pdf: { label: 'PDF', plural: 'PDFs', icon: 'pdf', tone: 'danger' },
-  document: { label: 'Word document', plural: 'Word documents', icon: 'file-word', tone: 'info' },
-  spreadsheet: { label: 'Spreadsheet', plural: 'Spreadsheets', icon: 'sheet-view', tone: 'success' },
-  presentation: { label: 'Presentation', plural: 'Presentations', icon: 'file-slides', tone: 'warning' },
+  pdf: { label: 'PDF', plural: 'PDFs', icon: 'pdf', tone: 'neutral' },
+  document: { label: 'Word document', plural: 'Word documents', icon: 'file-word', tone: 'neutral' },
+  spreadsheet: { label: 'Spreadsheet', plural: 'Spreadsheets', icon: 'sheet-view', tone: 'neutral' },
+  presentation: { label: 'Presentation', plural: 'Presentations', icon: 'file-slides', tone: 'neutral' },
   text: { label: 'Text', plural: 'Text files', icon: 'file-text', tone: 'neutral' },
-  image: { label: 'Image', plural: 'Images', icon: 'image', tone: 'brand' },
-  audio: { label: 'Audio', plural: 'Audio', icon: 'file-audio', tone: 'warning' },
-  video: { label: 'Video', plural: 'Videos', icon: 'file-video', tone: 'warning' },
+  image: { label: 'Image', plural: 'Images', icon: 'image', tone: 'neutral' },
+  audio: { label: 'Audio', plural: 'Audio', icon: 'file-audio', tone: 'neutral' },
+  video: { label: 'Video', plural: 'Videos', icon: 'file-video', tone: 'neutral' },
   archive: { label: 'Archive', plural: 'Archives', icon: 'file-zip', tone: 'neutral' },
-  email: { label: 'Email', plural: 'Emails', icon: 'mail', tone: 'info' },
+  email: { label: 'Email', plural: 'Emails', icon: 'mail', tone: 'neutral' },
   drawing: { label: 'Drawing', plural: 'Drawings', icon: 'file-drawing', tone: 'neutral' },
   file: { label: 'Other file', plural: 'Other files', icon: 'attachment', tone: 'neutral' },
 };

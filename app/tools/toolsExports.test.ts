@@ -43,7 +43,7 @@ describe('exportTable', () => {
     expect((header.getCell(1).fill as { fgColor?: { argb?: string } }).fgColor?.argb).toBe('FF233B31');
     expect(header.getCell(1).font?.name).toBe('Calibri');
     expect(sheet.views[0]).toMatchObject({ state: 'frozen', ySplit: EXCEL_HEADER_ROW, showGridLines: false });
-    expect(sheet.getCell(EXCEL_HEADER_ROW + 2, 3).font?.color?.argb).toBe('FFA13F47'); // Return overdue
+    expect(sheet.getCell(EXCEL_HEADER_ROW + 2, 3).font?.color?.argb).toBe('FFB91C1C'); // Return overdue (EXPORT_TONE_HEX danger)
     expect((sheet.getCell(EXCEL_HEADER_ROW + 2, 1).fill as { fgColor?: { argb?: string } }).fgColor?.argb).toBe('FFF4F7F5'); // every second row
     expect(sheet.autoFilter).toBeTruthy();
     expect(sheet.pageSetup.fitToWidth).toBe(1);

@@ -30,14 +30,14 @@ export function AnalyticsPanel({ issues }: { issues: StockIssue[] }) {
     { id: 'cost', header: 'Total cost', numeric: true, cell: r => (r.cost > 0 ? <span className="tabular">{formatCurrency(r.cost)}</span> : '—') },
     { id: 'avg', header: 'Avg per issue', numeric: true, hideBelow: 'md', cell: r => (r.count > 0 && r.cost > 0 ? <span className="tabular">{formatCurrency(r.cost / r.count)}</span> : '—') },
   ];
-  const barAxis = (data: Array<{ name: string; cost: number }>, color: 1 | 2) => (
+  const barAxis = (data: Array<{ name: string; cost: number }>) => (
     <Chart height={Math.max(180, data.length * 38 + 40)}>
       <BarChart data={data} layout="vertical" margin={{ left: 8, right: 16 }}>
         <CartesianGrid strokeDasharray="3 3" stroke={chartTheme.grid} horizontal={false} />
         <XAxis type="number" tick={chartTheme.axisTick} axisLine={false} tickLine={false} tickFormatter={formatCurrencyShort} />
         <YAxis type="category" dataKey="name" tick={chartTheme.axisTick} axisLine={false} tickLine={false} width={120} />
         <Tooltip {...chartTheme.tooltip} formatter={(v: unknown) => [formatCurrency(Number(v)), 'Total cost']} />
-        <Bar dataKey="cost" fill={chartColor(color)} radius={[0, 4, 4, 0]} maxBarSize={22} />
+        <Bar dataKey="cost" fill={chartColor(1)} radius={[0, 4, 4, 0]} maxBarSize={22} />
       </BarChart>
     </Chart>
   );
@@ -72,10 +72,10 @@ export function AnalyticsPanel({ issues }: { issues: StockIssue[] }) {
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <ChartPanel title="Top recipients by cost" summary={`Top recipients by cost: ${recipients.map(r => `${r.name} ${formatCurrency(r.cost)}`).join('; ')}.`}>
-          {barAxis(recipients, 1)}
+          {barAxis(recipients)}
         </ChartPanel>
         <ChartPanel title="Top items by cost" summary={items.length ? `Top items by cost: ${items.map(r => `${r.name} ${formatCurrency(r.cost)}`).join('; ')}.` : 'No costed items yet.'}>
-          {items.length ? barAxis(items, 2) : <p className="py-6 font-sans text-body-sm text-ink-muted">No costed items yet. Add unit prices to spares to see this.</p>}
+          {items.length ? barAxis(items) : <p className="py-6 font-sans text-body-sm text-ink-muted">No costed items yet. Add unit prices to spares to see this.</p>}
         </ChartPanel>
       </div>
 
