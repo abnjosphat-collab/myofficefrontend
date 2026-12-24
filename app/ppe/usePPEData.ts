@@ -54,6 +54,38 @@ export const toEventBody = (form: Pick<FormState, 'employee_id' | 'employee_db_i
 export const postPPEEvent = async (body: ReturnType<typeof toEventBody>, department?: string | null) =>
   api.post(withDepartment('/api/ppe/events', department), body);
 
+/** A mistaken issue date is fixed by a correction event, never by editing history in place: the server keeps the
+ * before/after values in the event evidence, with the supervisor and reason the correction was made under. The
+ * target is the current holding or one earlier issue in the record's history (by stored index, oldest first);
+ * removing applies to a history entry only. Manager or above on the server. */
+export interface PPECorrectionRequest {
+  record: PPERecord;
+  target: 'current' | 'history';
+  historyIndex?: number;
+  action?: 'correct' | 'remove';
+  issueDate?: string;
+  expiryDate?: string;
+  supervisor: string;
+  note: string;
+}
+export const correctPPEIssue = async (req: PPECorrectionRequest, department?: string | null) => api.post(withDepartment('/api/ppe/events', department), {
+  kind: 'correction' as const,
+  employee_id: req.record.employee_id ?? '',
+  ...(req.record.employee_db_id ? { employee_db_id: req.record.employee_db_id } : {}),
+  ppe_type: req.record.ppe_type,
+  record_id: Number(req.record.id),
+  ...(req.action !== 'remove' && req.issueDate ? { issue_date: req.issueDate } : {}),
+  ...(req.action !== 'remove' && req.expiryDate ? { expiry_date: req.expiryDate } : {}),
+  evidence: {
+    supervisor: req.supervisor.trim(),
+    note: req.note.trim(),
+    target: req.target,
+    ...(req.target === 'history' ? { history_index: req.historyIndex } : {}),
+    ...(req.action === 'remove' ? { action: 'remove' as const } : {}),
+  },
+  idempotency_key: typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+});
+
 export function usePPEEvents(department?: string | null, enabled = true) {
   return useApiList<PPEEvent>(withDepartment('/api/ppe/events', department), undefined, { fetcher: readPPEEvents, enabled });
 }

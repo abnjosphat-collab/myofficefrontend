@@ -38,7 +38,8 @@ import { NO_TYPE_FILTER, loadTypeFilter, matchesTypeFilter, saveTypeFilter, type
 import { typeName } from './ppeMeta';
 import { SummaryView } from './SummaryView';
 import { BudgetView } from './budget/BudgetView';
-import { applyMatrixAll, applyMatrixType, createPPERecord, deletePPERecord, postPPEEvent, setMatrixInterval, setPPEStatus, toEventBody, updatePPERecord, usePPEEvents, usePPEMatrix, usePPERecords, usePPERequirements, useRosterRows } from './usePPEData';
+import { applyMatrixAll, applyMatrixType, correctPPEIssue, createPPERecord, deletePPERecord, postPPEEvent, setMatrixInterval, setPPEStatus, toEventBody, updatePPERecord, usePPEEvents, usePPEMatrix, usePPERecords, usePPERequirements, useRosterRows, type PPECorrectionRequest } from './usePPEData';
+import { PPECorrectionDialog, type PPECorrectionTarget } from './PPECorrectionDialog';
 import { useOrderList } from './useOrderList';
 import type { EmployeeWithPPE, FormState, PPERecord } from './types';
 import { useConfirmDelete } from '@/lib/useConfirmDelete';
@@ -71,6 +72,7 @@ function PPEContent() {
   const [form, setForm] = useState<{ record: PPERecord | null; prefill: PPERecord | null; employee: EmployeeWithPPE | null; fulfils: string | null } | null>(null);
   const [holderId, setHolderId] = useState<string | null>(null);
   const [itemId, setItemId] = useState<string | null>(null);
+  const [correcting, setCorrecting] = useState<{ record: PPERecord; target: PPECorrectionTarget } | null>(null);
   const [matrixOpen, setMatrixOpen] = useState(false);
   const [bulkOpen, setBulkOpen] = useState(false);
   const register = useRegisterCheck(dept.param);
@@ -158,6 +160,11 @@ function PPEContent() {
   const set = (patch: Partial<EmployeeFilters>) => setF(prev => ({ ...prev, ...patch }));
   const filtered = unmatchedOnly || f.view !== 'all' || f.section !== ALL || f.search !== '';
   const reload = () => { void recs.refetch(); void events.refetch(); if (!miningView) void requirements.refetch(); };
+  // Correcting a mistaken issue date goes through a correction event (supervisor + reason kept in the log);
+  // the server enforces manager+, so the affordance is only shown there.
+  const openCorrect = (record: PPERecord, target: PPECorrectionTarget) => setCorrecting({ record, target });
+  const correctHandler = isAtLeast('manager') ? openCorrect : undefined;
+  const submitCorrection = async (req: PPECorrectionRequest) => { await correctPPEIssue(req, dept.param); reload(); };
   const nameOf = useCallback((id: string, dbId?: number | null) => holders.find(h => dbId ? h.employee_db_id === dbId : !!id && h.employee_id === id)?.employee_name ?? '', [holders]);
   // Mining bulk issues go through the same atomic event path as single issues (one event per person, quantity 1),
   // so the Issue Log stays complete; Engineering bulk keeps posting records directly.
@@ -488,8 +495,9 @@ function PPEContent() {
         </TabsContent>
       </Tabs>
 
-      <EmployeePPEDetail employee={holder} onClose={() => setHolderId(null)} onIssue={openIssue} actions={actions} readOnly={holder?.archived === true} personnelHref={holder ? `/employees?highlight=${encodeURIComponent(holder.employee_id || holder.employee_name)}${miningView ? '&department=Mining' : ''}` : undefined} onArchiveAll={archiveAll} />
-      <PPEItemDetail item={item} onClose={() => setItemId(null)} onEdit={openEdit} readOnly={itemReadOnly} />
+      <EmployeePPEDetail employee={holder} onClose={() => setHolderId(null)} onIssue={openIssue} actions={actions} readOnly={holder?.archived === true} personnelHref={holder ? `/employees?highlight=${encodeURIComponent(holder.employee_id || holder.employee_name)}${miningView ? '&department=Mining' : ''}` : undefined} onArchiveAll={archiveAll} onCorrectIssue={correctHandler} />
+      <PPEItemDetail item={item} onClose={() => setItemId(null)} onEdit={openEdit} readOnly={itemReadOnly} onCorrectIssue={correctHandler} />
+      <PPECorrectionDialog record={correcting?.record ?? null} target={correcting?.target ?? null} onOpenChange={o => { if (!o) setCorrecting(null); }} onCorrect={submitCorrection} />
       <PPEIssueForm open={!!form} record={form?.record ?? null} prefill={form?.prefill ?? null} employee={form?.employee ?? null} matrix={matrix.matrix} onOpenChange={o => { if (!o) setForm(null); }} onSave={save} department={dept.param} />
       <PPEBulkIssueForm open={bulkOpen} records={records} matrix={matrix.matrix} onOpenChange={setBulkOpen} onCreated={reload} department={dept.param} createOne={bulkCreateOne} />
       <MatrixDialog open={matrixOpen} onOpenChange={setMatrixOpen} matrix={matrix.matrix} loading={matrix.loading} error={matrix.error} onRetry={matrix.refetch} records={records} onSetInterval={setInterval} onRecalculate={recalc} onRecalculateAll={recalcAll} />
