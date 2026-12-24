@@ -163,7 +163,7 @@ export function Combobox({
                     }
                   }
                 }}
-                className="h-10 w-full bg-transparent font-sans text-body text-ink outline-none placeholder:text-ink-subtle"
+                className="h-10 w-full bg-transparent font-sans text-body text-ink outline-none placeholder:text-ink-subtle pointer-coarse:text-[max(16px,var(--text-body))]"
               />
               {loading && <Spinner className="text-ink-muted" />}
             </div>

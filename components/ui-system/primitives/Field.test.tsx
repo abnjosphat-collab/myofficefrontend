@@ -1,11 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { Field, FieldGroup } from './Field';
+import { controlClasses, Field, FieldGroup } from './Field';
 import { Input } from './Input';
 import { FIRST_ERROR_EVENT } from '../patterns/focusFirstError';
 
 const describedByTargets = (el: HTMLElement) =>
   (el.getAttribute('aria-describedby') ?? '').split(' ').filter(Boolean).map(id => document.getElementById(id));
+
+describe('controlClasses', () => {
+  it('floors typed-text size at 16px on touch devices so phones do not auto-zoom, while the text-scale still wins above it', () => {
+    expect(controlClasses).toContain('pointer-coarse:text-[max(16px,var(--text-body))]');
+  });
+});
 
 describe('Field', () => {
   it('associates the label with the control and references the hint and the error', () => {
