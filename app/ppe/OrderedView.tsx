@@ -216,8 +216,8 @@ export function OrderedView({ entries, sections, onIssue, onMarkIssued, onToggle
 
   return (
     <div className="flex flex-col gap-4">
-      <Notice tone="info" title="Ordered items">
-        {countsLabel(awaiting)} waiting for a collection slip · {qtyOf(pool)} issued {itemsWord(qtyOf(pool))} waiting for the issued slip. Tick the items for this stores trip, then generate their slip and take it to stores; issue each item only once it is found there.
+      <Notice tone="info" title="Ordered items" collapsible summary={<>{countsLabel(awaiting)} waiting for a collection slip · {qtyOf(pool)} issued {itemsWord(qtyOf(pool))} waiting for the issued slip</>}>
+        Tick the items for this stores trip, then generate their slip and take it to stores; issue each item only once it is found there.
       </Notice>
 
       {awaiting.length > 0 && (

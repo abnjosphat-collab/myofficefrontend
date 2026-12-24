@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import { cn } from '../foundations/cn';
 import { type } from '../foundations/typography';
 import { Icon } from '../foundations/Icon';
@@ -45,26 +45,69 @@ export function StatusLine({ tone = 'info', children, action }: { tone?: 'info' 
 }
 
 /** Inline notice used for stale / retrying / refreshing banners. */
-export function Notice({ tone = 'info', icon, title, children, action }: {
+export function Notice({ tone = 'info', icon, title, children, action, collapsible = false, summary, defaultOpen = false }: {
   tone?: 'info' | 'warning' | 'danger';
   icon?: IconMeaning;
   title: string;
   children?: ReactNode;
   action?: ReactNode;
+  /** Opt-in disclosure for routine notices: the heading row (title + summary) toggles the body.
+   * Errors, stale-data warnings and required actions stay visible outside the toggle; only
+   * supplementary detail goes in the body. The live region covers the header row only, so
+   * toggling never re-announces the body while real summary changes still announce. */
+  collapsible?: boolean;
+  /** Scannable counts shown beside the title while collapsed, e.g. "30 items · 22 purchase order lines". */
+  summary?: ReactNode;
+  /** Start expanded (supplementary detail behind an already-visible issue). */
+  defaultOpen?: boolean;
 }) {
   const tones = {
     info: 'border-info-line bg-info-soft text-info',
     warning: 'border-warning-line bg-warning-soft text-warning',
     danger: 'border-danger-line bg-danger-soft text-danger',
   } as const;
-  return (
-    <div role={tone === 'danger' ? 'alert' : 'status'} className={cn('flex flex-wrap items-center gap-3 rounded-card border px-3.5 py-2.5', tones[tone])}>
-      <Icon name={icon ?? (tone === 'info' ? 'info' : 'warning')} size="lg" weight="emphasis" />
-      <div className="min-w-0 flex-1">
-        <p className="font-sans text-label font-semibold">{title}</p>
-        {children && <p className="mt-0.5 font-sans text-body-sm text-ink">{children}</p>}
+  const [open, setOpen] = useState(defaultOpen);
+  const bodyId = useId();
+  const glyph = <Icon name={icon ?? (tone === 'info' ? 'info' : 'warning')} size="lg" weight="emphasis" />;
+  if (!collapsible) {
+    return (
+      <div role={tone === 'danger' ? 'alert' : 'status'} className={cn('flex flex-wrap items-center gap-3 rounded-card border px-3.5 py-2.5', tones[tone])}>
+        {glyph}
+        <div className="min-w-0 flex-1">
+          <p className="font-sans text-label font-semibold">{title}</p>
+          {children && <p className="mt-0.5 font-sans text-body-sm text-ink">{children}</p>}
+        </div>
+        {action}
       </div>
-      {action}
+    );
+  }
+  return (
+    <div className={cn('rounded-card border px-3.5 py-2.5', tones[tone])}>
+      <div role={tone === 'danger' ? 'alert' : 'status'} className="flex flex-wrap items-center gap-3">
+        {glyph}
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={bodyId}
+          onClick={() => setOpen(o => !o)}
+          className="focus-ring -m-1 flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5 rounded-control p-1 text-left"
+        >
+          <span className="font-sans text-label font-semibold">{title}</span>
+          {summary && <span className="font-sans text-body-sm text-ink">{summary}</span>}
+          <span aria-hidden="true" className={cn('ml-auto inline-flex shrink-0 transition-transform duration-[var(--mo-duration-base)] ease-[var(--mo-ease-standard)] motion-reduce:transition-none', open && 'rotate-180')}>
+            <Icon name="chevron-down" size="sm" />
+          </span>
+        </button>
+        {action}
+      </div>
+      <div
+        className="grid transition-[grid-template-rows,opacity] duration-[var(--mo-duration-base)] ease-[var(--mo-ease-standard)]"
+        style={{ gridTemplateRows: open ? '1fr' : '0fr', opacity: open ? 1 : 0 }}
+      >
+        <div id={bodyId} className="min-h-0 overflow-hidden" inert={!open}>
+          <div className="mt-2 pl-8 font-sans text-body-sm text-ink">{children}</div>
+        </div>
+      </div>
     </div>
   );
 }

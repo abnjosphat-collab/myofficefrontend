@@ -151,7 +151,7 @@ export function OrderListView({ basket, addables, typeFilter, typeOptions, onTyp
               )}
             </Notice>
           )}
-          {lines.length > 0 && <Notice tone="info" title="Shared to-order list">{lines.length} {lines.length === 1 ? 'item' : 'items'} ({bits.join(', ')}), {poLines.length} purchase order {poLines.length === 1 ? 'line' : 'lines'}. Everyone who signs in sees this same list; overdue items join it on their own. Mark a line ordered once it is actually placed — it then moves to the Ordered tab.</Notice>}
+          {lines.length > 0 && <Notice tone="info" title="Shared to-order list" collapsible summary={<>{lines.length} {lines.length === 1 ? 'item' : 'items'} · {poLines.length} purchase order {poLines.length === 1 ? 'line' : 'lines'}</>}>{lines.length} {lines.length === 1 ? 'item' : 'items'} ({bits.join(', ')}), {poLines.length} purchase order {poLines.length === 1 ? 'line' : 'lines'}. Everyone who signs in sees this same list; overdue items join it on their own. Mark a line ordered once it is actually placed — it then moves to the Ordered tab.</Notice>}
           <div className="flex flex-wrap items-center gap-3">
             <SearchField value={search} onValueChange={setSearch} placeholder="Search to-order list" wrapperClassName="min-w-48 max-w-sm flex-1" />
             <MultiSelectFilter label="PPE types" unit="types" allLabel="All types" options={typeOptions} value={typeFilter.types} onChange={types => onTypeFilterChange({ types })} mode={typeFilter.mode} onModeChange={mode => onTypeFilterChange({ mode })} />

@@ -147,7 +147,7 @@ function SpareImportContent() {
           </button>
           )}
           </FileField>
-          <Notice tone="info" title="How the columns are found">The server looks at the column headings and at the values in each column. Bold rows in an Excel sheet are read as category headings. You can correct any column on the next step.</Notice>
+          <Notice tone="info" title="How the columns are found" collapsible>The server looks at the column headings and at the values in each column. Bold rows in an Excel sheet are read as category headings. You can correct any column on the next step.</Notice>
         </div>
       )}
 
