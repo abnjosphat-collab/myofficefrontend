@@ -263,9 +263,9 @@ function UsageAnalyzerContent() {
             <ChartPanel title="When in the week the app is used" description="All history. Darker cells mean more interactions." summary={`Interactions by weekday and hour. Busiest slot: ${busiestDay}.`}>
               <div className="overflow-x-auto">
                 <div className="min-w-[560px]">
-                  <div className="mb-1 flex gap-[3px] pl-9">{Array.from({ length: 24 }, (_, h) => <div key={h} className="flex-1 text-center font-sans text-caption text-ink-muted">{h % 3 === 0 ? h : ''}</div>)}</div>
+                  <div className="mb-1 flex gap-1 pl-9">{Array.from({ length: 24 }, (_, h) => <div key={h} className="flex-1 text-center font-sans text-caption text-ink-muted">{h % 3 === 0 ? h : ''}</div>)}</div>
                   {week.grid.map((row, day) => (
-                    <div key={day} className="mb-[3px] flex items-center gap-[3px]">
+                    <div key={day} className="mb-1 flex items-center gap-1">
                       <div className="w-8 shrink-0 font-sans text-caption text-ink-muted">{DAY_LABELS[day]}</div>
                       {row.map((v, hour) => <div key={hour} className="aspect-square flex-1 rounded-xs" style={{ background: v === 0 ? 'var(--mo-surface-muted)' : heat(week.max ? v / week.max : 0) }} title={`${DAY_LABELS[day]} ${String(hour).padStart(2, '0')}:00: ${v} ${v === 1 ? 'interaction' : 'interactions'}`} />)}
                     </div>
@@ -277,9 +277,9 @@ function UsageAnalyzerContent() {
 
             <ChartPanel title="Daily activity" description="Last 14 weeks. Hover a day for the exact date and times." summary={`${days.filter(d => d.count > 0).length} active days in the last 14 weeks; busiest day had ${maxDayCount} interactions.`}>
               <div className="overflow-x-auto">
-                <div className="flex min-w-fit gap-[3px]">
+                <div className="flex min-w-fit gap-1">
                   {calendarWeeks.map((w, wi) => (
-                    <div key={wi} className="flex flex-col gap-[3px]">
+                    <div key={wi} className="flex flex-col gap-1">
                       {w.map((day, di) => {
                         if (!day) return <div key={di} className="size-[13px]" />;
                         const dateLabel = formatFullDate(new Date(`${day.date}T00:00:00`), true);

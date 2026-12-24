@@ -2,7 +2,8 @@
 // the codebase keeps re-learning: no hex in TSX, no competing utilities in one
 // className string, one light appearance, inline SVG (no emoji icons), theme
 // utilities instead of -[var(--mo-…)] arbitrary values, type roles instead of
-// raw text-[Npx]. Lists violations, exits 1 when any are found. Wired into
+// raw text-[Npx], no arbitrary spacing values outside the shell allowlist.
+// Lists violations, exits 1 when any are found. Wired into
 // `npm run docs:check` as a ratchet: the tree must stay at zero findings.
 // Usage: node scripts/css-consistency.mjs [--json]
 import fs from 'node:fs';
@@ -140,6 +141,17 @@ const THEME_COLORS = new Set([
 const VAR_UTIL_RE = /(bg|border|text)-\[var\(--mo-([a-z-]+)\)\]/g;
 const VAR_Z_RE = /z-\[var\(--mo-z-(sticky|header|sidebar|overlay|dialog|popover|toast|tooltip)\)\]/g;
 const PX_TEXT_RE = /text-\[[\d.]+(?:px|r?em)\]/g;
+// Spacing rhythm (S4, 2026-12 spacing audit): padding/margin/gap come from the
+// Tailwind scale utilities (p-3, gap-4, …). Arbitrary values (gap-[3px]) are
+// off-rhythm by construction. The shell's optical values (Frame/Nav safe-area
+// and topline math, LoadingPulse dots) are documented exceptions, not rhythm.
+const ARB_SPACING_RE = /(?:^|[\s'":])-?(?:gap-x|gap-y|px|py|pt|pb|pl|pr|mx|my|mt|mb|ml|mr|gap|p|m)-\[[^\]\s]+\]/g;
+const ARB_SPACING_SKIP_FILES = new Set([
+  'components/ui-system/shell/Frame.tsx',
+  'components/ui-system/shell/Nav.tsx',
+  'components/app-shell/ShellSidebar.tsx',
+  'components/ui-system/patterns/LoadingPulse.tsx',
+]);
 // Deferred owner visual calls (2026-10-18): glyph icons the owner has not yet
 // approved replacing with SVG. Keyed file+glyph (line-independent); delete an
 // entry when the site is migrated. The ratchet still fails on any NEW emoji.
@@ -199,6 +211,12 @@ export function scanText(rel, text, isTsx) {
     }
     for (const match of source.matchAll(PX_TEXT_RE)) {
       localFlag(lineNo, 'no-px-text', `found ${match[0]} — use a type role (text-tip/text-caption/text-readout/…)`);
+    }
+    if (!ARB_SPACING_SKIP_FILES.has(rel)) {
+      ARB_SPACING_RE.lastIndex = 0;
+      for (const match of source.matchAll(ARB_SPACING_RE)) {
+        localFlag(lineNo, 'no-arbitrary-spacing', `found ${match[0].trim()} — use a scale utility (gap-1, px-4, …)`);
+      }
     }
     if (isTsx) checkCompetingClasses(rel, lineNo, source, (file, line, rule, detail) => local.push({ file, line, rule, detail }));
   });

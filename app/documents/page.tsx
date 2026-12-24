@@ -198,7 +198,7 @@ function DocumentsContent() {
   const treeNav = <FolderTree tree={tree} flat={flat} place={place} counts={counts} onSelect={go} />;
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-4">
       <PageHeader
         breadcrumbs={[{ label: 'Core Management' }, { label: 'Documents' }]} title="Documents"
         description={scope ? `Find, preview and print any document. — showing ${scope} only.` : 'Find, preview and print any document.'}
