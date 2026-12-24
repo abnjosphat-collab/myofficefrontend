@@ -87,10 +87,29 @@ describe('css-consistency theme-utility ratchet', () => {
   it('flags raw text-[Npx]/[Nrem] but not other arbitrary sizes', () => {
     expect(rules('a.tsx', `<div className="text-[10px]" />`)).toContain('no-px-text');
     expect(rules('a.tsx', `<div className="text-[0.6875rem]" />`)).toContain('no-px-text');
-    expect(rules('a.tsx', `<div className="size-[13px] gap-[3px]" />`)).toEqual([]);
+    expect(rules('a.tsx', `<div className="size-[13px]" />`)).toEqual([]);
   });
 
   it('accepts the text-readout size+color pairing', () => {
     expect(rules('a.tsx', `<dd className="floor-meter text-readout font-medium leading-none text-ink" />`)).toEqual([]);
+  });
+});
+
+describe('css-consistency no-arbitrary-spacing', () => {
+  it('flags arbitrary padding, margin and gap values, including variants and negatives', () => {
+    expect(rules('a.tsx', `<div className="gap-[3px]" />`)).toContain('no-arbitrary-spacing');
+    expect(rules('a.tsx', `<div className="px-[11px] sm:py-[18px]" />`)).toContain('no-arbitrary-spacing');
+    expect(rules('a.tsx', `<div className="-mt-[3px]" />`)).toContain('no-arbitrary-spacing');
+    expect(rules('a.tsx', `<div className="mb-[3px] gap-x-[9px]" />`)).toContain('no-arbitrary-spacing');
+  });
+
+  it('accepts scale utilities and width/size arbitrary values', () => {
+    expect(rules('a.tsx', `<div className="gap-1 px-4 py-2.5 -mt-2 size-[13px] w-[560px]" />`)).toEqual([]);
+  });
+
+  it('allows the documented shell optical-math files', () => {
+    expect(rules('components/ui-system/shell/Frame.tsx', `<div className="py-[18px] pb-[15px]" />`)).toEqual([]);
+    expect(rules('components/ui-system/shell/Nav.tsx', `<div className="px-[11px]" />`)).toEqual([]);
+    expect(rules('components/ui-system/patterns/LoadingPulse.tsx', `<div className="gap-[3px]" />`)).toEqual([]);
   });
 });
