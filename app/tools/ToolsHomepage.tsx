@@ -88,7 +88,7 @@ export function ToolsHomepage({ stats, attention, movements, historyFailed, atte
           {sections.map(section => (
             <button key={section.value} type="button" aria-label={`Open ${section.label}`} title={SECTION_DESCRIPTIONS[section.value] ?? section.label} onClick={() => onNavigate(section.value, 'all')}
               className="focus-ring flex items-center justify-between gap-2 rounded-sm border border-line-subtle bg-surface-raised px-3 py-2.5 text-left font-sans text-body-sm font-medium text-ink transition-colors hover:border-action">
-              <span className="min-w-0"><span className="block truncate">{section.label}</span><small className="block truncate font-normal text-ink-muted">{SECTION_DESCRIPTIONS[section.value]}</small></span>
+              <span className="min-w-0"><span className="block truncate">{section.label}</span><small className="block truncate font-sans text-caption font-normal text-ink-muted">{SECTION_DESCRIPTIONS[section.value]}</small></span>
               <Icon name="chevron-right" size="xs" className="shrink-0 text-ink-muted" />
             </button>
           ))}

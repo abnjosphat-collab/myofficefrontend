@@ -51,7 +51,7 @@ export function MonthView({ compressors, history, loading, year, month, today, o
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <IconButton icon="chevron-left" label="Previous month" variant="outline" onClick={() => shift(-1)} />
-          <h2 className="min-w-40 text-center font-display text-lg font-normal text-ink">{label}</h2>
+          <h2 className="min-w-40 text-center font-display text-section font-normal text-ink">{label}</h2>
           <IconButton icon="chevron-right" label="Next month" variant="outline" onClick={() => shift(1)} />
         </div>
         <div className="flex flex-wrap items-center gap-4 font-sans text-caption text-ink-muted">
