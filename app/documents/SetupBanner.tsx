@@ -34,7 +34,8 @@ export function SetupBanner({ isManager, amsMissing, unindexed, onChanged }: { i
     <div className="flex flex-col gap-3">
       {amsMissing > 0 && (
         <Notice
-          tone="info" title="The Asset Management System folders are not all set up"
+          tone="info" title="The Asset Management System folders are not all set up" collapsible
+          summary={<>{amsMissing} {amsMissing === 1 ? 'folder' : 'folders'} still to be created</>}
           action={isManager ? <Button size="sm" icon="folder-add" pending={seeding} onClick={seed}>Set up the AMS folders</Button> : undefined}
         >
           {amsMissing} {amsMissing === 1 ? 'folder' : 'folders'} of the structure {amsMissing === 1 ? 'is' : 'are'} still to be created. Folders you already have are kept and, where the name matches, placed in the structure with their files.
@@ -43,7 +44,8 @@ export function SetupBanner({ isManager, amsMissing, unindexed, onChanged }: { i
       )}
       {unindexed > 0 && (
         <Notice
-          tone="info" title="Some files cannot be found by what is written inside them yet"
+          tone="info" title="Some files cannot be found by what is written inside them yet" collapsible
+          summary={<>{unindexed} {unindexed === 1 ? 'file was' : 'files were'} added before text search existed</>}
           action={isManager ? <Button size="sm" icon="search" pending={left !== null} onClick={read}>{left !== null ? `${left} to go` : 'Read them now'}</Button> : undefined}
         >
           {unindexed} {unindexed === 1 ? 'file was' : 'files were'} added before text search existed. They are still found by name, comment and tags.

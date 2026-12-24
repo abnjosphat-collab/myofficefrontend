@@ -277,10 +277,20 @@ describe('SetupBanner', () => {
     expect(onChanged).toHaveBeenCalledTimes(2);
   });
 
-  it('tells everyone else what is pending and who can do it, without a button', () => {
+  it('tells everyone else what is pending and who can do it, without an action button', async () => {
+    const user = userEvent.setup();
     render(<SetupBanner isManager={false} amsMissing={80} unindexed={3} onChanged={vi.fn()} />);
+    // Pending counts read in the collapsed headers; no manager actions are offered.
+    expect(screen.getByText(/80 folders still to be created/)).toBeInTheDocument();
+    // The summary and the (inert) body opener share this phrase.
+    expect(screen.getAllByText(/3 files were added before text search existed/)).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: 'Set up the AMS folders' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Read them now' })).toBeNull();
+    // Expanding either notice tells who can do the work.
+    for (const toggle of screen.getAllByRole('button', { name: /not all set up|cannot be found/ })) {
+      await user.click(toggle);
+    }
     expect(screen.getAllByText(/A manager can/)).toHaveLength(2);
-    expect(screen.queryByRole('button')).toBeNull();
   });
 });
 

@@ -483,7 +483,7 @@ export function BudgetView({ people, records, matrix, canManage }: {
           </div>
 
           {result.unknownTypes.length > 0 && (
-            <Notice tone="warning" title="Types with no replacement interval">
+            <Notice tone="warning" title="Types with no replacement interval" collapsible summary={<>{result.unknownTypes.length} {result.unknownTypes.length === 1 ? 'type' : 'types'}</>}>
               {result.unknownTypes.map(u => `${u.type} (${u.count})`).join(', ')} — listed here and never projected.
             </Notice>
           )}

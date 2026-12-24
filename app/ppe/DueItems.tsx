@@ -79,7 +79,7 @@ export function DueItems({ records, counts, actions, onBulkNotRequired, onAddToO
         <>
           <p className="font-sans text-caption text-ink-muted" role="status">{rows.length} {rows.length === 1 ? 'item' : 'items'}</p>
           <DataTable {...bulk.table} caption={mode === 'overdue' ? 'Overdue PPE' : 'PPE expiring soon'} rows={rows} columns={COLUMNS} getRowId={r => String(r.id)} stillKey={listCalm} onRowActivate={actions.onView} rowActions={r => <ItemMenu r={r} a={actions} />} />
-          <Notice tone="info" title="About the list">Items past their replacement interval are listed even when they do not need replacing. Mark those not required and they leave the counts; you can put them back.</Notice>
+          <Notice tone="info" title="About the list" collapsible>Items past their replacement interval are listed even when they do not need replacing. Mark those not required and they leave the counts; you can put them back.</Notice>
         </>
       )}
     </div>
