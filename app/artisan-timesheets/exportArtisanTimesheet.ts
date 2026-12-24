@@ -5,7 +5,7 @@ import { dayStatusLabel, type DayStatusKey } from './dayStatus';
 import type { ArtisanTimesheetRecord } from './types';
 
 const FONT = 'Calibri';
-const BORDER = { style: 'thin' as const, color: { argb: 'FF94A3B8' } };
+const BORDER = { style: 'thin' as const, color: { argb: 'FFA9BFAE' } };
 const CELL_BORDER = { top: BORDER, left: BORDER, bottom: BORDER, right: BORDER };
 
 function fmtHours(n: number): string {
@@ -53,7 +53,7 @@ export async function downloadArtisanTimesheetExcel(record: ArtisanTimesheetReco
     const labelCell = ws.getCell(row.number, col);
     labelCell.value = label;
     labelCell.font = { name: FONT, bold: true, size: 9 };
-    labelCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE8EEF3' } };
+    labelCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2EBE4' } };
     labelCell.border = CELL_BORDER;
     const valCell = ws.getCell(row.number, col + 3);
     valCell.value = value;
@@ -96,7 +96,7 @@ export async function downloadArtisanTimesheetExcel(record: ArtisanTimesheetReco
     dataRow.eachCell({ includeEmpty: true }, c => {
       c.font = { name: FONT, size: 8 };
       c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
-      c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: stripe ? 'FFF6F9FB' : 'FFFFFFFF' } };
+      c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: stripe ? 'FFEDF3EE' : 'FFFFFFFF' } };
       c.border = CELL_BORDER;
     });
     dataRow.getCell(12).alignment = { horizontal: 'left', vertical: 'middle', wrapText: true };
@@ -118,7 +118,7 @@ export async function downloadArtisanTimesheetExcel(record: ArtisanTimesheetReco
   ];
   totalsRow.eachCell({ includeEmpty: true }, c => {
     c.font = { name: FONT, bold: true, size: 8, color: { argb: EXPORT_BRAND_ARGB } };
-    c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE4EEF5' } };
+    c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2EBE4' } };
     c.border = CELL_BORDER;
     c.alignment = { horizontal: 'center', vertical: 'middle' };
   });

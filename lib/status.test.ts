@@ -53,6 +53,8 @@ describe('status vocabulary', () => {
   it('keeps the everyday words on their canonical tones (the literals modules must follow)', () => {
     expect(statusTone('pending')).toBe('warning');
     expect(statusTone('open')).toBe('warning');
+    // A tool "held for attention" waits on a repair record: amber everywhere, never danger.
+    expect(statusTone('attention')).toBe('warning');
     expect(statusTone('standby')).toBe('info');
     expect(statusTone('in progress')).toBe('info');
   });

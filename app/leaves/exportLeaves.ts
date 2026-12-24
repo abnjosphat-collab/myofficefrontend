@@ -37,7 +37,7 @@ export async function downloadLeavesExcel(leaves: Leave[], subtitle: string, fil
 
     const subRow = ws.addRow([subtitle]);
     subRow.height = 15;
-    subRow.getCell(1).font = { name: 'Calibri', size: 9, italic: true, color: { argb: 'FF6B7B8E' } };
+    subRow.getCell(1).font = { name: 'Calibri', size: 9, italic: true, color: { argb: 'FF52625A' } };
     ws.mergeCells(2, 1, 2, COLUMNS.length);
 
     ws.addRow([]).height = 6;
@@ -48,7 +48,7 @@ export async function downloadLeavesExcel(leaves: Leave[], subtitle: string, fil
     styleExcelHeaderRow(headerRow);
     headerRow.eachCell(cell => {
       cell.alignment = { horizontal: 'center', vertical: 'middle' };
-      cell.border = { bottom: { style: 'medium', color: { argb: 'FF86BBD8' } } };
+      cell.border = { bottom: { style: 'medium', color: { argb: 'FFA9BFAE' } } };
     });
 
     leaves.forEach((leave, i) => {
@@ -57,9 +57,9 @@ export async function downloadLeavesExcel(leaves: Leave[], subtitle: string, fil
       const bg = i % 2 === 0 ? 'FFFFFFFF' : 'FFEFF6FA';
       row.eachCell(cell => {
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
-        cell.font = { name: 'Calibri', size: 10, color: { argb: 'FF1A2F44' } };
+        cell.font = { name: 'Calibri', size: 10, color: { argb: 'FF1B2923' } };
         cell.alignment = { vertical: 'middle' };
-        cell.border = { bottom: { style: 'hair', color: { argb: 'FFCDDDE8' } } };
+        cell.border = { bottom: { style: 'hair', color: { argb: 'FFC9D6CE' } } };
       });
       row.getCell(COLUMNS.length).alignment = { horizontal: 'right', vertical: 'middle' };
     });

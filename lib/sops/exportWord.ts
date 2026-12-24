@@ -8,16 +8,16 @@ import { saveAs } from 'file-saver';
 import { SOP_SECTION_LABELS, SOP_STATUS_LABEL, SOP_RISK_TIER_LABEL, type SopDocument } from './types';
 import { formatDateTime } from '../format';
 
-const BRAND = '7c3aed'; // ACCENT_HEX.violet — matches the app's hero/brand accent
-const MUTED = '6b7280';
-const BORDER = 'd1d5db';
+const BRAND = '233B31'; // sage brand green — matches the app's brand accent
+const MUTED = '52625A';
+const BORDER = 'C9D6CE';
 
 function metaRow(label: string, value: string) {
   return new TableRow({
     children: [
       new TableCell({
         width: { size: 30, type: WidthType.PERCENTAGE },
-        shading: { fill: 'f3f4f6' },
+        shading: { fill: 'E2EBE4' },
         children: [new Paragraph({ children: [new TextRun({ text: label, bold: true, size: 18 })] })],
       }),
       new TableCell({

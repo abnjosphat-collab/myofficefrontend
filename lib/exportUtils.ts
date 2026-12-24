@@ -1,5 +1,5 @@
 // lib/exportUtils.ts — shared constants/helpers for the app's internal-report
-// PDF/Excel exports (branded navy #2A4D69). Previously this color and the header
+// PDF/Excel exports in the sage brand (charcoal-green #233B31). Previously this color and the header
 // row styling it drives were redefined ad hoc in ~12 pages. Import from here
 // instead so a brand-color change or styling tweak is a one-line edit.
 //
@@ -11,12 +11,24 @@ import type jsPDF from 'jspdf';
 import { todayLocal } from './dates';
 
 /** ARGB hex — ExcelJS fill/font colors. */
-export const EXPORT_BRAND_ARGB = 'FF2A4D69';
+export const EXPORT_BRAND_ARGB = 'FF233B31';
 
 /** RGB tuple — jsPDF fill/text colors. */
-export const EXPORT_BRAND_RGB: [number, number, number] = [42, 77, 105];
+export const EXPORT_BRAND_RGB: [number, number, number] = [35, 59, 49];
 
-/** Bold white text on the brand navy fill — the standard Excel export header row. */
+/** Pale sage band fill for bespoke internal exports (ARGB and hexstring forms). */
+export const EXPORT_BAND_ARGB = 'FFE2EBE4';
+export const EXPORT_BAND_HEX = '#E2EBE4';
+/** Muted secondary text for printed internal exports (ARGB and hexstring forms). */
+export const EXPORT_MUTED_ARGB = 'FF52625A';
+export const EXPORT_MUTED_HEX = '#52625A';
+/** Sage hairline for printed grids (ARGB form). */
+export const EXPORT_LINE_ARGB = 'FFA9BFAE';
+/** Primary printed text and brand green (hexstring forms). */
+export const EXPORT_INK_HEX = '#1B2923';
+export const EXPORT_BRAND_HEX = '#233B31';
+
+/** Bold white text on the brand fill — the standard Excel export header row. */
 export function styleExcelHeaderRow(row: Row) {
   row.eachCell(cell => {
     cell.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 10 };
@@ -64,7 +76,7 @@ export async function saveExcelWorkbook(wb: Workbook, filename: string): Promise
   saveAs(new Blob([buf], { type: XLSX_MIME_TYPE }), filename);
 }
 
-/** Standard autoTable header style for branded internal PDFs (white bold on brand navy). */
+/** Standard autoTable header style for branded internal PDFs (white bold on brand green). */
 export const EXPORT_PDF_HEAD_STYLES = {
   fillColor: EXPORT_BRAND_RGB,
   textColor: [255, 255, 255] as [number, number, number],
@@ -73,7 +85,7 @@ export const EXPORT_PDF_HEAD_STYLES = {
 };
 
 /**
- * The branded band at the top of an internal PDF: navy strip, white bold title, optional
+ * The branded band at the top of an internal PDF: brand-green strip, white bold title, optional
  * smaller subtitle line. Defaults match the drivers registry export; other exports pass
  * their own band height / text positions and keep identical output.
  */
@@ -103,7 +115,7 @@ export function pdfPageFooter(doc: jsPDF, leftText: string): void {
   const totalPages = doc.getNumberOfPages();
   for (let i = 1; i <= totalPages; i++) {
     doc.setPage(i);
-    doc.setFontSize(7); doc.setTextColor(160, 160, 160);
+    doc.setFontSize(7); doc.setTextColor(82, 98, 90);
     doc.text(leftText, 14, pageH - 6);
     doc.text(`Page ${i} of ${totalPages}`, pageW - 14, pageH - 6, { align: 'right' });
   }

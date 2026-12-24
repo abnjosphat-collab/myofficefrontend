@@ -1,7 +1,7 @@
 /* components/shared/floor/floor-themes.css — the floor's one theme, Sage, mounted app-wide by FloorProvider:
    <html data-floor-theme> persists across navigation, so everything on every page follows it: cards, the drawer,
-   dialogs, menus, tooltips and toasts, which Radix portals into <body>. Text keeps at least 4.5:1 on every ground
-   (checked with axe). */
+   dialogs, menus, tooltips and toasts, which Radix portals into <body>. Quiet-text, line-control and focus
+   tokens hold their WCAG ratios on the sage grounds (asserted in foundations/tokens.test.ts). */
 
 html[data-floor-theme] {
   --mo-radius-card: 10px;
@@ -13,11 +13,15 @@ html[data-floor-theme] {
 }
 html[data-floor-theme] body { background: var(--mo-canvas); }
 
-/* Sage: the green one-mode theme. */
+/* Sage: the green one-mode theme. The sage-scoped text, line-control, focus and selected-fill values below are
+   darkened/deepened from the base tokens so they keep their WCAG ratios on the deeper sage grounds (the base
+   values were tuned for the paler base surfaces and fell to 4.05:1 / 2.40:1 / 1.04:1 here — see the sage
+   battery in foundations/tokens.test.ts). */
 html[data-floor-theme='sage'] {
   --mo-canvas: #dbe7df;
-  /* Quiet text sits on the sage canvas too (chip details): darkened from #5c6b64 (4.4:1 there) to keep 4.5:1. */
-  --mo-ink-subtle: #52625a;
+  --mo-ink-muted: #43524b;
+  --mo-ink-subtle: #4a594f;
+  --mo-neutral: #43524b;
   --mo-paper: #f6faf7;
   --mo-surface: #f6faf7;
   --mo-surface-raised: #ffffff;
@@ -28,6 +32,10 @@ html[data-floor-theme='sage'] {
   --mo-surface-interactive-hover: #bdd2c4;
   --mo-line: #bccdc2;
   --mo-line-subtle: #d6e3da;
+  --mo-line-control: #5f7169;
+  --mo-focus: #49755f;
+  --mo-action-soft: #c2d6c8;
+  --mo-action-soft-hover: #bcd0c2;
   --mo-chart-grid: #d6e3da;
 }
 

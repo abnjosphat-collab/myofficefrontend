@@ -22,7 +22,7 @@ export async function exportIssuesExcel(issues: StockIssue[]): Promise<void> {
     row.height = 18;
     ws.views = [{ state: 'frozen', ySplit: 1 }];
   };
-  const band = (row: import('exceljs').Row, i: number) => { if (i % 2 === 1) row.eachCell(cell => { cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF0F4F8' } }; }); };
+  const band = (row: import('exceljs').Row, i: number) => { if (i % 2 === 1) row.eachCell(cell => { cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2EBE4' } }; }); };
 
   const ws = wb.addWorksheet('Stock Issues');
   ws.columns = [

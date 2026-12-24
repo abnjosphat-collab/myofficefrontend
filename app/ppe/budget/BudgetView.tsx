@@ -5,7 +5,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, LineChart, Tooltip, XAxis, YAxis,
+  Bar, BarChart, CartesianGrid, ComposedChart, Line, LineChart, Tooltip, XAxis, YAxis,
 } from 'recharts';
 import { toast } from 'sonner';
 import {
@@ -135,6 +135,14 @@ export function BudgetView({ people, records, matrix, canManage }: {
 
   // ── charts ──────────────────────────────────────────────────────────────
   const topLines = useMemo(() => (result?.lines ?? []).slice(0, 7), [result]);
+  // Stable categorical slots for the stacked chart: a line keeps its colour while the
+  // top-7 set is unchanged, whatever its rank — slots follow item identity (item order),
+  // never ranked position. Slot 8 stays reserved for the "Other lines" aggregate.
+  const slotByKey = useMemo(() => {
+    const map = new Map<string, number>();
+    [...topLines].sort((a, b) => a.item.localeCompare(b.item)).forEach((l, i) => map.set(l.key, (i % 7) + 1));
+    return map;
+  }, [topLines]);
   const monthlyStacked = useMemo(() => {
     if (!result) return [];
     const other = result.lines.slice(7);
@@ -249,7 +257,7 @@ export function BudgetView({ people, records, matrix, canManage }: {
                     <YAxis tick={chartTheme.axisTick} axisLine={false} tickLine={false} allowDecimals={false} width={44} />
                     <Tooltip {...chartTheme.tooltip} />
                     {topLines.map((l, i) => (
-                      <Bar key={l.key} dataKey={`s${i}`} name={l.item} stackId="total" fill={chartColor(((i % 8) + 1) as 1)} />
+                      <Bar key={l.key} dataKey={`s${i}`} name={l.item} stackId="total" fill={chartColor((slotByKey.get(l.key) ?? 1) as 1)} />
                     ))}
                     {result.lines.length > 7 && <Bar dataKey="other" name="Other lines" stackId="total" fill={chartColor(8)} />}
                   </BarChart>
@@ -269,9 +277,7 @@ export function BudgetView({ people, records, matrix, canManage }: {
                     <XAxis type="number" tick={chartTheme.axisTick} axisLine={false} tickLine={false} />
                     <YAxis type="category" dataKey="name" width={150} tick={chartTheme.axisTick} axisLine={false} tickLine={false} />
                     <Tooltip {...chartTheme.tooltip} formatter={(value: unknown) => [usd(Number(value)), 'Year cost']} />
-                    <Bar dataKey="value" barSize={16} radius={[0, 6, 6, 0]}>
-                      {ranked.map((entry, index) => <Cell key={entry.name} fill={chartColor(((index % 8) + 1) as 1)} />)}
-                    </Bar>
+                    <Bar dataKey="value" barSize={16} radius={[0, 6, 6, 0]} fill={chartColor(1)} />
                   </BarChart>
                 </Chart>
               </div>
@@ -288,9 +294,7 @@ export function BudgetView({ people, records, matrix, canManage }: {
                   <XAxis dataKey="name" tick={chartTheme.axisTick} axisLine={false} tickLine={false} />
                   <YAxis tick={chartTheme.axisTick} axisLine={false} tickLine={false} width={44} />
                   <Tooltip {...chartTheme.tooltip} formatter={(value: unknown) => [usd(Number(value)), 'Year cost']} />
-                  <Bar dataKey="value" barSize={28} radius={[6, 6, 0, 0]}>
-                    {bySection.map((entry, index) => <Cell key={entry.name} fill={chartColor(((index % 8) + 1) as 1)} />)}
-                  </Bar>
+                  <Bar dataKey="value" barSize={28} radius={[6, 6, 0, 0]} fill={chartColor(1)} />
                 </BarChart>
               </Chart>
             </ChartPanel>

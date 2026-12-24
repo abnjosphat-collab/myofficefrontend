@@ -8,19 +8,19 @@ import { saveAs } from 'file-saver';
 import { SOP_SECTION_LABELS, SOP_STATUS_LABEL, SOP_RISK_TIER_LABEL, type SopDocument } from './types';
 import { formatDateTime } from '../format';
 
-const BRAND = '#7c3aed';
-const MUTED = '#6b7280';
-const BORDER = '#e5e7eb';
+const BRAND = '#233B31';
+const MUTED = '#52625A';
+const BORDER = '#C9D6CE';
 
 const styles = StyleSheet.create({
-  page: { padding: 40, fontSize: 10, fontFamily: 'Helvetica', color: '#111827' },
+  page: { padding: 40, fontSize: 10, fontFamily: 'Helvetica', color: '#1B2923' },
   eyebrow: { fontSize: 10, color: MUTED, marginBottom: 4 },
   title: { fontSize: 22, fontWeight: 700, color: BRAND, marginBottom: 4 },
   subtitle: { fontSize: 11, color: MUTED, marginBottom: 16 },
   metaTable: { borderWidth: 1, borderColor: BORDER, marginBottom: 16 },
   metaRow: { flexDirection: 'row', borderBottomWidth: 1, borderColor: BORDER },
   metaRowLast: { flexDirection: 'row' },
-  metaLabel: { width: '30%', backgroundColor: '#f3f4f6', padding: 6, fontWeight: 700, fontSize: 9 },
+  metaLabel: { width: '30%', backgroundColor: '#E2EBE4', padding: 6, fontWeight: 700, fontSize: 9 },
   metaValue: { width: '70%', padding: 6, fontSize: 9 },
   h2: { fontSize: 13, fontWeight: 700, color: BRAND, marginTop: 14, marginBottom: 6 },
   body: { fontSize: 10, lineHeight: 1.5, marginBottom: 4 },

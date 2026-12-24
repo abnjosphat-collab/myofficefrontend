@@ -26,9 +26,10 @@ const ORGANISATION = 'Dallaglio Portable Tools';
 const INK = '233B31';          // deep green: title band, header row
 const STRIPE = 'F4F7F5';       // body stripe
 const RULE = 'DDE5E0';         // hairline between rows
-const MUTED = '6B7A72';        // subtitle, footer
+const MUTED = '52625A';        // subtitle, footer
 const STATUS_COLOURS: Record<string, string> = {
-  'ready to use': '1F6B4F', 'with an employee': '2B5C99', 'return overdue': 'A13F47', 'needs attention': '8A5D18', archived: '6B7A72',
+  // Values mirror EXPORT_TONE_HEX in lib/status.ts (the shared export tones).
+  'ready to use': '047857', 'with an employee': '1D4ED8', 'return overdue': 'B91C1C', 'needs attention': 'B45309', archived: '475569',
 };
 const text = (value: string | number | undefined | null) => String(value ?? '');
 const statusColour = (value: string | number) => STATUS_COLOURS[text(value).trim().toLowerCase()];
@@ -92,7 +93,7 @@ async function workbook(data: ExportTable): Promise<Blob> {
     row.values = values.map(text);
     row.height = 21;
     row.eachCell({ includeEmpty: true }, (cell, column) => {
-      cell.font = { name: 'Calibri', size: 10.5, color: { argb: 'FF1C2622' } };
+      cell.font = { name: 'Calibri', size: 10.5, color: { argb: 'FF1B2923' } };
       cell.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true, indent: 1 };
       cell.border = { bottom: { style: 'thin', color: { argb: argb(RULE) } } };
       if (index % 2 === 1) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: argb(STRIPE) } };
@@ -130,7 +131,7 @@ async function wordDocument(data: ExportTable): Promise<Blob> {
     borders: { top: none, left: none, right: none, bottom: options.head ? none : line },
     children: [new Paragraph({ children: [new TextRun({
       text: text(value), font: 'Calibri', size: options.head ? 21 : 20, bold: options.head || (column === status && !!statusColour(value)),
-      color: options.head ? 'FFFFFF' : column === status && statusColour(value) ? statusColour(value) : '1C2622',
+      color: options.head ? 'FFFFFF' : column === status && statusColour(value) ? statusColour(value) : '1B2923',
     })] })],
   });
   const table = new Table({
@@ -187,7 +188,7 @@ function pdfDocument(data: ExportTable): jsPDF {
     startY: 32,
     margin: { left: 14, right: 14, bottom: 16 },
     theme: 'striped',
-    styles: { font: 'helvetica', fontSize: 8.5, cellPadding: { top: 2.6, bottom: 2.6, left: 3, right: 3 }, textColor: rgb('1C2622'), lineColor: rgb(RULE), lineWidth: 0 },
+    styles: { font: 'helvetica', fontSize: 8.5, cellPadding: { top: 2.6, bottom: 2.6, left: 3, right: 3 }, textColor: rgb('1B2923'), lineColor: rgb(RULE), lineWidth: 0 },
     headStyles: { fillColor: rgb(INK), textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 9 },
     alternateRowStyles: { fillColor: rgb(STRIPE) },
     didParseCell: hook => {
