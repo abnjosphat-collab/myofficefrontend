@@ -10,6 +10,10 @@ import { normalizeSection } from '@/lib/sections';
 import { STANDING_LABEL, standing, trailingBonusCount, type Standing } from './ppeLogic';
 import { conditionMeta, statusMeta, typeName } from './ppeMeta';
 import type { EmployeeWithPPE, PPEIssueHistoryEntry, PPERecord } from './types';
+import type { PPECorrectionTarget } from './PPECorrectionDialog';
+
+/** Asks the page to open the correction dialog for the current issue or one earlier history issue. */
+export type CorrectIssueHandler = (r: PPERecord, target: PPECorrectionTarget) => void;
 
 export interface ItemActions { onView: (r: PPERecord) => void; onEdit: (r: PPERecord) => void; onDelete: (r: PPERecord) => void; onToggleNotRequired: (r: PPERecord) => void; onToggleArchive: (r: PPERecord) => void; onOrder?: (r: PPERecord) => void; ordered?: (r: PPERecord) => boolean }
 const STANDING_TONE = { overdue: 'danger', soon: 'warning', ok: 'success', none: 'neutral' } as const;
@@ -51,23 +55,28 @@ export function ItemMenu({ r, a }: { r: PPERecord; a: ItemActions }) {
   );
 }
 
-/** Earlier issues inside one continuing record, newest first, with the details each issue was issued with. */
-function EarlierIssueList({ history, ppeType, label }: { history: PPEIssueHistoryEntry[]; ppeType: string; label: string }) {
+/** Earlier issues inside one continuing record, newest first, with the details each issue was issued with.
+ * `onCorrect` (managers only, supplied by the page) opens the correction dialog for one entry; the entry is
+ * addressed by its stored index (oldest first), not its display position. */
+function EarlierIssueList({ history, ppeType, label, onCorrect }: { history: PPEIssueHistoryEntry[]; ppeType: string; label: string; onCorrect?: (storedIndex: number, entry: PPEIssueHistoryEntry) => void }) {
   const entries = [...history].reverse();
   return (
     <ul className="mt-1 flex flex-col gap-1" aria-label={label}>
       {entries.map((h, i) => (
-        <li key={i} className="rounded-control border border-line-subtle bg-surface px-2.5 py-1.5">
-          <p className="font-sans text-caption text-ink-muted tabular">{h.issue_date ? fmtDate(h.issue_date) : 'Date not recorded'} — {h.item_name || typeName(ppeType)}{h.size ? `, size ${h.size}` : ''}{h.bonus_issue === true ? ', bonus issue — next due unchanged' : h.expiry_date ? `, expired ${fmtDate(h.expiry_date)}` : ', no expiry'}{h.issued_by ? `, issued by ${h.issued_by}` : ''}{h.condition ? `, ${conditionMeta(h.condition).label}` : ''}{h.premature_failure === true ? ', premature failure' : ''}</p>
-          {h.notes && <p className="font-sans text-caption text-ink-muted [overflow-wrap:anywhere]">Notes: {h.notes}</p>}
-          {h.failure_reason && <p className="font-sans text-caption text-ink-muted [overflow-wrap:anywhere]">What failed: {h.failure_reason}</p>}
+        <li key={i} className="flex items-start gap-2 rounded-control border border-line-subtle bg-surface px-2.5 py-1.5">
+          <div className="min-w-0 flex-1">
+            <p className="font-sans text-caption text-ink-muted tabular">{h.issue_date ? fmtDate(h.issue_date) : 'Date not recorded'} — {h.item_name || typeName(ppeType)}{h.size ? `, size ${h.size}` : ''}{h.bonus_issue === true ? ', bonus issue — next due unchanged' : h.expiry_date ? `, expired ${fmtDate(h.expiry_date)}` : ', no expiry'}{h.issued_by ? `, issued by ${h.issued_by}` : ''}{h.condition ? `, ${conditionMeta(h.condition).label}` : ''}{h.premature_failure === true ? ', premature failure' : ''}</p>
+            {h.notes && <p className="font-sans text-caption text-ink-muted [overflow-wrap:anywhere]">Notes: {h.notes}</p>}
+            {h.failure_reason && <p className="font-sans text-caption text-ink-muted [overflow-wrap:anywhere]">What failed: {h.failure_reason}</p>}
+          </div>
+          {onCorrect && <Button size="sm" variant="ghost" onClick={() => onCorrect(history.length - 1 - i, h)}>Correct</Button>}
         </li>
       ))}
     </ul>
   );
 }
 
-export function EmployeePPEDetail({ employee, onClose, onIssue, actions, readOnly = false, personnelHref, onArchiveAll }: { employee: EmployeeWithPPE | null; onClose: () => void; onIssue: (e: EmployeeWithPPE) => void; actions: ItemActions; readOnly?: boolean; personnelHref?: string; onArchiveAll?: (e: EmployeeWithPPE) => void }) {
+export function EmployeePPEDetail({ employee, onClose, onIssue, actions, readOnly = false, personnelHref, onArchiveAll, onCorrectIssue }: { employee: EmployeeWithPPE | null; onClose: () => void; onIssue: (e: EmployeeWithPPE) => void; actions: ItemActions; readOnly?: boolean; personnelHref?: string; onArchiveAll?: (e: EmployeeWithPPE) => void; onCorrectIssue?: CorrectIssueHandler }) {
   const e = employee;
   // One continuing record per item, newest issue first; standing badges still flag what is overdue or due soon.
   const items = e ? [...e.records].sort((a, b) => (b.issue_date ?? '').localeCompare(a.issue_date ?? '') || (a.expiry_date ?? '9999').localeCompare(b.expiry_date ?? '9999')) : [];
@@ -97,7 +106,7 @@ export function EmployeePPEDetail({ employee, onClose, onIssue, actions, readOnl
                       <Icon name="chevron-right" size="xs" className="shrink-0 transition-transform duration-[var(--mo-duration-base)] [details[open]_&]:rotate-90" />
                       Earlier issues ({r.issue_history!.length})
                     </summary>
-                    <EarlierIssueList history={r.issue_history!} ppeType={r.ppe_type} label={`Earlier issues of ${r.item_name || typeName(r.ppe_type)} for ${r.employee_name}`} />
+                    <EarlierIssueList history={r.issue_history!} ppeType={r.ppe_type} label={`Earlier issues of ${r.item_name || typeName(r.ppe_type)} for ${r.employee_name}`} onCorrect={!readOnly && onCorrectIssue ? (index, entry) => onCorrectIssue(r, { kind: 'history', index, entry }) : undefined} />
                   </details>
                 )}
               </div>
@@ -120,12 +129,12 @@ export function EmployeePPEDetail({ employee, onClose, onIssue, actions, readOnl
   );
 }
 
-export function PPEItemDetail({ item: r, onClose, onEdit, readOnly = false }: { item: PPERecord | null; onClose: () => void; onEdit: (r: PPERecord) => void; readOnly?: boolean }) {
+export function PPEItemDetail({ item: r, onClose, onEdit, readOnly = false, onCorrectIssue }: { item: PPERecord | null; onClose: () => void; onEdit: (r: PPERecord) => void; readOnly?: boolean; onCorrectIssue?: CorrectIssueHandler }) {
   const cond = r ? conditionMeta(r.condition) : null;
   const earlierIssues = r?.issue_history ?? [];
   return (
     <Dialog placement="right" open={!!r} onOpenChange={o => { if (!o) onClose(); }} size="md" zoomId={r ? `ppe:item:${r.id}` : undefined} title={r ? typeName(r.ppe_type) : 'PPE item'} description={r ? `${r.employee_name}, ${r.employee_id}` : undefined}
-      footer={r && (<DetailActions onClose={onClose} onEdit={readOnly ? undefined : () => onEdit(r)} />)}>
+      footer={r && (<DetailActions onClose={onClose} onEdit={readOnly ? undefined : () => onEdit(r)}>{!readOnly && onCorrectIssue && <Button onClick={() => onCorrectIssue(r, { kind: 'current' })}>Correct date</Button>}</DetailActions>)}>
       {r && cond && (
         <div className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center gap-2"><StandingBadge r={r} /><StatusBadge tone={cond.tone}>{cond.label}</StatusBadge><PrematureBadge r={r} /><BonusBadge r={r} /></div>
@@ -140,7 +149,7 @@ export function PPEItemDetail({ item: r, onClose, onEdit, readOnly = false }: { 
           {earlierIssues.length > 0 && (
             <div>
               <p className="mb-1.5 font-sans text-label font-medium text-ink">Earlier issues — {r.employee_name}, {typeName(r.ppe_type)} ({earlierIssues.length} {earlierIssues.length === 1 ? 'issue' : 'issues'})</p>
-              <EarlierIssueList history={earlierIssues} ppeType={r.ppe_type} label={`Earlier issues for ${r.employee_name}`} />
+              <EarlierIssueList history={earlierIssues} ppeType={r.ppe_type} label={`Earlier issues for ${r.employee_name}`} onCorrect={!readOnly && onCorrectIssue ? (index, entry) => onCorrectIssue(r, { kind: 'history', index, entry }) : undefined} />
             </div>
           )}
         </div>

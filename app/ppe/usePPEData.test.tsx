@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/lib/apiClient';
-import { applyMatrixAll, applyMatrixType, fetchAllEmployees, fetchPPEEvents, fetchPPERecords, postPPEEvent, setMatrixInterval, toEventBody, usePPEEvents, usePPEMatrix } from './usePPEData';
+import { applyMatrixAll, applyMatrixType, correctPPEIssue, fetchAllEmployees, fetchPPEEvents, fetchPPERecords, postPPEEvent, setMatrixInterval, toEventBody, usePPEEvents, usePPEMatrix } from './usePPEData';
 import { PPE_MATRIX_DEFAULTS } from './ppeMeta';
 import { ApiListScope } from '@/lib/apiListScope';
 import { invalidateApiLists } from '@/lib/apiListCache';
@@ -117,6 +117,21 @@ describe('PPE data', () => {
     const res = await postPPEEvent(body, 'Mining');
     expect(res).toEqual({ record_id: 7, duplicate: false });
     expect(vi.mocked(api.post)).toHaveBeenCalledWith('/api/ppe/events?department=Mining', body);
+  });
+
+  it('builds a history correction body and a removal body without dates', async () => {
+    vi.mocked(api.post).mockResolvedValue({ record_id: 7 });
+    const record = { id: '7', employee_id: 'C1', ppe_type: 'jacket' } as Parameters<typeof correctPPEIssue>[0]['record'];
+    await correctPPEIssue({ record, target: 'history', historyIndex: 2, issueDate: '2026-06-11', expiryDate: '2028-06-11', supervisor: ' S. Boss ', note: ' issued on the 11th ' }, 'Mining');
+    expect(vi.mocked(api.post)).toHaveBeenLastCalledWith('/api/ppe/events?department=Mining', expect.objectContaining({
+      kind: 'correction', record_id: 7, ppe_type: 'jacket', issue_date: '2026-06-11', expiry_date: '2028-06-11',
+      evidence: { supervisor: 'S. Boss', note: 'issued on the 11th', target: 'history', history_index: 2 },
+    }));
+    await correctPPEIssue({ record, target: 'history', historyIndex: 0, action: 'remove', supervisor: 'S. Boss', note: 'recorded twice' });
+    const removal = vi.mocked(api.post).mock.calls.at(-1)?.[1] as Record<string, unknown>;
+    expect(removal).toMatchObject({ kind: 'correction', evidence: { target: 'history', history_index: 0, action: 'remove' } });
+    expect(removal).not.toHaveProperty('issue_date');
+    expect(removal).not.toHaveProperty('expiry_date');
   });
 
   it('defaults the issue quantity to one whole item', async () => {

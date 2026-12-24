@@ -94,6 +94,35 @@ describe('EmployeePPEDetail', () => {
     expect(screen.getByText(/bonus issue — next due unchanged/)).toBeInTheDocument();
   });
 
+  it('offers Correct on each earlier issue, addressed by stored index, only when the handler is given', () => {
+    const onCorrectIssue = vi.fn();
+    const history = [
+      { issue_date: '2025-06-01', item_name: 'MSA V-Gard', size: '', expiry_date: '2026-06-01', issued_by: 'Stores', condition: 'good', premature_failure: false, notes: '', failure_reason: '', status: 'active' },
+      { issue_date: '2025-01-01', item_name: 'MSA V-Gard', size: '', expiry_date: '2026-01-01', issued_by: 'Stores', condition: 'worn', premature_failure: false, notes: '', failure_reason: '', status: 'active' },
+    ];
+    const { rerender } = render(
+      <EmployeePPEDetail
+        employee={employee([rec('1', { issue_history: history })])}
+        onClose={() => {}} onIssue={() => {}} actions={actions()}
+      />,
+    );
+    fireEvent.click(screen.getByText(/Earlier issues \(2\)/));
+    expect(screen.queryAllByRole('button', { name: 'Correct' })).toHaveLength(0);
+    rerender(
+      <EmployeePPEDetail
+        employee={employee([rec('1', { issue_history: history })])}
+        onClose={() => {}} onIssue={() => {}} actions={actions()} onCorrectIssue={onCorrectIssue}
+      />,
+    );
+    const buttons = screen.getAllByRole('button', { name: 'Correct' });
+    expect(buttons).toHaveLength(2);
+    // Displayed newest first: the first row is the 1 Jan 2025 issue, stored at index 1.
+    fireEvent.click(buttons[0]);
+    expect(onCorrectIssue).toHaveBeenCalledWith(expect.objectContaining({ id: '1' }), expect.objectContaining({ kind: 'history', index: 1 }));
+    fireEvent.click(buttons[1]);
+    expect(onCorrectIssue).toHaveBeenLastCalledWith(expect.objectContaining({ id: '1' }), expect.objectContaining({ kind: 'history', index: 0 }));
+  });
+
   it('shows no bonus badge for an ordinary record', () => {
     render(
       <EmployeePPEDetail
