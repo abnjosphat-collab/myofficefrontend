@@ -63,6 +63,14 @@ function EmployeesContent() {
   const [closed, setClosed] = useState<Set<string>>(new Set());
   const [formFor, setFormFor] = useState<{ employee: Employee | null } | null>(null);
   const [viewingId, setViewingId] = useState<number | null>(null);
+  // A deep link may ask for the edit form directly (?edit=<employee id>, used by the person-record page):
+  // open it once that person is in the loaded register, and never reopen it after the user closes it.
+  const [editOpenedFor, setEditOpenedFor] = useState<ReadonlySet<number>>(new Set());
+  const editParam = Number(params.get('edit'));
+  if (Number.isFinite(editParam) && editParam > 0 && !editOpenedFor.has(editParam)) {
+    const target = employees.find(e => e.id === editParam);
+    if (target) { setEditOpenedFor(new Set([...editOpenedFor, editParam])); setFormFor({ employee: target }); }
+  }
   const fb = useActionFeedback(EXPORT_CHECK_MS);
   const [normalising, setNormalising] = useState(false);
   const [rosterOpen, setRosterOpen] = useState(false);

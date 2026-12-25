@@ -144,7 +144,7 @@ export const CATEGORIES: Category[] = [
       { icon: CalendarDays, title: 'Leave Plans', description: 'Planned leave by month, ahead of requests', href: '/leave-plans', tags: ['Leave', 'Plans', 'Roster'] },
       { icon: Users, title: 'Employees experiment', description: 'Prototype register layout — synthetic people only', href: '/experimental/employees', tags: ['HR', 'People', 'Prototype'] },
       { icon: ClipboardList, title: 'NEC timesheets experiment', description: 'Person-first NEC recording loop — synthetic people only', href: '/experimental/nec-timesheets', tags: ['Timesheets', 'Payroll', 'Prototype'] },
-      { icon: Sparkles, title: 'Lifted Card Example', description: 'Denford CV lifted-card design as an ERP record — fictional example', href: '/myoffice-lifted-card-example.html', tags: ['Design', 'Prototype', 'CV'] },
+      { icon: Sparkles, title: 'Lifted person record', description: 'One person’s record in the lifted-card style — live register data', href: '/experimental/person-record', tags: ['Design', 'Prototype', 'People'] },
     ],
   },
 ];
