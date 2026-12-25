@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MyOffice Lifted Card Example — standalone prototype</title>
+<!--
+  MyOffice Lifted Card Example — standalone design experiment (fictional data only).
+
+  RATIONALE — how the Denford Madara CV standard (BurgundyBronze Lifted Drop 3D,
+  "Denford M. Madara CV - Final.pdf") is carried into an ERP record screen:
+
+  CV element                                   ->  ERP adaptation here
+  -------------------------------------------     ---------------------------------------------
+  Pure white ground #FFFFFF                    ->  page ground, unchanged
+  Ivory card #FCFAF5 lifted on the page        ->  the whole record is one ivory card, unchanged
+  0.8 pt rule-colour edge (#C9A8AE)             ->  1px solid #C9A8AE card border
+  Fine gold inner frame (0.55 pt #A67C44)       ->  inset hairline frame inside the card edge
+  Halo lift: six feathered layers (#9C948A)     ->  layered soft box-shadows on all sides
+  Directional cast: 2.3 mm offset rect at 45%   ->  offset layer 7px right/down behind the card
+  Corner accent triangle (full page 1)         ->  small corner accent, top right of the card
+  Initials disc on page 1 only                 ->  avatar disc here (screen, one view — kept)
+  Walnut Display pairing (sans display name/   ->  serif display for name + record titles
+    headings, clean body)                         (Georgia web-safe), sans body/labels
+  No Key Skills panel tint; centred cells      ->  key-status cells: no fill, centred text,
+                                                  hairline borders only
+  Header spacing refreshed (19.2 pt gap)       ->  calm, generous header padding rhythm
+  Employer line deepened accent, subordinate   ->  trade/section line under the name in
+                                                  deepened burgundy, regular weight
+  Thin elegant finish stroke under header      ->  1px #C5C9CC rule, spanning the card's
+                                                  columns only (never full-bleed)
+  Self-contained reference blocks              ->  each record row is one complete block:
+                                                  item, date, status together, never split
+
+  Deliberate differences from the print standard, and why:
+  - Screen density: an ERP record is scanned and acted on, so type is larger
+    relative to the surface, rows are denser than print body text, and the
+    layout is one screenful — print pagination rules (no split blocks across
+    pages) become "no row splits across columns" on narrow screens.
+  - Interaction states the CV cannot have: hover/focus rings, a filled
+    primary action, status pills with soft semantic tints (print forbids
+    colour-only meaning; here every pill also carries words).
+  - The corner accent stays a quiet triangle; the print CV's gold frame is
+    kept as a hairline because frames compete with ERP input controls.
+  - Serif display is used for the name and record titles (web-safe Georgia)
+    where print uses its sans display for the name — at screen sizes the
+    serif carries the "record card" elegance without bespoke fonts.
+
+  Fictional example data only. No real employee information is represented.
+-->
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #FFFFFF;
+    font-family: "Segoe UI", Calibri, Arial, sans-serif;
+    color: #33202A;
+    padding: 56px 20px 72px;
+  }
+  .wrap { max-width: 880px; margin: 0 auto; position: relative; }
+  /* Directional cast shadow behind the card (2.3 mm at print scale -> 7px here). */
+  .wrap::before {
+    content: "";
+    position: absolute; inset: 0;
+    transform: translate(7px, 7px);
+    background: rgba(201, 168, 174, 0.30);
+    border-radius: 14px;
+  }
+  .card {
+    position: relative;
+    background: #FCFAF5;
+    border: 1px solid #C9A8AE;
+    border-radius: 14px;
+    padding: 34px 38px 30px;
+    /* Feathered halo lift on every side (six print layers -> layered soft shadows). */
+    box-shadow:
+      0 1px 2px rgba(156, 148, 138, 0.12),
+      0 4px 10px rgba(156, 148, 138, 0.10),
+      0 10px 24px rgba(156, 148, 138, 0.08),
+      0 22px 48px rgba(156, 148, 138, 0.06);
+  }
+  /* Fine gold inner frame, inset from the card edge. */
+  .card::after {
+    content: "";
+    position: absolute; inset: 7px;
+    border: 1px solid rgba(166, 124, 68, 0.5);
+    border-radius: 9px;
+    pointer-events: none;
+  }
+  /* Corner accent, clipped to the card's top-right corner. */
+  .corner {
+    position: absolute; top: 0; right: 0;
+    width: 54px; height: 54px;
+    background: #7A2E3A;
+    clip-path: polygon(100% 0, 0 0, 100% 100%);
+    border-top-right-radius: 13px;
+    pointer-events: none;
+  }
+  header.person { position: relative; padding-right: 84px; }
+  .disc {
+    position: absolute; top: 2px; right: 34px;
+    width: 52px; height: 52px; border-radius: 50%;
+    background: #7A2E3A;
+    border: 2px solid #A67C44;
+    color: #FCFAF5;
+    display: flex; align-items: center; justify-content: center;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 19px; letter-spacing: 0.04em;
+  }
+  h1 {
+    margin: 0;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 34px; font-weight: 600; letter-spacing: 0.01em; color: #33202A;
+  }
+  .trade { margin: 10px 0 0; font-size: 15px; font-weight: 600; color: #7A2E3A; }
+  .section-line { margin: 3px 0 0; font-size: 14px; color: #7A6A6D; }
+  /* Thin elegant finish stroke: header grey, spanning the card columns only. */
+  .finish { height: 1px; background: #C5C9CC; margin-top: 22px; }
+
+  h2 {
+    margin: 26px 0 12px;
+    font-size: 12.5px; font-weight: 600; letter-spacing: 0.14em;
+    text-transform: uppercase; color: #5C4A4E;
+  }
+  /* Key status: centred cells, no tint, hairline borders (the no-tint principle). */
+  .cells {
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    border: 1px solid #E4DCD4; border-radius: 10px; overflow: hidden;
+  }
+  .cell { padding: 14px 8px 12px; text-align: center; border-left: 1px solid #E4DCD4; }
+  .cell:first-child { border-left: none; }
+  .cell .k { display: block; font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: #7A6A6D; }
+  .cell .v { display: block; margin-top: 5px; font-size: 16px; font-weight: 600; color: #33202A; }
+  .cell .v.serif { font-family: Georgia, "Times New Roman", serif; }
+
+  .details { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 28px; font-size: 14px; }
+  .details div { display: flex; justify-content: space-between; gap: 16px; padding: 8px 2px; border-bottom: 1px solid #EDE6DC; }
+  .details dt { color: #7A6A6D; }
+  .details dd { margin: 0; font-weight: 600; text-align: right; }
+
+  .records { list-style: none; margin: 0; padding: 0; }
+  .records li {
+    display: flex; align-items: baseline; gap: 14px;
+    padding: 11px 2px; border-bottom: 1px solid #EDE6DC;
+  }
+  .records li:last-child { border-bottom: none; }
+  .records .when { flex: 0 0 104px; font-size: 13px; color: #7A6A6D; font-variant-numeric: tabular-nums; }
+  .records .what { flex: 1; min-width: 0; }
+  .records .what strong { font-family: Georgia, "Times New Roman", serif; font-size: 16px; }
+  .records .what span { display: block; font-size: 13px; color: #7A6A6D; margin-top: 2px; }
+  .pill {
+    flex: 0 0 auto; font-size: 12px; font-weight: 600;
+    padding: 3px 10px; border-radius: 999px; border: 1px solid transparent;
+  }
+  .pill.ok { background: #EDF2ED; color: #2E4A3A; border-color: #C9D8CE; }
+  .pill.due { background: #FBF3E4; color: #7A5A1E; border-color: #EAD9B8; }
+
+  .actions { display: flex; gap: 10px; margin-top: 26px; }
+  .btn {
+    font: inherit; font-size: 14px; font-weight: 600;
+    border-radius: 9px; padding: 10px 18px; cursor: pointer;
+  }
+  .btn.primary { background: #7A2E3A; border: 1px solid #7A2E3A; color: #FCFAF5; }
+  .btn.ghost { background: transparent; border: 1px solid #C9A8AE; color: #7A2E3A; }
+  .btn:focus-visible { outline: 2px solid #A67C44; outline-offset: 2px; }
+
+  .foot { margin-top: 18px; font-size: 12px; color: #97868B; }
+  @media (max-width: 640px) {
+    .card { padding: 26px 20px 22px; }
+    .cells { grid-template-columns: 1fr 1fr; }
+    .cell:nth-child(3) { border-left: none; }
+    .cell:nth-child(n+3) { border-top: 1px solid #E4DCD4; }
+    .details { grid-template-columns: 1fr; }
+    .disc { right: 8px; }
+    header.person { padding-right: 70px; }
+    .records .when { flex-basis: 86px; font-size: 12px; }
+  }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <article class="card" aria-label="Employee record example">
+      <div class="corner" aria-hidden="true"></div>
+
+      <header class="person">
+        <div class="disc" aria-hidden="true">TC</div>
+        <h1>Tawanda Chikafu</h1>
+        <p class="trade">Fitter &amp; Turner</p>
+        <p class="section-line">Underground · Mechanical Section</p>
+      </header>
+      <div class="finish" aria-hidden="true"></div>
+
+      <h2>Key status</h2>
+      <div class="cells">
+        <div class="cell"><span class="k">Employment</span><span class="v serif">Active</span></div>
+        <div class="cell"><span class="k">Mine number</span><span class="v">X0000</span></div>
+        <div class="cell"><span class="k">On duty</span><span class="v serif">Day shift</span></div>
+        <div class="cell"><span class="k">Next PPE due</span><span class="v">12 Feb 2027</span></div>
+      </div>
+
+      <h2>Record details</h2>
+      <dl class="details">
+        <div><dt>Trade</dt><dd>Fitter &amp; Turner</dd></div>
+        <div><dt>Supervisor</dt><dd>Example Supervisor</dd></div>
+        <div><dt>Start date</dt><dd>5 Jan 2024</dd></div>
+        <div><dt>Contact</dt><dd>+263 00 000 0000</dd></div>
+      </dl>
+
+      <h2>Recent records</h2>
+      <ul class="records">
+        <li>
+          <span class="when">12 Nov 2026</span>
+          <span class="what"><strong>Safety boots</strong><span>Issued — size 9, expires Nov 2027</span></span>
+          <span class="pill ok">In date</span>
+        </li>
+        <li>
+          <span class="when">3 Sep 2026</span>
+          <span class="what"><strong>Helmet</strong><span>Issued — expires Sep 2028</span></span>
+          <span class="pill ok">In date</span>
+        </li>
+        <li>
+          <span class="when">18 Jan 2026</span>
+          <span class="what"><strong>Gloves</strong><span>Issued — due soon</span></span>
+          <span class="pill due">Due soon</span>
+        </li>
+      </ul>
+
+      <div class="actions">
+        <button class="btn primary" type="button">Record issue</button>
+        <button class="btn ghost" type="button">Edit record</button>
+      </div>
+
+      <p class="foot">Standalone design experiment · fictional example data · not part of MyOffice.</p>
+    </article>
+  </div>
+</body>
+</html>
