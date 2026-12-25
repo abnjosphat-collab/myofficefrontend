@@ -1,7 +1,8 @@
 // app/equipment/page.tsx — the equipment register: every asset with its status, location and details.
 'use client';
 
-import { useMemo, useState } from 'react';
+import { Suspense, useMemo, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { AppShell } from '@/components/app-shell';
 import { useAuth } from '@/lib/auth-context';
@@ -48,7 +49,8 @@ function EquipmentContent() {
   const items = list.items;
   const lookupLocations = useLookupList('location');
   const [view, setView] = useViewPreference('equipment', VIEW_CARDS_TABLE);
-  const [f, setF] = useState<EquipmentFilters>(NO_EQUIPMENT_FILTERS);
+  const params = useSearchParams();
+  const [f, setF] = useState<EquipmentFilters>(() => ({ ...NO_EQUIPMENT_FILTERS, search: (params.get('q') || '').trim() }));
   const [sort, setSort] = useState<SortState>(null);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(12);
@@ -224,5 +226,5 @@ function EquipmentContent() {
 }
 
 export default function EquipmentPage() {
-  return <AppShell migrated><EquipmentContent /></AppShell>;
+  return <AppShell migrated><Suspense fallback={null}><EquipmentContent /></Suspense></AppShell>;
 }

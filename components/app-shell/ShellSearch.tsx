@@ -6,10 +6,16 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { DestinationSearch, type DestinationResult } from '@/components/ui-system';
 import { clearSearchHistory, getSearchHistory, trackSearch } from '@/lib/usage';
+import { api } from '@/lib/apiClient';
 import { scoreModule, searchWords } from '@/lib/moduleSearch';
 import { QUICK_ACTIONS, SEARCH_ACTIONS, SEARCH_PAGES, type Category, type Module } from './modules';
 
 type ModuleResult = DestinationResult & { href?: string; recentQuery?: string };
+
+/** One entity group from GET /api/search (owner Q1 phase 2). */
+type EntityHit = { id: string | number; label: string; sublabel: string };
+type SearchGroups = { people: EntityHit[]; equipment: EntityHit[]; documents: EntityHit[] };
+const EMPTY_GROUPS: SearchGroups = { people: [], equipment: [], documents: [] };
 
 const toResult = (module: Module, kind: string): ModuleResult => ({
   id: module.href,
@@ -32,6 +38,24 @@ export function ShellSearch({ value, onValueChange, visibleCategories, focusSign
   const [history, setHistory] = useState<string[]>([]);
   useEffect(() => { if (focusSignal > 0) inputRef.current?.focus(); }, [focusSignal]);
 
+  // Entity groups (phase 2): debounced, aborted on change, additive only -
+  // a failed lookup leaves the static module search fully working.
+  const [entities, setEntities] = useState<SearchGroups>(EMPTY_GROUPS);
+  const [entityLoading, setEntityLoading] = useState(false);
+  useEffect(() => {
+    const q = value.trim();
+    if (q.length < 2) { setEntities(EMPTY_GROUPS); setEntityLoading(false); return; }
+    setEntityLoading(true);
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      api.get<SearchGroups>('/api/search?q=' + encodeURIComponent(q), { signal: controller.signal })
+        .then(groups => setEntities(groups))
+        .catch(() => { /* static search still works without entities */ })
+        .finally(() => { if (!controller.signal.aborted) setEntityLoading(false); });
+    }, 300);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [value]);
+
   const matches = useMemo<ModuleResult[]>(() => {
     const words = searchWords(value);
     if (words.length === 0) return [];
@@ -53,6 +77,12 @@ export function ShellSearch({ value, onValueChange, visibleCategories, focusSign
       .slice(0, 8)
       .map(candidate => toResult(candidate.module, candidate.kind));
   }, [value, visibleCategories]);
+
+  const entityMatches = useMemo<ModuleResult[]>(() => [
+    ...entities.people.map(p => ({ id: 'person:' + p.id, href: '/employees?q=' + encodeURIComponent(p.label), kind: 'Person', title: p.label, subtitle: p.sublabel || undefined, icon: 'user' as const })),
+    ...entities.equipment.map(e => ({ id: 'equipment:' + e.id, href: '/equipment?q=' + encodeURIComponent(e.label), kind: 'Equipment', title: e.label, subtitle: e.sublabel || undefined, icon: 'equipment' as const })),
+    ...entities.documents.map(d => ({ id: 'document:' + d.id, href: '/documents?q=' + encodeURIComponent(d.label), kind: 'Document', title: d.label, subtitle: d.sublabel || undefined, icon: 'folder' as const })),
+  ], [entities]);
 
   const recent = useMemo<ModuleResult[]>(
     () => history.map(query => ({ id: `recent:${query}`, kind: 'Recent', title: query, icon: 'history' as const, recentQuery: query })),
@@ -78,10 +108,11 @@ export function ShellSearch({ value, onValueChange, visibleCategories, focusSign
         inputRef={inputRef}
         label="Search modules and pages"
         placeholder="Search modules and pages"
-        hint="Searches modules, pages and quick actions."
+        hint="Searches modules, pages, actions, people, equipment and documents."
         value={value}
         onValueChange={onValueChange}
-        results={matches}
+        results={[...matches, ...entityMatches].slice(0, 14)}
+        loading={entityLoading}
         idleResults={recent}
         onClearIdle={() => { clearSearchHistory(); refreshHistory(); }}
         onChoose={choose}

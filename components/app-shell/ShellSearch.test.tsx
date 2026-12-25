@@ -1,0 +1,53 @@
+// components/app-shell/ShellSearch.test.tsx — entity groups (owner Q1 phase 2):
+// people/equipment/documents from GET /api/search merge under the static
+// module matches; a failed lookup leaves static search working.
+import { fireEvent, render, screen } from '@testing-library/react';
+import { Users } from '@/components/ui-system/foundations/glyphs';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const get = vi.fn();
+const push = vi.fn();
+
+vi.mock('@/lib/apiClient', () => ({ api: { get: (...args: unknown[]) => get(...args) } }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
+
+import { ShellSearch } from './ShellSearch';
+
+const CATEGORIES = [{
+  title: 'Core',
+  modules: [{ icon: Users, title: 'Personnel', description: 'People register', href: '/employees', tags: ['people'] }],
+}];
+
+function renderSearch(value: string) {
+  render(<ShellSearch value={value} onValueChange={() => {}} visibleCategories={CATEGORIES} />);
+  fireEvent.focus(screen.getByPlaceholderText('Search modules and pages'));
+}
+
+beforeEach(() => { get.mockReset(); push.mockReset(); });
+
+describe('ShellSearch entities', () => {
+  it('merges entity groups and routes a person to the register search', async () => {
+    get.mockResolvedValue({
+      people: [{ id: 7, label: 'Pam Moyo', sublabel: 'C1001 · Fitter' }],
+      equipment: [{ id: 3, label: 'Crusher One', sublabel: 'EQ-01 · operational' }],
+      documents: [{ id: 'd1', label: 'Crusher manual.pdf', sublabel: 'PDF' }],
+    });
+    renderSearch('pam');
+    expect(await screen.findByText('Pam Moyo')).toBeInTheDocument();
+    expect(get).toHaveBeenCalledWith('/api/search?q=pam', expect.objectContaining({ signal: expect.any(AbortSignal) }));
+    fireEvent.click(screen.getByText('Pam Moyo'));
+    expect(push).toHaveBeenCalledWith('/employees?q=Pam%20Moyo');
+  });
+
+  it('does not call the entity endpoint under two characters', async () => {
+    renderSearch('p');
+    await new Promise(r => setTimeout(r, 450));
+    expect(get).not.toHaveBeenCalled();
+  });
+
+  it('keeps static matches when the entity lookup fails', async () => {
+    get.mockRejectedValue(new Error('offline'));
+    renderSearch('personnel');
+    expect(await screen.findByText('Personnel')).toBeInTheDocument();
+  });
+});
