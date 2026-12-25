@@ -14,7 +14,7 @@ import {
   ClipboardList, ClipboardPlus, Plus, User, Gauge,
   Sun, Receipt, Settings, Award, Truck, Radar,
   FileCheck, LayoutDashboard,
-  ListTodo, BookOpen, History, FlaskConical, Car,
+  ListTodo, BookOpen, History, FlaskConical, Car, Sparkles,
 } from '@/components/ui-system';
 import type { UserRole } from '@/lib/supabase';
 import { trackModuleOpen } from '@/lib/usage';
@@ -144,6 +144,7 @@ export const CATEGORIES: Category[] = [
       { icon: CalendarDays, title: 'Leave Plans', description: 'Planned leave by month, ahead of requests', href: '/leave-plans', tags: ['Leave', 'Plans', 'Roster'] },
       { icon: Users, title: 'Employees experiment', description: 'Prototype register layout — synthetic people only', href: '/experimental/employees', tags: ['HR', 'People', 'Prototype'] },
       { icon: ClipboardList, title: 'NEC timesheets experiment', description: 'Person-first NEC recording loop — synthetic people only', href: '/experimental/nec-timesheets', tags: ['Timesheets', 'Payroll', 'Prototype'] },
+      { icon: Sparkles, title: 'Lifted Card Example', description: 'Denford CV lifted-card design as an ERP record — fictional example', href: '/myoffice-lifted-card-example.html', tags: ['Design', 'Prototype', 'CV'] },
     ],
   },
 ];
