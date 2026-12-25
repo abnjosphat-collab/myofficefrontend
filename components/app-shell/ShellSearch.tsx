@@ -6,15 +6,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { DestinationSearch, type DestinationResult } from '@/components/ui-system';
 import { clearSearchHistory, getSearchHistory, trackSearch } from '@/lib/usage';
-import { rankModules, searchWords } from '@/lib/moduleSearch';
-import type { Category, Module } from './modules';
+import { scoreModule, searchWords } from '@/lib/moduleSearch';
+import { QUICK_ACTIONS, SEARCH_ACTIONS, SEARCH_PAGES, type Category, type Module } from './modules';
 
 type ModuleResult = DestinationResult & { href?: string; recentQuery?: string };
 
-const toResult = (module: Module, category: Category): ModuleResult => ({
+const toResult = (module: Module, kind: string): ModuleResult => ({
   id: module.href,
   href: module.href,
-  kind: category.title,
+  kind,
   title: module.title,
   subtitle: module.description,
   icon: module.icon,
@@ -33,10 +33,25 @@ export function ShellSearch({ value, onValueChange, visibleCategories, focusSign
   useEffect(() => { if (focusSignal > 0) inputRef.current?.focus(); }, [focusSignal]);
 
   const matches = useMemo<ModuleResult[]>(() => {
-    if (searchWords(value).length === 0) return [];
-    return visibleCategories
-      .flatMap(category => rankModules(category.modules, value).map(module => toResult(module, category)))
-      .slice(0, 8);
+    const words = searchWords(value);
+    if (words.length === 0) return [];
+    // One ranked index (owner Q1 phase 1): catalogue modules, sub-pages and
+    // quick actions compete on the same score. Sub-pages and actions follow
+    // their parent module's visibility; pinned quick actions stay open.
+    const visibleHrefs = new Set(visibleCategories.flatMap(category => category.modules.map(module => module.href)));
+    const shown = (module: Module) => !module.parentHref || visibleHrefs.has(module.parentHref);
+    const candidates: Array<{ module: Module; kind: string; order: number }> = [];
+    let order = 0;
+    for (const category of visibleCategories) for (const module of category.modules) candidates.push({ module, kind: category.title, order: order++ });
+    for (const module of SEARCH_PAGES) if (shown(module)) candidates.push({ module, kind: 'Page', order: order++ });
+    for (const module of SEARCH_ACTIONS) if (shown(module)) candidates.push({ module, kind: 'Quick action', order: order++ });
+    for (const action of QUICK_ACTIONS) candidates.push({ module: { icon: action.icon, title: action.label, description: '', href: action.href }, kind: 'Quick action', order: order++ });
+    return candidates
+      .map(candidate => ({ ...candidate, score: scoreModule(candidate.module, words) }))
+      .filter(candidate => candidate.score > 0)
+      .sort((a, b) => b.score - a.score || a.order - b.order)
+      .slice(0, 8)
+      .map(candidate => toResult(candidate.module, candidate.kind));
   }, [value, visibleCategories]);
 
   const recent = useMemo<ModuleResult[]>(
@@ -63,7 +78,7 @@ export function ShellSearch({ value, onValueChange, visibleCategories, focusSign
         inputRef={inputRef}
         label="Search modules and pages"
         placeholder="Search modules and pages"
-        hint="Searches module names, descriptions and tags."
+        hint="Searches modules, pages and quick actions."
         value={value}
         onValueChange={onValueChange}
         results={matches}

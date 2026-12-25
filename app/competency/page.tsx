@@ -136,7 +136,6 @@ function CompetencyContent() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        breadcrumbs={[{ label: 'Core management' }, { label: 'Competency matrix' }]}
         title="Competency"
         description={scope ? `Employee skills and equipment qualification tracking — showing ${scope} only.` : 'Employee skills and equipment qualification tracking.'}
       />

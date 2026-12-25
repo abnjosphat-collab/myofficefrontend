@@ -439,7 +439,6 @@ function VehiclesContent() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        breadcrumbs={[{ label: 'Experimental' }, { label: 'Vehicles' }]}
         title="Vehicles"
         description="Fleet register and service countdowns."
         actions={(

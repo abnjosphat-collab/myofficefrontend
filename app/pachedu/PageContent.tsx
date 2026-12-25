@@ -259,7 +259,6 @@ function PacheduContent() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        breadcrumbs={[{ label: 'Safety and compliance' }, { label: 'Pachedu' }]}
         title="Pachedu"
         description={scope ? `Be your brother's keeper: track care observations and supportive actions. — showing ${scope} only.` : "Be your brother's keeper: track care observations and supportive actions."}
         actions={(

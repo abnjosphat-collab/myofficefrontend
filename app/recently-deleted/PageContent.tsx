@@ -66,7 +66,6 @@ export function RecentlyDeletedContent() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        breadcrumbs={[{ label: 'Manager Tools' }, { label: 'Recently deleted' }]}
         title="Recently deleted"
         description="Every deleted record is kept here forever. Put one back exactly as it was."
       />

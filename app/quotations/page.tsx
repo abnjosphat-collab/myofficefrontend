@@ -89,7 +89,6 @@ function QuotationsContent() {
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
-        breadcrumbs={[{ label: 'Core Management' }, { label: 'Quotations' }]}
         title="Quotations"
         description="Write a quotation and download it as a PDF or Word file. The draft and your company details stay in this browser; saved quotations are kept on the server for everyone. The page cannot email a quotation: download it and send the file."
         actions={(

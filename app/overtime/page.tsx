@@ -270,7 +270,6 @@ function OvertimeContent() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        breadcrumbs={[{ label: 'Time & Attendance' }, { label: 'Overtime' }]}
         title="Overtime"
         description={scope ? `Submit overtime, approve it with a signature, and see where the hours go — showing ${scope} only.` : 'Submit overtime, approve it with a signature, and see where the hours go.'}
         actions={(

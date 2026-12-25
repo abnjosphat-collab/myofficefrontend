@@ -106,7 +106,6 @@ function EquipmentContent() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        breadcrumbs={[{ label: 'Core management' }, { label: 'Equipment' }]}
         title="Equipment"
         description={scope ? `Every asset with its status, location and details. — showing ${scope} only.` : 'Every asset with its status, location and details.'}
         actions={(

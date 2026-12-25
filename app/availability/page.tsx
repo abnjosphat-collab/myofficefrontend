@@ -106,7 +106,6 @@ function AvailabilityContent() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        breadcrumbs={[{ label: 'Operations and maintenance' }, { label: 'Availability' }]}
         title="Availability overview"
         description={scope ? `Availability by machine. — showing ${scope} only.` : 'Availability by machine.'}
         actions={(

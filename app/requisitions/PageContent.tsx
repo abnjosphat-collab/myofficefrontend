@@ -254,7 +254,6 @@ function RequisitionsContent() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        breadcrumbs={[{ label: 'Operations and maintenance' }, { label: 'Requisitions' }]}
         title="Requisitions"
         description={scope ? `Raise, track and approve purchase requests. \u2014 showing ${scope} only.` : 'Raise, track and approve purchase requests.'}
         actions={(

@@ -129,7 +129,6 @@ function ShiftsContent() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        breadcrumbs={[{ label: 'Time and attendance' }, { label: 'Shifts' }]}
         title="Shifts"
         description={scope ? `Who is on duty, off duty or on standby, by shift cycle — showing ${scope} only.` : 'Who is on duty, off duty or on standby, by shift cycle.'}
         actions={(

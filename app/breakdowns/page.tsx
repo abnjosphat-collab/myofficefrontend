@@ -124,7 +124,6 @@ function BreakdownsContent() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        breadcrumbs={[{ label: 'Operations & Maintenance' }, { label: 'Breakdowns' }]}
         title="Breakdowns"
         description={scope ? `Log, track and resolve equipment failures. — showing ${scope} only.` : 'Log, track and resolve equipment failures.'}
         actions={(

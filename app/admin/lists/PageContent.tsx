@@ -142,7 +142,6 @@ function AdminListsContent() {
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
       <PageHeader
-        breadcrumbs={[{ label: 'System' }, { label: 'Admin panel' }, { label: 'Shared lists' }]}
         title="Shared lists"
         description="The pick-or-type lists used across the app: location, nature of breakdown, and the failure Problem / Cause / Action codes."
       />

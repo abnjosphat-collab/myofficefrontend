@@ -178,7 +178,6 @@ function ChecklistsContent() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        breadcrumbs={[{ label: 'Equipment' }, { label: 'Machine checklists' }]}
         title="Machine checklists"
         description="Daily and weekly inspections, filled on the phone and tracked by machine."
         actions={fillingId ? undefined : (

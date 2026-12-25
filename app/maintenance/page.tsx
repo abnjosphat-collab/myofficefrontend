@@ -149,7 +149,6 @@ function MaintenanceContent() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        breadcrumbs={[{ label: 'Operations & Maintenance' }, { label: 'Work orders' }]}
         title="Maintenance"
         description={scope ? `Raise a job, follow it to completion, and plan the recurring ones. — showing ${scope} only.` : 'Raise a job, follow it to completion, and plan the recurring ones.'}
         actions={(

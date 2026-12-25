@@ -89,7 +89,6 @@ function IssuesContent() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        breadcrumbs={[{ label: 'Inventory' }, { label: 'Stock issues' }]}
         title="Stock issues"
         description={scope ? `Record the items issued to people, and look back over the cost — showing ${scope} only.` : 'Record the items issued to people, and look back over the cost.'}
       />

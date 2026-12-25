@@ -146,7 +146,6 @@ function UsageAnalyzerContent() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        breadcrumbs={[{ label: 'Analytics and insights' }, { label: 'Usage analyzer' }]}
         title="Usage analyzer"
         description="How this workspace is being used: most-opened modules, activity over time, busiest hours, dwell time and feedback."
         actions={(

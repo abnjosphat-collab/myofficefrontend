@@ -24,6 +24,8 @@ export interface Module {
   title: string;
   description: string;
   href: string;
+  /** Owning catalogue module, for search-index entries (sub-pages, quick actions) that follow its visibility. */
+  parentHref?: string;
   /** One-line note under the sidebar row. */
   hint?: string;
   tags?: string[];
@@ -153,6 +155,30 @@ export const QUICK_ACTIONS: QuickAction[] = [
   { id: 'new-wo',  icon: Plus,     label: 'New Work Order',   href: '/maintenance', builtin: true, removable: true },
   { id: 'upload',  icon: Upload,   label: 'Upload Document',  href: '/documents', builtin: true, removable: true },
   { id: 'add-emp', icon: User,     label: 'Add Employee',     href: '/employees', builtin: true, removable: true },
+];
+
+/**
+* Search-index only: real sub-pages that are not sidebar modules. Ranked by
+* the shell search beside the catalogue; visibility follows the parent module.
+*/
+export const SEARCH_PAGES: Module[] = [
+  { icon: History, title: 'Machine history', description: 'Past readings and defects for one machine', href: '/equipment/history', parentHref: '/equipment', tags: ['equipment', 'history', 'readings', 'defects'] },
+  { icon: ClipboardCheck, title: 'Machine checklists', description: 'Daily, weekly and monthly machine checks', href: '/equipment/checklists', parentHref: '/equipment', tags: ['equipment', 'checklists', 'daily', 'weekly', 'monthly'] },
+  { icon: LineChart, title: 'Breakdown analytics', description: 'Failure patterns and downtime analysis', href: '/breakdowns/analytics', parentHref: '/breakdowns', tags: ['breakdowns', 'analytics', 'downtime', 'failures'] },
+  { icon: ClipboardList, title: 'Shared lists', description: 'Department and section lists used across the ERP', href: '/admin/lists', parentHref: '/admin', tags: ['admin', 'lists', 'departments', 'sections'] },
+  { icon: Upload, title: 'Import work orders', description: 'Load job cards from a spreadsheet', href: '/maintenance/import', parentHref: '/maintenance', tags: ['maintenance', 'import', 'work orders', 'spreadsheet', 'upload'] },
+  { icon: FileCheck2, title: 'Print job card', description: 'Print a job card for the workshop', href: '/maintenance/print', parentHref: '/maintenance', tags: ['maintenance', 'print', 'job card'] },
+  { icon: Upload, title: 'Import spares from a spreadsheet', description: 'Bulk-load spares from a spreadsheet', href: '/spares/import', parentHref: '/spares', tags: ['spares', 'import', 'spreadsheet', 'upload'] },
+];
+
+/** Search-index only: common create actions, landing on the owning module. */
+export const SEARCH_ACTIONS: Module[] = [
+  { icon: Plus, title: 'New leave request', description: 'Apply for leave', href: '/leaves', parentHref: '/leaves', tags: ['new', 'apply', 'leave', 'request'] },
+  { icon: Plus, title: 'New overtime request', description: 'Submit an overtime request', href: '/overtime', parentHref: '/overtime', tags: ['new', 'submit', 'overtime', 'request'] },
+  { icon: HardHat, title: 'Issue PPE', description: 'Issue protective equipment to an employee', href: '/ppe', parentHref: '/ppe', tags: ['issue', 'ppe', 'protective', 'equipment'] },
+  { icon: Plus, title: 'New breakdown', description: 'Record a machine breakdown', href: '/breakdowns', parentHref: '/breakdowns', tags: ['new', 'breakdown', 'machine', 'fault'] },
+  { icon: Plus, title: 'New requisition', description: 'Request spares through stores', href: '/spares', parentHref: '/spares', tags: ['new', 'requisition', 'spares', 'request'] },
+  { icon: Gauge, title: 'Record a compressor reading', description: 'Capture running and loaded hours', href: '/compressors', parentHref: '/compressors', tags: ['compressor', 'reading', 'hours', 'record'] },
 ];
 
 export const TOTAL_MODULES = CATEGORIES.reduce((sum, c) => sum + c.modules.length, 0);

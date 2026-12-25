@@ -296,7 +296,6 @@ function WorkStoppageContent() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        breadcrumbs={[{ label: 'Safety and compliance' }, { label: 'Work stoppage' }]}
         title="Work stoppages"
         description={scope ? `Document and track unsafe acts, unsafe practices and SHEQ compliance issues. \u2014 showing ${scope} only.` : 'Document and track unsafe acts, unsafe practices and SHEQ compliance issues.'}
         actions={(
