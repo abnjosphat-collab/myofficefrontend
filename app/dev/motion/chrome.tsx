@@ -95,12 +95,8 @@ type MatrixRow = { effect: string; means: string; where: string };
 const MATRIX: MatrixRow[] = [
   { effect: 'bounce', means: 'it happened / it arrived', where: '§ Animated icons (bell, check)' },
   { effect: 'wiggle', means: 'a next step you might overlook', where: '§ Animated icons (warning)' },
-  { effect: 'pulse', means: 'ongoing activity', where: '§ Animated icons' },
-  { effect: 'rotate', means: 'a task in progress (spinners only)', where: '§ Animated icons' },
-  { effect: 'connecting', means: 'trying to reach the server', where: '§ Animated icons (signal bars)' },
-  { effect: 'scale', means: 'this is the selected one', where: '§ Animated icons' },
   { effect: 'replace', means: 'the state of this control flipped', where: '§ Icon swap (download, export, mute, copy)' },
-  { effect: 'appear / disappear', means: 'it came or went', where: '§ Animated icons + § Presence and lists' },
+  { effect: 'appear', means: 'it came', where: '§ Animated icons + § Presence and lists' },
   { effect: 'number roll', means: 'the value changed', where: '§ Numbers' },
   { effect: 'zoom', means: 'this became that', where: '§ Zoom (card → dialog, button → form, drawer, fallback)' },
 ];

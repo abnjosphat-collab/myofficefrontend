@@ -70,7 +70,7 @@ export function PPEBulkIssueForm({ open, records, matrix, onOpenChange, onCreate
     <FormDialog open={open} onOpenChange={onOpenChange} size="lg" title="Issue to several people" description="One record per person, all with these details." zoomId="ppe:new-bulk" submitLabel={people.length > 0 ? `Issue to ${people.length} ${people.length === 1 ? 'person' : 'people'}` : 'Issue PPE'} onSubmit={submit}>
       <div className="flex flex-col gap-5">
         <PeopleChecklist label="Employees" value={people} onChange={setPeople} hint={touched && people.length === 0 ? undefined : 'Tick everyone getting this item.'} department={department} includeWithoutMineNumber />
-        {touched && people.length === 0 && <p role="alert" className="-mt-3 font-sans text-caption text-danger">Add at least one employee.</p>}
+        {touched && people.length === 0 && <p role="alert" className="-mt-3 font-sans text-caption font-medium text-danger">Add at least one employee.</p>}
         {dupes > 0 && <Notice tone="warning" title="Some of these people already hold this item">{dupes} of {people.length} already {dupes === 1 ? 'has' : 'have'} this kind of PPE recorded as issued on {form.issue_date}. {dupes === 1 ? 'That record is' : 'Those records are'} not saved again; the others are, and the ones left out stay in the list with the reason.</Notice>}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="PPE type" required><Select aria-label="PPE type" value={form.ppe_type} onValueChange={v => set({ ppe_type: v, size: oneSizeFor(v) ?? (oneSize ? '' : form.size) })} options={TYPE_OPTIONS} /></Field>

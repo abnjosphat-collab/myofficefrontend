@@ -2,7 +2,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Button, Field, Icon, Textarea } from '@/components/ui-system';
+import { Button, Field, Icon, Notice, Textarea } from '@/components/ui-system';
 
 export function ToolsFeedback({ onSubmit, onCancel }: { onSubmit: (text: string, audio?: Blob) => void; onCancel: () => void }) {
   const [text, setText] = useState('');
@@ -57,7 +57,7 @@ export function ToolsFeedback({ onSubmit, onCancel }: { onSubmit: (text: string,
           <audio controls preload="metadata" src={audioUrl} aria-label="Recorded feedback preview" className="w-full"><track kind="captions" srcLang="en" label="No captions available" />Your browser does not support audio playback.</audio>
         </div>
       )}
-      {error && <p role="alert" className="font-sans text-body-sm font-medium text-danger">{error}</p>}
+      {error && <Notice tone="danger" title={error} />}
       <p className="font-sans text-caption text-ink-muted">Play the recording before sending if you want to check it. Feedback is associated with the signed-in prototype account so the product team can follow the context.</p>
       <div className="flex justify-end gap-2 border-t border-line-subtle pt-4">
         <Button type="button" onClick={onCancel}>Cancel</Button>

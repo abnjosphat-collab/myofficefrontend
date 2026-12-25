@@ -66,7 +66,7 @@ export function BulkEditDialog({ open, onOpenChange, title, description, count, 
           {count} {count === 1 ? 'record' : 'records'} selected. Only unlocked fields change; everything else stays as it is.
         </p>
         {notice}
-        {message && <p role="alert" className="font-sans text-body-sm font-medium text-danger">{message}</p>}
+        {message && <Notice tone="danger" title={message} />}
         <ul className="flex flex-col gap-4">
           {fields.map(f => {
             const locked = !unlocked.includes(f.key);

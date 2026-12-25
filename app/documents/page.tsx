@@ -269,7 +269,7 @@ function DocumentsContent() {
                   </div>
                 )}
                 <BulkBar
-                  count={chosen.length} total={items.length} matchingTotal={search.result?.total} trash={trashView} isManager={isManager}
+                  count={chosen.length} total={items.length} matchingTotal={search.result?.total} trash={trashView} isManager={isManager} busy={act.busy}
                   onSelectAll={() => setSelected(new Set(items.map(d => d.id)))} onClear={() => setSelected(new Set())} onMove={bulkMove} onTags={bulkTags}
                   onStar={() => { void act.setStars(chosen, 'star'); }} onUnstar={() => { void act.setStars(chosen, 'unstar'); }} onDownload={() => { void act.download(chosen); }}
                   onTrash={() => { void act.trash(chosen); }} onRestore={() => { void act.restore(chosen); }} onPurge={() => { void act.purge(chosen); }}

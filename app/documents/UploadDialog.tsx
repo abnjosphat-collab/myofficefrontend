@@ -132,8 +132,8 @@ export function UploadDialog({ open, flat, defaultFolderId, initialFiles, tagSug
                   {(f.stage === 'uploading' || (tried && f.stage === 'queued' && !f.problem)) && (
                     <p className="font-sans text-caption text-ink-muted">{f.stage === 'uploading' ? `Uploading ${f.file.name}…` : 'Waiting to be sent.'}</p>
                   )}
-                  {f.problem && <p role="alert" className="font-sans text-caption text-danger">{f.problem}</p>}
-                  {f.error && <p role="alert" className="font-sans text-caption text-danger">{f.error}</p>}
+                  {f.problem && <p role="alert" className="font-sans text-caption font-medium text-danger">{f.problem}</p>}
+                  {f.error && <p role="alert" className="font-sans text-caption font-medium text-danger">{f.error}</p>}
                   {f.note && <p role="status" className="font-sans text-caption text-ink-muted">{f.note}</p>}
                   <Field label="Name" optional><Input value={f.name} onChange={e => patch(f.id, { name: e.target.value })} placeholder="Leave blank to use the file name" /></Field>
                 </li>

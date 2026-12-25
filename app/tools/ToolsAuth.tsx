@@ -168,7 +168,7 @@ export function ToolsAuth({ accounts, currentAccount, onCreate, onLogin, onLogou
             <Field label="New password">
               <Input aria-label="New password" type="password" autoComplete="new-password" placeholder="At least 6 characters" value={brandNew} onChange={event => setBrandNew(event.target.value)} />
             </Field>
-            {changeError && <p role="alert" className="font-sans text-body-sm font-medium text-danger">{changeError}</p>}
+            {changeError && <Notice tone="danger" title={changeError} />}
             <div className="flex justify-end gap-2">
               <Button type="button" variant="ghost" onClick={() => { setChanging(false); setCurrentPassword(''); setBrandNew(''); setChangeError(''); }}>Cancel</Button>
               <Button type="button" variant="primary" disabled={changeBusy} onClick={() => void applyChange()}>{changeBusy ? 'Changing…' : 'Change password'}</Button>
@@ -192,7 +192,7 @@ export function ToolsAuth({ accounts, currentAccount, onCreate, onLogin, onLogou
         </div>
       </Field>
       {mode === 'create' && <p className="font-sans text-caption text-ink-muted">New accounts start as Viewers. An administrator assigns the department and any issuing rights.</p>}
-      {error && <p role="alert" className="font-sans text-body-sm font-medium text-danger">{error}</p>}
+      {error && <Notice tone="danger" title={error} />}
       <p className="font-sans text-caption text-ink-muted">Your password is verified by the backend and is never stored in this browser.</p>
       {mode === 'login' && (resetAsked
         ? <p role="status" className="-mt-2 text-right font-sans text-caption text-ink-muted">Request sent — your administrator will set a new password and tell you.</p>

@@ -407,7 +407,7 @@ export function SignaturePad({
             <FileField size="sm" icon="upload" accept="image/*" ariaLabel="Upload a scan of your signature" label="Upload a scan" onFiles={files => { const f = files?.[0]; if (f) handleFile(f); }} />
             {hasInk && inkSource === 'scanned' && <span className="font-sans text-caption text-success">Scan cleaned up &amp; centred</span>}
           </div>
-          {scanErr && <p role="alert" className="font-sans text-caption text-danger">{scanErr}</p>}
+          {scanErr && <p role="alert" className="font-sans text-caption font-medium text-danger">{scanErr}</p>}
           {allowSaved && (
             <Checkbox
               id={saveCheckboxId}

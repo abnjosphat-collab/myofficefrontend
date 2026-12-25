@@ -5,7 +5,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Button, Field, FieldGroup, Icon, Input, StatusBadge, Textarea, cn, useConfirm } from '@/components/ui-system';
+import { Button, Field, FieldGroup, Icon, Input, Notice, StatusBadge, Textarea, cn, useConfirm } from '@/components/ui-system';
 import { ApprovalGate, type SignatureResult } from '@/components/shared/ApprovalGate';
 import { fmtDate } from '@/components/shared/utils';
 import { todayLocal } from '@/lib/dates';
@@ -70,7 +70,7 @@ function StageRow({ stage, record, isNext, who, signature, onSave }: {
               <span className="font-sans text-caption text-ink-muted">Signed{saved.by ? ` by ${saved.by}` : ''}</span>
             </div>
           )}
-          {error && <p role="alert" className="font-sans text-body-sm text-danger">{error}</p>}
+          {error && <Notice tone="danger" title={error} />}
           <div className="flex flex-wrap justify-end gap-2">
             {done && <Button variant="ghost" disabled={pending} onClick={reopen}>Reopen stage</Button>}
             <Button variant="primary" icon="check" pending={pending} onClick={() => (done ? save({ ...draft, done: true }) : setSigning(true))}>{done ? 'Save changes' : 'Sign and complete'}</Button>

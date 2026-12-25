@@ -33,7 +33,7 @@ export { Checkbox } from './primitives/Checkbox';
 export { SearchField } from './primitives/SearchField';
 export { Tabs, TabsList, TabsTrigger, TabsContent } from './primitives/Tabs';
 export { Card, Panel, cardVariants } from './primitives/Card';
-export { Skeleton, SkeletonRows } from './primitives/Skeleton';
+export { Skeleton } from './primitives/Skeleton';
 export { Segmented } from './primitives/Segmented';
 export type { SegmentedOption } from './primitives/Segmented';
 export { EmailLink, PhoneLinks } from './primitives/ContactLink';

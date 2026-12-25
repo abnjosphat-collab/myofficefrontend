@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, useCallback, useState, type FormEvent, type ReactNode } from 'react';
-import { Button, Dialog as SharedDialog, Icon, IconButton, MarkDirtyProvider, useDismissGuard } from '@/components/ui-system';
+import { Button, Dialog as SharedDialog, Icon, IconButton, MarkDirtyProvider, Notice, useDismissGuard } from '@/components/ui-system';
 import { FileField } from '@/components/shared/FileField';
 import { attachmentError, type Evidence } from './prototype';
 
@@ -68,7 +68,7 @@ export function EvidencePicker({ value, onChange, addFiles, toolPhoto = false }:
           ))}
         </ul>
       )}
-      {error && <p role="alert" className="font-sans text-body-sm font-medium text-danger">{error}</p>}
+      {error && <Notice tone="danger" title={error} />}
     </div>
   );
 }

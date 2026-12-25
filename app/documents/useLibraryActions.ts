@@ -3,7 +3,7 @@
 // trash with an Undo, and only the trash can delete for good.
 'use client';
 
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { toast } from 'sonner';
 import { useConfirm } from '@/components/ui-system';
 import { saveFile } from './viewer/download';
@@ -33,6 +33,17 @@ function report(result: BulkResult, done: string, notDone: string, notify?: (res
 export function useLibraryActions(refresh: () => Promise<unknown>, onGone: (ids: string[]) => void, onOutcome?: OutcomeNotify) {
   const confirm = useConfirm();
   const names = (docs: readonly DocumentFile[]) => `${docs.slice(0, 3).map(d => d.name).join(', ')}${docs.length > 3 ? ` and ${docs.length - 3} more` : ''}`;
+  // Busy tracking for the bulk mutations (Step 3 async-feedback wiring):
+  // the bulk bar shows pending/disabled while any of them is in flight, so a
+  // clicked action never looks dead between the confirm and the toast.
+  const [busyCount, setBusyCount] = useState(0);
+  const busy = busyCount > 0;
+  function tracked<T extends (...args: never[]) => Promise<unknown>>(fn: T): T {
+    return (async (...args: Parameters<T>) => {
+      setBusyCount(c => c + 1);
+      try { return await fn(...args); } finally { setBusyCount(c => Math.max(0, c - 1)); }
+    }) as T;
+  }
 
   const star = useCallback(async (d: DocumentFile) => {
     try { await updateDocument(d.id, { starred: !d.starred }); await refresh(); }
@@ -160,5 +171,5 @@ export function useLibraryActions(refresh: () => Promise<unknown>, onGone: (ids:
     return uploadDocument(form, options);
   }, []);
 
-  return { star, setStars, download, keepPrintCopy, dropPrintCopy, saveDetails, moveFiles, applyTags, restore, trash, purge, makeFolder, renameFolder, moveFolder, removeFolder, upload };
+  return { star, setStars: tracked(setStars), download, keepPrintCopy, dropPrintCopy, saveDetails, moveFiles: tracked(moveFiles), applyTags: tracked(applyTags), restore: tracked(restore), trash: tracked(trash), purge: tracked(purge), makeFolder, renameFolder, moveFolder, removeFolder, upload, busy };
 }
