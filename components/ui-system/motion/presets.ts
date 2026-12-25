@@ -87,3 +87,24 @@ export const SAVE_CHECK_MS = 250;
  */
 export const CHART_DRAW_MS = 400;
 export const CHART_STILL_AFTER_MS = 450;
+
+/**
+ * Post-action display holds (feedback timing, not transitions, so outside
+ * the 0.5 s cap — but single-sourced here like the holds above):
+ * JUST_SAVED_MS: how long a register's just-saved mark stays on the card
+ * after a save lands (1.4 s). FEEDBACK_CLOSE_MS: how long the sent
+ * confirmation holds before the feedback panel closes (1.6 s).
+ * SIGNATURE_HOLD_MS: how long the signature gate holds its done state
+ * before closing (0.45 s, matching the close choreography).
+ */
+export const JUST_SAVED_MS = 1400;
+export const FEEDBACK_CLOSE_MS = 1600;
+export const SIGNATURE_HOLD_MS = 450;
+
+/**
+ * TOAST_MS: the toast stack's default hold (4 s, set once in the Toaster
+ * setup). TOAST_WARNING_MS: the long hold for stock warnings a user must
+ * be able to read in full (10 s) — the only sanctioned per-toast override.
+ */
+export const TOAST_MS = 4000;
+export const TOAST_WARNING_MS = 10_000;

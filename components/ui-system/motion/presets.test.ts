@@ -1,7 +1,7 @@
 // The caps from PLAN 5.1/5.2: no transition over 0.5 s, no bounce over 0.15,
 // linear only in SPIN. The highlight wash is the sole documented exception.
 import { describe, expect, it } from 'vitest';
-import { CHART_DRAW_MS, CHART_STILL_AFTER_MS, EXPORT_CHECK_MS, FADE, HIGHLIGHT_WASH_S, SAVE_CHECK_MS, SPIN, SPRING } from './presets';
+import { CHART_DRAW_MS, CHART_STILL_AFTER_MS, EXPORT_CHECK_MS, FADE, FEEDBACK_CLOSE_MS, HIGHLIGHT_WASH_S, JUST_SAVED_MS, SAVE_CHECK_MS, SIGNATURE_HOLD_MS, SPIN, SPRING, TOAST_MS, TOAST_WARNING_MS } from './presets';
 
 const transitions = {
   ...SPRING,
@@ -45,6 +45,11 @@ describe('motion preset caps', () => {
     // The form close-after-check budget is 0.3 s.
     expect(SAVE_CHECK_MS).toBe(250);
     expect(SAVE_CHECK_MS).toBeLessThanOrEqual(300);
+    expect(JUST_SAVED_MS).toBe(1400);
+    expect(FEEDBACK_CLOSE_MS).toBe(1600);
+    expect(SIGNATURE_HOLD_MS).toBe(450);
+    expect(TOAST_MS).toBe(4000);
+    expect(TOAST_WARNING_MS).toBe(10_000);
   });
 
   it('pins the chart first-draw timing (0.4 s draw, still after 450 ms)', () => {

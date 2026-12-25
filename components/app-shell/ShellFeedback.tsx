@@ -4,7 +4,7 @@
 
 import { useState } from 'react';
 import { usePathname } from 'next/navigation';
-import { Button, Field, Icon, IconButton, Popover, PopoverContent, PopoverTrigger, Textarea, cn, floatingActionClass } from '@/components/ui-system';
+import { Button, Field, Icon, IconButton, Popover, PopoverContent, PopoverTrigger, Textarea, cn, floatingActionClass, FEEDBACK_CLOSE_MS } from '@/components/ui-system';
 import { saveFeedback } from '@/lib/usage';
 
 export function ShellFeedback() {
@@ -23,7 +23,7 @@ export function ShellFeedback() {
     if (!text.trim() && rating === 0) { setNeedsInput(true); return; }
     saveFeedback(pathname, rating, text);
     setSent(true);
-    setTimeout(() => onOpenChange(false), 1600);
+    setTimeout(() => onOpenChange(false), FEEDBACK_CLOSE_MS);
   };
 
   return (
