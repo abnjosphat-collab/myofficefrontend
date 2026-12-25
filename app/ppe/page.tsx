@@ -317,7 +317,6 @@ function PPEContent() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        breadcrumbs={[{ label: 'Core Management' }, { label: 'PPE' }]}
         title="PPE"
         description={miningView ? 'Who holds what, what is due, and what to order — the Mining register.' : scope ? `Who holds what, what is due, and what to order — showing ${scope} only.` : 'Who holds what, what is due, and what to order.'}
         actions={(

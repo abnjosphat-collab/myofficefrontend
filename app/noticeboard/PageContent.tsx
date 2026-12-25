@@ -329,7 +329,6 @@ function NoticeboardContent() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        breadcrumbs={[{ label: 'Communications' }, { label: 'Noticeboard' }]}
         title="Noticeboard"
         description={viewerScope ? `Create, manage and monitor company notices and announcements. — showing ${viewerScope} only.` : 'Create, manage and monitor company notices and announcements.'}
         actions={(

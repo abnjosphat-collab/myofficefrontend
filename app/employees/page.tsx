@@ -154,7 +154,6 @@ function EmployeesContent() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        breadcrumbs={[{ label: 'Core Management' }, { label: 'Personnel' }]}
         title="Personnel"
         description={miningView ? 'The Mining register — everyone here belongs to Mining.' : scope ? `Employee profiles, roles and the organisation's structure — showing ${scope} only.` : "Employee profiles, roles and the organisation's structure."}
         actions={(

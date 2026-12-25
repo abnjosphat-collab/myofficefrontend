@@ -73,7 +73,6 @@ function EngineeringReportContent() {
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
-        breadcrumbs={[{ label: 'Engineering' }, { label: 'Monthly report' }]}
         title="Engineering report"
         description={`${label}. Breakdowns, job cards, production, compliance and lubrication.`}
         actions={(

@@ -272,7 +272,6 @@ function SafetyComplaintsContent() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        breadcrumbs={[{ label: 'Safety and compliance' }, { label: 'Safety complaints' }]}
         title="Safety complaints"
         description={scope ? `Register, track and resolve safety complaints with full accountability. \u2014 showing ${scope} only.` : 'Register, track and resolve safety complaints with full accountability.'}
         actions={(

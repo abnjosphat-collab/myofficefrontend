@@ -115,7 +115,6 @@ function ConditionMonitoringContent() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        breadcrumbs={[{ label: 'Safety and compliance' }, { label: 'Condition monitoring' }]}
         title="Condition monitoring"
         description={scope ? `Oil analysis, vibration and thermography records. — showing ${scope} only.` : 'Oil analysis, vibration and thermography records.'}
         actions={(

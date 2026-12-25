@@ -286,7 +286,6 @@ function VFLContent() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        breadcrumbs={[{ label: 'Safety and compliance' }, { label: 'Visible felt leadership' }]}
         title="Visible felt leadership"
         description={scope ? `Safety observations and coaching tracking. — showing ${scope} only.` : 'Safety observations and coaching tracking.'}
         actions={(

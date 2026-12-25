@@ -115,7 +115,6 @@ function Board({ completedBy }: { completedBy: string }) {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        breadcrumbs={[{ label: 'Manager tools' }, { label: 'Events and tasks' }]}
         title="Events and tasks"
         description="Upcoming events and to-dos in one list, checked off when done."
         actions={(

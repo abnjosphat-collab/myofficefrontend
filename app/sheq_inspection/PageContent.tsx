@@ -309,7 +309,6 @@ function InspectionContent() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        breadcrumbs={[{ label: 'Safety and compliance' }, { label: 'SHEQ inspections' }]}
         title="SHEQ inspections"
         description={scope ? `Safety, health, environment and quality compliance tracking. \u2014 showing ${scope} only.` : 'Safety, health, environment and quality compliance tracking.'}
         actions={(

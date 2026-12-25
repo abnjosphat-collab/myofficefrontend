@@ -40,7 +40,6 @@ function EngineeringDashboardContent() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        breadcrumbs={[{ label: 'Engineering' }, { label: 'Dashboard' }]}
         title="Engineering dashboard"
         description="Open job cards and breakdown activity."
         meta={monthName}

@@ -103,7 +103,6 @@ function SparesContent() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        breadcrumbs={[{ label: 'Operations & Maintenance' }, { label: 'Spares' }]}
         title="Spares"
         description="What is in stock against its minimum, and the requisitions to restock it."
         actions={(

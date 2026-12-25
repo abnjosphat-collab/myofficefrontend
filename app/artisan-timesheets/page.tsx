@@ -159,7 +159,6 @@ function ArtisanContent() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        breadcrumbs={[{ label: 'Time & Attendance' }, { label: 'Artisan timesheets' }]}
         title="Artisan timesheets"
         description={scope ? `Formal monthly daily timesheets for salaried artisans — showing ${scope} only.` : 'Formal monthly daily timesheets for salaried artisans.'}
       />

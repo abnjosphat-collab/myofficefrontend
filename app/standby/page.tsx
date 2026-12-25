@@ -160,7 +160,6 @@ function StandbyContent() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        breadcrumbs={[{ label: 'Time & Attendance' }, { label: 'Standby' }]}
         title="Standby"
         description={scope ? `Who stands standby each week, who holds in place of whom, and who answers as duty official — showing ${scope} only.` : 'Who stands standby each week, who holds in place of whom, and who answers as duty official.'}
       />

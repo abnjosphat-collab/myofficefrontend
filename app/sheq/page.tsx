@@ -163,7 +163,6 @@ function SheqContent() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        breadcrumbs={[{ label: 'Safety and compliance' }, { label: 'SHEQ dashboard' }]}
         title="SHEQ"
         description={scope ? `Overview across near miss, work stoppage, VFL, PTO, inspections and Pachedu. \u2014 showing ${scope} only.` : 'Overview across near miss, work stoppage, VFL, PTO, inspections and Pachedu.'}
       />

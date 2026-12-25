@@ -198,7 +198,6 @@ function NearMissContent() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        breadcrumbs={[{ label: 'Safety and compliance' }, { label: 'Near miss' }]}
         title="Near miss"
         description={scope ? `Report dangerous occurrences. Every report helps prevent a future incident. \u2014 showing ${scope} only.` : 'Report dangerous occurrences. Every report helps prevent a future incident.'}
         actions={(

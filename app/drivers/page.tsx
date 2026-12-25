@@ -164,7 +164,6 @@ function DriversContent() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        breadcrumbs={[{ label: 'Core management' }, { label: 'Drivers' }]}
         title="Drivers"
         description="Licensed personnel approved to operate mine vehicles."
         actions={(

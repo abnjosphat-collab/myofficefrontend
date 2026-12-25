@@ -102,7 +102,6 @@ function SopLibraryContent() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        breadcrumbs={[{ label: 'MyOffice' }, { label: 'SOP library' }]}
         title="SOP library"
         description={viewerScope ? `Living, versioned standard operating procedures, replacing static Word documents as the source of truth. — showing ${viewerScope} only.` : 'Living, versioned standard operating procedures, replacing static Word documents as the source of truth.'}
         actions={canEdit ? <ZoomLink zoomId="sop-library:new" className="inline-block"><Button variant="primary" icon="plus" onClick={openCreate}>New SOP</Button></ZoomLink> : undefined}

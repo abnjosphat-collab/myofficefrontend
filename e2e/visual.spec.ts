@@ -46,16 +46,16 @@ for (const { path, name } of PAGES) {
   });
 }
 
-// Collapsed-rail regression net: the desktop sidebar at its 68 px rail. /documents used to pin the rail by
-// route; it no longer does (17 Dec 2026 rebuild — one sidebar, folders in a drawer), so the test collapses
-// the sidebar itself. Geometry is asserted (uniform rows, centred icons, hidden labels contributing nothing,
+// Collapsed-rail regression net: the desktop sidebar at its 68 px rail. /documents pins the rail by
+// route (the shell sidebar force-collapses there), so the test collapses the sidebar itself from
+// /employees, where the toggle is present. Geometry is asserted (uniform rows, centred icons, hidden labels contributing nothing,
 // no page overflow), so the original defect — labels wrapping into invisible columns and pushing rows to
 // 58–184 px with ~5 px off-centre icons — fails here. The still is saved to the test output for human
 // inspection; pixel comparison needs a baseline from the sanctioned workflow (ubuntu baselines, see above),
 // so this test captures but does not compare.
 test('sidebar-rail', async ({ page }, testInfo) => {
   await preparePage(page);
-  await page.goto('/documents', { waitUntil: 'load' });
+  await page.goto('/employees', { waitUntil: 'load' });
   await expect(page.getByRole('heading', { name: /^Sign in/ })).toHaveCount(0);
   await page.waitForSelector('aside');
   await page.getByRole('button', { name: /collapse sidebar/i }).click();

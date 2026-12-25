@@ -266,7 +266,6 @@ function Directory({ caller }: { caller: UserProfile }) {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        breadcrumbs={[{ label: 'Core management' }, { label: 'Admin panel' }]}
         title="Admin panel"
         description="User roles, register limits and module access."
         actions={(

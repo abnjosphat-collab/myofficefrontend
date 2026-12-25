@@ -43,7 +43,6 @@ function ReliabilityContent() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        breadcrumbs={[{ label: 'Safety and compliance' }, { label: 'Reliability' }]}
         title="Reliability"
         description="Fleet reliability and availability, calculated from the breakdowns recorded in MyOffice."
         meta={loaded ? `Based on ${recordCount} recorded ${recordCount === 1 ? 'breakdown' : 'breakdowns'}.` : undefined}

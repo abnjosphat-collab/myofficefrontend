@@ -109,7 +109,6 @@ function ServicesContent() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        breadcrumbs={[{ label: 'Operations & Maintenance' }, { label: 'Third party services' }]}
         title="Third party services"
         description={scope ? `Contractor jobs, and where each one is in the approval circuit from planning to payment. — showing ${scope} only.` : 'Contractor jobs, and where each one is in the approval circuit from planning to payment.'}
         actions={(

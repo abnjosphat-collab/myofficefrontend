@@ -156,7 +156,6 @@ function LeavesContent() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        breadcrumbs={[{ label: 'Time and attendance' }, { label: 'Leaves' }]}
         title="Leaves"
         description={scope ? `Apply for leave, review requests and record decisions — showing ${scope} only.` : 'Apply for leave, review requests and record decisions.'}
         actions={(

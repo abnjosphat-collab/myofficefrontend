@@ -118,7 +118,6 @@ function TimesheetsContent() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        breadcrumbs={[{ label: 'Time & Attendance' }, { label: 'NEC timesheets' }]}
         title="NEC timesheets"
         description={`NEC roster, ${fmtPeriod(activePeriod)}.`}
         actions={(

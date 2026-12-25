@@ -156,7 +156,6 @@ function LeavePlansContent() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        breadcrumbs={[{ label: 'Experimental' }, { label: 'Leave Plans' }]}
         title="Leave Plans"
         description="Who is away, planned ahead — so cover and shifts can be arranged."
         actions={<Button variant="primary" icon="plus" onClick={() => { setEditing(null); setDialogOpen(true); }}>Add plan</Button>}

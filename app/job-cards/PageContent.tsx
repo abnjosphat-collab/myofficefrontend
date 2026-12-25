@@ -271,7 +271,6 @@ function JobCardsContent() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        breadcrumbs={[{ label: 'Operations and maintenance' }, { label: 'Job cards' }]}
         title="Job cards"
         description={scope ? `Work order and job card management. \u2014 showing ${scope} only.` : 'Work order and job card management.'}
         actions={<Button variant="primary" icon="plus" onClick={() => setAdding(true)}>New job card</Button>}

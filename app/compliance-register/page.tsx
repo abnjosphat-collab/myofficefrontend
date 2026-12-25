@@ -158,7 +158,6 @@ function ComplianceRegisterContent() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        breadcrumbs={[{ label: 'Safety and compliance' }, { label: 'Compliance register' }]}
         title="Compliance register"
         description={scope ? `Regulatory certificates and inspection tracking. — showing ${scope} only.` : 'Regulatory certificates and inspection tracking.'}
         actions={(

@@ -162,7 +162,6 @@ function InventoryPageContent() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        breadcrumbs={[{ label: 'Core management' }, { label: 'Inventory' }]}
         title="Inventory"
         description="Stock levels, reorder points and locations."
         actions={(

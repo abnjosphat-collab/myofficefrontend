@@ -219,7 +219,6 @@ function ContractorsContent() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        breadcrumbs={[{ label: 'Core management' }, { label: 'Contractors' }]}
         title="Contractors"
         description="Third-party contractor register and job tracking."
         actions={(

@@ -5,7 +5,7 @@
 
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { AppShell } from '@/components/app-shell';
+import { AppShell, useRouteSidebarCollapsed } from '@/components/app-shell';
 import { Button, Drawer, EmptyState, Notice, PageHeader, VIEW_CARDS_TABLE, ZoomLink, useViewPreference } from '@/components/ui-system';
 import { api } from '@/lib/apiClient';
 import { useAuth } from '@/lib/auth-context';
@@ -43,6 +43,7 @@ function fromLink(): { place: Place; q: string } {
 function DocumentsContent() {
   // One sidebar only: the ERP shell's. Folders are reached from the Folders button (a drawer at every
   // width), never a second permanent rail beside the shell's.
+  useRouteSidebarCollapsed();
   const { isAtLeast, scope } = useAuth();
   const isManager = isAtLeast('manager');
   const overview = useOverview();
@@ -200,7 +201,7 @@ function DocumentsContent() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        breadcrumbs={[{ label: 'Core Management' }, { label: 'Documents' }]} title="Documents"
+        title="Documents"
         description={scope ? `Find, preview and print any document. — showing ${scope} only.` : 'Find, preview and print any document.'}
         actions={(
           <>

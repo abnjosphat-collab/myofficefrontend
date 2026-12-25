@@ -347,7 +347,6 @@ function PTOContent() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        breadcrumbs={[{ label: 'Safety and compliance' }, { label: 'Planned task observation' }]}
         title="Planned task observation"
         description={scope ? `Complete PTO forms with risk assessment and action tracking. \u2014 showing ${scope} only.` : 'Complete PTO forms with risk assessment and action tracking.'}
         actions={(
