@@ -5,7 +5,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { Button, Dialog, StatusBadge, Fact, FactList, FactSection, DetailActions } from '@/components/ui-system';
+import { Drawer, Button, StatusBadge, Fact, FactList, FactSection, DetailActions } from '@/components/ui-system';
 import { fmtDate, formatCurrency } from '@/components/shared/utils';
 import { statusMeta as workOrderStatusMeta } from '../maintenance/meta';
 import { minutesToDisplay } from './calcBreakdowns';
@@ -22,9 +22,8 @@ export function BreakdownDetail({ record: b, onClose, onEdit, onDelete, onRaiseW
   const down = b ? downtimeOf(b) : 0; const repair = b ? repairOf(b) : 0;
   const range = (a?: string | null, z?: string | null) => (a && z ? `${time(a)} to ${time(z)}` : a ? `from ${time(a)}` : '');
   return (
-    <Dialog
-      placement="right"
-      open={!!b} onOpenChange={o => { if (!o) onClose(); }} size="lg" title={b?.machine_name ?? 'Breakdown'} description={b ? [b.machine_id, b.breakdown_date ? fmtDate(b.breakdown_date) : ''].filter(Boolean).join(', ') : undefined}
+    <Drawer
+      open={!!b} onOpenChange={o => { if (!o) onClose(); }} title={b?.machine_name ?? 'Breakdown'} description={b ? [b.machine_id, b.breakdown_date ? fmtDate(b.breakdown_date) : ''].filter(Boolean).join(', ') : undefined}
       footer={b && (<DetailActions onDelete={() => onDelete(b)} onClose={onClose} onEdit={() => onEdit(b)} />)} zoomId={b ? `breakdowns:rec:${b.id}` : undefined}
     >
       {b && (
@@ -92,6 +91,6 @@ export function BreakdownDetail({ record: b, onClose, onEdit, onDelete, onRaiseW
           )}
         </div>
       )}
-    </Dialog>
+    </Drawer>
   );
 }

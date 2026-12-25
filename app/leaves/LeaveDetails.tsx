@@ -4,7 +4,7 @@
 
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { Button, Dialog, Menu, MenuContent, MenuItem, MenuTrigger, StatusBadge, Fact, FactList, FactSection, DetailActions } from '@/components/ui-system';
+import { Drawer, Button, Menu, MenuContent, MenuItem, MenuTrigger, StatusBadge, Fact, FactList, FactSection, DetailActions } from '@/components/ui-system';
 import { ApprovalGate } from '@/components/shared/ApprovalGate';
 import { fmtDate, fmtDateTime } from '@/components/shared/utils';
 import { typeOf } from './leaveTypes';
@@ -33,9 +33,9 @@ export function LeaveDetails({ leave, onClose, onEdit, onDelete, onStatus, initi
 
   return (
     <>
-      <Dialog placement="right"
+      <Drawer
         open={!!leave} onOpenChange={o => { if (!o) onClose(); }}
-        title={leave ? `Leave request #${leave.id}` : 'Leave request'} description={leave ? `${leave.employee_name}, ${type?.name}` : undefined} size="lg" zoomId={leave ? `leaves:rec:${leave.id}` : undefined}
+        title={leave ? `Leave request #${leave.id}` : 'Leave request'} description={leave ? `${leave.employee_name}, ${type?.name}` : undefined} zoomId={leave ? `leaves:rec:${leave.id}` : undefined}
         footer={leave && (
           <DetailActions onDelete={() => onDelete(leave)} onEdit={() => onEdit(leave)}>
             <Menu>
@@ -74,7 +74,7 @@ export function LeaveDetails({ leave, onClose, onEdit, onDelete, onStatus, initi
             <RecordHistory table="leaves" recordId={leave.id} />
           </div>
         )}
-      </Dialog>
+      </Drawer>
       {pending && leave && (
         <ApprovalGate
           title={pending === 'approved' ? 'Approve leave request' : 'Reject leave request'}

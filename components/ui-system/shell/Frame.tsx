@@ -24,6 +24,16 @@ const STRIP_HEIGHT = 'calc(57px + var(--mo-safe-top))';
  * Callers render the same `children` in both modes, so navigation is identical at every width; pass `collapsed`
  * only for the desktop rail (the drawer never renders collapsed).
  */
+/*
+ * Why direct Radix here (overlay consolidation, 25 Dec 2026): the mobile
+ * navigation drawer is a LEFT-anchored nav surface whose header carries the
+ * caller's brand slot beside the close button, with safe-area padding on
+ * the panel itself. Dialog placement is centre/right with a built-in
+ * title header; forcing this drawer through Dialog/skin would move the
+ * brand out of the header row. Focus trap/return below mirrors Dialog's
+ * opener logic deliberately. New surfaces must not copy this — use Dialog
+ * (forms) or Drawer (detail panels).
+ */
 export function SidebarFrame({ open, onOpenChange, collapsed, onToggleCollapsed, spotlight, strip, children, search, onSearchExpand, footer, drawerBrand, label = 'Main navigation' }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;

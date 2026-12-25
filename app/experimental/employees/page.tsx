@@ -6,9 +6,9 @@
 // occupy the right half of the screen (full width on a phone), then slides away to the right on close.
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { AppShell } from '@/components/app-shell';
-import { Button, EmptyState, Fact, FactList, FilterField, Icon, IconButton, OptionChecklist, PageHeader, PhoneLinks, EmailLink, SearchField, Select, StatusBadge, Toolbar, cn } from '@/components/ui-system';
+import { Drawer, type DialogSkin, Button, EmptyState, Fact, FactList, FilterField, Icon, IconButton, OptionChecklist, PageHeader, PhoneLinks, EmailLink, SearchField, Select, StatusBadge, Toolbar, cn } from '@/components/ui-system';
 import { PROTO_EMPLOYEES, type ProtoEmployee } from './fixtures';
 import { filterPeople, sortPeople, PROTO_DEFAULT_FILTERS, type ProtoFilters, type ProtoSortKey, type ProtoStatusFilter } from './calcPrototype';
 import { formatDate } from '@/lib/format';
@@ -28,6 +28,16 @@ const SECTION_OPTIONS = [...new Set(PROTO_EMPLOYEES.map(p => p.section))].sort()
 
 const engagementDate = (iso: string) => formatDate(`${iso}T00:00:00`);
 
+const SHEET_SKIN: DialogSkin = {
+  overlay: 'fixed inset-0 z-40 bg-ink/30 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 duration-200',
+  panel: 'fixed inset-y-0 right-0 z-50 flex h-full w-screen flex-col overflow-hidden rounded-l-card border border-r-0 border-line bg-surface shadow-card outline-none data-[state=open]:animate-in data-[state=open]:slide-in-from-right data-[state=closed]:animate-out data-[state=closed]:slide-out-to-right duration-300 ease-standard motion-reduce:animate-none sm:w-[50vw]',
+  header: 'sr-only',
+  title: 'sr-only',
+  description: 'sr-only',
+  body: 'min-h-0 flex-1 flex flex-col',
+  close: 'sr-only',
+  closeIcon: <span aria-hidden="true" />,
+};
 function PrototypeContent() {
   const [filters, setFilters] = useState<ProtoFilters>(() => ({
     query: PROTO_DEFAULT_FILTERS.query,
@@ -37,12 +47,6 @@ function PrototypeContent() {
   const [sortKey, setSortKey] = useState<ProtoSortKey>('name');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
   const [selectedId, setSelectedId] = useState<number | null>(null);
-  // Sheet motion: `entered` slides the sheet up on open, `closing` slides it away before it unmounts.
-  const [entered, setEntered] = useState(false);
-  const [closing, setClosing] = useState(false);
-  const closingRef = useRef(false);
-  const closeRef = useRef<HTMLButtonElement | null>(null);
-  const openerRef = useRef<number | null>(null);
 
   const people = useMemo(() => sortPeople(filterPeople(PROTO_EMPLOYEES, filters), sortKey, sortDir), [filters, sortKey, sortDir]);
   const selected = useMemo(() => people.find(p => p.id === selectedId) ?? null, [people, selectedId]);
@@ -51,55 +55,16 @@ function PrototypeContent() {
 
   // `selected` derives from the filtered list above, so a person filtered out loses the panel on its own;
   // the list position is never disturbed otherwise.
-  // Opening details slides the sheet up, moves focus to its close control and locks page scroll behind it;
-  // Escape (or the backdrop) slides it away and returns focus to the row that opened it.
-  useEffect(() => {
-    if (selectedId === null) return;
-    closeRef.current?.focus();
-    const raf = requestAnimationFrame(() => setEntered(true));
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => { cancelAnimationFrame(raf); document.body.style.overflow = prevOverflow; };
-  }, [selectedId]);
 
-  const closePanel = useCallback((returnFocus: boolean) => {
-    if (closingRef.current) return;
-    closingRef.current = true;
-    const opener = openerRef.current;
-    setClosing(true);
-    window.setTimeout(() => {
-      setSelectedId(null);
-      setClosing(false);
-      closingRef.current = false;
-      setEntered(false);
-      openerRef.current = null;
-      if (returnFocus && opener !== null) {
-        document.querySelector<HTMLElement>(`[data-proto-person="${opener}"]`)?.focus();
-      }
-    }, 220);
-  }, []);
 
-  useEffect(() => {
-    if (selectedId === null) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closePanel(true); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [selectedId, closePanel]);
 
-  const openPerson = (p: ProtoEmployee) => {
-    openerRef.current = p.id;
-    setClosing(false);
-    closingRef.current = false;
-    setEntered(false);
-    setSelectedId(p.id);
-  };
+
+
+
+  const openPerson = (p: ProtoEmployee) => setSelectedId(p.id);
   const reset = () => {
     setFilters({ query: '', sections: new Set<string>(), status: PROTO_DEFAULT_FILTERS.status });
     setSelectedId(null);
-    setClosing(false);
-    closingRef.current = false;
-    setEntered(false);
-    openerRef.current = null;
   };
   const set = (patch: Partial<ProtoFilters>) => setFilters(prev => ({ ...prev, ...patch }));
 
@@ -190,18 +155,15 @@ function PrototypeContent() {
           )}
         </section>
 
-        {selected && (
-          <>
-            <div
-              aria-hidden="true"
-              onClick={() => closePanel(true)}
-              className={cn('fixed inset-0 z-40 bg-ink/30 transition-opacity duration-200', closing || !entered ? 'opacity-0' : 'opacity-100')}
-            />
-            <aside aria-label={fullName(selected)} className="fixed inset-y-0 right-0 z-50">
-              <section className={cn(
-                'flex h-full w-screen flex-col overflow-hidden rounded-l-card border border-r-0 border-line bg-surface shadow-card transition-transform duration-300 ease-standard motion-reduce:transition-none sm:w-[50vw]',
-                closing || !entered ? 'translate-x-full' : 'translate-x-0',
-              )}>
+            <Drawer
+            open={selected !== null}
+            onOpenChange={o => { if (!o) setSelectedId(null); }}
+            title={selected ? fullName(selected) : 'Employee'}
+            description={selected?.designation}
+            skin={SHEET_SKIN}
+          >
+            {selected && (
+              <>
               <header className="flex shrink-0 flex-wrap items-start justify-between gap-x-4 gap-y-2 px-4 pt-4 sm:px-5">
                 <div className="min-w-0">
                   <h2 className="font-sans text-label font-semibold text-ink">{fullName(selected)}</h2>
@@ -209,7 +171,7 @@ function PrototypeContent() {
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
                   {selected.status === 'archived' && <StatusBadge tone="neutral">Archived</StatusBadge>}
-                  <IconButton ref={closeRef} icon="close" variant="ghost" label={`Close ${fullName(selected)}`} onClick={() => closePanel(true)} />
+                  <IconButton icon="close" variant="ghost" label={`Close ${fullName(selected)}`} onClick={() => setSelectedId(null)} />
                 </div>
               </header>
               <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-5 pt-3 sm:px-5">
@@ -227,10 +189,9 @@ function PrototypeContent() {
                   {selected.status === 'archived' && <Fact label="Status">Archived</Fact>}
                 </FactList>
               </div>
-              </section>
-            </aside>
-          </>
-        )}
+              </>
+            )}
+          </Drawer>
       </div>
     </div>
   );

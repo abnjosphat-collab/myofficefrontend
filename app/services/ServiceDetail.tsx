@@ -2,7 +2,7 @@
 // its details, the six approvals (each saved on its own), and its attachments, stacked in job order.
 'use client';
 
-import { Dialog, Progress, StatusBadge, Fact, FactList, FactSection, DetailActions } from '@/components/ui-system';
+import { Drawer, Progress, StatusBadge, Fact, FactList, FactSection, DetailActions } from '@/components/ui-system';
 import { fmtDate } from '@/components/shared/utils';
 import { AttachmentsPanel } from './AttachmentsPanel';
 import { PipelineEditor } from './PipelineEditor';
@@ -16,9 +16,8 @@ export function ServiceDetail({ record, who, onClose, onEdit, onDelete, onSaveSt
 }) {
   const status = record ? statusOf(record) : null;
   return (
-    <Dialog
-      placement="right"
-      open={!!record} onOpenChange={o => { if (!o) onClose(); }} size="lg" zoomId={record ? `services:rec:${record.id}` : undefined}
+    <Drawer
+      open={!!record} onOpenChange={o => { if (!o) onClose(); }} zoomId={record ? `services:rec:${record.id}` : undefined}
       title={record?.description || 'Service'} description={record ? [record.supplier, record.date && fmtDate(record.date)].filter(Boolean).join(', ') || undefined : undefined}
       footer={record && (<DetailActions onDelete={() => onDelete(record)} onClose={onClose} onEdit={() => onEdit(record)} editLabel="Edit details" />)}
     >
@@ -49,6 +48,6 @@ export function ServiceDetail({ record, who, onClose, onEdit, onDelete, onSaveSt
           </FactSection>
         </div>
       )}
-    </Dialog>
+    </Drawer>
   );
 }

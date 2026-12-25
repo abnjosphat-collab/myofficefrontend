@@ -4,7 +4,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Button, Dialog, StatusBadge, Fact, FactList, FactSection, DetailActions, EmailLink, PersonAvatar, PhoneLinks } from '@/components/ui-system';
+import { Drawer, Button, StatusBadge, Fact, FactList, FactSection, DetailActions, EmailLink, PersonAvatar, PhoneLinks } from '@/components/ui-system';
 import { fmtDate, fmtDateTime } from '@/components/shared/utils';
 import { normalizeDesignation, resolveDriverLicense } from '@/lib/employeeCatalog';
 import { formatMineNumber } from '@/lib/registerMatch';
@@ -37,9 +37,8 @@ export function EmployeeDetail({ employee: e, onClose, onEdit, onDelete }: {
   const section = e?.section ? normalizeSection(e.section) : '';
   const licence = e ? resolveDriverLicense(e.drivers_license_class) : '';
   return (
-    <Dialog
-      placement="right"
-      open={!!e} onOpenChange={o => { if (!o) onClose(); }} size="lg" title={e ? fullName(e) : 'Employee'} description={designation || undefined}
+    <Drawer
+      open={!!e} onOpenChange={o => { if (!o) onClose(); }} title={e ? fullName(e) : 'Employee'} description={designation || undefined}
       footer={e && (<DetailActions onDelete={() => onDelete(e)} onClose={onClose} onEdit={() => onEdit(e)} primary="edit"><Button asChild variant="ghost" icon="ppe"><Link href={`/ppe?person=${encodeURIComponent(e.employee_id)}`}>PPE</Link></Button></DetailActions>)} zoomId={e ? `employees:rec:${e.id}` : undefined}
     >
       {e && (
@@ -100,6 +99,6 @@ export function EmployeeDetail({ employee: e, onClose, onEdit, onDelete }: {
           </FactSection>
         </div>
       )}
-    </Dialog>
+    </Drawer>
   );
 }

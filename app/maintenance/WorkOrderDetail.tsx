@@ -7,7 +7,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
-import { Button, Dialog, Progress, StatusBadge, Fact, FactList, FactSection, DetailActions } from '@/components/ui-system';
+import { Drawer, Button, Progress, StatusBadge, Fact, FactList, FactSection, DetailActions } from '@/components/ui-system';
 import { fmtDate } from '@/components/shared/utils';
 import { minutesToDisplay } from '../breakdowns/calcBreakdowns';
 import { downtimeOf, repairOf } from '../breakdowns/breakdownLogic';
@@ -43,9 +43,8 @@ export function WorkOrderDetail({ order, onClose, onEdit, onDelete, onSaved, onD
     }
   };
   return (
-    <Dialog
-      placement="right"
-      open={!!w} onOpenChange={o => { if (!o) onClose(); }} size="lg" title={w ? `Work order ${w.work_order_number}` : 'Work order'} description={w?.equipment_info} zoomId={w ? `maintenance:order:${w.id}` : undefined}
+    <Drawer
+      open={!!w} onOpenChange={o => { if (!o) onClose(); }} title={w ? `Work order ${w.work_order_number}` : 'Work order'} description={w?.equipment_info} zoomId={w ? `maintenance:order:${w.id}` : undefined}
       footer={w && (<DetailActions onDelete={canManage ? () => onDelete(w) : undefined} onClose={onClose} onEdit={() => onEdit(w)} editLabel="Edit request"><Button variant="secondary" icon="print" asChild><Link href={`/maintenance/print?open=${w.id}`}>Print job card</Link></Button>{isClosable(w) && <Button variant="primary" icon="check" onClick={() => onDone(w)}>Done</Button>}</DetailActions>)}
     >
       {w && status && priority && (
@@ -112,6 +111,6 @@ export function WorkOrderDetail({ order, onClose, onEdit, onDelete, onSaved, onD
           </FactSection>
         </div>
       )}
-    </Dialog>
+    </Drawer>
   );
 }

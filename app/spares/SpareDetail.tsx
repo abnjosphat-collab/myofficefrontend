@@ -2,7 +2,7 @@
 // supplier and notes, with the actions that apply (add to the requisition, edit, delete).
 'use client';
 
-import { Button, Dialog, Progress, StatusBadge, Fact, FactList, DetailActions } from '@/components/ui-system';
+import { Drawer, Button, Progress, StatusBadge, Fact, FactList, DetailActions } from '@/components/ui-system';
 import { fmtDate, formatCurrency } from '@/components/shared/utils';
 import { categoriesOf, lineValue, priorityMeta, stockOf } from './stock';
 import type { Spare } from './types';
@@ -11,9 +11,8 @@ export function SpareDetail({ spare: s, onClose, onEdit, onDelete, onAddToRequis
   const st = s ? stockOf(s) : null;
   const pr = s ? priorityMeta(s.priority) : null;
   return (
-    <Dialog
-      placement="right"
-      open={!!s} onOpenChange={o => { if (!o) onClose(); }} size="lg" zoomId={s ? `spares:rec:${s.id}` : undefined} title={s?.description ?? 'Spare part'} description={s?.stock_code}
+    <Drawer
+      open={!!s} onOpenChange={o => { if (!o) onClose(); }} zoomId={s ? `spares:rec:${s.id}` : undefined} title={s?.description ?? 'Spare part'} description={s?.stock_code}
       footer={s && <DetailActions onDelete={() => onDelete(s)} onClose={onClose} onEdit={() => onEdit(s)} primary="edit"><Button icon="cart" onClick={() => onAddToRequisition(s)}>Add to requisition</Button></DetailActions>}
     >
       {s && st && pr && (
@@ -40,6 +39,6 @@ export function SpareDetail({ spare: s, onClose, onEdit, onDelete, onAddToRequis
           </FactList>
         </div>
       )}
-    </Dialog>
+    </Drawer>
   );
 }
