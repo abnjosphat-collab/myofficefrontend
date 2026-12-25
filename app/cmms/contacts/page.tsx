@@ -10,6 +10,7 @@ import { useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
 import { AppShell } from '@/components/app-shell';
 import { useCmmsList } from '@/components/cmms/useCmmsList';
+import { DownloadXlsxButton } from '@/components/cmms/DownloadXlsxButton';
 import { EmployeePicker } from '@/components/cmms/pickers';
 import {
   Button, DataRegion, DataTable, Drawer, EmptyState, Fact, FactList, FactSection,
@@ -23,6 +24,7 @@ import { dialogKey, useResetOnOpen } from '@/lib/useResetOnOpen';
 import {
   createContact, deleteContact, getContact, listContacts, personName, updateContact,
   type CmmsContact, type CmmsContactDetail,
+  exportContactsXlsx,
 } from '@/lib/cmms';
 
 const PAGE_SIZES = [25, 50, 100].map(n => ({ value: String(n), label: `${n} per page` }));
@@ -295,7 +297,12 @@ function ContactsContent() {
         )}
       />
 
-      <Toolbar filtered={hasFilters} onClear={clear} trailing={<ViewToggle value={view} onValueChange={setView} options={VIEW_CARDS_TABLE} />}>
+      <Toolbar filtered={hasFilters} onClear={clear} trailing={(
+          <>
+            <DownloadXlsxButton filenameBase="CMMS Contacts" noun="contacts" count={list.total} disabled={!list.loaded} load={() => exportContactsXlsx(params)} />
+            <ViewToggle value={view} onValueChange={setView} options={VIEW_CARDS_TABLE} />
+          </>
+        )}>
         <SearchField value={search} onValueChange={v => { setSearch(v); setPage(1); }} placeholder="Search name, mine number, category or company" wrapperClassName="min-w-56 max-w-md flex-1 max-md:max-w-none max-md:basis-full" />
       </Toolbar>
 

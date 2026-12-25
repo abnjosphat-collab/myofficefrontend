@@ -37,6 +37,7 @@ const spec = {
   },
   async ready(page, calls, { check }) {
     check(await page.getByText('Primary Crusher').first().isVisible(), 'asset cards render');
+    check(await page.getByRole('button', { name: /download/i }).first().isVisible(), 'XLSX download button renders');
     await page.getByRole('button', { name: 'View Primary Crusher' }).click();
     const drawer = page.getByRole('dialog', { name: /Primary Crusher/ });
     await drawer.waitFor({ timeout: 5000 }).catch(() => {});

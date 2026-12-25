@@ -37,6 +37,7 @@ const spec = {
   },
   async ready(page, calls, { check }) {
     check(await page.getByText(/Weekly PM - Fitter/).first().isVisible(), 'assignment cards render');
+    check(await page.getByRole('button', { name: /download/i }).first().isVisible(), 'XLSX download button renders');
     await page.getByRole('button', { name: 'View assignment 54' }).click();
     const drawer = page.getByRole('dialog', { name: /Weekly PM/ });
     await drawer.waitFor({ timeout: 5000 }).catch(() => {});

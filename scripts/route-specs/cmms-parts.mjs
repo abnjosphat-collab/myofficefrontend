@@ -28,6 +28,7 @@ const spec = {
   },
   async ready(page, calls, { check }) {
     check(await page.getByText('Liner plate').first().isVisible(), 'part cards render');
+    check(await page.getByRole('button', { name: /download/i }).first().isVisible(), 'XLSX download button renders');
     await page.getByRole('button', { name: 'View MA1100032' }).click();
     const drawer = page.getByRole('dialog', { name: /Liner plate/ });
     await drawer.waitFor({ timeout: 5000 }).catch(() => {});
