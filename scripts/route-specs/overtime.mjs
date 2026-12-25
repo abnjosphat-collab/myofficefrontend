@@ -1,4 +1,4 @@
-﻿// /overtime: requests (cards, table, filters, month and employee scope), detail, create/edit/bulk, delete, the signature step,
+// /overtime: requests (cards, table, filters, month and employee scope), detail, create/edit/bulk, delete, the signature step,
 // insights (overview, analytics, patterns with the heatmap, causes) and the weekly summary. Mock shapes mirror the real router.
 const pad = n => String(n).padStart(2, '0');
 const local = offset => { const d = new Date(); d.setDate(d.getDate() + offset); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
@@ -81,13 +81,14 @@ const spec = {
     await page.getByRole('button', { name: 'Select', exact: true }).click();
     await table.getByRole('checkbox', { name: 'Select all rows on this page' }).check();
     const bulk = page.getByRole('region', { name: 'Bulk actions' });
-    check(await bulk.getByText('4 selected, 3 pending').isVisible(), 'the bulk bar says how many are pending');
+    const bulkText = (await bulk.textContent()) ?? '';
+    check(bulkText.includes('4 selected') && bulkText.includes('3 pending'), 'the bulk bar says how many are pending');
     await bulk.getByRole('button', { name: 'Approve' }).click();
     await page.getByText(/Approve 3 overtime requests/).first().waitFor({ timeout: 5000 });
     check(await page.getByText(/Approve 3 overtime requests/).first().isVisible(), 'the signature step says what is being approved');
     await page.keyboard.press('Escape');
     check(!calls.some(c => c.pathname === '/api/overtime/bulk-status'), 'dismissing the signature step approves nothing');
-    await bulk.getByRole('button', { name: 'Clear selection' }).click();
+    await bulk.getByRole('button', { name: 'Clear', exact: true }).click();
 
     // bulk edit: locked fields are never sent, decided records warn they need a manager
     await table.getByRole('checkbox', { name: 'Select all rows on this page' }).check();

@@ -58,7 +58,8 @@ const spec = {
     await page.getByRole('button', { name: 'Select', exact: true }).click();
     await table.getByRole('row').filter({ hasText: 'Ben Beta' }).getByRole('checkbox').check();
     await table.getByRole('row').filter({ hasText: 'Cy Gamma' }).getByRole('checkbox').check();
-    check(await page.getByText('2 selected, 2 pending').isVisible(), 'the bulk bar says how many selected requests are pending');
+    const bulkText = (await page.getByRole('region', { name: 'Bulk actions' }).textContent()) ?? '';
+    check(bulkText.includes('2 selected') && bulkText.includes('2 pending'), 'the bulk bar says how many selected requests are pending');
     await page.getByRole('region', { name: 'Bulk actions' }).getByRole('button', { name: 'Approve' }).click();
     await page.getByText(/Approve 2 leave requests/).first().waitFor({ timeout: 5000 });
     await shot(page, 'gate@1440');

@@ -25,7 +25,7 @@ const SORTS: { value: SortKey; label: string }[] = [
 ];
 const STOCKS = [{ value: ALL, label: 'Any stock level' }, ...(Object.keys(STOCK) as (keyof typeof STOCK)[]).map(k => ({ value: k as string, label: STOCK[k].label })), { value: 'safety', label: 'Safety stock' }];
 const PRIORITIES = [{ value: ALL, label: 'Any priority' }, ...(Object.keys(PRIORITY) as Spare['priority'][]).map(p => ({ value: p as string, label: PRIORITY[p].label }))];
-const PAGE_SIZE = 24;
+const PAGE_SIZE = 25;
 const validIds = (raw: unknown): number[] | undefined => (Array.isArray(raw) ? raw.filter((n): n is number => typeof n === 'number') : undefined);
 
 function SparesContent() {

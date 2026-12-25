@@ -5,7 +5,7 @@
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { AppShell } from '@/components/app-shell';
-import { Button, useConfirm, DataRegion, DataTable, EmptyState, IconButton, Input, Menu, MenuContent, MenuItem, MenuTrigger, MotionList, MotionListItem, Notice, PageHeader, Pagination, RecordCard, PersonAvatar, SearchField, Select, StatusBadge, Tabs, TabsContent, TabsList, TabsTrigger, Toolbar, UpdatedCaption, ViewToggle, VIEW_CARDS_TABLE, deriveDataStatus, isTransientStatus, lookupName, pageSlice, sortRows, useViewPreference, type Column, type SortState, FilterField, LoadingPulse, ZoomLink } from '@/components/ui-system';
+import { Button, useConfirm, DataRegion, DataTable, EmptyState, IconButton, Input, Menu, MenuContent, MenuItem, MenuTrigger, MotionList, MotionListItem, Notice, PageHeader, Pagination, RecordCard, PersonAvatar, SearchField, Select, StatusBadge, Tabs, TabsContent, TabsList, TabsTrigger, Toolbar, UpdatedCaption, ViewToggle, VIEW_CARDS_TABLE, deriveDataStatus, isTransientStatus, lookupName, pageSlice, sortRows, useViewPreference, type Column, type SortState, FilterField, LoadingPulse, BulkBar, useBulkSelection, rowId, ZoomLink } from '@/components/ui-system';
 import { ApprovalGate, type SignatureResult } from '@/components/shared/ApprovalGate';
 import { DownloadButton } from '@/components/shared/DownloadButton';
 import { fmtDate } from '@/components/shared/utils';
@@ -41,7 +41,6 @@ import { normalizeTimesheetEmployeeCode } from '../timesheets/employeeCode';
 
 const ALL = 'all';
 const TYPE_OPTIONS = [{ value: ALL, label: 'All types' }, ...OT_TYPES.map(t => ({ value: t, label: TYPE_LABELS[t] }))];
-const ORDER = [{ value: 'desc', label: 'Newest first' }, { value: 'asc', label: 'Oldest first' }];
 const SIZES = [{ value: '25', label: '25 per page' }, { value: '50', label: '50 per page' }, { value: '100', label: '100 per page' }];
 
 function OvertimeContent() {
@@ -60,8 +59,8 @@ function OvertimeContent() {
   const list = useOvertime(tab === 'records' ? filters.from : '', tab === 'records' ? filters.to : '');
   const records = list.items;
   const [people, setPeople] = useState<PickedPerson[]>([]);
-  const [order, setOrder] = useState<'asc' | 'desc'>('desc');
-  const [sort, setSort] = useState<SortState>(null);
+  const [sort, setSort] = useState<SortState>({ id: 'date', direction: 'desc' });
+  const order: 'asc' | 'desc' = sort?.id === 'date' && sort.direction === 'asc' ? 'asc' : 'desc';
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(50);
   const [formFor, setFormFor] = useState<{ record: OTRecord | null } | null>(null);
@@ -71,15 +70,15 @@ function OvertimeContent() {
   const [takeFor, setTakeFor] = useState<OTRecord | null>(null);
   const [takenLookup, setTakenLookup] = useState<{ id: string; leave: TakenLieuLeave | null } | null>(null);
   const [gate, setGate] = useState<{ kind: 'approve' | 'reject'; ids: string[] } | null>(null);
-  const [selected, setSelected] = useState<Set<string>>(new Set());
-// Tick boxes appear only in select mode (owner, 18 Dec 2026); Done exits and clears.
-const [selecting, setSelecting] = useState(false);
-const toggleSelecting = () => { if (selecting) setSelected(new Set()); setSelecting(v => !v); };
+  
+
+
+
   const register = useRegisterCheck();
   const [unmatchedOnly, setUnmatchedOnly] = useState(false);
   const set = (patch: Partial<OTFilters>) => {
     setFilters(f => ({ ...f, ...patch }));
-    if ('from' in patch || 'to' in patch) setSelected(new Set());
+    if ('from' in patch || 'to' in patch) bulk.clear();
     setPage(1);
   };
   // ?status=pending arrives from the bell's "View all" — apply once on mount (an
@@ -112,7 +111,8 @@ const toggleSelecting = () => { if (selecting) setSelected(new Set()); setSelect
   const matches = useMemo(() => filterRecords(unmatchedOnly ? unmatched : records, effective, order), [records, unmatched, unmatchedOnly, effective, order]);
   const rows = useMemo(() => sortRows(matches, sort, (r, id) => (id === 'hours' ? recordHours(r) : id === 'date' ? r.date : id === 'employee' ? r.employee_name.toLowerCase() : String(r[id as keyof OTRecord] ?? '').toLowerCase())), [matches, sort]);
   const visible = pageSlice(rows, page, pageSize);
-  const listCalm = JSON.stringify([effective, order, unmatchedOnly, sort, page, pageSize]);
+  const listCalm = JSON.stringify([effective, unmatchedOnly, sort, page, pageSize]);
+  const bulk = useBulkSelection(records, rows, rowId);
   const stats = useMemo(() => summarise(records), [records]);
   const months = useMemo(() => {
     const known = new Map(recentMonths.map(value => [value.key, value]));
@@ -121,19 +121,19 @@ const toggleSelecting = () => { if (selecting) setSelected(new Set()); setSelect
   }, [recentMonths, records]);
   const activeMonth = months.find(m => m.from === filters.from && m.to === filters.to)?.key ?? null;
   const engineering = useMemo(() => recordsForEngineeringCostCentreExport(records), [records]);
-  const pending = useMemo(() => records.filter(r => r.status === 'pending' && selected.has(String(r.id))), [records, selected]);
+  const pending = bulk.chosen.filter(r => r.status === 'pending');
   const gateRecords = useMemo(() => (gate ? records.filter(r => gate.ids.includes(String(r.id))) : []), [gate, records]);
-  const selectedRecords = useMemo(() => records.filter(r => selected.has(String(r.id))), [records, selected]);
+  const selectedRecords = bulk.chosen;
   const selectSimilar = (r: OTRecord) => {
     const same = similarRecords(rows, r);
-    setSelected(new Set(same.map(x => String(x.id))));
+    bulk.setSelected(new Set(same.map(x => String(x.id))));
     toast.success(same.length === 1 ? 'Only this request matches that person and day.' : `Selected ${same.length} requests from ${r.employee_name} on ${fmtDate(r.date)}.`);
   };
   const appliedBulkEdit = (updated: OTRecord[], result: { succeeded: number; failed: number; errors: string[] }) => {
     list.commitItems(prev => { const m = new Map(prev.map(r => [String(r.id), r])); updated.forEach(u => m.set(String(u.id), u)); return [...m.values()]; });
     if (result.failed > 0) toast.warning(result.errors[0] ?? `${result.failed} could not be changed.`);
     if (result.succeeded > 0) toast.success(`Updated ${result.succeeded} ${result.succeeded === 1 ? 'request' : 'requests'}.`);
-    setSelected(new Set());
+    bulk.clear();
   };
   const status = deriveDataStatus({ loaded: list.loaded, loading: list.loading, error: list.error, errorStatus: list.errorStatus, count: matches.length, transient: isTransientStatus(list.errorStatus) });
   const tile = { loading: list.loading && !list.loaded, unavailable: !list.loaded && !list.loading };
@@ -144,7 +144,7 @@ const toggleSelecting = () => { if (selecting) setSelected(new Set()); setSelect
     { value: 'rejected', label: 'Rejected', detail: `${stats.rejected} rejected`, tone: stats.rejected > 0 },
   ] as const;
   const moreActive = (filters.from ? 1 : 0) + (filters.to ? 1 : 0) + (filters.status !== ALL ? 1 : 0) + (filters.type !== ALL ? 1 : 0);
-  const clear = () => { setFilters(NO_FILTERS); setPeople([]); setUnmatchedOnly(false); setSelected(new Set()); setPage(1); };
+  const clear = () => { setFilters(NO_FILTERS); setPeople([]); setUnmatchedOnly(false); bulk.clear(); setPage(1); };
   const monthChoices = useMemo(() => [{ value: '', label: 'All months' }, ...months.map(m => ({ value: m.key, label: m.label }))], [months]);
   const chooseMonth = (key: string) => { const m = months.find(x => x.key === key); set(m ? { from: m.from, to: m.to } : { from: '', to: '' }); };
   const personStats = useMemo(() => {
@@ -214,7 +214,7 @@ const toggleSelecting = () => { if (selecting) setSelected(new Set()); setSelect
       list.commitItems(prev => { const m = new Map(prev.map(r => [String(r.id), r])); result.updated.forEach(u => m.set(String(u.id), u)); return [...m.values()]; });
       if (result.failed > 0) toast.warning(`${result.failed} could not be ${approve ? 'approved' : 'rejected'} (already decided or missing).`);
       if (result.succeeded > 0) toast.success(`${approve ? 'Approved' : 'Rejected'} ${result.succeeded} ${result.succeeded === 1 ? 'request' : 'requests'}.`);
-      setSelected(new Set());
+      bulk.clear();
     }
     setViewingId(null);
   };
@@ -334,7 +334,6 @@ const toggleSelecting = () => { if (selecting) setSelected(new Set()); setSelect
               <FilterField label="From date"><Input type="date" aria-label="From date" value={filters.from} onChange={e => set({ from: e.target.value })} /></FilterField>
               <FilterField label="To date"><Input type="date" aria-label="To date" value={filters.to} onChange={e => set({ to: e.target.value })} /></FilterField>
               <FilterField label="Type"><Select aria-label="Type" value={filters.type} onValueChange={v => set({ type: v })} options={TYPE_OPTIONS} /></FilterField>
-              <FilterField label="Order"><Select aria-label="Order" value={order} onValueChange={v => { setOrder(v as 'asc' | 'desc'); setSort(null); }} options={ORDER} /></FilterField>
               </>
             )}
           >
@@ -361,18 +360,7 @@ const toggleSelecting = () => { if (selecting) setSelected(new Set()); setSelect
             </>
           )}
 
-          {selecting ? (
-            <div className="flex flex-wrap items-center gap-2 rounded-control border border-line bg-action-soft/50 px-4 py-2.5" role="region" aria-label="Bulk actions">
-              <span className="font-sans text-label font-semibold text-ink">{selected.size} selected, {pending.length} pending</span>
-              <Button size="sm" icon="success" disabled={pending.length === 0} onClick={() => openGate('approve', pending)}>Approve</Button>
-              <Button size="sm" icon="close" disabled={pending.length === 0} onClick={() => openGate('reject', pending)}>Reject</Button>
-              <Button size="sm" icon="edit" onClick={() => setBulkEditOpen(true)}>Edit</Button>
-              <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>Clear selection</Button>
-              <Button size="sm" variant="ghost" className="ml-auto" aria-pressed={selecting} onClick={toggleSelecting}>Done</Button>
-            </div>
-          ) : view === 'table' && (
-            <div className="flex justify-end"><Button size="sm" variant="secondary" aria-pressed={false} onClick={toggleSelecting}>Select</Button></div>
-          )}
+          <BulkBar {...bulk.bar} actions={<><span className="font-sans text-caption text-ink-muted">{pending.length} pending</span><Button size="sm" icon="success" disabled={pending.length === 0} onClick={() => openGate('approve', pending)}>Approve</Button><Button size="sm" icon="close" disabled={pending.length === 0} onClick={() => openGate('reject', pending)}>Reject</Button><Button size="sm" icon="edit" onClick={() => setBulkEditOpen(true)}>Edit</Button></>} />
 
           <RegisterNotice count={unmatched.length} noun="overtime request" only={unmatchedOnly} onToggle={() => { setUnmatchedOnly(v => !v); setPage(1); }} onDeleteAll={deletableUnmatched.length > 0 ? { count: deletableUnmatched.length, pending: deleting, run: removeUnmatched } : undefined} />
 
@@ -396,7 +384,7 @@ const toggleSelecting = () => { if (selecting) setSelected(new Set()); setSelect
                         statusPlacement="footer"
                         status={<><StatusBadge tone={s.tone}>{s.label}</StatusBadge><Badges r={r} /><RegisterFlag match={register.matchOf(r)} /></>}
                         facts={[{ label: 'Time', value: <span className="tabular">{timeSpan(r)}{h > 0 && <span className="font-semibold">, {h.toFixed(1)}h</span>}</span> }, ...(r.reason ? [{ label: 'Reason', value: <span className="line-clamp-2">{r.reason}</span> }] : [])]}
-                        action={actionsOf(r)}
+                        {...bulk.card(r, `Select the overtime request from ${r.employee_name}`)} action={actionsOf(r)}
                       />
                       </ZoomLink>
                     </MotionListItem>
@@ -404,7 +392,7 @@ const toggleSelecting = () => { if (selecting) setSelected(new Set()); setSelect
                 })}
               </MotionList>
             ) : (
-              <DataTable caption="Overtime requests" rows={visible} columns={COLUMNS} getRowId={r => String(r.id)} stillKey={listCalm} sort={sort} onSortChange={setSort} selected={selecting ? selected : undefined} onSelectedChange={selecting ? setSelected : undefined} onRowActivate={r => setViewingId(String(r.id))} rowActions={actionsOf} />
+              <DataTable caption="Overtime requests" rows={visible} columns={COLUMNS} getRowId={r => String(r.id)} stillKey={listCalm} sort={sort} onSortChange={setSort} {...bulk.table} rowSelectLabel={r => `Select the overtime request from ${r.employee_name}`} onRowActivate={r => setViewingId(String(r.id))} rowActions={actionsOf} />
             )}
             {rows.length > 25 && (
               <div className="flex flex-wrap items-center justify-between gap-3">

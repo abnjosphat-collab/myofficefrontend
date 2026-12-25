@@ -5,7 +5,7 @@ import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { AppShell } from '@/components/app-shell';
 import { useAuth } from '@/lib/auth-context';
-import { Button, DataRegion, DataTable, Dialog, EmptyState, MetricGrid, MetricTile, PageHeader, Pagination, RecordCard, SearchField, Select, StatusBadge, Toolbar, UpdatedCaption, ViewToggle, VIEW_CARDS_TABLE, MotionList, MotionListItem, ZoomLink, deriveDataStatus, isTransientStatus, sortRows, useViewPreference, type Column, type IconMeaning, type SortState, type Tone, FilterField, Fact, FactList, FactSection, DetailActions, RowActions, BulkBar, useBulkSelection, rowId } from '@/components/ui-system';
+import { Button, DataRegion, DataTable, Dialog, EmptyState, MetricGrid, MetricTile, PageHeader, Pagination, RecordCard, SearchField, Select, StatusBadge, Toolbar, UpdatedCaption, ViewToggle, VIEW_CARDS_TABLE, MotionList, MotionListItem, ZoomLink, deriveDataStatus, isTransientStatus, sortRows, pageSlice, useViewPreference, type Column, type IconMeaning, type SortState, type Tone, FilterField, Fact, FactList, FactSection, DetailActions, RowActions, BulkBar, useBulkSelection, rowId } from '@/components/ui-system';
 import { useBulkDelete } from '@/lib/useBulkDelete';
 import { DownloadButton, type DLColumn } from '@/components/shared/DownloadButton';
 import { useLookupList } from '@/hooks/useLookups';
@@ -61,7 +61,7 @@ function EquipmentContent() {
   const locations = useMemo(() => [...new Set([...items.map(i => i.location).filter(Boolean) as string[], ...lookupLocations])].sort(), [items, lookupLocations]);
   const filtered = useMemo(() => filterEquipment(items, f), [items, f]);
   const ordered = useMemo(() => sortRows(filtered, sort ?? { id: 'name', direction: 'asc' }, (r, id) => String(r[id as keyof EquipmentItem] ?? '').toLowerCase()), [filtered, sort]);
-  const pageRows = useMemo(() => ordered.slice((page - 1) * pageSize, page * pageSize), [ordered, page, pageSize]);
+  const pageRows = useMemo(() => pageSlice(ordered, page, pageSize), [ordered, page, pageSize]);
   const listCalm = JSON.stringify([f, sort, page, pageSize]);
   const counts = useMemo(() => countByStatus(items), [items]);
   const viewing = useMemo(() => items.find(i => i.id === viewingId) ?? null, [items, viewingId]);
