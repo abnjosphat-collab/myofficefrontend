@@ -24,7 +24,7 @@ import type { Breakdown, BreakdownFormData, CreateBreakdownResult } from './type
 import { createBreakdown, deleteBreakdown, fetchBreakdownById, insightQuery, raiseWorkOrderForBreakdown, updateBreakdown, useBreakdowns } from './useBreakdownsData';
 import { useConfirmDelete } from '@/lib/useConfirmDelete';
 
-const PAGE_SIZE = 24;
+const PAGE_SIZE = 25;
 const SORTS: { value: SortKey; label: string }[] = [{ value: 'date', label: 'Date' }, { value: 'machine', label: 'Machine' }, { value: 'priority', label: 'Priority' }, { value: 'status', label: 'Status' }, { value: 'downtime', label: 'Downtime' }, { value: 'cost', label: 'Parts cost' }];
 const opts = (any: string, list: { value: string; label: string }[]) => [{ value: ALL, label: any }, ...list.map(m => ({ value: m.value, label: m.label }))];
 const EXPORT: DLColumn[] = [

@@ -2,8 +2,9 @@
 // item in words, same filters and same holder detail as the cards. Row activation
 // and the Issue button open exactly what the card's does.
 'use client';
+import { useMemo, useState } from 'react';
 
-import { Button, DataTable, StatusBadge, ZoomLink, type Column } from '@/components/ui-system';
+import { Button, DataTable, StatusBadge, ZoomLink, sortRows, type Column, type SortState } from '@/components/ui-system';
 import { fmtDate } from '@/components/shared/utils';
 import { formatMineNumber } from '@/lib/registerMatch';
 import { normalizeSection } from '@/lib/sections';
@@ -35,9 +36,17 @@ export function PPETable({ employees, onOpen, onIssue }: {
   onOpen: (e: EmployeeWithPPE) => void;
   onIssue: (e: EmployeeWithPPE) => void;
 }) {
+  const [sort, setSort] = useState<SortState>({ id: 'standing', direction: 'asc' });
+  const sorted = useMemo(() => sortRows(employees, sort, (e, id) => {
+    if (id === 'employee') return e.employee_name.toLowerCase();
+    if (id === 'section') return normalizeSection(e.section);
+    if (id === 'standing') return e.records.some(r => standing(r) === 'overdue') ? 0 : e.records.some(r => standing(r) === 'soon') ? 1 : e.records.length === 0 ? 3 : 2;
+    if (id === 'nextDue') return nearestDue(e)?.record.expiry_date ?? '9999-12-31';
+    return '';
+  }), [employees, sort]);
   const columns: Column<EmployeeWithPPE>[] = [
     {
-      id: 'employee', header: 'Employee', sticky: true,
+      id: 'employee', header: 'Employee', sticky: true, sortable: true,
       cell: e => (
         <span className="flex flex-col">
           <span className="font-medium text-ink">{e.employee_name || '—'}</span>
@@ -45,9 +54,9 @@ export function PPETable({ employees, onOpen, onIssue }: {
         </span>
       ),
     },
-    { id: 'section', header: 'Section', hideBelow: 'md', cell: e => normalizeSection(e.section) || <span className="text-ink-muted">Unassigned</span> },
-    { id: 'standing', header: 'Standing', cell: e => <StandingCell e={e} /> },
-    { id: 'nextDue', header: 'Next due', cell: e => <NextDueCell e={e} /> },
+    { id: 'section', header: 'Section', hideBelow: 'md', sortable: true, cell: e => normalizeSection(e.section) || <span className="text-ink-muted">Unassigned</span> },
+    { id: 'standing', header: 'Standing', sortable: true, cell: e => <StandingCell e={e} /> },
+    { id: 'nextDue', header: 'Next due', sortable: true, cell: e => <NextDueCell e={e} /> },
     {
       id: 'items', header: 'Items', numeric: true, hideBelow: 'lg',
       cell: e => `${e.records.filter(r => r.status === 'active').length} active` + (e.records.some(r => r.status !== 'active') ? ` · ${e.records.length} total` : ''),
@@ -56,7 +65,7 @@ export function PPETable({ employees, onOpen, onIssue }: {
   return (
     <DataTable
       caption="PPE register by person"
-      rows={employees}
+      rows={sorted} sort={sort} onSortChange={setSort}
       columns={columns}
       getRowId={e => `${e.employee_db_id ?? e.employee_id}|${e.employee_name}`}
       onRowActivate={onOpen}

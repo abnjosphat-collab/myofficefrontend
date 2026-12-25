@@ -26,7 +26,7 @@ const SORTS: { value: SortKey; label: string }[] = [
   { value: 'supplier', label: 'Supplier, A to Z' }, { value: 'progress_desc', label: 'Furthest along' },
 ];
 const ALL = '__all__';
-const PAGE_SIZE = 24;
+const PAGE_SIZE = 25;
 
 const Tick = ({ done }: { done: boolean }) => (done
   ? <span className="text-success"><Icon name="check" label="Complete" /></span>

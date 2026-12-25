@@ -32,6 +32,8 @@ export function useBulkSelection<T>(all: readonly T[], shown: readonly T[], idOf
 
   return {
     selected,
+    /** Replace the whole tick set (programmatic selection, e.g. "select similar"). */
+    setSelected,
     /** The selected records themselves, in register order. */
     chosen,
     clear,

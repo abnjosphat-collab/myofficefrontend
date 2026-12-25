@@ -7,7 +7,7 @@ import { Suspense, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
 import { AppShell } from '@/components/app-shell';
-import { Button, DataRegion, DataTable, EmptyState, ExportButton, FilterField, IconButton, MetricGrid, MetricTile, MoreMenu, PageHeader, Pagination, PhoneLinks, RecordCard, PersonAvatar, SearchField, Select, StatusBadge, Toolbar, UpdatedCaption, ViewToggle, VIEW_CARDS_TABLE, MotionList, MotionListItem, ZoomLink, deriveDataStatus, isTransientStatus, pageSlice, useViewPreference, type Column, EXPORT_CHECK_MS, useActionFeedback, BulkBar, useBulkSelection, rowId, Segmented } from '@/components/ui-system';
+import { Button, DataRegion, DataTable, EmptyState, ExportButton, FilterField, IconButton, MetricGrid, MetricTile, MoreMenu, PageHeader, Pagination, PhoneLinks, RecordCard, PersonAvatar, SearchField, Select, StatusBadge, Toolbar, UpdatedCaption, ViewToggle, VIEW_CARDS_TABLE, MotionList, MotionListItem, ZoomLink, deriveDataStatus, isTransientStatus, pageSlice, useViewPreference, type Column, type SortState, EXPORT_CHECK_MS, useActionFeedback, BulkBar, useBulkSelection, rowId, Segmented } from '@/components/ui-system';
 import { useBulkDelete } from '@/lib/useBulkDelete';
 import { exportFilename } from '@/lib/exportUtils';
 import { useAuth } from '@/lib/auth-context';
@@ -31,9 +31,6 @@ import { removeEmployee, saveEmployee, useRoster } from './useEmployeesData';
 import { useConfirmDelete } from '@/lib/useConfirmDelete';
 
 const ALL = 'all';
-const SORTS: { value: SortField; label: string }[] = [
-  { value: 'first_name', label: 'Name' }, { value: 'employee_id', label: 'Mine number' }, { value: 'designation', label: 'Designation' }, { value: 'section', label: 'Section' }, { value: 'date_of_engagement', label: 'Engagement date' },
-];
 const SHOW = [{ value: 'active', label: 'Active staff' }, { value: 'archived', label: 'Archived staff' }, { value: 'all', label: 'Everyone' }];
 
 const CLASSES = [{ value: ALL, label: 'All classes' }, ...CLASS_OPTIONS.map(c => ({ value: c as string, label: c }))];
@@ -57,8 +54,9 @@ function EmployeesContent() {
   const [seenUrl, setSeenUrl] = useState(urlSearch);
   if (urlSearch !== seenUrl) { setSeenUrl(urlSearch); if (urlSearch) setF(prev => ({ ...prev, search: urlSearch })); }
   const [view, setView] = useViewPreference('employees', VIEW_CARDS_TABLE, 'table');
-  const [sortBy, setSortBy] = useState<SortField>('first_name');
-  const [sortDir, setSortDir] = useState<SortDir>('asc');
+  const [sort, setSort] = useState<SortState>({ id: 'name', direction: 'asc' });
+  const sortBy: SortField = sort?.id === 'designation' ? 'designation' : sort?.id === 'section' ? 'section' : 'first_name';
+  const sortDir: SortDir = sort?.direction === 'desc' ? 'desc' : 'asc';
   const [page, setPage] = useState(1);
   const [closed, setClosed] = useState<Set<string>>(new Set());
   const [formFor, setFormFor] = useState<{ employee: Employee | null } | null>(null);
@@ -83,7 +81,7 @@ function EmployeesContent() {
   const effF = useMemo(() => (scope ? { ...f, section: scope } : f), [f, scope]);
   const matches = useMemo(() => sortEmployees(filterEmployees(employees, effF), sortBy, sortDir), [employees, effF, sortBy, sortDir]);
   const visible = pageSlice(matches, page, PAGE_SIZE);
-  const listCalm = JSON.stringify([effF, sortBy, sortDir, page]);
+  const listCalm = JSON.stringify([effF, sort, page]);
   const stats = useMemo(() => summarise(employees), [employees]);
   const roleOptions = useMemo(() => designationFilterOptions([...new Set(active.map(e => (e.designation || '').trim()).filter(Boolean))]), [active]);
   const searching = f.search.trim() !== '';
@@ -138,9 +136,9 @@ function EmployeesContent() {
     </ZoomLink>
   );
   const COLUMNS: Column<Employee>[] = [
-    { id: 'name', header: 'Name', sticky: true, cell: e => <div className="min-w-0"><p className="font-medium text-ink">{fullName(e)}</p><p className="font-mono text-caption text-ink-muted">{formatMineNumber(e.employee_id)}</p></div> },
-    { id: 'designation', header: 'Designation', hideBelow: 'md', cell: e => normalizeDesignation(e.designation) || <span className="text-ink-muted">None</span> },
-    { id: 'section', header: 'Section', hideBelow: 'md', cell: e => (e.section ? normalizeSection(e.section) : <span className="text-ink-muted">Unassigned</span>) },
+    { id: 'name', header: 'Name', sticky: true, sortable: true, cell: e => <div className="min-w-0"><p className="font-medium text-ink">{fullName(e)}</p><p className="font-mono text-caption text-ink-muted">{formatMineNumber(e.employee_id)}</p></div> },
+    { id: 'designation', header: 'Designation', hideBelow: 'md', sortable: true, cell: e => normalizeDesignation(e.designation) || <span className="text-ink-muted">None</span> },
+    { id: 'section', header: 'Section', hideBelow: 'md', sortable: true, cell: e => (e.section ? normalizeSection(e.section) : <span className="text-ink-muted">Unassigned</span>) },
     { id: 'type', header: 'Type', hideBelow: 'lg', cell: e => (e.employment_type ? <StatusBadge tone={ETYPE_TONE[e.employment_type] ?? 'neutral'}>{ETYPE_LABEL[e.employment_type] ?? e.employment_type}</StatusBadge> : <StatusBadge tone="warning">Type not set</StatusBadge>) },
     { id: 'class', header: 'Class', cell: e => (e.employee_class ? <StatusBadge tone={CLASS_TONE[e.employee_class] ?? 'neutral'}>{e.employee_class}</StatusBadge> : <span className="text-ink-muted">Unclassified</span>) },
   ];
@@ -193,8 +191,6 @@ function EmployeesContent() {
         filtered={filtered} onClear={clear} activeCount={moreActive}
         trailing={(
           <>
-            <Select aria-label="Sort by" className="w-36" value={sortBy} onValueChange={v => setSortBy(v as SortField)} options={SORTS} />
-            <IconButton icon="sort" variant="ghost" label={sortDir === 'asc' ? 'Sorted ascending, reverse' : 'Sorted descending, reverse'} onClick={() => setSortDir(d => (d === 'asc' ? 'desc' : 'asc'))} />
             <ExportButton
               pending={fb.pending} success={fb.success}
               items={[
@@ -242,7 +238,7 @@ function EmployeesContent() {
             ? <MotionList as="ul" calmKey={listCalm} className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-label="Personnel">{visible.map(e => <MotionListItem as="li" key={e.id} className="relative">{card(e, true)}</MotionListItem>)}</MotionList>
             : <RosterGroups groups={groups} closed={closed} onToggle={toggleGroup} card={e => card(e, false)} calmKey={listCalm} />
         ) : (
-          <DataTable {...bulk.table} rowSelectLabel={r => `Select ${fullName(r)}`} caption="Personnel" rows={visible} columns={COLUMNS} getRowId={e => String(e.id)} onRowActivate={e => setViewingId(e.id)} rowActions={actionsOf} stillKey={listCalm} />
+          <DataTable {...bulk.table} rowSelectLabel={r => `Select ${fullName(r)}`} caption="Personnel" rows={visible} columns={COLUMNS} sort={sort} onSortChange={next => setSort(next ?? { id: 'name', direction: 'asc' })} getRowId={e => String(e.id)} onRowActivate={e => setViewingId(e.id)} rowActions={actionsOf} stillKey={listCalm} />
         )}
         {(view === 'table' || searching) && matches.length > PAGE_SIZE && <Pagination page={page} pageSize={PAGE_SIZE} total={matches.length} onPageChange={setPage} />}
       </DataRegion>

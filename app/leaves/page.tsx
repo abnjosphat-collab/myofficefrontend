@@ -4,7 +4,7 @@
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { AppShell } from '@/components/app-shell';
-import { Button, DataRegion, DataTable, Distribution, EmptyState, IconButton, Input, MetricGrid, MetricTile, MotionList, MotionListItem, Notice, PageHeader, Panel, RecordCard, PersonAvatar, SearchField, Select, StatusBadge, Tabs, TabsContent, TabsList, TabsTrigger, Toolbar, UpdatedCaption, ViewToggle, VIEW_CARDS_TABLE, deriveDataStatus, isTransientStatus, useConfirm, useViewPreference, type Column, FilterField, LoadingPulse, RowActions, ZoomLink } from '@/components/ui-system';
+import { Button, DataRegion, DataTable, Distribution, EmptyState, IconButton, Input, MetricGrid, MetricTile, MotionList, MotionListItem, Notice, PageHeader, Panel, RecordCard, PersonAvatar, SearchField, Select, StatusBadge, Tabs, TabsContent, TabsList, TabsTrigger, Toolbar, UpdatedCaption, ViewToggle, VIEW_CARDS_TABLE, deriveDataStatus, isTransientStatus, useConfirm, useViewPreference, type Column, FilterField, LoadingPulse, RowActions, BulkBar, useBulkSelection, rowId, ZoomLink } from '@/components/ui-system';
 import { ApprovalGate } from '@/components/shared/ApprovalGate';
 import { downloadLeavesExcel } from './exportLeaves';
 import { fmtDate, fmtDateTime } from '@/components/shared/utils';
@@ -45,10 +45,10 @@ function LeavesContent() {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Leave | null>(null);
   const [viewingId, setViewingId] = useState<string | null>(null);
-  const [selected, setSelected] = useState<Set<string>>(new Set());
-  // Tick boxes appear only in select mode (owner, 18 Dec 2026); Done exits and clears.
-  const [selecting, setSelecting] = useState(false);
-  const toggleSelecting = () => { if (selecting) setSelected(new Set()); setSelecting(v => !v); };
+  
+  
+  
+  
   const [bulk, setBulk] = useState<'approved' | 'rejected' | null>(null);
   const [exporting, setExporting] = useState(false);
   const register = useRegisterCheck();
@@ -94,12 +94,13 @@ function LeavesContent() {
   const unmatched = useMemo(() => leaves.filter(l => register.matchOf(l) !== 'linked'), [leaves, register]);
   const deletableUnmatched = useMemo(() => unmatched.filter(l => l.status !== 'approved'), [unmatched]);
   const filtered = useMemo(() => filterLeaves(unmatchedOnly ? unmatched : leaves, f), [leaves, unmatched, unmatchedOnly, f]);
+  const sel = useBulkSelection(leaves, filtered, rowId);
   const listCalm = JSON.stringify([f, unmatchedOnly]);
   const stats = useMemo(() => statsFromLeaves(leaves, todayLocal()), [leaves]);
   const byType = useMemo(() => summariseByType(leaves, Object.keys(LEAVE_TYPES)), [leaves]);
   const byEmployee = useMemo(() => summariseByEmployee(leaves), [leaves]);
   // Only pending requests can be approved or rejected; a stale selection is cut down again at submit time.
-  const selectedPending = useMemo(() => leaves.filter(l => l.status === 'pending' && selected.has(l.id)), [leaves, selected]);
+  const selectedPending = useMemo(() => sel.chosen.filter(l => l.status === 'pending'), [sel.chosen]);
 
   const status = deriveDataStatus({ loaded: list.loaded, loading: list.loading, error: list.error, errorStatus: list.errorStatus, count: filtered.length, transient: isTransientStatus(list.errorStatus) });
   const pending = list.loading && !list.loaded;
@@ -139,7 +140,7 @@ function LeavesContent() {
       const r = await bulkSetLeaveStatus(selectedPending.map(l => l.id), bulk);
       if (r.failed > 0) toast.warning(`${r.failed} could not be updated (already processed or missing).`);
       if (r.succeeded > 0) toast.success(`${bulk === 'approved' ? 'Approved' : 'Rejected'} ${r.succeeded} ${r.succeeded === 1 ? 'request' : 'requests'}.`);
-      setSelected(new Set()); setBulk(null); await list.refetch();
+      sel.clear(); setBulk(null); await list.refetch();
     } catch (e) { toast.error(`The bulk update failed: ${(e as Error).message}`); throw e; }
   };
 
@@ -205,17 +206,7 @@ function LeavesContent() {
             <Select className="w-44" aria-label="Filter by leave type" value={f.type} onValueChange={v => set({ type: v })} options={[{ value: 'all', label: 'All leave types' }, ...Object.entries(LEAVE_TYPES).map(([k, t]) => ({ value: k, label: t.name }))]} />
           </Toolbar>
 
-          {view === 'table' && (selecting ? (
-            <div className="flex flex-wrap items-center gap-2 rounded-control border border-line bg-action-soft/50 px-4 py-2.5" role="region" aria-label="Bulk actions">
-              <span className="font-sans text-label font-semibold text-ink">{selected.size} selected, {selectedPending.length} pending</span>
-              <Button size="sm" icon="success" disabled={selectedPending.length === 0} onClick={() => setBulk('approved')}>Approve</Button>
-              <Button size="sm" icon="close" disabled={selectedPending.length === 0} onClick={() => setBulk('rejected')}>Reject</Button>
-              <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>Clear selection</Button>
-              <Button size="sm" variant="ghost" className="ml-auto" aria-pressed={selecting} onClick={toggleSelecting}>Done</Button>
-            </div>
-          ) : (
-            <div className="flex justify-end"><Button size="sm" variant="secondary" aria-pressed={false} onClick={toggleSelecting}>Select</Button></div>
-          ))}
+          <BulkBar {...sel.bar} actions={<><span className="font-sans text-caption text-ink-muted">{selectedPending.length} pending</span><Button size="sm" icon="success" disabled={selectedPending.length === 0} onClick={() => setBulk('approved')}>Approve</Button><Button size="sm" icon="close" disabled={selectedPending.length === 0} onClick={() => setBulk('rejected')}>Reject</Button></>} />
 
           <RegisterNotice count={unmatched.length} noun="leave request" only={unmatchedOnly} onToggle={() => setUnmatchedOnly(v => !v)} onDeleteAll={deletableUnmatched.length > 0 ? { count: deletableUnmatched.length, pending: deleting, run: removeUnmatched } : undefined} />
 
@@ -244,7 +235,7 @@ function LeavesContent() {
                       { label: 'Applied', value: fmtDateTime(l.applied_date) },
                       ...(l.reason ? [{ label: 'Reason', value: <span className="line-clamp-2">{l.reason}</span> }] : []),
                     ]}
-                    action={<IconButton icon="delete" variant="danger" size="sm" label={`Delete the leave request for ${l.employee_name}`} onClick={() => remove(l)} />}
+                    {...sel.card(l, `Select the leave request for ${l.employee_name}`)} action={<IconButton icon="delete" variant="danger" size="sm" label={`Delete the leave request for ${l.employee_name}`} onClick={() => remove(l)} />}
                     onOpen={() => setViewingId(l.id)}
                     openLabel={`View the leave request for ${l.employee_name}, ${fmtDate(l.start_date)}`}
                   />
@@ -255,7 +246,7 @@ function LeavesContent() {
             ) : (
               <DataTable
                 caption="Leave requests" rows={filtered} columns={COLUMNS} getRowId={l => l.id} stillKey={listCalm}
-                selected={selecting ? selected : undefined} onSelectedChange={selecting ? setSelected : undefined} onRowActivate={l => setViewingId(l.id)}
+                {...sel.table} rowSelectLabel={l => `Select the leave request for ${l.employee_name}`} onRowActivate={l => setViewingId(l.id)}
                 rowActions={l => (
                   <RowActions subject={`the leave request for ${l.employee_name}`} onEdit={() => openForm(l)} onDelete={() => remove(l)} />
                 )}
