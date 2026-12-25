@@ -6,11 +6,13 @@
 import { Button, Menu, MenuContent, MenuItem, MenuTrigger, NumberTransition, Presence } from '@/components/ui-system';
 import { bulkScopeText } from './documentLogic';
 
-export function BulkBar({ count, total, matchingTotal, trash, isManager, onSelectAll, onClear, onMove, onTags, onStar, onUnstar, onDownload, onTrash, onRestore, onPurge, onPrint, printing = false }: {
+export function BulkBar({ count, total, matchingTotal, trash, isManager, busy = false, onSelectAll, onClear, onMove, onTags, onStar, onUnstar, onDownload, onTrash, onRestore, onPurge, onPrint, printing = false }: {
   count: number; total: number;
   /** Files the search found on the server, when more than the loaded page. The tick set only ever covers the loaded page. */
   matchingTotal?: number;
   trash: boolean; isManager: boolean;
+  /** A bulk mutation is in flight: direct actions show pending, dialog openers disable. */
+  busy?: boolean;
   onSelectAll: () => void; onClear: () => void; onMove: () => void; onTags: () => void; onStar: () => void; onUnstar: () => void;
   onDownload: () => void; onTrash: () => void; onRestore: () => void; onPurge: () => void;
   /** Quick print only. */
@@ -28,14 +30,14 @@ export function BulkBar({ count, total, matchingTotal, trash, isManager, onSelec
       {count < total && <Button size="sm" variant="ghost" onClick={onSelectAll}>{beyond ? `Select all ${total} on this page` : `Select all ${total}`}</Button>}
       {trash ? (
         <>
-          <Button size="sm" icon="undo" onClick={onRestore}>Restore</Button>
-          {isManager && <Button size="sm" variant="danger" icon="delete" onClick={onPurge}>Delete for good</Button>}
+          <Button size="sm" icon="undo" pending={busy} disabled={busy} onClick={onRestore}>Restore</Button>
+          {isManager && <Button size="sm" variant="danger" icon="delete" pending={busy} disabled={busy} onClick={onPurge}>Delete for good</Button>}
         </>
       ) : (
         <>
           {onPrint && <Button size="sm" variant="primary" icon="print" pending={printing} disabled={printing} onClick={onPrint}>Print</Button>}
-          <Button size="sm" icon="move" onClick={onMove}>Move</Button>
-          <Button size="sm" icon="tag" onClick={onTags}>Tags</Button>
+          <Button size="sm" icon="move" disabled={busy} onClick={onMove}>Move</Button>
+          <Button size="sm" icon="tag" disabled={busy} onClick={onTags}>Tags</Button>
           <Menu>
             <MenuTrigger asChild><Button size="sm" icon="more">More</Button></MenuTrigger>
             <MenuContent align="start">
@@ -44,7 +46,7 @@ export function BulkBar({ count, total, matchingTotal, trash, isManager, onSelec
               <MenuItem icon="download" onSelect={onDownload}>Download</MenuItem>
             </MenuContent>
           </Menu>
-          {isManager && <Button size="sm" variant="danger" icon="delete" onClick={onTrash}>Delete</Button>}
+          {isManager && <Button size="sm" variant="danger" icon="delete" pending={busy} disabled={busy} onClick={onTrash}>Delete</Button>}
         </>
       )}
       <Button size="sm" variant="ghost" onClick={onClear}>Clear selection</Button>

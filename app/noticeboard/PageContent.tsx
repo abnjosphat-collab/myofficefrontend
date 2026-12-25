@@ -124,7 +124,7 @@ export function NoticeDialog({ notice, open, onOpenChange, onSaved }: { notice?:
             <FileField variant="field" multiple accept={NOTICE_ATTACHMENT_ACCEPT} disabled={uploading} onFiles={upload} />
           </Field>
           {uploading && <p role="status" className="mt-2 flex items-center gap-2 font-sans text-caption text-ink-muted"><Spinner className="size-3.5" />Uploading…</p>}
-          {uploadError && <p role="alert" className="mt-2 font-sans text-caption text-danger">{uploadError}</p>}
+          {uploadError && <p role="alert" className="mt-2 font-sans text-caption font-medium text-danger">{uploadError}</p>}
           {form.attachments.length > 0 && (
             <ul className="mt-2 flex flex-col gap-1.5">
               {form.attachments.map((a, i) => (

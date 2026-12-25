@@ -196,7 +196,7 @@ export function BulkCertificationForm({ open, onOpenChange, onCreated, certs }: 
               </div>
             )} />
         </Field>
-        {touched && ids.length === 0 && <p role="alert" className="-mt-3 font-sans text-caption text-danger">Add at least one employee.</p>}
+        {touched && ids.length === 0 && <p role="alert" className="-mt-3 font-sans text-caption font-medium text-danger">Add at least one employee.</p>}
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Certification" required error={missing(shared.certification_name, 'Enter the certification name.')}>

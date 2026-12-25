@@ -255,7 +255,7 @@ function ContractorsContent() {
         <Segmented label="Status" value={statusFilter} onValueChange={setStatusFilter} options={STATUS_OPTIONS} />
       </Toolbar>
 
-      <BulkBar {...bulk.bar} actions={<><DownloadButton size="sm" label="Download selected" data={bulk.chosen} columns={exportColumns} filename={exportFilename('Contractors')} title="Contractors" statusColumn="status" statusColor={(_v, row) => (row.status === 'active' ? '34d399' : '94a3b8')} /><Button size="sm" variant="danger" icon="delete" disabled={deleting} onClick={() => void confirmBulkDelete({
+      <BulkBar {...bulk.bar} actions={<><DownloadButton size="sm" label="Download selected" data={bulk.chosen} columns={exportColumns} filename={exportFilename('Contractors')} title="Contractors" statusColumn="status" statusColor={(_v, row) => (row.status === 'active' ? '34d399' : '94a3b8')} /><Button size="sm" variant="danger" icon="delete" pending={deleting} onClick={() => void confirmBulkDelete({
         title: `Delete ${bulk.chosen.length} ${bulk.chosen.length === 1 ? 'contractor' : 'contractors'}?`,
         message: 'They are removed from the register. This cannot be undone.',
         ids: bulk.chosen.map(c => c.id), run: id => deleteContractor(Number(id)), singular: 'contractor', plural: 'contractors',

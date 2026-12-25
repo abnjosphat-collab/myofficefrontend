@@ -4,7 +4,7 @@ import * as XLSX from 'xlsx';
 import mammoth from 'mammoth';
 import type { Employee, Tool } from './prototype';
 import { defaultEquipmentKind } from './prototype';
-import { Button, DataTable, FieldGroup, Icon, Segmented } from '@/components/ui-system';
+import { Button, DataTable, FieldGroup, Icon, Notice, Segmented } from '@/components/ui-system';
 import { FileField } from '@/components/shared/FileField';
 
 type Target='equipment'|'employees'; type Row=Record<string,string>;
@@ -34,7 +34,7 @@ export function ToolsImport({onApply,onCancel}:{onApply:(target:Target,tools:Too
       </button>
       )}
       </FileField>
-      {error && <p role="alert" className="font-sans text-body-sm font-medium text-danger">{error}</p>}
+      {error && <Notice tone="danger" title={error} />}
       {rows.length > 0 && (
         <>
           <p className="flex items-baseline gap-3 font-sans text-body-sm"><strong className="text-ink">{valid.length} ready</strong><span className="text-ink-muted">{rows.length - valid.length} need attention</span></p>

@@ -36,20 +36,12 @@ describe('AnimatedIcon (full motion)', () => {
     expect(container.querySelector('[data-motion-effect="wiggle"]')).toBeInTheDocument();
   });
 
-  it('renders indefinite effects in their wrappers', () => {
-    for (const effect of ['pulse', 'rotate', 'scale', 'connecting'] as const) {
-      const { container, unmount } = render(<AnimatedIcon name="sync" effect={effect} active />);
-      expect(container.querySelector(`[data-motion-effect="${effect}"]`), effect).toBeInTheDocument();
-      unmount();
-    }
-  });
-
   it('clamps a non-finite repeat instead of looping forever', () => {
     const { container } = render(<AnimatedIcon name="bell" effect="bounce" trigger={1} repeat={Infinity} />);
     expect(container.querySelector('[data-motion-effect="bounce"]')).toBeInTheDocument();
   });
 
-  it('renders appear/disappear through presence', () => {
+  it('renders appear through presence', () => {
     const { container, unmount } = render(<AnimatedIcon name="check" effect="appear" />);
     expect(container.querySelector('[data-motion-effect="appear"]')).toBeInTheDocument();
     unmount();

@@ -65,7 +65,7 @@ export function MatrixDialog({ open, onOpenChange, matrix, loading, error, onRet
                     </div>
                   </div>
                 </Field>
-                {(rowError[`s-${key}`] || rowError[`r-${key}`]) && <p role="alert" className="font-sans text-caption text-danger sm:basis-full">{rowError[`s-${key}`] || rowError[`r-${key}`]}</p>}
+                {(rowError[`s-${key}`] || rowError[`r-${key}`]) && <p role="alert" className="font-sans text-caption font-medium text-danger sm:basis-full">{rowError[`s-${key}`] || rowError[`r-${key}`]}</p>}
               </li>
             );
           })}

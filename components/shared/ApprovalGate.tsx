@@ -3,7 +3,7 @@
 // has a dialog role, traps focus, closes on Escape and the close button, and cannot be dismissed while the approval is applying.
 'use client';
 import { useState } from 'react';
-import { Button, Dialog, Icon, SIGNATURE_HOLD_MS, Spinner } from '@/components/ui-system';
+import { Button, Dialog, Icon, Notice, SIGNATURE_HOLD_MS, Spinner } from '@/components/ui-system';
 import { useAuth } from '@/lib/auth-context';
 import { SignaturePad, type SignatureResult } from './SignaturePad';
 import type { UserRole } from '@/lib/auth-context';
@@ -99,7 +99,7 @@ export function ApprovalGate({
       {/* Stays mounted while the approval applies (hidden), so a refused approval leaves the signature as drawn. */}
       {isLoggedIn && isAuthorized && !done && (
         <div className={saving ? 'hidden' : 'flex flex-col gap-3'}>
-          {error && <p role="alert" className="rounded-control border border-danger-line bg-danger-soft px-3 py-2 font-sans text-body-sm text-danger">{error}</p>}
+          {error && <Notice tone="danger" title={error} />}
           <SignaturePad signerName={displayName} userEmail={user?.email} actionLabel={actionLabel} onSign={handleSign} onCancel={onCancel} preferSaved={preferSavedSignature} />
         </div>
       )}

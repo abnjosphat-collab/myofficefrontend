@@ -6,7 +6,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Button, Field, FormDialog, IconButton, Input, PersonNameInput, Textarea } from '@/components/ui-system';
+import { Button, Field, FormDialog, IconButton, Input, Notice, PersonNameInput, Textarea } from '@/components/ui-system';
 import { fmtDateTime } from '@/components/shared/utils';
 import type { StockIssue, StockMovement } from './types';
 
@@ -76,7 +76,7 @@ export function EditIssueDialog({ issue, onClose, onSave }: {
       onSubmit={submit}
     >
       <div className="flex flex-col gap-4">
-        {error && <p role="alert" className="font-sans text-body-sm font-medium text-danger">{error}</p>}
+        {error && <Notice tone="danger" title={error} />}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Issued to" required>
             <PersonNameInput value={recipient} onChange={setRecipient} placeholder="Type to search employees" />

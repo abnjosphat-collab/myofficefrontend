@@ -64,22 +64,14 @@ export function AnimatedIconSection() {
   const [bounces, setBounces] = useState(0);
   const [wiggles, setWiggles] = useState(0);
   const [repeats, setRepeats] = useState(0);
-  const [pulse, setPulse] = useState(true);
-  const [rotate, setRotate] = useState(true);
-  const [connecting, setConnecting] = useState(true);
-  const [selected, setSelected] = useState(true);
   const [badge, setBadge] = useState(true);
   return (
-    <Panel title="Animated icons" description="One meaning per effect. Discrete effects fire on change, never on mount; indefinite effects run while their condition holds.">
+    <Panel title="Animated icons" description="One meaning per effect. Discrete effects fire on change, never on mount. Ongoing activity is Spinner/LoadingPulse work, never a glyph loop.">
       <div className="flex flex-col gap-4">
         <DemoRow label="bounce" hint="it happened / it arrived" control={<Button size="sm" onClick={() => setBounces(n => n + 1)}>Notify</Button>} visual={<AnimatedIcon name="bell" effect="bounce" trigger={bounces} size="md" />} />
         <DemoRow label="bounce ×3" hint="optional repeat count, never forever" control={<Button size="sm" onClick={() => setRepeats(n => n + 1)}>Fire ×3</Button>} visual={<AnimatedIcon name="check" effect="bounce" trigger={repeats} repeat={2} size="md" />} />
         <DemoRow label="wiggle" hint="a next step you might overlook" control={<Button size="sm" onClick={() => setWiggles(n => n + 1)}>Validate</Button>} visual={<AnimatedIcon name="warning" effect="wiggle" trigger={wiggles} size="md" />} />
-        <DemoRow label="pulse" hint="ongoing activity" control={<Button size="sm" aria-pressed={pulse} onClick={() => setPulse(v => !v)}>{pulse ? 'Stop' : 'Start'}</Button>} visual={<AnimatedIcon name="sync" effect="pulse" active={pulse} size="md" />} />
-        <DemoRow label="rotate" hint="a task in progress (spinners only)" control={<Button size="sm" aria-pressed={rotate} onClick={() => setRotate(v => !v)}>{rotate ? 'Stop' : 'Start'}</Button>} visual={<AnimatedIcon name="sync" effect="rotate" active={rotate} size="md" />} />
-        <DemoRow label="connecting" hint="trying to reach the server" control={<Button size="sm" aria-pressed={connecting} onClick={() => setConnecting(v => !v)}>{connecting ? 'Stop' : 'Start'}</Button>} visual={<AnimatedIcon name="sync" effect="connecting" active={connecting} size="md" />} />
-        <DemoRow label="scale" hint="this is the selected one (persists)" control={<Button size="sm" aria-pressed={selected} onClick={() => setSelected(v => !v)}>{selected ? 'Deselect' : 'Select'}</Button>} visual={<AnimatedIcon name="check" effect="scale" active={selected} size="md" />} />
-        <DemoRow label="appear / disappear" hint="it came or went (presence)" control={<Button size="sm" aria-pressed={badge} onClick={() => setBadge(v => !v)}>{badge ? 'Hide' : 'Show'}</Button>} visual={<Presence visible={badge}><AnimatedIcon name="starred" effect="appear" size="md" /></Presence>} />
+        <DemoRow label="appear" hint="it came (presence fade)" control={<Button size="sm" aria-pressed={badge} onClick={() => setBadge(v => !v)}>{badge ? 'Hide' : 'Show'}</Button>} visual={<Presence visible={badge}><AnimatedIcon name="starred" effect="appear" size="md" /></Presence>} />
       </div>
     </Panel>
   );

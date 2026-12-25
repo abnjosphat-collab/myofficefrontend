@@ -289,7 +289,7 @@ export function MovementForm({ kind, initialTool, initialEmployee, tools, employ
           <EvidencePicker value={evidence} onChange={setEvidence} addFiles={addFiles} />
         </div>
       </details>
-      {formError && <p role="alert" className="flex items-start gap-1.5 font-sans text-body-sm font-medium text-danger"><Icon name="warning" size="sm" />{formError}</p>}
+      {formError && <Notice tone="danger" title={formError} />}
       <Footer><Button type="button" onClick={onCancel}>Cancel</Button><Button type="submit" variant="primary" pending={saving}>{saving ? 'Saving…' : TITLES[kind]}</Button></Footer>
       <p className="font-sans text-caption text-ink-muted">This action is saved in the tool history.</p>
     </form>
