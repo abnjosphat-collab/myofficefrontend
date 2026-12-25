@@ -14,7 +14,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
 import { ShellSearch } from './ShellSearch';
 
 const CATEGORIES = [{
-  title: 'Core',
+  id: 'core', title: 'Core', description: 'Core modules', icon: Users,
   modules: [{ icon: Users, title: 'Personnel', description: 'People register', href: '/employees', tags: ['people'] }],
 }];
 
