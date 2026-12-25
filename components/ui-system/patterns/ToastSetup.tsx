@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from 'react';
 import { Toaster } from 'sonner';
 import { AnimatedIcon } from '../motion/AnimatedIcon';
+import { TOAST_MS } from '../motion/presets';
 
 /**
  * The error toast's icon wiggles once. Discrete effects fire on trigger
@@ -33,7 +34,7 @@ export function MotionToaster() {
       gap={8}
       swipeDirections={['bottom', 'left', 'right']}
       toastOptions={{
-        duration: 4000,
+        duration: TOAST_MS,
         style: {
           fontFamily: 'var(--mo-font-body)',
           border: '1px solid var(--mo-line)',

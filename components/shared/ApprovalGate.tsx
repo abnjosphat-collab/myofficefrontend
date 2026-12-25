@@ -3,7 +3,7 @@
 // has a dialog role, traps focus, closes on Escape and the close button, and cannot be dismissed while the approval is applying.
 'use client';
 import { useState } from 'react';
-import { Button, Dialog, Icon, Spinner } from '@/components/ui-system';
+import { Button, Dialog, Icon, SIGNATURE_HOLD_MS, Spinner } from '@/components/ui-system';
 import { useAuth } from '@/lib/auth-context';
 import { SignaturePad, type SignatureResult } from './SignaturePad';
 import type { UserRole } from '@/lib/auth-context';
@@ -55,7 +55,7 @@ export function ApprovalGate({
     try {
       await onConfirm(sig);
       setDone(true);
-      setTimeout(onCancel, 450);
+      setTimeout(onCancel, SIGNATURE_HOLD_MS);
     } catch (e) {
       // The caller has already said why; keep the gate open so the signature is not lost.
       setError((e as Error).message || 'The approval was not applied.');

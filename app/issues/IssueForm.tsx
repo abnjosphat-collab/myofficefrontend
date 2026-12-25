@@ -5,7 +5,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { PersonNameInput } from '@/components/ui-system';
 import { toast } from 'sonner';
-import { Button, Combobox, Field, Icon, IconButton, Input, Notice, Panel, useRefusedSubmit } from '@/components/ui-system';
+import { Button, Combobox, Field, Icon, IconButton, Input, Notice, Panel, useRefusedSubmit, TOAST_WARNING_MS } from '@/components/ui-system';
 import { formatCurrency, lineTotal, nowLocal } from '@/components/shared/utils';
 import { searchSpares } from '@/lib/spareSearch';
 import { invalidateSparesCache } from '@/hooks/useLookups';
@@ -124,7 +124,7 @@ export const IssueForm = forwardRef<IssueFormHandle, IssueFormProps>(function Is
       });
       invalidateSparesCache();
       toast.success((made.stock?.length ?? 0) > 0 ? 'Issue recorded and the stock taken off.' : 'Issue recorded.');
-      (made.stock_warnings ?? []).forEach(w => toast.warning(w, { duration: 10_000 }));
+      (made.stock_warnings ?? []).forEach(w => toast.warning(w, { duration: TOAST_WARNING_MS }));
       setRecipient(''); setNotes(''); setIssuedAt(nowLocal()); setItems([blankItem()]); setTouched(false);
       await onRecorded();
     } catch (e) { setError((e as Error).message || 'The issue could not be recorded.'); }

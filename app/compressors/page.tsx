@@ -9,7 +9,7 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import Link from 'next/link';
 import { AppShell } from '@/components/app-shell';
-import { Button, DataRegion, Disclosure, EmptyState, Icon, IconButton, Input, MetricGrid, MetricTile, MotionList, MotionListItem, PageHeader, Presence, Segmented, Select, ZoomLink, deriveDataStatus, isTransientStatus } from '@/components/ui-system';
+import { Button, DataRegion, Disclosure, EmptyState, Icon, IconButton, Input, MetricGrid, MetricTile, MotionList, MotionListItem, PageHeader, Presence, Segmented, Select, ZoomLink, deriveDataStatus, isTransientStatus, JUST_SAVED_MS } from '@/components/ui-system';
 import { useLookupList } from '@/hooks/useLookups';
 import { formatDate, formatWeekday } from '@/lib/format';
 import { AnalyticsTab } from './AnalyticsTab';
@@ -72,7 +72,7 @@ function CompressorFloor() {
   const kick = (id: number) => setKicks(k => ({ ...k, [id]: (k[id] ?? 0) + 1 }));
   const { signal } = useFloorSignals();
 
-  useEffect(() => { if (justSaved == null) return; const t = window.setTimeout(() => setJustSaved(null), 1400); return () => window.clearTimeout(t); }, [justSaved]);
+  useEffect(() => { if (justSaved == null) return; const t = window.setTimeout(() => setJustSaved(null), JUST_SAVED_MS); return () => window.clearTimeout(t); }, [justSaved]);
 
   const locations = useMemo(() => [...new Set([...lookupLocations, ...compressors.map(c => c.location).filter(Boolean)])].sort(), [lookupLocations, compressors]);
   const shown = useMemo(() => compressors.filter(c => (location === ALL || c.location === location) && (statusF === ALL || c.status === statusF)), [compressors, location, statusF]);

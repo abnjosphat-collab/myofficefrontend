@@ -4,7 +4,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { AppShell } from '@/components/app-shell';
-import { Button, DataRegion, DataTable, Dialog, EmptyState, ExportButton, Input, MetricGrid, MetricTile, Notice, PageHeader, Panel, RowActions, SearchField, StatusBadge, Tabs, TabsContent, TabsList, TabsTrigger, Toolbar, UpdatedCaption, deriveDataStatus, isTransientStatus, sortRows, useConfirm, type Column, type SortState, FilterField, Fact, FactList, DetailActions, EXPORT_CHECK_MS, useActionFeedback, BulkBar, useBulkSelection, rowId } from '@/components/ui-system';
+import { Button, DataRegion, DataTable, Dialog, EmptyState, ExportButton, Input, MetricGrid, MetricTile, Notice, PageHeader, Panel, RowActions, SearchField, StatusBadge, Tabs, TabsContent, TabsList, TabsTrigger, Toolbar, UpdatedCaption, deriveDataStatus, isTransientStatus, sortRows, useConfirm, type Column, type SortState, FilterField, Fact, FactList, DetailActions, EXPORT_CHECK_MS, TOAST_WARNING_MS, useActionFeedback, BulkBar, useBulkSelection, rowId } from '@/components/ui-system';
 import { useBulkDelete } from '@/lib/useBulkDelete';
 import { fmtDateTime, formatCurrency, formatCurrencyShort, lineTotal } from '@/components/shared/utils';
 import { useAuth } from '@/lib/auth-context';
@@ -63,7 +63,7 @@ function IssuesContent() {
 
   const remove = async (i: StockIssue) => {
     if (!await confirm({ title: 'Delete this issue record?', message: `${i.recipient_name}, ${fmtDateTime(i.issued_at)}. This cannot be undone.`, confirmLabel: 'Delete', destructive: true })) return;
-    try { const done = await deleteIssue(i.id); invalidateSparesCache(); setViewingId(null); toast.success((done?.stock?.length ?? 0) > 0 ? 'Issue record deleted and its stock put back.' : 'Issue record deleted.'); (done?.stock_warnings ?? []).forEach(w => toast.warning(w, { duration: 10_000 })); await refresh(); }
+    try { const done = await deleteIssue(i.id); invalidateSparesCache(); setViewingId(null); toast.success((done?.stock?.length ?? 0) > 0 ? 'Issue record deleted and its stock put back.' : 'Issue record deleted.'); (done?.stock_warnings ?? []).forEach(w => toast.warning(w, { duration: TOAST_WARNING_MS })); await refresh(); }
     catch (e) { toast.error(`The record was not deleted: ${(e as Error).message}`); }
   };
   const fb = useActionFeedback(EXPORT_CHECK_MS);
@@ -212,7 +212,7 @@ function IssuesContent() {
             const done = await updateIssue(issue.id, payload);
             invalidateSparesCache();
             toast.success('Issue record updated.');
-            (done?.stock_warnings ?? []).forEach(w => toast.warning(w, { duration: 10_000 }));
+            (done?.stock_warnings ?? []).forEach(w => toast.warning(w, { duration: TOAST_WARNING_MS }));
             setEditingId(null);
             await refresh();
             return done;
