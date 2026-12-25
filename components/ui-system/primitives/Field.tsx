@@ -171,6 +171,9 @@ export function FieldGroup({ label, description, error, required, optional, clas
 /** Shared look for text-entry controls and select triggers. */
 export const controlClasses = [
   'focus-ring w-full min-w-0 rounded-control border border-line-control bg-surface-raised px-3 font-sans text-body text-ink',
+  // Phones auto-zoom a focused text field under 16px and often stay zoomed: on touch devices the typed text
+  // floor is 16px, while the owner's text-scale preference still wins above it. Desktop sizing is untouched.
+  'pointer-coarse:text-[max(16px,var(--text-body))]',
   'placeholder:text-ink-subtle',
   'transition-[border-color,box-shadow] duration-[var(--mo-duration-base)] ease-standard',
   'hover:border-line-strong focus-visible:border-focus',

@@ -67,7 +67,7 @@ export const SearchField = forwardRef<HTMLInputElement, SearchFieldProps>(functi
           if (!event.defaultPrevented && event.key === 'Escape' && value) { event.preventDefault(); onValueChange(''); }
         }}
         className={cn(
-          'focus-ring h-9 w-full min-w-0 rounded-control border border-line-control bg-surface-raised pl-9 pr-9 font-sans text-body text-ink placeholder:text-ink-subtle',
+          'focus-ring h-9 w-full min-w-0 rounded-control border border-line-control bg-surface-raised pl-9 pr-9 font-sans text-body text-ink placeholder:text-ink-subtle pointer-coarse:text-[max(16px,var(--text-body))]',
           'transition-[border-color,box-shadow] duration-[var(--mo-duration-base)] ease-standard hover:border-line-strong focus-visible:border-focus pointer-coarse:h-11',
           '[&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden',
           className,
