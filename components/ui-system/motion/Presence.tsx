@@ -191,7 +191,7 @@ export function MotionListItem({ children, className, as = 'div', highlight = fa
   if (reduce) {
     const Item = as;
     return (
-      <Item ref={ref as (el: HTMLDivElement | HTMLLIElement | null) => void} className={cn('relative', className)}>
+      <Item ref={ref as (el: HTMLDivElement | HTMLLIElement | null) => void} className={cn('relative h-full', className)}>
         {highlight ? <HighlightWash key="wash" /> : null}
         {children}
       </Item>
@@ -202,7 +202,7 @@ export function MotionListItem({ children, className, as = 'div', highlight = fa
     <Item
       ref={ref as (el: HTMLDivElement | HTMLLIElement | null) => void}
       data-testid="motion-list-item"
-      className={cn('relative', className)}
+      className={cn('relative h-full', className)}
       style={collapse ? { overflow: 'hidden' } : undefined}
       initial={enter.initial}
       animate={enter.animate}
