@@ -253,7 +253,13 @@
       "scope": "Rendered with a fixture session at 1440, 820, 390 px and the other spec viewports (desktop day list, phone list and phone editor panel screenshots inspected); route spec ALL CHECKS PASSED: one-tap Standard/Off/Night recording, custom-times editor panel with Escape/focus return, fill-range and crew-day writes that never overwrite entered or derived days, derived leave-day protection, download summary, period navigation, zero employee API requests from the register (shell lookup only). Synthetic fixtures only; analysis, models and fewest-steps plan at workspace docs/handoffs/nec-timesheets-experimental-2026-12/ANALYSIS_AND_PLAN.md. No live data.",
       "note": "Experimental prototype: person-first NEC recording loop (one-tap Standard/Night/Off per day, right-hand editor panel, guided unfilled jump, crew-day bar) over synthetic people, with the durable 208-cap/floor/excess and standby-run rules. The real /timesheets module is untouched; Excel/PDF parity and scan import are documented backlog."
     },
-    "/leave-management": {
+    "/experimental/person-record": {
+    "status": "verified",
+    "date": "2026-12-25",
+    "scope": "Rendered with a fixture session at 1440 and the spec viewports (desktop record and switched-person screenshots inspected; phone key-status screenshot inspected); route spec ALL CHECKS PASSED: first-active-person card (key status cells, person details, recent audit activity), sidebar Experimental link href, Edit record href to /employees?highlight=&edit=, Activity tab full audit list, Documents tab name-matched results, picker switching updates the record and ?id=. Fixture rows only; the page itself reads the live register hooks. Edit deep link additionally probed: /employees?highlight=X0001&edit=1 opens the Edit Ann Alpha form.",
+    "note": "Experimental module: one person's record in the Denford CV Lifted Drop 3D card treatment (ivory card, halo + directional cast, gold frame, corner accent, #C5C9CC finish stroke) over live register data. Tabs: Overview (cells + details + recent activity for managers), Activity (server audit log, managers), Documents (name-matched search + open in Documents). Editing is handed to the Employees register form via ?edit= (auto-opens once). Sidebar: Experimental > Lifted person record. The earlier static prototype page (public/myoffice-lifted-card-example.html, #165-#167) is superseded and removed."
+  },
+  "/leave-management": {
       "status": "verified",
       "date": "2026-10-04",
       "scope": "Requested in a browser with a fixture session; lands on /leaves.",
