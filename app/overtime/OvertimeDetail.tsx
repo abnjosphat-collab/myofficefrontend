@@ -2,7 +2,7 @@
 // apply to it (approve or reject while it is pending, edit, delete).
 'use client';
 
-import { Button, Dialog, StatusBadge, Fact, FactList, DetailActions } from '@/components/ui-system';
+import { Drawer, Button, StatusBadge, Fact, FactList, DetailActions } from '@/components/ui-system';
 import { fmtDate, fmtDateTime, formatCurrency } from '@/components/shared/utils';
 import { overtimeCostCentre } from './calcOvertime';
 import { payoutMeta, planningMeta, statusMeta, typeMeta } from './overtimeMeta';
@@ -21,8 +21,8 @@ export function OvertimeDetail({ record, takenLeave, onClose, onEdit, onDelete, 
   const planning = r ? planningMeta(r.planning_status) : null;
   const payout = r ? payoutMeta(r.payout_method) : null;
   return (
-    <Dialog placement="right"
-      open={!!r} onOpenChange={o => { if (!o) onClose(); }} size="lg" zoomId={r ? `overtime:rec:${r.id}` : undefined}
+    <Drawer
+      open={!!r} onOpenChange={o => { if (!o) onClose(); }} zoomId={r ? `overtime:rec:${r.id}` : undefined}
       title={r ? `${r.employee_name}` : 'Overtime request'} description={r ? [r.employee_id, r.position].filter(Boolean).join(', ') : undefined}
       footer={r && (
         <DetailActions onDelete={() => onDelete(r)} onClose={onClose} onEdit={() => onEdit(r)}>
@@ -70,6 +70,6 @@ export function OvertimeDetail({ record, takenLeave, onClose, onEdit, onDelete, 
 
         </div>
       )}
-    </Dialog>
+    </Drawer>
   );
 }

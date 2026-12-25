@@ -91,11 +91,8 @@ const SETTIMEOUT_ALLOW = new Set([
   // 800 ms history-persist debounce + 150 ms blur-commit race guard
   // (click-on-suggestion fires first); bespoke combobox timers, not motion.
   'components/shared/PredictiveInput.tsx',
-  // Prototype sheet focus-return after close (220 ms exit wait). These
-  // bespoke sheets fold onto Dialog in the overlay consolidation, which
-  // owns focus return and removes the timer; until then they are named here.
-  'app/experimental/employees/page.tsx',
-  'app/experimental/nec-timesheets/page.tsx',
+  // The experimental prototype sheets folded onto Drawer/Dialog in the
+  // overlay consolidation (25 Dec 2026); their focus-return timers are gone.
 ]);
 // The dev motion gallery demonstrates raw values on purpose.
 const SETTIMEOUT_ALLOW_DIRS = ['app/dev/'];

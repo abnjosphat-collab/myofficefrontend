@@ -3,7 +3,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Button, Dialog, EmptyState, Icon, IconButton, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger, StatusBadge, Fact, FactList, DetailActions, ZoomLink } from '@/components/ui-system';
+import { Drawer, Button, EmptyState, Icon, IconButton, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger, StatusBadge, Fact, FactList, DetailActions, ZoomLink } from '@/components/ui-system';
 import { fmtDate } from '@/components/shared/utils';
 import { formatMineNumber } from '@/lib/registerMatch';
 import { normalizeSection } from '@/lib/sections';
@@ -83,8 +83,8 @@ export function EmployeePPEDetail({ employee, onClose, onIssue, actions, readOnl
   const archivable = items.filter(r => r.status !== 'archived').length;
   const personnelLink = personnelHref ? <Button asChild variant="secondary" icon="employees"><Link href={personnelHref}>View personnel profile</Link></Button> : null;
   return (
-    <Dialog placement="right"
-      open={!!e} onOpenChange={o => { if (!o) onClose(); }} size="lg" zoomId={e ? `ppe:holder:${e.employee_id}` : undefined} title={e?.employee_name ?? 'Employee'} description={e ? [formatMineNumber(e.employee_id), e.position, e.section ? normalizeSection(e.section) : ''].filter(Boolean).join(', ') : undefined}
+    <Drawer
+      open={!!e} onOpenChange={o => { if (!o) onClose(); }} zoomId={e ? `ppe:holder:${e.employee_id}` : undefined} title={e?.employee_name ?? 'Employee'} description={e ? [formatMineNumber(e.employee_id), e.position, e.section ? normalizeSection(e.section) : ''].filter(Boolean).join(', ') : undefined}
       footer={e && (readOnly ? (<DetailActions onClose={onClose}>{personnelLink}</DetailActions>) : (<DetailActions onClose={onClose}>{personnelLink}<ZoomLink zoomId="ppe:new" inline><Button variant="primary" icon="plus" onClick={() => onIssue(e)}>Issue PPE</Button></ZoomLink></DetailActions>))}
     >
       {e && (
@@ -125,7 +125,7 @@ export function EmployeePPEDetail({ employee, onClose, onIssue, actions, readOnl
         </>)}
         </>
       )}
-    </Dialog>
+    </Drawer>
   );
 }
 
@@ -133,7 +133,7 @@ export function PPEItemDetail({ item: r, onClose, onEdit, readOnly = false, onCo
   const cond = r ? conditionMeta(r.condition) : null;
   const earlierIssues = r?.issue_history ?? [];
   return (
-    <Dialog placement="right" open={!!r} onOpenChange={o => { if (!o) onClose(); }} size="md" zoomId={r ? `ppe:item:${r.id}` : undefined} title={r ? typeName(r.ppe_type) : 'PPE item'} description={r ? `${r.employee_name}, ${r.employee_id}` : undefined}
+    <Drawer open={!!r} onOpenChange={o => { if (!o) onClose(); }} zoomId={r ? `ppe:item:${r.id}` : undefined} title={r ? typeName(r.ppe_type) : 'PPE item'} description={r ? `${r.employee_name}, ${r.employee_id}` : undefined}
       footer={r && (<DetailActions onClose={onClose} onEdit={readOnly ? undefined : () => onEdit(r)}>{!readOnly && onCorrectIssue && <Button onClick={() => onCorrectIssue(r, { kind: 'current' })}>Correct date</Button>}</DetailActions>)}>
       {r && cond && (
         <div className="flex flex-col gap-4">
@@ -154,6 +154,6 @@ export function PPEItemDetail({ item: r, onClose, onEdit, readOnly = false, onCo
           )}
         </div>
       )}
-    </Dialog>
+    </Drawer>
   );
 }

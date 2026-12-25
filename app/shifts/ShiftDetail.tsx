@@ -2,7 +2,7 @@
 // blocks, standby periods, scheduled events and notes.
 'use client';
 
-import { Dialog, Progress, StatusBadge, Fact, FactList, FactSection, DetailActions } from '@/components/ui-system';
+import { Drawer, Progress, StatusBadge, Fact, FactList, FactSection, DetailActions } from '@/components/ui-system';
 import { ContactButtons } from '@/components/shared/ContactButtons';
 import { fmtDate } from '@/components/shared/utils';
 import { cycleProgress, daysUntilNextOn, todayStatus } from './calcShifts';
@@ -22,9 +22,8 @@ export function ShiftDetail({ assignment: a, onClose, onEdit, onDelete }: { assi
   const next = a && status === 'off' ? daysUntilNextOn(a) : null;
 
   return (
-    <Dialog
-      placement="right"
-      open={!!a} onOpenChange={o => { if (!o) onClose(); }} size="lg" zoomId={a ? `shifts:rec:${a.id}` : undefined}
+    <Drawer
+      open={!!a} onOpenChange={o => { if (!o) onClose(); }} zoomId={a ? `shifts:rec:${a.id}` : undefined}
       title={a?.employee_name ?? 'Assignment'} description={a ? `${a.designation || 'No designation'}, ${a.department || 'no department'}` : undefined}
       footer={a && (<DetailActions onDelete={() => onDelete(a)} deleteLabel="Remove" onClose={onClose} onEdit={() => onEdit(a)} editLabel="Edit assignment" />)}
     >
@@ -69,6 +68,6 @@ export function ShiftDetail({ assignment: a, onClose, onEdit, onDelete }: { assi
           {a.notes && <FactSection title="Notes"><p className="whitespace-pre-wrap rounded-control bg-surface-subtle p-3 font-sans text-body text-ink [overflow-wrap:anywhere]">{a.notes}</p></FactSection>}
         </div>
       )}
-    </Dialog>
+    </Drawer>
   );
 }

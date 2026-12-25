@@ -7,8 +7,8 @@
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { AppShell } from '@/components/app-shell';
-import {
-  Button, DataRegion, Dialog, EmptyState, MetricGrid, MetricTile, MotionList, MotionListItem, Notice, PageHeader,
+import { Drawer,
+  Button, DataRegion, EmptyState, MetricGrid, MetricTile, MotionList, MotionListItem, Notice, PageHeader,
   RecordCard, Segmented, Select, StatusBadge, Tag, UpdatedCaption, deriveDataStatus, isTransientStatus,
 } from '@/components/ui-system';
 import { api } from '@/lib/apiClient';
@@ -53,7 +53,7 @@ function RecordDetailDialog({ recordId, onClose }: { recordId: number | null; on
   }, [recordId]);
   const byItem = useMemo(() => new Map((record?.results ?? []).map(r => [r.item_id, r])), [record]);
   return (
-    <Dialog placement="right" size="lg" open={recordId !== null} onOpenChange={o => { if (!o) onClose(); }}
+    <Drawer open={recordId !== null} onOpenChange={o => { if (!o) onClose(); }}
       title={template ? template.title : 'Checklist record'}
       description={record ? `${formatDate(record.checklist_date)}${record.performed_by ? ` · ${record.performed_by}` : ''}${record.job_card_ref ? ` · Job card ${record.job_card_ref}` : ''}` : 'Loading…'}
       footer={<Button variant="secondary" onClick={onClose}>Close</Button>}>
@@ -84,7 +84,7 @@ function RecordDetailDialog({ recordId, onClose }: { recordId: number | null; on
           ))}
         </div>
       )}
-    </Dialog>
+    </Drawer>
   );
 }
 

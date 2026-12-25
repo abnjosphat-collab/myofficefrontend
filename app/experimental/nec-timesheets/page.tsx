@@ -8,7 +8,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppShell } from '@/components/app-shell';
-import { Button, Checkbox, Field, IconButton, Input, PageHeader, Select, StatusBadge, cn } from '@/components/ui-system';
+import { Button, Checkbox, Dialog, Field, IconButton, Input, PageHeader, Select, StatusBadge, cn, useDismissGuard } from '@/components/ui-system';
 import { formatDate, formatMonth, formatWeekday } from '@/lib/format';
 import { PROTO_PEOPLE, initialDaysByPerson, type ProtoDay, type ProtoDayKind, type ProtoPerson } from './fixtures';
 import { NEC_REG_CAP, applyCrewDay, applyFill, calcHours, completionOf, entryTimes, isDerivedCovered, isoDate, necPeriodFor, nightOverlapHours, periodDayIsos, periodTotals } from './calcXnec';
@@ -71,11 +71,6 @@ function NecPrototype() {
 
   // Day editor panel (right-hand, stretches to the midway point; same motion contract as the employee prototype).
   const [editorIdx, setEditorIdx] = useState<number | null>(null);
-  const [entered, setEntered] = useState(false);
-  const [closing, setClosing] = useState(false);
-  const closingRef = useRef(false);
-  const closeRef = useRef<HTMLButtonElement | null>(null);
-  const openerRef = useRef<string | null>(null);
   const [formKind, setFormKind] = useState<ProtoDayKind>('standard');
   const [formStart, setFormStart] = useState('07:00');
   const [formEnd, setFormEnd] = useState('17:00');
@@ -105,49 +100,29 @@ function NecPrototype() {
 
   const [summaryOpen, setSummaryOpen] = useState(false);
 
-  useEffect(() => {
-    if (editorIdx === null) return;
-    closeRef.current?.focus();
-    const raf = requestAnimationFrame(() => setEntered(true));
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => { cancelAnimationFrame(raf); document.body.style.overflow = prevOverflow; };
-  }, [editorIdx]);
 
-  const closeEditor = useCallback((returnFocus: boolean) => {
-    if (closingRef.current) return;
-    closingRef.current = true;
-    const opener = openerRef.current;
-    setClosing(true);
-    window.setTimeout(() => {
-      setEditorIdx(null);
-      setClosing(false);
-      closingRef.current = false;
-      setEntered(false);
-      openerRef.current = null;
-      if (returnFocus && opener) document.querySelector<HTMLElement>(`[data-xnec-day="${opener}"]`)?.focus();
-    }, 220);
-  }, []);
 
-  useEffect(() => {
-    if (editorIdx === null) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closeEditor(true); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [editorIdx, closeEditor]);
+  const [openedForm, setOpenedForm] = useState<{ kind: ProtoDayKind; start: string; end: string; standby: boolean; notes: string } | null>(null);
+  const editorDirty = openedForm !== null && (formKind !== openedForm.kind || formStart !== openedForm.start || formEnd !== openedForm.end || formStandby !== openedForm.standby || formNotes !== openedForm.notes);
+  const { guardClose } = useDismissGuard({ when: editorDirty, message: 'Day edits are not saved yet.' });
+  const closeEditor = useCallback(() => { setOpenedForm(null); setEditorIdx(null); }, []);;
+
+
 
   const openEditor = (idx: number) => {
     const d = days[idx];
     const t = entryTimes(d, person);
-    openerRef.current = `${person.id}:${d.date}`;
-    setClosing(false);
-    closingRef.current = false;
-    setEntered(false);
-    setFormKind(d.kind === 'blank' ? (isDerivedCovered(d) ? 'standard' : person.shiftKind === 'night' ? 'night' : 'standard') : d.kind);
-    setFormStart(d.start ?? t?.start ?? '07:00');
-    setFormEnd(d.end ?? t?.end ?? '17:00');
-    setFormStandby(!!d.standby);
-    setFormNotes(d.notes ?? '');
+    const kind = d.kind === 'blank' ? (isDerivedCovered(d) ? 'standard' : person.shiftKind === 'night' ? 'night' : 'standard') : d.kind;
+    const start = d.start ?? t?.start ?? '07:00';
+    const end = d.end ?? t?.end ?? '17:00';
+    const standby = !!d.standby;
+    const notes = d.notes ?? '';
+    setFormKind(kind);
+    setFormStart(start);
+    setFormEnd(end);
+    setFormStandby(standby);
+    setFormNotes(notes);
+    setOpenedForm({ kind, start, end, standby, notes });
     setEditorIdx(idx);
     setNotice(null);
   };
@@ -171,7 +146,7 @@ function NecPrototype() {
       : x));
     writeDays(person.id, next);
     setNotice(`${KIND_LABEL[kind]} saved for ${person.name}, ${dayTitle(editorDay.date)}${coveredNote}.`);
-    closeEditor(false);
+    closeEditor();
   };
 
   const clearEditorDay = () => {
@@ -179,7 +154,7 @@ function NecPrototype() {
     const next = days.map((x, i) => (i === editorIdx ? { ...x, kind: 'blank' as ProtoDayKind, start: undefined, end: undefined, standby: false, notes: '' } : x));
     writeDays(person.id, next);
     setNotice(`Cleared ${dayTitle(editorDay.date)} for ${person.name}. Derived days from Leaves/Overtime are kept.`);
-    closeEditor(false);
+    closeEditor();
   };
 
   const fillKindFor = (idx: number): 'standard' | 'night' | 'off' =>
@@ -398,26 +373,22 @@ function NecPrototype() {
         </ul>
       </section>
 
-      {editorDay && (
-        <>
-          <div
-            aria-hidden="true"
-            onClick={() => closeEditor(true)}
-            className={cn('fixed inset-0 z-40 bg-ink/30 transition-opacity duration-200', closing || !entered ? 'opacity-0' : 'opacity-100')}
-          />
-          <aside aria-label={`Edit day for ${person.name}`} className="fixed inset-y-0 right-0 z-50">
-            <section className={cn(
-              'flex h-full w-screen flex-col overflow-hidden rounded-l-card border border-r-0 border-line bg-surface shadow-card transition-transform duration-300 ease-standard motion-reduce:transition-none sm:w-[50vw]',
-              closing || !entered ? 'translate-x-full' : 'translate-x-0',
-            )}>
-              <header className="flex shrink-0 flex-wrap items-start justify-between gap-x-4 gap-y-2 px-4 pt-4 sm:px-5">
-                <div className="min-w-0">
-                  <h2 className="font-sans text-label font-semibold text-ink">{dayTitle(editorDay.date)}</h2>
-                  <p className="mt-0.5 font-sans text-body-sm text-ink-muted">{person.name} · {person.employeeId} · {person.position}</p>
-                </div>
-                <IconButton ref={closeRef} icon="close" variant="ghost" label="Close day editor" onClick={() => closeEditor(true)} />
-              </header>
-              <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pb-5 pt-3 sm:px-5">
+      <Dialog
+        open={editorIdx !== null}
+        onOpenChange={o => { if (!o) closeEditor(); }}
+        onRequestClose={() => guardClose(closeEditor)}
+        placement="right"
+        className="sm:max-w-[50vw]"
+        title={editorDay ? dayTitle(editorDay.date) : 'Day editor'}
+        description={person.name + ' · ' + person.employeeId + ' · ' + person.position}
+        footer={<>
+          <Button variant="ghost" onClick={closeEditor}>Cancel</Button>
+          {editorDay && editorDay.kind !== 'blank' && <Button variant="danger-quiet" icon="delete" onClick={clearEditorDay}>Clear day</Button>}
+          <Button variant="primary" onClick={saveEditor}>Save day</Button>
+        </>}
+      >
+        {editorDay && (
+          <div className="flex flex-col gap-4">
                 {editorDay.derived?.leaveLabel && <p className="font-sans text-body-sm text-ink-muted">From Leaves: <strong className="text-ink">{editorDay.derived.leaveLabel}</strong> — 8h credited.</p>}
                 {editorDay.derived?.holidayPaid && <p className="font-sans text-body-sm text-ink-muted">Public holiday not worked — 8h credited.</p>}
                 {!!editorDay.derived?.ot15 && <p className="font-sans text-body-sm text-ink-muted">From Overtime: <strong className="text-ink">{editorDay.derived.ot15}h at 1.5×{editorDay.derived.pending ? ' (pending)' : ''}</strong> — added to the period total, not entered here.</p>}
@@ -447,17 +418,9 @@ function NecPrototype() {
                 <Checkbox label="Standby allowance" description="Part of a standby run: paid a flat 8 hours once per run for the period." checked={formStandby} onChange={e => setFormStandby(e.target.checked)} />
                 <Field label="Notes" optional><Input aria-label="Day notes" value={formNotes} onChange={e => setFormNotes(e.target.value)} placeholder="Optional" /></Field>
                 <p className="font-sans text-caption text-ink-muted">Overtime is not entered here — it comes from the Overtime module and shows on the day row.</p>
-                <div className="flex flex-wrap gap-2">
-                  <Button variant="primary" onClick={saveEditor}>Save day</Button>
-                  {editorDay.kind !== 'blank' && (
-                    <Button variant="danger-quiet" icon="delete" onClick={clearEditorDay}>Clear day</Button>
-                  )}
-                </div>
-              </div>
-            </section>
-          </aside>
-        </>
-      )}
+          </div>
+        )}
+      </Dialog>
     </div>
   );
 }

@@ -28,7 +28,7 @@ const spec = {
 
     // open Rutendo: the side panel carries the facts; Escape closes and returns focus to his row
     await page.getByRole('button', { name: /Rutendo Sibanda/ }).click();
-    const panel = page.getByRole('complementary', { name: 'Rutendo Sibanda' });
+    const panel = page.getByRole('dialog', { name: 'Rutendo Sibanda' });
     await panel.getByText('Pat Foreman').waitFor({ timeout: 8000 });
     check(await panel.getByText('C101', { exact: true }).isVisible(), 'the panel shows the mine number');
     const panelWidth = await panel.evaluate(el => el.offsetWidth);
@@ -37,14 +37,14 @@ const spec = {
     check(await panel.getByText('Not recorded').first().isVisible() === false, 'a filled record shows no Not recorded facts');
     await shot(page, 'person@1440');
     await page.keyboard.press('Escape');
-    await page.getByRole('complementary', { name: 'Rutendo Sibanda' }).waitFor({ state: 'detached', timeout: 8000 }).catch(() => {});
-    check(await page.getByRole('complementary', { name: 'Rutendo Sibanda' }).count() === 0, 'Escape closes the detail panel');
+    await page.getByRole('dialog', { name: 'Rutendo Sibanda' }).waitFor({ state: 'detached', timeout: 8000 }).catch(() => {});
+    check(await page.getByRole('dialog', { name: 'Rutendo Sibanda' }).count() === 0, 'Escape closes the detail panel');
     const focusedRow = await page.evaluate(() => document.activeElement?.getAttribute('data-proto-person'));
     check(focusedRow === '3', 'focus returns to the opened row after Escape', String(focusedRow));
 
     // Tendai has no phone or email: the panel says Not recorded instead of inventing values
     await page.getByRole('button', { name: /Tendai Sibanda/ }).click();
-    const tendaiPanel = page.getByRole('complementary', { name: 'Tendai Sibanda' });
+    const tendaiPanel = page.getByRole('dialog', { name: 'Tendai Sibanda' });
     await tendaiPanel.getByText('Not recorded').first().waitFor({ timeout: 8000 });
     check(await tendaiPanel.getByText('Not recorded').count() >= 2, 'blank phone and email read as Not recorded');
     await page.keyboard.press('Escape');
@@ -73,9 +73,13 @@ const spec = {
     check(await page.getByRole('button', { name: /Takudzwa Christopher/ }).isVisible(), 'the long-named person stays on one row on a phone');
     await shot(page, 'list@390');
     await page.getByRole('button', { name: /Rutendo Sibanda/ }).click();
-    const panel = page.getByRole('complementary', { name: 'Rutendo Sibanda' });
+    const panel = page.getByRole('dialog', { name: 'Rutendo Sibanda' });
     await panel.getByText('Pat Foreman').waitFor({ timeout: 8000 });
-    const box = await panel.boundingBox();
+    let box = await panel.boundingBox();
+    for (let i = 0; box && !(box.x <= 1 && box.width >= 380) && i < 16; i++) {
+      await page.waitForTimeout(250);
+      box = await panel.boundingBox();
+    }
     check(box !== null && box.x <= 1 && box.width >= 380, 'details open full-width from the right on a phone', JSON.stringify(box));
     await shot(page, 'person@390');
   },

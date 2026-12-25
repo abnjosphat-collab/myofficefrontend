@@ -72,7 +72,11 @@ Hooks should report `{ loading, loaded, error, errorStatus }`; `lib/useApiList.t
 **Dialogs.** `Dialog` is Radix Dialog with focus return to a still-connected opener, a scrollable body between a fixed header
 and footer, and `dismissible={false}` while saving. Focus opens on the first field when the body has one, else the title (`focusTitle` pins either). `FormDialog` is the one create/edit dialog: a real `<form>`, a submit
 button wired to it, a pending state that blocks double submit and dismissal, validation by returning `false`, and a save
-failure (thrown) shown inline **with the typed values kept**. Never close a form on failure. `useConfirm` is the one
+failure (thrown) shown inline **with the typed values kept**. Never close a form on failure.
+
+**Sheets (overlay rule, 25 Dec 2026).** `Drawer` (= Dialog `placement="right"` + phone drag-dismiss) is for read-mostly detail panels. Form sheets use `Dialog placement="right"` or `FormDialog` (no drag-dismiss while editing) with `useDismissGuard`/`onRequestClose` when dirty. Two documented exceptions: `SidebarFrame` builds its mobile nav drawer on Radix directly (brand-in-header left drawer), and `PredictiveInput` is the sanctioned free-text history/ghost-text input (Combobox is option-select only).
+
+`useConfirm` is the one
 confirmation (focus starts on Cancel so Enter cannot complete a destructive action).
 
 **Records.** `RecordCard` makes the *title* a native button (or caller-supplied link) stretched over the card, so the card
