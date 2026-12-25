@@ -3,6 +3,7 @@
 import { AnimatePresence, motion, useAnimate, usePresence, useReducedMotionConfig } from 'framer-motion';
 import { forwardRef, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode, type Ref } from 'react';
 import { FADE, SPRING } from './presets';
+import { cn } from '../foundations/cn';
 import { consumeZoomSource, lookupZoomSource, markZoomSourceUsed, registerZoomSource, unregisterZoomSource } from './zoomRegistry';
 
 export interface ZoomLinkProps {
@@ -37,7 +38,10 @@ export function ZoomLink({ zoomId, inline = false, className, children }: ZoomLi
   if (inline) {
     return <span ref={setRef as (el: HTMLSpanElement | null) => void} onClickCapture={markUsed} className={className} data-zoom-link={zoomId}>{children}</span>;
   }
-  return <div ref={setRef as (el: HTMLDivElement | null) => void} onClickCapture={markUsed} className={className} data-zoom-link={zoomId}>{children}</div>;
+  // h-full keeps the percentage-height chain intact for grid cards: li →
+  // this wrapper → card. Against an auto-height parent it resolves to auto,
+  // so non-grid uses are unaffected.
+  return <div ref={setRef as (el: HTMLDivElement | null) => void} onClickCapture={markUsed} className={cn('h-full', className)} data-zoom-link={zoomId}>{children}</div>;
 }
 
 interface Rect { x: number; y: number; width: number; height: number }

@@ -1,7 +1,8 @@
-import type { ReactNode } from 'react';
+import { Children, type ReactNode } from 'react';
 import { cn } from '../foundations/cn';
 import { Icon } from '../foundations/Icon';
 import { type } from '../foundations/typography';
+import { CountBadge } from '../primitives/Badge';
 import { cardVariants } from '../primitives/Card';
 import { Checkbox } from '../primitives/Checkbox';
 
@@ -65,6 +66,14 @@ export function RecordCard({ leading, eyebrow, title, subtitle, status, statusPl
   // One consistent status slot/row wherever it sits. On an openable card the badges let clicks
   // fall through to the stretched open button; a real control in the slot keeps its own click.
   const statusSlot = cn('relative z-10 flex min-h-6 max-w-full flex-wrap items-start gap-1.5', interactive && 'pointer-events-none [&_a]:pointer-events-auto [&_button]:pointer-events-auto');
+  // One-row cap (owner Q2, 25 Dec 2026): at most three badges plus a count of
+  // the rest, so the status row never wraps to a second line and pushes the
+  // facts down unevenly across a row of cards. Full status stays in detail.
+  const statusItems = status ? Children.toArray(status) : [];
+  const cappedStatus = statusItems.length > 3
+    ? <>{statusItems.slice(0, 3)}<CountBadge value={`+${statusItems.length - 3}`} /></>
+    : status;
+  const hasFooter = Boolean(meta || action || (footerStatus && status));
   return (
     <div
       className={cn(
@@ -88,7 +97,9 @@ export function RecordCard({ leading, eyebrow, title, subtitle, status, statusPl
         {leading && <div className="shrink-0">{leading}</div>}
         <div className="min-w-0 flex-1 basis-40">
           {eyebrow && <p className="truncate font-sans text-caption text-ink-muted tabular">{eyebrow}</p>}
-          <h3 className={cn(type.recordTitle, '[overflow-wrap:anywhere]')}>
+          {/* Two-line clamps (owner Q2): identity and prose never stretch a
+              grid row; the full text lives in the detail view the card opens. */}
+          <h3 className={cn(type.recordTitle, 'line-clamp-2 [overflow-wrap:anywhere]')}>
             {onOpen ? (
               <button
                 type="button"
@@ -101,32 +112,37 @@ export function RecordCard({ leading, eyebrow, title, subtitle, status, statusPl
               </button>
             ) : title}
           </h3>
-          {subtitle && <p className="mt-0.5 font-sans text-body-sm text-ink-muted [overflow-wrap:anywhere]">{subtitle}</p>}
+          {subtitle && <p className="mt-0.5 line-clamp-2 font-sans text-body-sm text-ink-muted [overflow-wrap:anywhere]">{subtitle}</p>}
         </div>
-        {status && !belowStatus && !footerStatus && <div className={statusSlot}>{status}</div>}
+        {status && !belowStatus && !footerStatus && <div className={statusSlot}>{cappedStatus}</div>}
       </div>
       {/* Below placement: the dedicated row under the identity, so one badge and two start in the
           same slot at every width (the header slot wraps under the subtitle only when it runs out
           of room). No status at all keeps a desktop-only spacer — facts stay level with
           neighbouring cards there, and the single-column mobile layout gains no empty gap. */}
-      {belowStatus && status && <div className={statusSlot}>{status}</div>}
+      {belowStatus && status && <div className={statusSlot}>{cappedStatus}</div>}
       {belowStatus && !status && <div aria-hidden="true" className="hidden sm:block sm:min-h-6" />}
       {facts && facts.length > 0 && (
         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 font-sans text-body-sm">
           {facts.map(fact => (
             <div key={fact.label} className="contents">
               <dt className="text-ink-muted">{fact.label}</dt>
-              <dd className="min-w-0 text-ink [overflow-wrap:anywhere]">{fact.value}</dd>
+              <dd className="min-w-0 line-clamp-2 text-ink [overflow-wrap:anywhere]">{fact.value}</dd>
             </div>
           ))}
         </dl>
       )}
-      {(meta || action || (footerStatus && status)) && (
+      {/* Reserved footer slot (owner Q2): the row always renders so a card
+          without meta/action keeps the same bottom band as its neighbours;
+          footers pin to the card foot via mt-auto either way. */}
+      {hasFooter ? (
         <div className={cn('mt-auto flex flex-wrap items-center gap-2 border-t border-line-subtle pt-3', !(footerStatus && status) && 'justify-between')}>
-          {footerStatus && status && <div className={cn(statusSlot, 'min-w-0 flex-1')}>{status}</div>}
+          {footerStatus && status && <div className={cn(statusSlot, 'min-w-0 flex-1')}>{cappedStatus}</div>}
           {meta && <div className="min-w-0 font-sans text-caption text-ink-muted">{meta}</div>}
           {action && <div className="relative z-10 ml-auto">{action}</div>}
         </div>
+      ) : (
+        <div aria-hidden="true" className="mt-auto min-h-6" />
       )}
     </div>
   );

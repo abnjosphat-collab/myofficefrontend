@@ -124,3 +124,50 @@ describe('RecordCard selection', () => {
     expect(onOpen).toHaveBeenCalledOnce();
   });
 });
+
+describe('RecordCard height contract (owner Q2, 25 Dec 2026)', () => {
+  it('clamps title, subtitle and fact values to two lines', () => {
+    const { container } = render(
+      <RecordCard
+        title="A very long pump name that would otherwise stretch the row"
+        subtitle="A long subtitle that would otherwise stretch the row"
+        facts={[{ label: 'Note', value: 'A long fact value that would otherwise stretch the row' }]}
+        onOpen={() => {}} openLabel="Open Pump A"
+      />,
+    );
+    expect(container.querySelector('h3')?.className).toContain('line-clamp-2');
+    expect(screen.getByText('A long subtitle that would otherwise stretch the row').className).toContain('line-clamp-2');
+    expect(screen.getByText('A long fact value that would otherwise stretch the row').className).toContain('line-clamp-2');
+  });
+
+  it('caps the status row at three badges plus a count of the rest', () => {
+    render(
+      <RecordCard
+        title="Pump A" onOpen={() => {}} openLabel="Open Pump A"
+        status={[
+          <span key="1">One</span>, <span key="2">Two</span>, <span key="3">Three</span>,
+          <span key="4">Four</span>, <span key="5">Five</span>,
+        ]}
+      />,
+    );
+    expect(screen.getByText('One')).toBeInTheDocument();
+    expect(screen.getByText('Three')).toBeInTheDocument();
+    expect(screen.queryByText('Four')).not.toBeInTheDocument();
+    expect(screen.queryByText('Five')).not.toBeInTheDocument();
+    expect(screen.getByText('+2')).toBeInTheDocument();
+  });
+
+  it('reserves the footer band when there is no footer content, without drawing the strip', () => {
+    const { container } = render(<RecordCard title="Pump A" facts={[{ label: 'Items', value: '3' }]} />);
+    const band = container.querySelector('div[aria-hidden="true"]');
+    expect(band?.className).toContain('mt-auto');
+    expect(band?.className).toContain('min-h-6');
+    expect(container.querySelector('.pt-3')).toBeNull();
+  });
+
+  it('renders the footer strip when meta is present', () => {
+    const { container } = render(<RecordCard title="Pump A" meta="Bay 2" facts={[{ label: 'Items', value: '3' }]} />);
+    expect(container.querySelector('.pt-3')).not.toBeNull();
+    expect(screen.getByText('Bay 2')).toBeInTheDocument();
+  });
+});

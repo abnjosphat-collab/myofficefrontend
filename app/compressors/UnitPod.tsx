@@ -19,14 +19,14 @@ export const UnitPod = memo(function UnitPod({ compressor, recordedToday, justSa
   return (
       <Slab
         accent={accent}
-        className={`group cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-focus ${justSaved ? s.saved : ''}`}
+        className={`group h-full cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-focus ${justSaved ? s.saved : ''}`}
         role="button"
         tabIndex={0}
         aria-label={`${compressor.name}, ${status}, ${hours(compressor.total_running_hours)} running. ${recordedToday ? 'Reading recorded today.' : 'Reading due today.'} Open to record a reading.`}
         onClick={() => onOpen(compressor.id)}
         onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(compressor.id); } }}
       >
-        <div className="flex flex-col gap-4 p-4">
+        <div className="flex h-full flex-col gap-4 p-4">
           <header className={`flex items-start gap-3`}>
             <span className={s.well}><Fan running={compressor.status === 'running'} kick={kick} /></span>
             <div className="min-w-0 flex-1">
@@ -58,7 +58,7 @@ export const UnitPod = memo(function UnitPod({ compressor, recordedToday, justSa
             </Ring>
           </div>
 
-          <footer className={`flex items-center justify-between gap-2 border-t border-line-subtle pt-3`}>
+          <footer className={`mt-auto flex items-center justify-between gap-2 border-t border-line-subtle pt-3`}>
             <span className="font-sans text-caption text-ink-muted">
               {life.next ? <>Next: <span className="font-medium text-ink">{life.next} h</span> in {life.hoursLeft?.toFixed(0)} h</> : 'All planned services passed'}
             </span>
