@@ -1317,3 +1317,56 @@ Still open by design/decision (from the investigation, unchanged): tools module 
 - Owner direction after the static prototypes (#165–#167): full functionality and sidebar, settled by question as (owner-picked) a real page with real people data, working tabs, existing employee edit, sidebar kept under Experimental. Frontend only, branch `feat/person-record-lifted` from `4d27dd82`.
 - New route `/experimental/person-record`: one person's record in the Denford CV Lifted Drop 3D treatment (lifted-card.css: ivory `#FCFAF5` card, rule-colour edge, gold inner frame, six-layer halo + 45% directional cast, corner accent, `#C5C9CC` finish stroke) inside the real AppShell. Register switch (Engineering/Mining) mirrors Employees; person picker (Combobox over useRoster, ?id= deep link, first active person by default). Overview: key-status cells (Employment, Mine number, Section, Designation), person details (only populated fields), recent activity for managers. Activity tab: full server audit list for the employee (managers; honest manager-only note otherwise). Documents tab: live name-matched document search + Open in Documents deep link. Edit record hands to `/employees?highlight=<mine no>&edit=<id>`; Employees page learned the `?edit=` deep link (render-phase auto-open once, never reopens after close). No PPE content anywhere, no new write paths. Sidebar: Experimental entry retitled "Lifted person record" pointing at the route; the static public prototype page is removed (superseded). Desktop master HTML remains in the workspace experiment folder.
 - Gates: tsc clean; eslint clean on touched files; page vitest 6 passed (first-person render, ?id= + picker switch, activity tab, non-manager gating, documents tab, failed-load state) plus ShellSidebar 9 and EmployeeForm 3; route spec `/experimental/person-record` ALL CHECKS PASSED (screenshots inspected: card inside the shell at 1440 and 390); edit deep link probed (Edit Ann Alpha dialog opens); build clean; docs:check clean after ledger refresh (67 routes) + verification entry. Full-suite vitest not rerun. Rollback: revert this branch's commit (restores the static prototype page and its sidebar href).
+
+## 11w. Full-scale scan fix plan Steps 4–7 released; CMMS category built (25 Dec 2026)
+
+- **Verdict:** the scan plan (`docs/handoffs/full-scale-scan-2026-12/PLAN.md` in the workspace) is
+  executed in dependency order. Steps 1–4 merged (#169 `98bf03e2`, #170 `c93f9a0b`, #171 `df16a2bf`,
+  #172 `6490b3b0`); Steps 5–7 merged (#174 `5e45f8fb`, #175 `151a9c76`, #176 `53017ce3`); the CMMS
+  category merged in both repos (backend #43 `c133d62e`, frontend #173 `c4aa12b1`).
+- Step 4 (#172) made leaves/overtime/PPE/employees share the bulk bar, single-sort and `pageSlice`
+  systems (page size 25 standard, employees keeps 50 as a recorded exception).
+- Step 5 (#174, merged `5e45f8fb` after a 34-minute green CI) stripped 48 inert breadcrumb props (tests encode the deliberate no-trail design),
+  wired Documents to the existing `useRouteSidebarCollapsed` hook, and shipped shell search in two
+  phases: static sub-pages/quick actions locally, then entity groups from backend `GET /api/search`
+  (#42, bounded and scoped, degrading to static-only). Equipment reads the `?q=` deep link. Two CI
+  fixes landed on the branch: ShellSearch loop variables renamed off `module` (final lint error) and
+  the visual rail test now collapses from `/employees` because Documents pins the rail by route.
+- Step 6 (#175, merged `151a9c76`) moved 11 read-mostly detail sheets onto Drawer and kept form sheets on
+  Dialog/FormDialog with dirty guards; Frame (brand drawer) and PredictiveInput (free-text history)
+  are documented exceptions in `components/ui-system/README.md`. Experimental prototype sheets folded
+  onto Drawer/Dialog and their route specs updated to the dialog role/title (phone width check polls
+  for the slide-in to settle). Broad targeted run: 826 tests pass (the 2 failures in the first run
+  were `EmployeeForm` phone tests timing out under full-suite load; 3/3 isolated). Route specs for
+  all 12 touched routes pass on a local production build after the spec updates.
+- Step 7 (#176, merged `53017ce3`) closed the token tails: iconned ghost remove/delete buttons,
+  `focus-ring` on bespoke buttons and grid day cells, and the Disclosure icon at the token size —
+  19 files, 26 lines each way. Targeted tests 1,281 pass; tsc/eslint/build clean; route specs for
+  the touched routes pass.
+- **CMMS category (owner ask, 25 Dec):** five registers from the eMaint exports in
+  `Downloads/Cleaned XLSX/` plus `Downloads/Scheduled-WOs.csv`, planned in
+  `docs/handoffs/cmms-2026-12-25/PLAN.md`. It ran in parallel in separate worktrees (`cmms-backend`,
+  `cmms-frontend`, branch `feat/cmms` in each repo) and touched no live module: new tables
+  (`cmms_assets`, `cmms_parts`, `cmms_asset_parts`, `cmms_contacts`, `cmms_assignments`,
+  `cmms_scheduled_work_orders`), `/api/cmms` router with server-side paged/filtered/scoped lists,
+  and frontend routes `/cmms/assets|parts|contacts|assignments|scheduled-work-orders` under a new
+  CMMS sidebar category. Modules communicate: asset detail shows children, fitted parts,
+  assignments and scheduled WOs (plus the live Equipment link); part detail shows fitted assets and
+  live Spares stock; contact detail shows live Personnel facts (never copied) and assignments;
+  assignment detail shows person, contact, asset and scheduled WOs by wording; scheduled-WO detail
+  shows its asset and assignments. Contacts are personnel only by construction (the form links an
+  employee; the import loads only matched people).
+- CMMS data read-back after migration + import (25 Dec): assets 874 (842 with parents, 3 linked to
+  Equipment), parts 12,610 (2,849 linked to Spares stock codes; 3 duplicate part numbers in the file
+  skipped), contacts 34 of 101 (67 not in Personnel — 60 with no surname in the register at all, so
+  the import reports them rather than guessing), assignments 50 (16 asset-matched, text kept for the
+  rest), scheduled WOs 373 (224 asset-matched from their descriptions). Asset-part links start empty
+  and are filled from the asset drawer.
+- CMMS verification: backend 22 router/import tests + scope guards pass and PR #43 CI was green
+  before its merge (`c133d62e`); frontend tsc/eslint/docs:check (ledger 72 routes) clean, app-shell
+  141 tests pass, all five route specs ALL CHECKS PASSED on a local production build, and the visual
+  baselines were refreshed by the sanctioned Visual Baselines workflow (sidebar gained the CMMS
+  category). Frontend #173 merged last (`c4aa12b1`) after a rebase onto the final polish main and a
+  green CI rerun; both CMMS PRs include Scheduled WOs from the start.
+- Rollback: revert the individual PRs. CMMS tables are inert without the code; the polish steps are
+  independent commits on their own PRs.
