@@ -1,6 +1,36 @@
 {
   "_comment": "Hand-maintained record of routes that were actually rendered and inspected. Edit only after doing so. status: verified | shell-render-only | failed. scripts/docs-ledger.mjs reads this file; it never infers verification.",
   "routes": {
+    "/cmms/scheduled-work-orders": {
+      "status": "verified",
+      "date": "2026-12-25",
+      "scope": "Rendered with a fixture session and mocked API on a local production build; route spec ALL CHECKS PASSED (ready, empty and failed-load states; cards render; detail shows the matched asset link and assignments for the work; no browser errors; no horizontal scroll at 390/820/844/1180 px). No live data.",
+      "note": "CMMS category: eMaint scheduled PM templates, asset matched from description, assignments linked by work order wording."
+    },
+    "/cmms/assets": {
+      "status": "verified",
+      "date": "2026-12-25",
+      "scope": "Rendered with a fixture session and mocked API on a local production build; route spec ALL CHECKS PASSED (ready, empty and failed-load states; cards render; detail drawer shows children, fitted parts and the live equipment link; no browser errors; no horizontal scroll at 390/820/844/1180 px). No live data.",
+      "note": "CMMS category: eMaint assets, server-paged, linked to parts, assignments and the Equipment register."
+    },
+    "/cmms/parts": {
+      "status": "verified",
+      "date": "2026-12-25",
+      "scope": "Rendered with a fixture session and mocked API on a local production build; route spec ALL CHECKS PASSED (ready, empty and failed-load states; cards render; detail shows fitted assets and the live spares stock link; no browser errors; no horizontal scroll at 390/820/844/1180 px). No live data.",
+      "note": "CMMS category: parts catalogue (server-paged), stock levels stay in Spares."
+    },
+    "/cmms/contacts": {
+      "status": "verified",
+      "date": "2026-12-25",
+      "scope": "Rendered with a fixture session and mocked API on a local production build; route spec ALL CHECKS PASSED (ready, empty and failed-load states; cards render with register email/phone; detail shows personnel facts and assignments; no browser errors; no horizontal scroll at 390/820/844/1180 px). No live data.",
+      "note": "CMMS category: personnel-register people only; contact details are read live from Personnel."
+    },
+    "/cmms/assignments": {
+      "status": "verified",
+      "date": "2026-12-25",
+      "scope": "Rendered with a fixture session and mocked API on a local production build; route spec ALL CHECKS PASSED (ready, empty and failed-load states; cards render; detail shows the person, contact link and asset link; no browser errors; no horizontal scroll at 390/820/844/1180 px). No live data.",
+      "note": "CMMS category: person booked to a work order for a window; asset matched from the work order text."
+    },
     "/contractors": {
       "status": "verified",
       "date": "2026-12-17",
