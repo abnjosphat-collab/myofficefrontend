@@ -44,10 +44,10 @@ export function ShellSearch({ value, onValueChange, visibleCategories, focusSign
   const [entityLoading, setEntityLoading] = useState(false);
   useEffect(() => {
     const q = value.trim();
-    if (q.length < 2) { setEntities(EMPTY_GROUPS); setEntityLoading(false); return; }
-    setEntityLoading(true);
+    if (q.length < 2) return;
     const controller = new AbortController();
     const timer = setTimeout(() => {
+      setEntityLoading(true);
       api.get<SearchGroups>('/api/search?q=' + encodeURIComponent(q), { signal: controller.signal })
         .then(groups => setEntities(groups))
         .catch(() => { /* static search still works without entities */ })
@@ -66,9 +66,9 @@ export function ShellSearch({ value, onValueChange, visibleCategories, focusSign
     const shown = (module: Module) => !module.parentHref || visibleHrefs.has(module.parentHref);
     const candidates: Array<{ module: Module; kind: string; order: number }> = [];
     let order = 0;
-    for (const category of visibleCategories) for (const module of category.modules) candidates.push({ module, kind: category.title, order: order++ });
-    for (const module of SEARCH_PAGES) if (shown(module)) candidates.push({ module, kind: 'Page', order: order++ });
-    for (const module of SEARCH_ACTIONS) if (shown(module)) candidates.push({ module, kind: 'Quick action', order: order++ });
+    for (const category of visibleCategories) for (const entry of category.modules) candidates.push({ module: entry, kind: category.title, order: order++ });
+    for (const entry of SEARCH_PAGES) if (shown(entry)) candidates.push({ module: entry, kind: 'Page', order: order++ });
+    for (const entry of SEARCH_ACTIONS) if (shown(entry)) candidates.push({ module: entry, kind: 'Quick action', order: order++ });
     for (const action of QUICK_ACTIONS) candidates.push({ module: { icon: action.icon, title: action.label, description: '', href: action.href }, kind: 'Quick action', order: order++ });
     return candidates
       .map(candidate => ({ ...candidate, score: scoreModule(candidate.module, words) }))
@@ -78,11 +78,12 @@ export function ShellSearch({ value, onValueChange, visibleCategories, focusSign
       .map(candidate => toResult(candidate.module, candidate.kind));
   }, [value, visibleCategories]);
 
+  const activeGroups = value.trim().length < 2 ? EMPTY_GROUPS : entities;
   const entityMatches = useMemo<ModuleResult[]>(() => [
-    ...entities.people.map(p => ({ id: 'person:' + p.id, href: '/employees?q=' + encodeURIComponent(p.label), kind: 'Person', title: p.label, subtitle: p.sublabel || undefined, icon: 'user' as const })),
-    ...entities.equipment.map(e => ({ id: 'equipment:' + e.id, href: '/equipment?q=' + encodeURIComponent(e.label), kind: 'Equipment', title: e.label, subtitle: e.sublabel || undefined, icon: 'equipment' as const })),
-    ...entities.documents.map(d => ({ id: 'document:' + d.id, href: '/documents?q=' + encodeURIComponent(d.label), kind: 'Document', title: d.label, subtitle: d.sublabel || undefined, icon: 'folder' as const })),
-  ], [entities]);
+    ...activeGroups.people.map(p => ({ id: 'person:' + p.id, href: '/employees?q=' + encodeURIComponent(p.label), kind: 'Person', title: p.label, subtitle: p.sublabel || undefined, icon: 'user' as const })),
+    ...activeGroups.equipment.map(e => ({ id: 'equipment:' + e.id, href: '/equipment?q=' + encodeURIComponent(e.label), kind: 'Equipment', title: e.label, subtitle: e.sublabel || undefined, icon: 'equipment' as const })),
+    ...activeGroups.documents.map(d => ({ id: 'document:' + d.id, href: '/documents?q=' + encodeURIComponent(d.label), kind: 'Document', title: d.label, subtitle: d.sublabel || undefined, icon: 'folder' as const })),
+  ], [activeGroups]);
 
   const recent = useMemo<ModuleResult[]>(
     () => history.map(query => ({ id: `recent:${query}`, kind: 'Recent', title: query, icon: 'history' as const, recentQuery: query })),
@@ -112,7 +113,7 @@ export function ShellSearch({ value, onValueChange, visibleCategories, focusSign
         value={value}
         onValueChange={onValueChange}
         results={[...matches, ...entityMatches].slice(0, 14)}
-        loading={entityLoading}
+        loading={entityLoading && value.trim().length >= 2}
         idleResults={recent}
         onClearIdle={() => { clearSearchHistory(); refreshHistory(); }}
         onChoose={choose}
