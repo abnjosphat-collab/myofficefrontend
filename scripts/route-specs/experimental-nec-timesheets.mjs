@@ -30,7 +30,7 @@ const spec = {
 
     // Editor panel: custom times for an entered day, saved from the panel.
     await page.locator(`[data-xnec-day="1:${at(20)}"]`).click();
-    const panel = page.getByRole('complementary', { name: 'Edit day for Ann Alpha' });
+    const panel = page.getByRole('dialog', { name: /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\s/ });
     await panel.getByRole('combobox', { name: 'Day kind' }).waitFor({ timeout: 8000 });
     await panel.getByRole('combobox', { name: 'Day kind' }).click();
     await page.getByRole('option', { name: 'Custom times' }).click();
@@ -42,10 +42,10 @@ const spec = {
 
     // Escape closes the panel and returns focus to the day row.
     await page.locator(`[data-xnec-day="1:${at(15)}"]`).click();
-    await page.getByRole('complementary', { name: 'Edit day for Ann Alpha' }).waitFor({ timeout: 8000 });
+    await page.getByRole('dialog', { name: /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\s/ }).waitFor({ timeout: 8000 });
     await page.keyboard.press('Escape');
-    await page.getByRole('complementary', { name: 'Edit day for Ann Alpha' }).waitFor({ state: 'detached', timeout: 8000 }).catch(() => {});
-    check(await page.getByRole('complementary', { name: 'Edit day for Ann Alpha' }).count() === 0, 'Escape closes the day editor');
+    await page.getByRole('dialog', { name: /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\s/ }).waitFor({ state: 'detached', timeout: 8000 }).catch(() => {});
+    check(await page.getByRole('dialog', { name: /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\s/ }).count() === 0, 'Escape closes the day editor');
     const focused = await page.evaluate(() => document.activeElement?.getAttribute('data-xnec-day'));
     check(focused === `1:${at(15)}`, 'focus returns to the day row after Escape', String(focused));
 
@@ -102,7 +102,7 @@ const spec = {
     const leaveBtn = page.getByRole('button', { name: `Standard shift for Ann Alpha on ${at(16)}` });
     check(await leaveBtn.isDisabled(), 'a derived leave day cannot be one-tap overwritten');
     await page.locator(`[data-xnec-day="1:${at(16)}"]`).click();
-    const panel = page.getByRole('complementary', { name: 'Edit day for Ann Alpha' });
+    const panel = page.getByRole('dialog', { name: /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\s/ });
     await panel.getByText(/From Leaves/).waitFor({ timeout: 8000 });
     check(await panel.getByText(/covered by its source module/).isVisible(), 'the panel names the derived cover');
     await shot(page, 'panel@390');
