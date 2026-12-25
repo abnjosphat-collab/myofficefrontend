@@ -274,7 +274,7 @@ function ServiceRunway({ items, onOpen }: { items: { c: Compressor; life: Return
               {shown.map(({ c, life }) => (
                 <li key={c.id} style={{ ['--accent' as string]: life.tone }}>
                   <button type="button" onClick={() => onOpen(c.id)}
-                    className="grid w-full grid-cols-[minmax(0,1fr)_5rem] items-center gap-x-4 gap-y-1 px-1 py-1.5 text-left hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus sm:grid-cols-[minmax(0,11rem)_1fr_5rem_6.5rem]">
+                    className="grid w-full grid-cols-[minmax(0,1fr)_5rem] items-center gap-x-4 gap-y-1 px-1 py-1.5 text-left hover:bg-surface-subtle focus-ring sm:grid-cols-[minmax(0,11rem)_1fr_5rem_6.5rem]">
                     <span className="truncate font-sans text-caption text-ink">{c.name.trim()}</span>
                     <span className={`${s.runway} order-last col-span-2 sm:order-none sm:col-span-1`} aria-hidden="true" style={{ height: 4 }}><span className={s.runwayFill} style={{ display: 'block', width: `${Math.max(3, life.fraction * 100)}%`, boxShadow: 'none' }} /></span>
                     <span className="text-right font-sans text-caption tabular" style={{ color: life.urgent ? 'var(--mo-danger)' : 'var(--mo-ink)' }}>{life.hoursLeft?.toFixed(0)} h</span>
@@ -285,7 +285,7 @@ function ServiceRunway({ items, onOpen }: { items: { c: Compressor; life: Return
             </ul>
             <div className="flex items-center justify-between pt-1.5">
               {items.length > 6
-                ? <button type="button" onClick={() => setAll(a => !a)} className="rounded-xs font-sans text-caption text-ink-muted underline-offset-2 hover:text-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">{all ? 'Show fewer' : `Show all ${items.length}`}</button>
+                ? <button type="button" onClick={() => setAll(a => !a)} className="rounded-xs font-sans text-caption text-ink-muted underline-offset-2 hover:text-ink hover:underline focus-ring">{all ? 'Show fewer' : `Show all ${items.length}`}</button>
                 : <span />}
               <DownloadButton data={servicesFromRegister(items.map(x => x.c))} columns={SERVICES_COLUMNS} filename={exportFilename('Compressor_Upcoming_Services')} title="Upcoming compressor services" />
             </div>

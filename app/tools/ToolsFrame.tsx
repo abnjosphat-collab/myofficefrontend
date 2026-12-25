@@ -24,10 +24,10 @@ const navGlyphs = new Map<IconMeaning, ElementType>();
 function navGlyph(tabIcon: string): ElementType {
   const meaning = TAB_MEANINGS[tabIcon] ?? 'app';
   let glyph = navGlyphs.get(meaning);
-  if (!glyph) { glyph = function NavGlyphIcon() { return <Icon name={meaning} size={18} />; }; navGlyphs.set(meaning, glyph); }
+  if (!glyph) { glyph = function NavGlyphIcon() { return <Icon name={meaning} size="md" />; }; navGlyphs.set(meaning, glyph); }
   return glyph;
 }
-function SearchGlyph() { return <Icon name="search" size={18} />; }
+function SearchGlyph() { return <Icon name="search" size="md" />; }
 export function ToolsFrame({ w, children }: { w: ToolsWorkspace; children: ReactNode }) {
   const [navOpen, setNavOpen] = useState(false);
   const { tab, visibleTabs, sidebarNav, sidebarCollapsed, department, departmentOptions, search, currentAccount } = w;

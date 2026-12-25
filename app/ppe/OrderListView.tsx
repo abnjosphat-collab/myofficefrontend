@@ -119,7 +119,7 @@ export function OrderListView({ basket, addables, typeFilter, typeOptions, onTyp
       {l.origin === 'manual' && <FollowUpToggle entry={l} onToggle={onToggleFollowUp} />}
       {l.origin === 'auto' && <Button size="sm" variant="ghost" onClick={() => onExclude(l)}>Exclude</Button>}
       {l.origin !== 'auto' && <Button size="sm" variant="ghost" onClick={() => setEditing(l)}>Edit</Button>}
-      {l.origin !== 'auto' && <Button size="sm" variant="ghost" onClick={() => onRemove(l.record_id)}>Remove</Button>}
+      {l.origin !== 'auto' && <Button size="sm" variant="ghost" icon="close" onClick={() => onRemove(l.record_id)}>Remove</Button>}
     </span>
   );
 
@@ -147,7 +147,7 @@ export function OrderListView({ basket, addables, typeFilter, typeOptions, onTyp
               )}
               {twins.length > 0 && notDueLegacy.length > 0 && <br />}
               {notDueLegacy.length > 0 && (
-                <span>{notDueLegacy.length} {notDueLegacy.length === 1 ? 'line is' : 'lines are'} not due yet. <Button size="sm" className="ml-1" onClick={() => onKeepManual(notDueLegacy.map(e => e.record_id))}>Keep as manual</Button> <Button size="sm" variant="ghost" onClick={() => onRemoveMany(notDueLegacy.map(e => e.record_id))}>Remove all</Button></span>
+                <span>{notDueLegacy.length} {notDueLegacy.length === 1 ? 'line is' : 'lines are'} not due yet. <Button size="sm" className="ml-1" onClick={() => onKeepManual(notDueLegacy.map(e => e.record_id))}>Keep as manual</Button> <Button size="sm" variant="ghost" icon="close" onClick={() => onRemoveMany(notDueLegacy.map(e => e.record_id))}>Remove all</Button></span>
               )}
             </Notice>
           )}

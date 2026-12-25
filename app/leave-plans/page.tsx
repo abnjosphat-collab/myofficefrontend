@@ -90,7 +90,7 @@ function PlanDialog({ entry, bounds, open, onOpenChange, onSaved }: {
             <Select aria-label="Employee" value={form.employee_id || ALL} onValueChange={v => pickEmployee(v === ALL ? '' : v)}
               options={[{ value: ALL, label: entry ? entry.employee_name : 'Choose an employee' },
                 ...employees.filter(e => e.employee_id !== form.employee_id).map(e => ({ value: e.employee_id, label: e.name }))]} />
-            {employeesError ? <button type="button" onClick={() => setEmployeesRetry(n => n + 1)} className="mt-1 font-sans text-body-sm font-medium text-ink underline underline-offset-2">Try again</button> : null}
+            {employeesError ? <button type="button" onClick={() => setEmployeesRetry(n => n + 1)} className="focus-ring mt-1 font-sans text-body-sm font-medium text-ink underline underline-offset-2">Try again</button> : null}
           </Field>
         </div>
         <Field label="Department" optional><Input value={form.department} onChange={e => set('department', e.target.value)} placeholder="Engineering" /></Field>

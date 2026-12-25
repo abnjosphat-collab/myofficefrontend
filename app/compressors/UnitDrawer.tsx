@@ -139,7 +139,7 @@ export function UnitDrawer({ compressor, previous, previousUnavailable, previous
                 return (
                   <button key={k} type="button" role="radio" aria-checked={on} disabled={!!changing} onClick={() => changeStatus(k)}
                     style={{ ['--accent' as string]: statusAccent(k) }}
-                    className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-sm border px-2 py-2 font-sans text-caption transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-wait ${on ? 'border-[var(--accent)] bg-[color-mix(in_srgb,var(--accent)_12%,transparent)] font-medium text-ink' : 'border-line bg-surface-raised text-ink hover:border-[var(--accent)] hover:bg-[color-mix(in_srgb,var(--accent)_8%,transparent)]'}`}>
+                    className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-sm border px-2 py-2 font-sans text-caption transition-colors focus-ring disabled:cursor-wait ${on ? 'border-[var(--accent)] bg-[color-mix(in_srgb,var(--accent)_12%,transparent)] font-medium text-ink' : 'border-line bg-surface-raised text-ink hover:border-[var(--accent)] hover:bg-[color-mix(in_srgb,var(--accent)_8%,transparent)]'}`}>
                     <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full" style={{ background: 'var(--accent)' }} />
                     {on && changing !== k && <Icon name="check" size="sm" />}
                     <span className="truncate">{changing === k ? 'Saving…' : STATUS_META[k].label}</span>

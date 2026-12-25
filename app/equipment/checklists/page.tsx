@@ -189,7 +189,7 @@ function ChecklistsContent() {
       {vehicleError ? (
         <p className="font-sans text-body text-danger">
           The linked vehicle could not be loaded ({vehicleError}). Choose the machine type manually.{' '}
-          <button type="button" onClick={() => setVehicleRetry(n => n + 1)} className="font-medium underline underline-offset-2">Try again</button>
+          <button type="button" onClick={() => setVehicleRetry(n => n + 1)} className="focus-ring font-medium underline underline-offset-2">Try again</button>
         </p>
       ) : null}
 

@@ -19,7 +19,7 @@ export const UnitPod = memo(function UnitPod({ compressor, recordedToday, justSa
   return (
       <Slab
         accent={accent}
-        className={`group h-full cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-focus ${justSaved ? s.saved : ''}`}
+        className={`group h-full cursor-pointer focus-ring ${justSaved ? s.saved : ''}`}
         role="button"
         tabIndex={0}
         aria-label={`${compressor.name}, ${status}, ${hours(compressor.total_running_hours)} running. ${recordedToday ? 'Reading recorded today.' : 'Reading due today.'} Open to record a reading.`}

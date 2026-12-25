@@ -7,7 +7,7 @@
 
 import { useMemo, useState } from 'react';
 import {
-  Checkbox, Field, FormDialog, Input, Notice, OptionChecklist, Select, Textarea,
+  Button, Checkbox, Field, FormDialog, Input, Notice, OptionChecklist, Select, Textarea,
   type ChecklistOption,
 } from '@/components/ui-system';
 import { NameTypeahead } from '@/components/ui-system/patterns/NameTypeahead';
@@ -287,7 +287,7 @@ export function BulkCertificationForm({ open, onOpenChange, onCreated, certs }: 
                         {dupes.has(normalizeEmployeeId(id)) ? ' · already recorded' : ''}
                       </span>
                     </span>
-                    <button type="button" className="font-sans text-body-sm font-medium text-action underline" onClick={() => pick(ids.filter(x => x !== id))}>Remove</button>
+                    <Button type="button" size="sm" variant="ghost" icon="close" onClick={() => pick(ids.filter(x => x !== id))}>Remove</Button>
                   </li>
                 );
               })}

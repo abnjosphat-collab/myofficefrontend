@@ -73,7 +73,7 @@ export function IssueLogView({ events, nameOf }: { events: PPEEvent[]; nameOf: (
         <Field label="From" className="w-40"><Input type="date" value={f.from} onChange={e => set({ from: e.target.value })} /></Field>
         <Field label="To" className="w-40"><Input type="date" value={f.to} onChange={e => set({ to: e.target.value })} /></Field>
         <Checkbox label="Show opening records" description="Imported starting points with unknown quantities." checked={f.showOpening} onChange={e => set({ showOpening: e.target.checked })} />
-        {filtered && <button type="button" className="font-sans text-label font-semibold text-action" onClick={reset}>Clear filters</button>}
+        {filtered && <button type="button" className="focus-ring font-sans text-label font-semibold text-action" onClick={reset}>Clear filters</button>}
         <span className="ml-auto"><DownloadButton data={downloadable} columns={DOWNLOAD} filename={exportFilename('PPE_Issue_Log')} title="PPE Issue Log" subtitle={subtitle} /></span>
       </div>
       {rows.length === 0 ? (
