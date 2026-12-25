@@ -149,6 +149,16 @@ export const CATEGORIES: Category[] = [
       { icon: Sparkles, title: 'Lifted person record', description: 'One person’s record in the lifted-card style — live register data', href: '/experimental/person-record', tags: ['Design', 'Prototype', 'People'] },
     ],
   },
+  {
+    id: 'cmms', title: 'CMMS', description: 'Computerised maintenance management — assets, parts, contacts, assignments',
+    icon: Gauge,
+    modules: [
+      { icon: Wrench, title: 'CMMS Assets', description: 'Every asset in the CMMS register', href: '/cmms/assets', tags: ['CMMS', 'Assets', 'eMaint'] },
+      { icon: Package, title: 'CMMS Parts', description: 'The parts catalogue, linked to spares stock', href: '/cmms/parts', tags: ['CMMS', 'Parts', 'Catalogue'] },
+      { icon: Users, title: 'CMMS Contacts', description: 'Personnel-register people linked to CMMS', href: '/cmms/contacts', tags: ['CMMS', 'Contacts', 'People'] },
+      { icon: ClipboardList, title: 'CMMS Assignments', description: 'Who is assigned to which work, and when', href: '/cmms/assignments', tags: ['CMMS', 'Assignments', 'Work'] },
+    ],
+  },
 ];
 
 export const QUICK_ACTIONS: QuickAction[] = [

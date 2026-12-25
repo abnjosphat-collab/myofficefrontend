@@ -4,7 +4,7 @@
 > "Browser verified" comes only from [`migration-verification.json`](./migration-verification.json), which is edited
 > by hand after a page has actually been rendered and inspected. See [CURRENT_HANDOFF.md](./CURRENT_HANDOFF.md).
 
-**67 routes.** Migrated: 58. Legacy page body on the new shell: 0. Redirects: 4. Own chrome: 5. Browser verified: 67.
+**71 routes.** Migrated: 62. Legacy page body on the new shell: 0. Redirects: 4. Own chrome: 5. Browser verified: 71.
 
 | Column | Meaning |
 |---|---|
@@ -26,6 +26,10 @@
 | `/availability` | Migrated | Yes | 1 | Yes, 2026-12-17 | Equipment availability overview, detailed analysis and metrics. Demo-equipment fallback, invented cost impact and placeholder chart removed. The route is not linked from the navigation. |
 | `/breakdowns` | Migrated | Yes | 3 | Yes, 2026-12-17 | Register pattern with Records and Analytics tabs. The Analytics tab follows the page filters (not the search). |
 | `/breakdowns/analytics` | Migrated | Yes | No | Yes, 2026-12-17 | Dashboard pattern on the same insight views as the Breakdowns page. |
+| `/cmms/assets` | Migrated | Yes | No | Yes, 2026-12-25 | CMMS category: eMaint assets, server-paged, linked to parts, assignments and the Equipment register. |
+| `/cmms/assignments` | Migrated | Yes | No | Yes, 2026-12-25 | CMMS category: person booked to a work order for a window; asset matched from the work order text. |
+| `/cmms/contacts` | Migrated | Yes | No | Yes, 2026-12-25 | CMMS category: personnel-register people only; contact details are read live from Personnel. |
+| `/cmms/parts` | Migrated | Yes | No | Yes, 2026-12-25 | CMMS category: parts catalogue (server-paged), stock levels stay in Spares. |
 | `/competency` | Migrated | Yes | No | Yes, 2026-12-17 | Skill matrix; saves use the real employee_id (data bug fixed); department filter removed (no data). |
 | `/compliance-register` | Migrated | Yes | No | Yes, 2026-12-17 | Register with status tiles as filters; add dialog. |
 | `/compressors` | Migrated | Yes | 6 | Yes, 2026-12-17 | The redesigned floor (3D backdrop with flat cards, figure strip as filter, side panel per unit, week and month views, services, analytics, fleet; Excel and PDF downloads) replaced the earlier page on 2026-10-10. Compressors come from the Equipment register; service completion belongs to Maintenance. Reduced-motion users get a still page. |
