@@ -9,6 +9,7 @@ import Link from 'next/link';
 import { toast } from 'sonner';
 import { AppShell } from '@/components/app-shell';
 import { useCmmsList } from '@/components/cmms/useCmmsList';
+import { DownloadXlsxButton } from '@/components/cmms/DownloadXlsxButton';
 import { PartPicker } from '@/components/cmms/pickers';
 import {
   Button, DataRegion, DataTable, Drawer, EmptyState, Fact, FactList, FactSection,
@@ -23,6 +24,7 @@ import { dialogKey, useResetOnOpen } from '@/lib/useResetOnOpen';
 import {
   cmmsFilters, cmmsSummary, createAsset, deleteAsset, fitPart, getAsset, listAssets, removeAssetPart, updateAsset,
   type CmmsAsset, type CmmsAssetDetail, type CmmsFilters,
+  exportAssetsXlsx,
 } from '@/lib/cmms';
 
 const ALL = 'all';
@@ -493,7 +495,12 @@ function AssetsContent() {
       <Toolbar
         filtered={hasFilters} onClear={clear}
         activeCount={[assetType, status, department].filter(v => v !== ALL).length}
-        trailing={<ViewToggle value={view} onValueChange={setView} options={VIEW_CARDS_TABLE} />}
+        trailing={(
+          <>
+            <DownloadXlsxButton filenameBase="CMMS Assets" noun="assets" count={list.total} disabled={!list.loaded} load={() => exportAssetsXlsx(params)} />
+            <ViewToggle value={view} onValueChange={setView} options={VIEW_CARDS_TABLE} />
+          </>
+        )}
         moreFilters={(
           <>
             <FilterField label="Type"><Select aria-label="Filter by type" value={assetType} onValueChange={v => setFilter(() => setAssetType(v))} options={[{ value: ALL, label: 'All types' }, ...(filters?.asset_types ?? []).map(v => ({ value: v, label: v }))]} /></FilterField>

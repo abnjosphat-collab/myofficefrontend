@@ -9,6 +9,7 @@ import { useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
 import { AppShell } from '@/components/app-shell';
 import { useCmmsList } from '@/components/cmms/useCmmsList';
+import { DownloadXlsxButton } from '@/components/cmms/DownloadXlsxButton';
 import { AssetPicker, ContactPicker } from '@/components/cmms/pickers';
 import {
   Button, DataRegion, DataTable, Drawer, EmptyState, Fact, FactList, FactSection,
@@ -23,6 +24,7 @@ import {
   cmmsFilters, createAssignment, deleteAssignment, getAssignment, listAssignments,
   personName, updateAssignment,
   type CmmsAssignment, type CmmsAssignmentDetail,
+  exportAssignmentsXlsx,
 } from '@/lib/cmms';
 
 const ALL = 'all';
@@ -375,7 +377,12 @@ function AssignmentsContent() {
       <Toolbar
         filtered={hasFilters} onClear={clear}
         activeCount={[status !== ALL, linked].filter(Boolean).length}
-        trailing={<ViewToggle value={view} onValueChange={setView} options={VIEW_CARDS_TABLE} />}
+        trailing={(
+          <>
+            <DownloadXlsxButton filenameBase="CMMS Assignments" noun="assignments" count={list.total} disabled={!list.loaded} load={() => exportAssignmentsXlsx(params)} />
+            <ViewToggle value={view} onValueChange={setView} options={VIEW_CARDS_TABLE} />
+          </>
+        )}
         moreFilters={(
           <FilterField label="Status"><Select aria-label="Filter by status" value={status} onValueChange={v => { setStatus(v); setPage(1); }} options={[{ value: ALL, label: 'All statuses' }, ...statuses.map(s => ({ value: s, label: s }))]} /></FilterField>
         )}

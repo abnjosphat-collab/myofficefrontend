@@ -10,6 +10,7 @@ import { useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
 import { AppShell } from '@/components/app-shell';
 import { useCmmsList } from '@/components/cmms/useCmmsList';
+import { DownloadXlsxButton } from '@/components/cmms/DownloadXlsxButton';
 import { AssetPicker } from '@/components/cmms/pickers';
 import {
   Button, DataRegion, DataTable, Drawer, EmptyState, Fact, FactList, FactSection,
@@ -24,6 +25,7 @@ import {
   cmmsSummary, createScheduledWorkOrder, deleteScheduledWorkOrder, getScheduledWorkOrder,
   listScheduledWorkOrders, updateScheduledWorkOrder,
   type CmmsScheduledDetail, type CmmsScheduledWo,
+  exportScheduledWorkOrdersXlsx,
 } from '@/lib/cmms';
 
 const ALL = 'all';
@@ -406,7 +408,12 @@ function ScheduledContent() {
       <Toolbar
         filtered={hasFilters} onClear={clear}
         activeCount={[interval !== ALL, matched !== ALL, linked].filter(Boolean).length}
-        trailing={<ViewToggle value={view} onValueChange={setView} options={VIEW_CARDS_TABLE} />}
+        trailing={(
+          <>
+            <DownloadXlsxButton filenameBase="CMMS Scheduled Work Orders" noun="scheduled work orders" count={list.total} disabled={!list.loaded} load={() => exportScheduledWorkOrdersXlsx(params)} />
+            <ViewToggle value={view} onValueChange={setView} options={VIEW_CARDS_TABLE} />
+          </>
+        )}
         moreFilters={(
           <>
             <FilterField label="Interval"><Select aria-label="Filter by interval" value={interval} onValueChange={v => { setInterval(v); setPage(1); }} options={[{ value: ALL, label: 'All intervals' }, ...INTERVALS.map(v => ({ value: v, label: v }))]} /></FilterField>

@@ -8,6 +8,7 @@ import Link from 'next/link';
 import { toast } from 'sonner';
 import { AppShell } from '@/components/app-shell';
 import { useCmmsList } from '@/components/cmms/useCmmsList';
+import { DownloadXlsxButton } from '@/components/cmms/DownloadXlsxButton';
 import {
   Button, DataRegion, DataTable, Drawer, EmptyState, Fact, FactList, FactSection,
   Field, FilterField, FormDialog, Input, MotionList, MotionListItem, PageHeader,
@@ -20,6 +21,7 @@ import { dialogKey, useResetOnOpen } from '@/lib/useResetOnOpen';
 import {
   createPart, deletePart, getPart, listParts, updatePart,
   type CmmsPart, type CmmsPartDetail,
+  exportPartsXlsx,
 } from '@/lib/cmms';
 
 const ALL = 'all';
@@ -320,7 +322,12 @@ function PartsContent() {
       <Toolbar
         filtered={hasFilters} onClear={clear}
         activeCount={[critical, stockItem].filter(v => v !== ALL).length}
-        trailing={<ViewToggle value={view} onValueChange={setView} options={VIEW_CARDS_TABLE} />}
+        trailing={(
+          <>
+            <DownloadXlsxButton filenameBase="CMMS Parts" noun="parts" count={list.total} disabled={!list.loaded} load={() => exportPartsXlsx(params)} />
+            <ViewToggle value={view} onValueChange={setView} options={VIEW_CARDS_TABLE} />
+          </>
+        )}
         moreFilters={(
           <>
             <FilterField label="Critical"><Select aria-label="Filter by critical" value={critical} onValueChange={v => setFilter(() => setCritical(v))} options={YES_NO} /></FilterField>

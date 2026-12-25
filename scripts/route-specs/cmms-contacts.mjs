@@ -27,6 +27,7 @@ const spec = {
   },
   async ready(page, calls, { check }) {
     check(await page.getByText('Pam Moyo').first().isVisible(), 'contact cards render');
+    check(await page.getByRole('button', { name: /download/i }).first().isVisible(), 'XLSX download button renders');
     check(await page.getByText('pam.moyo@dallaglio.co.zw').first().isVisible(), 'email comes from the register');
     await page.getByRole('button', { name: 'View Pam Moyo' }).click();
     const drawer = page.getByRole('dialog', { name: /Pam Moyo/ });

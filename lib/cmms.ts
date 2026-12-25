@@ -226,6 +226,13 @@ export const createScheduledWorkOrder = (body: Record<string, unknown>) => api.p
 export const updateScheduledWorkOrder = (id: number, body: Record<string, unknown>) => api.put<CmmsScheduledWo>(`/api/cmms/scheduled-work-orders/${id}`, body);
 export const deleteScheduledWorkOrder = (id: number) => api.delete(`/api/cmms/scheduled-work-orders/${id}`);
 
+// XLSX exports (server-side generation; the current list filters ride along)
+export const exportAssetsXlsx = (params: Params) => api.blob(`/api/cmms/export/assets.xlsx${query(params)}`);
+export const exportPartsXlsx = (params: Params) => api.blob(`/api/cmms/export/parts.xlsx${query(params)}`);
+export const exportContactsXlsx = (params: Params) => api.blob(`/api/cmms/export/contacts.xlsx${query(params)}`);
+export const exportAssignmentsXlsx = (params: Params) => api.blob(`/api/cmms/export/assignments.xlsx${query(params)}`);
+export const exportScheduledWorkOrdersXlsx = (params: Params) => api.blob(`/api/cmms/export/scheduled-work-orders.xlsx${query(params)}`);
+
 // Shared
 export const cmmsSummary = () => api.get<CmmsSummary>('/api/cmms/summary');
 export const cmmsFilters = () => api.get<CmmsFilters>('/api/cmms/filters');
