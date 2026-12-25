@@ -87,7 +87,7 @@ export function MonthView({ compressors, history, loading, year, month, today, o
           <MotionTableBody stillKey={`${year}-${month}`}>
             {rows.map(({ c, m }) => (
               <MotionTableRow key={c.id}>
-                <th scope="row" className="sticky left-0 z-10 max-w-44 truncate border-t border-line-subtle bg-surface-raised px-3 py-1.5 text-left font-medium text-ink"><button type="button" onClick={() => onOpenUnit(c.id)} aria-label={`${c.name.trim()}: week and month in detail`} className="max-w-full truncate rounded-xs text-left underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">{c.name}</button></th>
+                <th scope="row" className="sticky left-0 z-10 max-w-44 truncate border-t border-line-subtle bg-surface-raised px-3 py-1.5 text-left font-medium text-ink"><button type="button" onClick={() => onOpenUnit(c.id)} aria-label={`${c.name.trim()}: week and month in detail`} className="max-w-full truncate rounded-xs text-left underline-offset-2 hover:underline focus-ring">{c.name}</button></th>
                 {m.days.map(d => (
                   <td key={d.date} className={`border-t border-line-subtle px-px py-1.5 text-center ${d.date === today ? 'bg-action-soft' : ''}`}>
                     <DayCell unit={c.name} day={d} onOpen={() => onOpenDay(c.id, d.date)} />
@@ -115,7 +115,7 @@ function DayCell({ unit, day, onOpen }: { unit: string; day: MonthDay; onOpen: (
   const a = intensity(day);
   return (
     <button type="button" onClick={onOpen} aria-label={text} title={text.replace(/ Open this day.*$/, '')}
-      className="relative mx-auto grid size-5 place-items-center rounded-xs transition-colors hover:outline hover:outline-1 hover:outline-line-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+      className="relative mx-auto grid size-5 place-items-center rounded-xs transition-colors hover:outline hover:outline-1 hover:outline-line-strong focus-ring"
       style={day.state === 'reading' ? { background: `color-mix(in srgb, var(--mo-action) ${Math.round(Math.max(0.12, a) * 85)}%, transparent)` } : undefined}>
       {day.state === 'missing' && <span aria-hidden="true" className="size-1.5 rounded-full bg-ink-subtle" />}
       {day.state === 'reading' && day.span > 1 && <span aria-hidden="true" className={`${s.spanMark} absolute right-0.5 top-0.5`} />}

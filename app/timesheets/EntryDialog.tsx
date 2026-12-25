@@ -99,7 +99,7 @@ export function EntryDialog({ employee, date, entry, onSave, onDelete, onClose, 
         )}
         <Checkbox label="Standby allowance" description="Adds a flat 8 hours once for this standby period, whatever its length." checked={form.standby_allowance} onChange={e => set({ standby_allowance: e.target.checked })} />
         <Field label="Notes" optional><Input value={form.notes} onChange={e => set({ notes: e.target.value })} placeholder="Optional" /></Field>
-        {onBulk && <p className="font-sans text-body-sm text-ink-muted">Filling many days like this one? <button type="button" className="font-medium text-action underline" onClick={onBulk}>Assign shifts in bulk instead</button></p>}
+        {onBulk && <p className="font-sans text-body-sm text-ink-muted">Filling many days like this one? <button type="button" className="focus-ring font-medium text-action underline" onClick={onBulk}>Assign shifts in bulk instead</button></p>}
       </div>
     </FormDialog>
   );

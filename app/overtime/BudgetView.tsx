@@ -35,7 +35,7 @@ function FilterLink({ active, onClick, children }: { active: boolean; onClick: (
       onClick={onClick}
       aria-pressed={active}
       title={active ? 'Show all rows' : 'Show only these rows'}
-      className={`underline decoration-dotted underline-offset-2 ${active ? 'font-semibold text-ink' : 'text-ink'}`}
+      className={`focus-ring underline decoration-dotted underline-offset-2 ${active ? 'font-semibold text-ink' : 'text-ink'}`}
     >
       {children}
     </button>

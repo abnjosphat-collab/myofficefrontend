@@ -83,7 +83,7 @@ export function UnitView({ compressor, history, loading, today, onBack, onOpenDa
           <div className="flex gap-1 rounded-lg bg-surface-muted p-1" role="group" aria-label="Period">
             {(['week', 'month'] as const).map(p => (
               <button key={p} type="button" aria-pressed={period === p} onClick={() => { setPeriod(p); setAnchor(today); }}
-                className="rounded-control px-3 py-1 font-sans text-body-sm font-medium text-ink-muted transition-colors aria-pressed:bg-surface-raised aria-pressed:text-ink aria-pressed:shadow-[0_1px_2px_color-mix(in_srgb,var(--mo-ink)_12%,transparent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
+                className="rounded-control px-3 py-1 font-sans text-body-sm font-medium text-ink-muted transition-colors aria-pressed:bg-surface-raised aria-pressed:text-ink aria-pressed:shadow-[0_1px_2px_color-mix(in_srgb,var(--mo-ink)_12%,transparent)] focus-ring">
                 {p === 'week' ? 'Week' : 'Month'}
               </button>
             ))}
@@ -171,7 +171,7 @@ export function UnitView({ compressor, history, loading, today, onBack, onOpenDa
                 <tr key={d.date} className={d.date === today ? 'bg-action-soft' : undefined}>
                   <th scope="row" className="border-t border-line-subtle px-4 py-1.5 text-left font-normal">
                     <button type="button" onClick={() => onOpenDay(d.date)} aria-label={`${when}: ${d.state === 'reading' ? 'open this day' : 'record a reading for this day'}`}
-                      className="rounded-xs text-left text-ink underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">{when}</button>
+                      className="rounded-xs text-left text-ink underline-offset-2 hover:underline focus-ring">{when}</button>
                   </th>
                   {d.state === 'reading' ? (
                     <>

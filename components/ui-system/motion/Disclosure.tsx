@@ -36,7 +36,7 @@ export function Disclosure({ open, onOpenChange, label, children, className, bod
         aria-expanded={open}
         aria-controls={bodyId}
         onClick={() => onOpenChange(!open)}
-        className={cn('flex w-fit items-center gap-1.5 rounded-sm font-sans text-body-sm text-ink-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus', buttonClassName)}
+        className={cn('flex w-fit items-center gap-1.5 rounded-sm font-sans text-body-sm text-ink-muted hover:text-ink focus-ring', buttonClassName)}
       >
         <span
           data-testid="disclosure-chevron"

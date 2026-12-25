@@ -136,7 +136,7 @@ function VehicleDialog({ vehicle, open, onOpenChange, onSaved }: {
         <Field label="Assigned driver" optional error={driversError ? `Drivers could not be loaded (${driversError}).` : undefined}>
           <Select aria-label="Assigned driver" value={form.driver_id || ALL} onValueChange={v => set('driver_id', v === ALL ? '' : v)}
             options={[{ value: ALL, label: 'No driver assigned' }, ...drivers.map(d => ({ value: String(d.id), label: d.full_name }))]} />
-          {driversError ? <button type="button" onClick={() => setDriversRetry(n => n + 1)} className="mt-1 font-sans text-body-sm font-medium text-ink underline underline-offset-2">Try again</button> : null}
+          {driversError ? <button type="button" onClick={() => setDriversRetry(n => n + 1)} className="focus-ring mt-1 font-sans text-body-sm font-medium text-ink underline underline-offset-2">Try again</button> : null}
         </Field>
         <Field label="Status"><Select aria-label="Status" value={form.status} onValueChange={v => set('status', v)} options={STATUS_OPTIONS} /></Field>
         <div />
@@ -342,7 +342,7 @@ function DetailDialog({ vehicle, open, onOpenChange, onReading, onService, onEdi
           </FactList>
         </FactSection>
         {readingsError || servicesError ? (
-          <button type="button" onClick={() => setDetailRetry(n => n + 1)} className="font-sans text-body-sm font-medium text-ink underline underline-offset-2">Try again</button>
+          <button type="button" onClick={() => setDetailRetry(n => n + 1)} className="focus-ring font-sans text-body-sm font-medium text-ink underline underline-offset-2">Try again</button>
         ) : null}
         <FactSection title="Readings">
           {readings === null ? <p className="mt-2 font-sans text-body-sm text-ink-muted">Loading readings…</p>

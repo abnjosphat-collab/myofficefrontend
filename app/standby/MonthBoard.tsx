@@ -171,7 +171,7 @@ export function MonthBoard({ rotations, dutyRotations, duty, covers, leaves, lea
                         aria-pressed={selected === day}
                         aria-label={`${fmtDate(day)}: ${held ? (held.cover ? `${held.cover.cover_employee_name} holding for ${held.member.employee_name}` : held.member.employee_name) : 'nobody on standby'}; duty ${official ? (official.cover ? `${official.cover.cover_employee_name} holding for ${official.employee_name}` : official.employee_name) : 'unnamed'}`}
                         className={cn(
-                          'flex min-h-20 w-full flex-col gap-0.5 rounded-control px-1.5 py-1 text-left',
+                          'focus-ring flex min-h-20 w-full flex-col gap-0.5 rounded-control px-1.5 py-1 text-left',
                           selected === day ? 'bg-action-soft outline outline-2 outline-action' : 'hover:bg-surface-subtle',
                           !inMonth && 'opacity-55',
                         )}

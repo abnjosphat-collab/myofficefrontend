@@ -26,7 +26,7 @@ export function PrintCopyPanel({ doc, onKeep, onDrop }: {
       </p>
       <div className="flex flex-wrap gap-2">
         <FileField size="sm" icon="upload" pending={busy} disabled={busy} accept="application/pdf,.pdf" label={has ? 'Replace the PDF' : 'Add the PDF'} onFiles={files => { const f = files?.[0]; if (f) void run(() => onKeep(doc, f)); }} />
-        {has && <Button size="sm" variant="ghost" disabled={busy} onClick={() => { void run(() => onDrop(doc)); }}>Remove</Button>}
+        {has && <Button size="sm" variant="ghost" icon="close" disabled={busy} onClick={() => { void run(() => onDrop(doc)); }}>Remove</Button>}
       </div>
     </div>
   );

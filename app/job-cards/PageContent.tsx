@@ -136,7 +136,7 @@ export function JobCardDetail({ jc, onClose, onSave, onDelete }: { jc: JobCard; 
         )}
         {onDelete ? (
           <div className="flex justify-start border-t border-line-subtle pt-4">
-            <Button variant="danger" pending={deleting} onClick={() => void remove()}>Delete job card</Button>
+            <Button variant="danger" icon="delete" pending={deleting} onClick={() => void remove()}>Delete job card</Button>
           </div>
         ) : null}
       </FormDialog>
