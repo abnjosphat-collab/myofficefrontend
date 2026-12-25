@@ -93,12 +93,40 @@ export interface CmmsAssignment {
   source_updated_at?: string | null;
 }
 
+export interface CmmsScheduledWo {
+  id: number;
+  emaint_number: number;
+  description: string;
+  task_text: string | null;
+  type_code: string | null;
+  enabled: boolean;
+  has_projections: boolean | null;
+  projection_length: string | null;
+  projection_interval: string | null;
+  suppression_days: string | null;
+  populate_children_assets: boolean | null;
+  copy_custom_fields: boolean | null;
+  schedule_interval: string | null;
+  schedule_interval_amount: string | null;
+  is_shadow: boolean | null;
+  lead_time: string | null;
+  align_based_on: string | null;
+  start_time: string | null;
+  asset_id: number | null;
+  asset_text: string | null;
+  created_by_text?: string | null;
+  updated_by_text?: string | null;
+  source_created_at?: string | null;
+  source_updated_at?: string | null;
+}
+
 export interface CmmsAssetDetail {
   asset: CmmsAsset;
   children: Pick<CmmsAsset, 'id' | 'asset_code' | 'description' | 'asset_type' | 'available_status'>[];
   parts: { link_id: number; quantity: number | null; note: string | null; part: CmmsPart | null }[];
   assignments: CmmsAssignment[];
   equipment: { id: number; equipment_id: string; name: string; status: string | null; location: string | null } | null;
+  scheduled_work_orders: CmmsScheduledWo[];
 }
 
 export interface CmmsPartDetail {
@@ -118,6 +146,13 @@ export interface CmmsAssignmentDetail {
   contact: CmmsContact | null;
   asset: CmmsAsset | null;
   employee: CmmsEmployee | null;
+  scheduled_work_orders: CmmsScheduledWo[];
+}
+
+export interface CmmsScheduledDetail {
+  scheduled_work_order: CmmsScheduledWo;
+  asset: CmmsAsset | null;
+  assignments: CmmsAssignment[];
 }
 
 export interface CmmsFilters {
@@ -133,6 +168,7 @@ export interface CmmsSummary {
   parts: number;
   contacts: number;
   assignments: number;
+  scheduled_work_orders: number;
   assignments_without_asset: number;
 }
 
@@ -181,6 +217,14 @@ export const getAssignment = (id: number) => api.get<CmmsAssignmentDetail>(`/api
 export const createAssignment = (body: Record<string, unknown>) => api.post<CmmsAssignment>('/api/cmms/assignments', body);
 export const updateAssignment = (id: number, body: Record<string, unknown>) => api.put<CmmsAssignment>(`/api/cmms/assignments/${id}`, body);
 export const deleteAssignment = (id: number) => api.delete(`/api/cmms/assignments/${id}`);
+
+// Scheduled work orders
+export const listScheduledWorkOrders = (params: Params, signal?: AbortSignal) =>
+  list<CmmsScheduledWo>('/api/cmms/scheduled-work-orders', params, signal);
+export const getScheduledWorkOrder = (id: number) => api.get<CmmsScheduledDetail>(`/api/cmms/scheduled-work-orders/${id}`);
+export const createScheduledWorkOrder = (body: Record<string, unknown>) => api.post<CmmsScheduledWo>('/api/cmms/scheduled-work-orders', body);
+export const updateScheduledWorkOrder = (id: number, body: Record<string, unknown>) => api.put<CmmsScheduledWo>(`/api/cmms/scheduled-work-orders/${id}`, body);
+export const deleteScheduledWorkOrder = (id: number) => api.delete(`/api/cmms/scheduled-work-orders/${id}`);
 
 // Shared
 export const cmmsSummary = () => api.get<CmmsSummary>('/api/cmms/summary');

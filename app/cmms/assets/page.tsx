@@ -336,6 +336,23 @@ function AssetDetailDrawer({ assetId, onClose, onSwitch, onEdit, onDelete, onCha
               </div>
             </FactSection>
 
+            <FactSection title="Scheduled work orders">
+              {detail.scheduled_work_orders.length === 0 ? (
+                <p className="font-sans text-body-sm text-ink-muted">No scheduled work orders matched to this asset yet.</p>
+              ) : (
+                <ul className="flex flex-col gap-1">
+                  {detail.scheduled_work_orders.map(s => (
+                    <li key={s.id} className="font-sans text-body text-ink">
+                      <Link className="underline-offset-2 hover:underline" href={`/cmms/scheduled-work-orders?swo=${s.id}`}>
+                        {s.description}
+                      </Link>
+                      <span className="text-ink-muted"> — {s.schedule_interval || 'No interval recorded'}{s.schedule_interval_amount ? ` × ${s.schedule_interval_amount}` : ''}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </FactSection>
+
             <FactSection title="Assignments">
               {detail.assignments.length === 0 ? (
                 <p className="font-sans text-body-sm text-ink-muted">No assignments for this asset.</p>

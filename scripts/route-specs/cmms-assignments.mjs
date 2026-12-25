@@ -24,6 +24,7 @@ const DETAIL = {
     designation: 'Fitter', department: 'Engineering', section: 'Projects',
     phone: '+263 77 111 111', email: 'pam.moyo@dallaglio.co.zw', archived: false,
   },
+  scheduled_work_orders: [{ id: 1, emaint_number: 380, description: 'Primary Crusher - Weekly PM - Fitter', task_text: 'Primary Crusher - Weekly PM - Fitter', type_code: 'P', enabled: true, has_projections: true, projection_length: '30', projection_interval: 'd', suppression_days: '1', populate_children_assets: false, copy_custom_fields: true, schedule_interval: 'Week', schedule_interval_amount: '1', is_shadow: false, lead_time: null, align_based_on: null, start_time: null, asset_id: 1, asset_text: 'Primary Crusher' }],
 };
 
 const spec = {

@@ -23,6 +23,7 @@ const DETAIL = {
   parts: [{ link_id: 1, quantity: 2, note: 'wear set', part: { id: 1, emaint_number: 12875, part_number: 'MA1100032', description: 'Liner plate', unit_of_measure: 'EA', stock_item: true, critical: true, include_in_reorder: false, disable_part_adjustments: false, stocksite: null, stock_code: 'MA1100032' } }],
   assignments: [{ id: 1, assignment_number: 54, contact_id: 1, employee_db_id: 1, employee_id: 'C1001', asset_id: 1, asset_text: 'Primary Crusher - Weekly PM', work_order_text: 'Primary Crusher - Weekly PM - Fitter', starts_at: '2026-12-09T11:27:21+00:00', ends_at: '2026-12-09T12:27:21+00:00', assignment_status: 'Assigned', status_code: 'P' }],
   equipment: { id: 9, equipment_id: 'EQ-CRUS', name: 'Primary Crusher', status: 'operational', location: '44' },
+  scheduled_work_orders: [{ id: 1, emaint_number: 380, description: 'Primary Crusher - Weekly PM - Fitter', task_text: 'Primary Crusher - Weekly PM - Fitter', type_code: 'P', enabled: true, has_projections: true, projection_length: '30', projection_interval: 'd', suppression_days: '1', populate_children_assets: false, copy_custom_fields: true, schedule_interval: 'Week', schedule_interval_amount: '1', is_shadow: false, lead_time: null, align_based_on: null, start_time: null, asset_id: 1, asset_text: 'Primary Crusher' }],
 };
 
 const spec = {

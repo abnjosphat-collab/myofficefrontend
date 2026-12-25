@@ -252,6 +252,23 @@ function AssignmentDetailDrawer({ assignmentId, onClose, onEdit, onDelete }: {
               <p className="font-sans text-body-sm text-ink-muted">{assignment.asset_text || 'No asset matched yet.'}</p>
             )}
           </FactSection>
+
+          <FactSection title="Scheduled work orders">
+            {detail.scheduled_work_orders.length === 0 ? (
+              <p className="font-sans text-body-sm text-ink-muted">No scheduled work order uses this wording yet.</p>
+            ) : (
+              <ul className="flex flex-col gap-1">
+                {detail.scheduled_work_orders.map(s => (
+                  <li key={s.id} className="font-sans text-body text-ink">
+                    <Link className="underline-offset-2 hover:underline" href={`/cmms/scheduled-work-orders?swo=${s.id}`}>
+                      {s.description}
+                    </Link>
+                    <span className="text-ink-muted"> — {s.schedule_interval || 'No interval recorded'}{s.schedule_interval_amount ? ` × ${s.schedule_interval_amount}` : ''}{s.enabled ? '' : ' · Disabled'}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </FactSection>
         </div>
       )}
     </Drawer>

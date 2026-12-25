@@ -157,6 +157,7 @@ export const CATEGORIES: Category[] = [
       { icon: Package, title: 'CMMS Parts', description: 'The parts catalogue, linked to spares stock', href: '/cmms/parts', tags: ['CMMS', 'Parts', 'Catalogue'] },
       { icon: Users, title: 'CMMS Contacts', description: 'Personnel-register people linked to CMMS', href: '/cmms/contacts', tags: ['CMMS', 'Contacts', 'People'] },
       { icon: ClipboardList, title: 'CMMS Assignments', description: 'Who is assigned to which work, and when', href: '/cmms/assignments', tags: ['CMMS', 'Assignments', 'Work'] },
+      { icon: CalendarDays, title: 'Scheduled WOs', description: 'Planned preventive work orders and their intervals', href: '/cmms/scheduled-work-orders', tags: ['CMMS', 'Scheduled', 'PM', 'Work Orders'] },
     ],
   },
 ];
