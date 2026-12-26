@@ -65,6 +65,13 @@ describe('OvertimeDetail approval and cancel', () => {
     expect(screen.getByRole('button', { name: 'Cancel request' })).toBeInTheDocument();
   });
 
+  it('offers Approve again on a rejected request, without Reject or Cancel', () => {
+    render(<OvertimeDetail record={record({ status: 'rejected' })} onClose={() => {}} onEdit={() => {}} onDelete={() => {}} onApprove={() => {}} onReject={() => {}} onCancelRequest={() => {}} />);
+    expect(screen.getByRole('button', { name: 'Approve' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reject' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Cancel request' })).toBeNull();
+  });
+
   it('does not offer Cancel request once it is rejected, cancelled or paid', () => {
     for (const status of ['rejected', 'cancelled', 'paid'] as const) {
       const { unmount } = render(<OvertimeDetail record={record({ status })} onClose={() => {}} onEdit={() => {}} onDelete={() => {}} onApprove={() => {}} onReject={() => {}} onCancelRequest={() => {}} />);

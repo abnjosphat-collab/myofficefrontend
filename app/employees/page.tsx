@@ -191,10 +191,10 @@ function EmployeesContent() {
         trailing={(
           <>
             <ExportButton
-              pending={fb.pending} success={fb.success}
+              pending={fb.pending} success={fb.success} error={fb.error}
               items={[
-                { label: 'Registry (Excel)', icon: 'download', disabled: active.length === 0 || fb.pending || fb.success, onSelect: downloadRegistry },
-                { label: `NEC registry (Excel) · ${necList.length}`, icon: 'download', disabled: necList.length === 0 || fb.pending || fb.success, onSelect: downloadNecRegistry },
+                { label: 'Registry (Excel)', icon: 'download', disabled: active.length === 0 || fb.pending || fb.success || fb.error, onSelect: downloadRegistry },
+                { label: `NEC registry (Excel) · ${necList.length}`, icon: 'download', disabled: necList.length === 0 || fb.pending || fb.success || fb.error, onSelect: downloadNecRegistry },
                 { label: 'Organised roster', icon: 'export-roster', disabled: active.length === 0, onSelect: () => setRosterOpen(true) },
               ]}
             />

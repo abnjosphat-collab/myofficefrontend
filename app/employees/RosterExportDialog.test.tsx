@@ -5,7 +5,16 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { RosterExportDialog } from './RosterExportDialog';
 import { exportRosterExcel } from './exportRoster';
+import { Icon } from '@/components/ui-system';
 import type { Employee } from './types';
+
+/** The exact svg a state renders, for proving the swap shows the right glyph. */
+function glyphHtml(name: 'warning', size: 'sm'): string {
+  const { container, unmount } = render(<Icon name={name} size={size} />);
+  const html = container.querySelector('svg')?.outerHTML ?? '';
+  unmount();
+  return html;
+}
 
 vi.mock('./exportRoster', async actual => {
   const mod = await actual<typeof import('./exportRoster')>();
@@ -31,7 +40,7 @@ describe('RosterExportDialog success', () => {
     await vi.waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false), { timeout: 3000 });
   });
 
-  it('a failed export says why and stays open, with no check', async () => {
+  it('a failed export says why, stays open, and holds the warning glyph (no check)', async () => {
     const user = userEvent.setup();
     vi.mocked(exportRosterExcel).mockRejectedValueOnce(new Error('disk full (fixture)'));
     const onOpenChange = vi.fn();
@@ -40,6 +49,8 @@ describe('RosterExportDialog success', () => {
     await user.click(download);
     expect(await screen.findByText('disk full (fixture)')).toBeInTheDocument();
     expect(onOpenChange).not.toHaveBeenCalledWith(false);
-    expect(download.querySelector('[data-motion-swap="replace"]')).not.toBeInTheDocument();
+    const swap = download.querySelector('[data-motion-swap="replace"]');
+    expect(swap).toBeInTheDocument();
+    expect(swap?.querySelector('svg')?.outerHTML).toBe(glyphHtml('warning', 'sm'));
   });
 });

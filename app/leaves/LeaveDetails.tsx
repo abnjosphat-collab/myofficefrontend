@@ -41,9 +41,9 @@ export function LeaveDetails({ leave, onClose, onEdit, onDelete, onStatus, initi
             <Menu>
               <MenuTrigger asChild><Button variant="primary" iconAfter="chevron-down">Update status</Button></MenuTrigger>
               <MenuContent>
-                <MenuItem icon="success" onSelect={() => setPending('approved')}>Approve</MenuItem>
-                <MenuItem icon="close" tone="danger" onSelect={() => setPending('rejected')}>Reject</MenuItem>
-                <MenuItem icon="undo" onSelect={() => { void onStatus(leave, 'pending').catch(e => toast.error(e instanceof Error ? e.message : 'The request could not be set back to pending.')); }}>Mark pending</MenuItem>
+                {leave.status !== 'approved' && <MenuItem icon="success" onSelect={() => setPending('approved')}>Approve</MenuItem>}
+                {leave.status !== 'rejected' && <MenuItem icon="close" tone="danger" onSelect={() => setPending('rejected')}>Reject</MenuItem>}
+                {leave.status !== 'pending' && <MenuItem icon="undo" onSelect={() => { void onStatus(leave, 'pending').catch(e => toast.error(e instanceof Error ? e.message : 'The request could not be set back to pending.')); }}>Mark pending</MenuItem>}
               </MenuContent>
             </Menu>
           </DetailActions>

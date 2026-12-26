@@ -122,6 +122,9 @@ function OvertimeContent() {
   const activeMonth = months.find(m => m.from === filters.from && m.to === filters.to)?.key ?? null;
   const engineering = useMemo(() => recordsForEngineeringCostCentreExport(records), [records]);
   const pending = bulk.chosen.filter(r => r.status === 'pending');
+  // Signing again: a rejected request can be approved (bulk approve takes
+  // pending + rejected; bulk reject stays pending-only).
+  const approvable = bulk.chosen.filter(r => r.status === 'pending' || r.status === 'rejected');
   const gateRecords = useMemo(() => (gate ? records.filter(r => gate.ids.includes(String(r.id))) : []), [gate, records]);
   const selectedRecords = bulk.chosen;
   const selectSimilar = (r: OTRecord) => {
@@ -359,7 +362,7 @@ function OvertimeContent() {
             </>
           )}
 
-          <BulkBar {...bulk.bar} actions={<><span className="font-sans text-caption text-ink-muted">{pending.length} pending</span><Button size="sm" icon="success" disabled={pending.length === 0} onClick={() => openGate('approve', pending)}>Approve</Button><Button size="sm" icon="close" disabled={pending.length === 0} onClick={() => openGate('reject', pending)}>Reject</Button><Button size="sm" icon="edit" onClick={() => setBulkEditOpen(true)}>Edit</Button></>} />
+          <BulkBar {...bulk.bar} actions={<><span className="font-sans text-caption text-ink-muted">{pending.length} pending{approvable.length > pending.length ? ` · ${approvable.length - pending.length} rejected` : ''}</span><Button size="sm" icon="success" disabled={approvable.length === 0} onClick={() => openGate('approve', approvable)}>Approve</Button><Button size="sm" icon="close" disabled={pending.length === 0} onClick={() => openGate('reject', pending)}>Reject</Button><Button size="sm" icon="edit" onClick={() => setBulkEditOpen(true)}>Edit</Button></>} />
 
           <RegisterNotice count={unmatched.length} noun="overtime request" only={unmatchedOnly} onToggle={() => { setUnmatchedOnly(v => !v); setPage(1); }} onDeleteAll={deletableUnmatched.length > 0 ? { count: deletableUnmatched.length, pending: deleting, run: removeUnmatched } : undefined} />
 

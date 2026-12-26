@@ -129,12 +129,21 @@ export async function saveShellPreferences(
   userId: string,
   preferences: ShellPreferences,
 ): Promise<boolean> {
-  const { error } = await supabase
+  // .select('id') makes the row count visible: an RLS-filtered update can
+  // otherwise succeed with an error-free response that changed nothing
+  // (the 2026-12 favourites bug — saves "succeeded" against a revoked
+  // UPDATE privilege and favourites never left the browser).
+  const { data, error } = await supabase
     .from('user_profiles')
     .update({ shell_preferences: preferences })
-    .eq('id', userId);
+    .eq('id', userId)
+    .select('id');
   if (error) {
     console.warn('[shell-preferences] save failed:', error.message);
+    return false;
+  }
+  if (!data || data.length === 0) {
+    console.warn('[shell-preferences] save changed no row (own-row update blocked?)');
     return false;
   }
   return true;

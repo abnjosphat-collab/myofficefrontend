@@ -1,5 +1,6 @@
 // app/overtime/OvertimeDetail.tsx — one overtime request in full: who, when, how long, why, the spares used, and the actions that
-// apply to it (approve or reject while it is pending, edit, delete).
+// apply to it (approve or reject while it is pending, approve again once
+// rejected, edit, delete).
 'use client';
 
 import { Drawer, Button, StatusBadge, Fact, FactList, DetailActions } from '@/components/ui-system';
@@ -28,6 +29,7 @@ export function OvertimeDetail({ record, takenLeave, onClose, onEdit, onDelete, 
         <DetailActions onDelete={() => onDelete(r)} onClose={onClose} onEdit={() => onEdit(r)}>
           {onCancelRequest && (r.status === 'pending' || r.status === 'approved') && <Button onClick={() => onCancelRequest(r)}>Cancel request</Button>}
           {r.status === 'pending' && <><Button icon="close" onClick={() => onReject(r)}>Reject</Button><Button variant="primary" icon="success" onClick={() => onApprove(r)}>Approve</Button></>}
+          {r.status === 'rejected' && <Button variant="primary" icon="success" onClick={() => onApprove(r)}>Approve</Button>}
           {r.status === 'approved' && r.payout_method === 'lieu' && !takenLeave && r.employee_id && onTakeAsLeave && <Button variant="primary" icon="clock" onClick={() => onTakeAsLeave(r)}>Mark as leave taken</Button>}
         </DetailActions>
       )}

@@ -196,7 +196,7 @@ export function BudgetView({ records, register, otLoaded }: { records: OTRecord[
             )}
           </div>
         </div>
-        {ready && <ExportButton label="Download Excel" onPress={download} pending={fb.pending} success={fb.success} />}
+        {ready && <ExportButton label="Download Excel" onPress={download} pending={fb.pending} success={fb.success} error={fb.error} />}
       </div>
 
       {!otLoaded ? (
