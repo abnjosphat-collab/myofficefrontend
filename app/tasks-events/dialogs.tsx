@@ -8,11 +8,11 @@ import { fmtDate, fmtDateTime } from '@/components/shared/utils';
 import { PeoplePicker } from './PeoplePicker';
 import { addComment, listComments } from './useTasksEventsData';
 import { PRIORITIES, TASK_TYPES, type TaskComment, type TaskEvent, type TaskEventFormData } from './types';
-import { PRIORITY_TONE, TYPE_TONE, isOverdue } from './meta';
+import { PRIORITY_TONE, TYPE_TONE, fromLocalInput, isOverdue, reminderState, toLocalInput } from './meta';
 import { dialogKey, useResetOnOpen } from '@/lib/useResetOnOpen';
 
-const blank = (): TaskEventFormData => ({ title: '', description: '', task_type: 'Task', event_date: '', due_date: '', responsible_people: [], priority: 'Medium' });
-const fromItem = (i: TaskEvent): TaskEventFormData => ({ title: i.title, description: i.description || '', task_type: i.task_type, event_date: i.event_date || '', due_date: i.due_date || '', responsible_people: i.responsible_people || [], priority: i.priority });
+const blank = (): TaskEventFormData => ({ title: '', description: '', task_type: 'Task', event_date: '', due_date: '', reminder_at: '', responsible_people: [], priority: 'Medium' });
+const fromItem = (i: TaskEvent): TaskEventFormData => ({ title: i.title, description: i.description || '', task_type: i.task_type, event_date: i.event_date || '', due_date: i.due_date || '', reminder_at: toLocalInput(i.reminder_at), responsible_people: i.responsible_people || [], priority: i.priority });
 
 export function ItemFormDialog({ open, item, onOpenChange, onSave, zoomId }: {
   open: boolean; item: TaskEvent | null; onOpenChange: (open: boolean) => void; onSave: (id: number | null, data: TaskEventFormData) => Promise<void>; zoomId?: string;
@@ -26,7 +26,12 @@ export function ItemFormDialog({ open, item, onOpenChange, onSave, zoomId }: {
   const submit = async () => {
     setTouched(true);
     if (noTitle) return false;
-    await onSave(item?.id ?? null, { ...form, title: form.title.trim() });
+    const reminderAt = form.reminder_at ? fromLocalInput(form.reminder_at) : null;
+    await onSave(item?.id ?? null, { ...form, title: form.title.trim(), reminder_at: reminderAt });
+    // Ask once, from this click, so the alarm can also raise a browser notification.
+    if (reminderAt && typeof Notification !== 'undefined' && Notification.permission === 'default') {
+      void Notification.requestPermission().catch(() => undefined);
+    }
     toast.success(item ? 'Updated.' : 'Added to the board.');
   };
   return (
@@ -42,6 +47,7 @@ export function ItemFormDialog({ open, item, onOpenChange, onSave, zoomId }: {
           <Field label="Date" optional><Input type="date" value={form.event_date} onChange={e => set('event_date', e.target.value)} /></Field>
           <Field label="Due date" optional><Input type="date" value={form.due_date} onChange={e => set('due_date', e.target.value)} /></Field>
         </div>
+        <Field label="Remind me at" optional description="An alarm sounds at this time while you are signed in. Leave empty for no reminder."><Input type="datetime-local" value={form.reminder_at ?? ''} onChange={e => set('reminder_at', e.target.value)} /></Field>
         <PeoplePicker value={form.responsible_people} onChange={v => set('responsible_people', v)} />
       </div>
     </FormDialog>
@@ -95,6 +101,7 @@ export function ItemDetailsDialog({ item, author, onClose, onEdit, onDelete, onT
           <FactList>
             <Fact label="Date">{item.event_date ? fmtDate(item.event_date) : ''}</Fact>
             <Fact label="Due date">{item.due_date ? fmtDate(item.due_date) : ''}</Fact>
+            {item.reminder_at && <Fact label="Reminder">{fmtDateTime(item.reminder_at)}{reminderState(item) === 'due' ? ' — due now' : ''}</Fact>}
             <Fact label="Responsible">{(item.responsible_people || []).join(', ')}</Fact>
             {item.completed_at && <Fact label="Completed">{fmtDateTime(item.completed_at)}</Fact>}
           </FactList>

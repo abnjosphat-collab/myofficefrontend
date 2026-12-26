@@ -12,6 +12,7 @@ vi.mock('./UsageTracker', () => ({ UsageTracker: () => null }));
 vi.mock('./ServiceWorkerRegistrar', () => ({ ServiceWorkerRegistrar: () => null }));
 vi.mock('./QuickActionsManagePanel', () => ({ QuickActionsManagePanel: () => null }));
 vi.mock('./ActiveNoticesPopup', () => ({ ActiveNoticesPopup: () => null }));
+vi.mock('./ReminderAlarm', () => ({ ReminderAlarm: () => null }));
 vi.mock('@/components/ui-system', async importOriginal => ({
   ...(await importOriginal<typeof import('@/components/ui-system')>()),
   useAppearance: () => ({ appearance: { fontSize: 100 } }),

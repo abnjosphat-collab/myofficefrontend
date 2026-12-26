@@ -44,7 +44,7 @@ export function SparesEditor({ value, onChange, title = 'Spares used', hint = 'A
       <div><Button icon="plus" disabled={!draft.name.trim()} onClick={add}>Add spare</Button></div>
       {value.length > 0 && (
         <>
-          <ul className="flex flex-col gap-1.5" aria-label={title}>
+          <ul className="flex max-h-56 flex-col gap-1.5 overflow-y-auto overscroll-contain pr-1" aria-label={title}>
             {value.map((s, i) => (
               <li key={i} className="flex items-center gap-2 rounded-control border border-line bg-surface px-3 py-2 font-sans text-body-sm">
                 <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{s.name}{s.part_number && <span className="text-ink-muted"> ({s.part_number})</span>} <span className="text-ink-muted tabular">{s.quantity} × {formatCurrency(s.unit_price || 0)}</span></span>

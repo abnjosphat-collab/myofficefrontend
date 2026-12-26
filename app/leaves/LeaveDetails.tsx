@@ -1,11 +1,14 @@
-// app/leaves/LeaveDetails.tsx — one leave request in full, with the status actions. Approving or rejecting needs a
-// manager's signature (ApprovalGate); setting a request back to pending asks first, because it undoes a decision.
+// app/leaves/LeaveDetails.tsx — one leave request in full, with the status actions. Signing the next signature
+// level (Foreman → Section Head → HOD) or rejecting needs a signature (ApprovalGate; who may sign each level is
+// the server's designation call); setting a request back to pending asks first, because it undoes a decision.
 'use client';
 
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Drawer, Button, Menu, MenuContent, MenuItem, MenuTrigger, StatusBadge, Fact, FactList, FactSection, DetailActions } from '@/components/ui-system';
 import { ApprovalGate } from '@/components/shared/ApprovalGate';
+import { SignatureChain } from '@/components/shared/SignatureChain';
+import { SIGNATURE_LEVEL_NAMES, nextSignatureLevel, signActionLabel } from '@/components/shared/signatureLevels';
 import { fmtDate, fmtDateTime } from '@/components/shared/utils';
 import { typeOf } from './leaveTypes';
 import { daysText, statusMeta } from './leaveMeta';
@@ -14,8 +17,8 @@ import type { Leave } from './types';
 
 export function LeaveDetails({ leave, onClose, onEdit, onDelete, onStatus, initialAction }: {
   leave: Leave | null; onClose: () => void; onEdit: (l: Leave) => void; onDelete: (l: Leave) => void;
-  /** Throws to say why a change was refused. */
-  onStatus: (l: Leave, status: Leave['status']) => Promise<void>;
+  /** Throws to say why a change was refused. The drawn signature rides along on a signing. */
+  onStatus: (l: Leave, status: Leave['status'], approvalSignature?: string) => Promise<void>;
   /** Deep-link entry: open the approve/reject gate once for the given leave. */
   initialAction?: 'approved' | 'rejected' | null;
 }) {
@@ -41,7 +44,7 @@ export function LeaveDetails({ leave, onClose, onEdit, onDelete, onStatus, initi
             <Menu>
               <MenuTrigger asChild><Button variant="primary" iconAfter="chevron-down">Update status</Button></MenuTrigger>
               <MenuContent>
-                {leave.status !== 'approved' && <MenuItem icon="success" onSelect={() => setPending('approved')}>Approve</MenuItem>}
+                {leave.status !== 'approved' && <MenuItem icon="success" onSelect={() => setPending('approved')}>{signActionLabel(leave)}</MenuItem>}
                 {leave.status !== 'rejected' && <MenuItem icon="close" tone="danger" onSelect={() => setPending('rejected')}>Reject</MenuItem>}
                 {leave.status !== 'pending' && <MenuItem icon="undo" onSelect={() => { void onStatus(leave, 'pending').catch(e => toast.error(e instanceof Error ? e.message : 'The request could not be set back to pending.')); }}>Mark pending</MenuItem>}
               </MenuContent>
@@ -70,21 +73,27 @@ export function LeaveDetails({ leave, onClose, onEdit, onDelete, onStatus, initi
                 {leave.rejected_by && <Fact label="Rejected by">{leave.rejected_by}{leave.rejected_at ? `, ${fmtDateTime(leave.rejected_at)}` : ''}</Fact>}
               </FactList>
             </FactSection>
+            <SignatureChain record={leave} />
             {leave.reason && <FactSection title="Reason"><p className="whitespace-pre-wrap rounded-control bg-surface-subtle p-3 font-sans text-body text-ink [overflow-wrap:anywhere]">{leave.reason}</p></FactSection>}
             <RecordHistory table="leaves" recordId={leave.id} />
           </div>
         )}
       </Drawer>
-      {pending && leave && (
-        <ApprovalGate
-          title={pending === 'approved' ? 'Approve leave request' : 'Reject leave request'}
-          description={`${leave.employee_name}, ${type?.name}, ${daysText(leave.total_days)}`}
-          actionLabel={pending === 'approved' ? 'Sign and approve' : 'Sign and reject'}
-          requiredRole="manager" variant={pending === 'approved' ? 'approve' : 'reject'} preferSavedSignature={pending === 'approved'}
-          onConfirm={async () => { await onStatus(leave, pending); setPending(null); }}
-          onCancel={() => setPending(null)}
-        />
-      )}
+      {pending && leave && (() => {
+        const nextLevel = pending === 'approved' ? nextSignatureLevel(leave) : null;
+        return (
+          <ApprovalGate
+            title={pending === 'approved'
+              ? (nextLevel === 3 || nextLevel === null ? 'Approve leave request' : `${SIGNATURE_LEVEL_NAMES[nextLevel]} signature`)
+              : 'Reject leave request'}
+            description={`${leave.employee_name}, ${type?.name}, ${daysText(leave.total_days)}`}
+            actionLabel={pending === 'approved' ? signActionLabel(leave) : 'Sign and reject'}
+            requiredRole={pending === 'approved' ? undefined : 'manager'} variant={pending === 'approved' ? 'approve' : 'reject'} preferSavedSignature={pending === 'approved'}
+            onConfirm={async sig => { await onStatus(leave, pending, pending === 'approved' ? sig.dataUrl : undefined); setPending(null); }}
+            onCancel={() => setPending(null)}
+          />
+        );
+      })()}
     </>
   );
 }

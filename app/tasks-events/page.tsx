@@ -8,14 +8,14 @@ import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { AppShell } from '@/components/app-shell';
-import { Button, DataRegion, DataTable, Distribution, EmptyState, IconButton, MetricGrid, MetricTile, Notice, PageHeader, Panel, Progress, SearchField, Select, StatusBadge, Toolbar, deriveDataStatus, isTransientStatus, sortRows, type Column, type SortState, FilterField, LoadingPulse, RowActions, ZoomLink, BulkBar, useBulkSelection, rowId } from '@/components/ui-system';
+import { Button, DataRegion, DataTable, Distribution, EmptyState, Icon, IconButton, MetricGrid, MetricTile, Notice, PageHeader, Panel, Progress, SearchField, Select, StatusBadge, Toolbar, deriveDataStatus, isTransientStatus, sortRows, type Column, type SortState, FilterField, LoadingPulse, RowActions, ZoomLink, BulkBar, useBulkSelection, rowId } from '@/components/ui-system';
 import { useBulkDelete } from '@/lib/useBulkDelete';
 import { DownloadButton, type DLColumn } from '@/components/shared/DownloadButton';
-import { fmtDate } from '@/components/shared/utils';
+import { fmtDate, fmtDateTime } from '@/components/shared/utils';
 import { useAuth } from '@/lib/auth-context';
 import { exportFilename } from '@/lib/exportUtils';
 import { ItemDetailsDialog, ItemFormDialog } from './dialogs';
-import { PRIORITY_TONE, TYPE_TONE, isOverdue } from './meta';
+import { PRIORITY_TONE, TYPE_TONE, isOverdue, reminderState } from './meta';
 import { PRIORITIES, TASK_TYPES, type TaskEvent, type TaskEventFormData } from './types';
 import { completeTaskEvent, createTaskEvent, deleteTaskEvent, reopenTaskEvent, updateTaskEvent, useTasksEvents } from './useTasksEventsData';
 import { useConfirmDelete } from '@/lib/useConfirmDelete';
@@ -24,7 +24,7 @@ import { useRecordDeepLink } from '@/lib/useRecordDeepLink';
 const ALL = '__all__';
 const EXPORT_COLUMNS: DLColumn[] = [
   { key: 'title', label: 'Title' }, { key: 'task_type', label: 'Type' }, { key: 'status', label: 'Status' }, { key: 'priority', label: 'Priority' },
-  { key: 'event_date', label: 'Date', format: v => (v ? fmtDate(v as string) : '') }, { key: 'due_date', label: 'Due date', format: v => (v ? fmtDate(v as string) : '') },
+  { key: 'event_date', label: 'Date', format: v => (v ? fmtDate(v as string) : '') }, { key: 'due_date', label: 'Due date', format: v => (v ? fmtDate(v as string) : '') }, { key: 'reminder_at', label: 'Reminder', format: v => (v ? fmtDateTime(v as string) : '') },
   { key: 'responsible_people', label: 'Responsible', format: v => (Array.isArray(v) ? v.join(', ') : '') }, { key: 'completed_by', label: 'Completed by' },
 ];
 
@@ -106,7 +106,7 @@ function Board({ completedBy }: { completedBy: string }) {
 
   const COLUMNS: Column<TaskEvent>[] = [
     { id: 'done', header: 'Done', width: '4.5rem', cell: i => <span role="presentation" onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}><IconButton icon={i.status === 'completed' ? 'success' : 'pending'} size="sm" variant={i.status === 'completed' ? 'outline' : 'ghost'} pressed={i.status === 'completed'} label={i.status === 'completed' ? `Mark "${i.title}" pending` : `Mark "${i.title}" complete`} onClick={() => toggle(i)} /></span> },
-    { id: 'title', header: 'Title', sortable: true, sticky: true, cell: i => <div className="min-w-0"><p className={`font-medium [overflow-wrap:anywhere] ${i.status === 'completed' ? 'text-ink-muted line-through' : 'text-ink'}`}>{i.title}</p>{!!i.responsible_people?.length && <p className="truncate text-caption text-ink-muted">{i.responsible_people.join(', ')}</p>}</div> },
+    { id: 'title', header: 'Title', sortable: true, sticky: true, cell: i => { const rs = reminderState(i); return <div className="min-w-0"><p className={`font-medium [overflow-wrap:anywhere] ${i.status === 'completed' ? 'text-ink-muted line-through' : 'text-ink'}`}>{i.title}</p>{!!i.responsible_people?.length && <p className="truncate text-caption text-ink-muted">{i.responsible_people.join(', ')}</p>}{rs !== 'none' && <p className={`mt-0.5 flex items-center gap-1 text-caption ${rs === 'due' ? 'font-medium text-danger' : 'text-ink-muted'}`}><Icon name="bell" size="sm" />{rs === 'due' ? `Reminder due · ${fmtDateTime(i.reminder_at!)}` : `Reminder ${fmtDateTime(i.reminder_at!)}`}</p>}</div>; } },
     { id: 'task_type', header: 'Type', sortable: true, hideBelow: 'md', cell: i => (i.task_type ? <StatusBadge tone={TYPE_TONE[i.task_type] ?? 'neutral'}>{i.task_type}</StatusBadge> : <span className="text-ink-muted">None</span>) },
     { id: 'priority', header: 'Priority', sortable: true, hideBelow: 'md', cell: i => (i.priority ? <StatusBadge tone={PRIORITY_TONE[i.priority] ?? 'neutral'}>{i.priority}</StatusBadge> : <span className="text-ink-muted">None</span>) },
     { id: 'due_date', header: 'Due', sortable: true, cell: i => (i.due_date ? <span className={`inline-flex items-center gap-1 whitespace-nowrap tabular ${isOverdue(i) ? 'font-medium text-danger' : ''}`}>{fmtDate(i.due_date)}{isOverdue(i) && <StatusBadge tone="danger" icon="warning">Overdue</StatusBadge>}</span> : <span className="text-ink-muted">None</span>) },

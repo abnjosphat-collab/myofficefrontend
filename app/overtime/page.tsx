@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { AppShell } from '@/components/app-shell';
 import { Button, useConfirm, DataRegion, DataTable, EmptyState, IconButton, Input, Menu, MenuContent, MenuItem, MenuTrigger, MotionList, MotionListItem, Notice, PageHeader, Pagination, RecordCard, PersonAvatar, SearchField, Select, StatusBadge, Tabs, TabsContent, TabsList, TabsTrigger, Toolbar, UpdatedCaption, ViewToggle, VIEW_CARDS_TABLE, deriveDataStatus, isTransientStatus, lookupName, pageSlice, sortRows, useViewPreference, type Column, type SortState, FilterField, LoadingPulse, BulkBar, useBulkSelection, rowId, ZoomLink } from '@/components/ui-system';
 import { ApprovalGate, type SignatureResult } from '@/components/shared/ApprovalGate';
+import { SIGNATURE_LEVEL_NAMES, nextSignatureLevel, signActionLabel, signedToast, signatureProgressNote } from '@/components/shared/signatureLevels';
 import { DownloadButton } from '@/components/shared/DownloadButton';
 import { fmtDate } from '@/components/shared/utils';
 import { useEmployees } from '@/hooks/useLookups';
@@ -210,20 +211,23 @@ function OvertimeContent() {
     // Who approved or rejected, and when, is recorded by the server from the signed-in session; only the drawn signature is sent.
     const body = approve ? { approval_signature: sig.dataUrl } : {};
     if (gate.ids.length === 1) {
+      const signedLevel = approve && gateRecords[0] ? nextSignatureLevel(gateRecords[0]) : null;
       replace(await updateOT(gate.ids[0], { status: approve ? 'approved' : 'rejected', ...body }));
-      toast.success(approve ? 'Overtime approved.' : 'Overtime rejected.');
+      toast.success(approve
+        ? (signedLevel ? signedToast(signedLevel) : 'Overtime approved.')
+        : 'Overtime rejected.');
     } else {
       const result = await bulkUpdateOTStatus({ ids: gate.ids, status: approve ? 'approved' : 'rejected', ...body });
       list.commitItems(prev => { const m = new Map(prev.map(r => [String(r.id), r])); result.updated.forEach(u => m.set(String(u.id), u)); return [...m.values()]; });
-      if (result.failed > 0) toast.warning(`${result.failed} could not be ${approve ? 'approved' : 'rejected'} (already decided or missing).`);
-      if (result.succeeded > 0) toast.success(`${approve ? 'Approved' : 'Rejected'} ${result.succeeded} ${result.succeeded === 1 ? 'request' : 'requests'}.`);
+      if (result.failed > 0) toast.warning(`${result.failed} could not be ${approve ? 'signed' : 'rejected'} (already decided, missing, or your designation cannot sign its next level).`);
+      if (result.succeeded > 0) toast.success(`${approve ? 'Signed' : 'Rejected'} ${result.succeeded} ${result.succeeded === 1 ? 'request' : 'requests'}.`);
       bulk.clear();
     }
     setViewingId(null);
   };
   const openGate = (kind: 'approve' | 'reject', rs: OTRecord[]) => { setViewingId(null); setGate({ kind, ids: rs.map(r => String(r.id)) }); };
-  // Bell deep link (?open=<id>&sign=approve): land on the record, gate up for a manager.
-  const { isAtLeast, loading: authLoading, scope } = useAuth();
+  // Bell deep link (?open=<id>&sign=approve): land on the record, gate up for a signed-in user.
+  const { user, loading: authLoading, scope } = useAuth();
   const [deepNotice, setDeepNotice] = useState<string | null>(null);
   useRecordDeepLink({
     records,
@@ -236,7 +240,7 @@ function OvertimeContent() {
     merge: row => list.setItems(prev => (prev.some(r => String(r.id) === String(row.id)) ? prev : [...prev, row])),
     flags: ['sign'],
     onOpen: (record, flags) => {
-      const decision = deepSignDecision('overtime request', record, flags.sign, isAtLeast('manager'));
+      const decision = deepSignDecision('overtime request', record, flags.sign, !!user);
       if (decision.gate) openGate('approve', [record]);
       else {
         setViewingId(String(record.id));
@@ -267,7 +271,7 @@ function OvertimeContent() {
     { id: 'date', header: 'Date', sortable: true, cell: r => <div className="whitespace-nowrap"><p className="tabular">{fmtDate(r.date)}</p><p className="text-caption text-ink-muted tabular">{timeSpan(r)}</p></div> },
     { id: 'hours', header: 'Hours', sortable: true, numeric: true, cell: r => { const h = recordHours(r); return h > 0 ? <span className="font-semibold tabular">{h.toFixed(1)}h</span> : <span className="text-ink-muted">Not set</span>; } },
     { id: 'reason', header: 'Reason', hideBelow: 'lg', cell: r => <span className="line-clamp-2 max-w-[16rem]">{r.reason || <span className="text-ink-muted">None</span>}</span> },
-    { id: 'status', header: 'Status', cell: r => { const s = statusMeta(r.status); return <StatusBadge tone={s.tone}>{s.label}</StatusBadge>; } },
+    { id: 'status', header: 'Status', cell: r => { const s = statusMeta(r.status); const note = r.status === 'pending' ? signatureProgressNote(r) : null; return <div><StatusBadge tone={s.tone}>{s.label}</StatusBadge>{note && <p className="mt-0.5 text-caption text-ink-muted">{note}</p>}</div>; } },
   ];
 
   return (
@@ -362,7 +366,7 @@ function OvertimeContent() {
             </>
           )}
 
-          <BulkBar {...bulk.bar} actions={<><span className="font-sans text-caption text-ink-muted">{pending.length} pending{approvable.length > pending.length ? ` · ${approvable.length - pending.length} rejected` : ''}</span><Button size="sm" icon="success" disabled={approvable.length === 0} onClick={() => openGate('approve', approvable)}>Approve</Button><Button size="sm" icon="close" disabled={pending.length === 0} onClick={() => openGate('reject', pending)}>Reject</Button><Button size="sm" icon="edit" onClick={() => setBulkEditOpen(true)}>Edit</Button></>} />
+          <BulkBar {...bulk.bar} actions={<><span className="font-sans text-caption text-ink-muted">{pending.length} pending{approvable.length > pending.length ? ` · ${approvable.length - pending.length} rejected` : ''}</span><Button size="sm" icon="success" disabled={approvable.length === 0} onClick={() => openGate('approve', approvable)}>Sign next level</Button><Button size="sm" icon="close" disabled={pending.length === 0} onClick={() => openGate('reject', pending)}>Reject</Button><Button size="sm" icon="edit" onClick={() => setBulkEditOpen(true)}>Edit</Button></>} />
 
           <RegisterNotice count={unmatched.length} noun="overtime request" only={unmatchedOnly} onToggle={() => { setUnmatchedOnly(v => !v); setPage(1); }} onDeleteAll={deletableUnmatched.length > 0 ? { count: deletableUnmatched.length, pending: deleting, run: removeUnmatched } : undefined} />
 
@@ -437,14 +441,23 @@ function OvertimeContent() {
         if (unconfirmed) void list.refetch();
       }} />
       <OTBulkEditDialog open={bulkEditOpen} records={selectedRecords} onOpenChange={setBulkEditOpen} onApplied={appliedBulkEdit} />
-      {gate && (
-        <ApprovalGate
-          title={gate.ids.length === 1 ? (gate.kind === 'approve' ? 'Approve overtime request' : 'Reject overtime request') : `${gate.kind === 'approve' ? 'Approve' : 'Reject'} ${gate.ids.length} overtime requests`}
-          description={gate.ids.length === 1 && gateRecords[0] ? `${gateRecords[0].employee_name}, ${fmtDate(gateRecords[0].date)}` : `${gate.ids.length} pending requests selected`}
-          actionLabel={gate.ids.length === 1 ? (gate.kind === 'approve' ? 'Sign and approve' : 'Sign and reject') : (gate.kind === 'approve' ? 'Sign and approve all' : 'Sign and reject all')}
-          requiredRole="manager" variant={gate.kind} preferSavedSignature={gate.kind === 'approve'} onConfirm={decide} onCancel={() => setGate(null)}
-        />
-      )}
+      {gate && (() => {
+        const single = gate.ids.length === 1 ? gateRecords[0] : undefined;
+        const nextLevel = single ? nextSignatureLevel(single) : null;
+        const approve = gate.kind === 'approve';
+        return (
+          <ApprovalGate
+            title={approve
+              ? (single ? (nextLevel === 3 || nextLevel === null ? 'Approve overtime request' : `${SIGNATURE_LEVEL_NAMES[nextLevel]} signature`) : `Sign next level on ${gate.ids.length} overtime requests`)
+              : (single ? 'Reject overtime request' : `Reject ${gate.ids.length} overtime requests`)}
+            description={single ? `${single.employee_name}, ${fmtDate(single.date)}` : `${gate.ids.length} pending requests selected${approve ? ' — each signs at its next level' : ''}`}
+            actionLabel={approve
+              ? (single ? signActionLabel(single) : 'Sign all')
+              : (single ? 'Sign and reject' : 'Sign and reject all')}
+            requiredRole={approve ? undefined : 'manager'} variant={gate.kind} preferSavedSignature={approve} onConfirm={decide} onCancel={() => setGate(null)}
+          />
+        );
+      })()}
     </div>
   );
 }

@@ -1,6 +1,6 @@
-// app/overtime/OvertimeDetail.tsx — one overtime request in full: who, when, how long, why, the spares used, and the actions that
-// apply to it (approve or reject while it is pending, approve again once
-// rejected, edit, delete).
+// app/overtime/OvertimeDetail.tsx — one overtime request in full: who, when, how long, why, the spares used, the
+// signature chain, and the actions that apply to it (sign the next level or
+// reject while it is pending, sign again once rejected, edit, delete).
 'use client';
 
 import { Drawer, BottomSheet, Button, StatusBadge, Fact, FactList, DetailActions, useMediaQuery, DESKTOP_QUERY } from '@/components/ui-system';
@@ -9,6 +9,8 @@ import { overtimeCostCentre } from './calcOvertime';
 import { payoutMeta, planningMeta, statusMeta, typeMeta } from './overtimeMeta';
 import { recordHours, timeSpan } from './overtimeLogic';
 import { RecordHistory } from '@/components/shared/RecordHistory';
+import { SignatureChain } from '@/components/shared/SignatureChain';
+import { signActionLabel } from '@/components/shared/signatureLevels';
 import type { OTRecord } from './types';
 import type { TakenLieuLeave } from './useOvertimeData';
 
@@ -32,8 +34,8 @@ export function OvertimeDetail({ record, takenLeave, onClose, onEdit, onDelete, 
       footer={r && (
         <DetailActions onDelete={() => onDelete(r)} onClose={onClose} onEdit={() => onEdit(r)}>
           {onCancelRequest && (r.status === 'pending' || r.status === 'approved') && <Button onClick={() => onCancelRequest(r)}>Cancel request</Button>}
-          {r.status === 'pending' && <><Button icon="close" onClick={() => onReject(r)}>Reject</Button><Button variant="primary" icon="success" onClick={() => onApprove(r)}>Approve</Button></>}
-          {r.status === 'rejected' && <Button variant="primary" icon="success" onClick={() => onApprove(r)}>Approve</Button>}
+          {r.status === 'pending' && <><Button icon="close" onClick={() => onReject(r)}>Reject</Button><Button variant="primary" icon="success" onClick={() => onApprove(r)}>{signActionLabel(r)}</Button></>}
+          {r.status === 'rejected' && <Button variant="primary" icon="success" onClick={() => onApprove(r)}>{signActionLabel(r)}</Button>}
           {r.status === 'approved' && r.payout_method === 'lieu' && !takenLeave && r.employee_id && onTakeAsLeave && <Button variant="primary" icon="clock" onClick={() => onTakeAsLeave(r)}>Mark as leave taken</Button>}
         </DetailActions>
       )}
@@ -61,12 +63,13 @@ export function OvertimeDetail({ record, takenLeave, onClose, onEdit, onDelete, 
             {r.rejected_by && <Fact label="Rejected by">{r.rejected_by}{r.rejected_at ? `, ${fmtDateTime(r.rejected_at)}` : ''}</Fact>}
             <Fact label="Notes" wide>{r.notes ?? ''}</Fact>
           </FactList>
+          <SignatureChain record={r} />
           <div className="rounded-control bg-surface-subtle p-3"><p className="font-sans text-caption text-ink-muted">Reason</p><p className="mt-1 whitespace-pre-wrap font-sans text-body text-ink [overflow-wrap:anywhere]">{r.reason || 'No reason given'}</p></div>
           <RecordHistory table="overtime" recordId={r.id} />
           {!!r.spares_used?.length && (
             <div className="rounded-control bg-surface-subtle p-3">
               <p className="mb-1.5 font-sans text-caption text-ink-muted">Spares used</p>
-              <ul className="flex flex-col gap-1">
+              <ul className="flex max-h-56 flex-col gap-1 overflow-y-auto overscroll-contain pr-1">
                 {r.spares_used.map((s, i) => (
                   <li key={i} className="flex justify-between gap-3 font-sans text-body-sm"><span className="[overflow-wrap:anywhere]">{s.name}{s.part_number && ` (${s.part_number})`}, {s.quantity} × {formatCurrency(s.unit_price || 0)}</span><span className="font-semibold tabular">{formatCurrency(s.total_cost || 0)}</span></li>
                 ))}

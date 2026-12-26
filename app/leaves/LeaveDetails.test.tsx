@@ -3,8 +3,10 @@ import { render, screen } from '@testing-library/react';
 import { LeaveDetails } from './LeaveDetails';
 import type { Leave } from './types';
 
-// A viewer: the history section stays hidden; the gate still opens (showing its
-// own permission branch) so the initialAction entry is directly assertable.
+// A signed-out viewer: the history section stays hidden; the gate still opens
+// (showing its sign-in branch) so the initialAction entry is directly assertable.
+// Approving is designation-gated server-side now, so the gate title names the
+// next signature level ("Foreman signature" for an unsigned request).
 vi.mock('@/lib/auth-context', () => ({
   useAuth: () => ({ user: null, profile: null, isAtLeast: () => false, loading: false }),
 }));
@@ -21,7 +23,7 @@ const handlers = () => ({ onClose: vi.fn(), onEdit: vi.fn(), onDelete: vi.fn(), 
 describe('LeaveDetails initialAction (U3.1)', () => {
   it('opens the approve gate on mount when told', () => {
     render(<LeaveDetails leave={leave()} initialAction="approved" {...handlers()} />);
-    expect(screen.getByText('Approve leave request')).not.toBeNull();
+    expect(screen.getByText('Foreman signature')).not.toBeNull();
     expect(screen.getByText('Leave request #11')).not.toBeNull();
   });
 
@@ -32,16 +34,16 @@ describe('LeaveDetails initialAction (U3.1)', () => {
 
   it('opens no gate without an initial action', () => {
     render(<LeaveDetails leave={leave()} {...handlers()} />);
-    expect(screen.queryByText('Approve leave request')).toBeNull();
+    expect(screen.queryByText('Foreman signature')).toBeNull();
     expect(screen.queryByText('Reject leave request')).toBeNull();
   });
 
   it('fires once per leave: re-renders do not duplicate it, a new leave reopens it', () => {
     const { rerender } = render(<LeaveDetails leave={leave()} initialAction="approved" {...handlers()} />);
     rerender(<LeaveDetails leave={leave()} initialAction="approved" {...handlers()} />);
-    expect(screen.getAllByText('Approve leave request')).toHaveLength(1);
+    expect(screen.getAllByText('Foreman signature')).toHaveLength(1);
     rerender(<LeaveDetails leave={leave({ id: '12', employee_name: 'Bob Beta' })} initialAction="approved" {...handlers()} />);
     expect(screen.getByText('Leave request #12')).not.toBeNull();
-    expect(screen.getAllByText('Approve leave request')).toHaveLength(1);
+    expect(screen.getAllByText('Foreman signature')).toHaveLength(1);
   });
 });

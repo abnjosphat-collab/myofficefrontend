@@ -65,11 +65,23 @@ describe('OvertimeDetail approval and cancel', () => {
     expect(screen.getByRole('button', { name: 'Cancel request' })).toBeInTheDocument();
   });
 
-  it('offers Approve again on a rejected request, without Reject or Cancel', () => {
+  it('offers signing again on a rejected request, without Reject or Cancel', () => {
     render(<OvertimeDetail record={record({ status: 'rejected' })} onClose={() => {}} onEdit={() => {}} onDelete={() => {}} onApprove={() => {}} onReject={() => {}} onCancelRequest={() => {}} />);
-    expect(screen.getByRole('button', { name: 'Approve' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Sign Foreman signature' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Reject' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Cancel request' })).toBeNull();
+  });
+
+  it('labels the action by the next signature level and shows the chain', () => {
+    render(<OvertimeDetail record={record({ status: 'pending', sig_level_1_by: 'Jane Foreman', sig_level_1_at: '2026-12-26T07:00:00Z' })} onClose={() => {}} onEdit={() => {}} onDelete={() => {}} onApprove={() => {}} onReject={() => {}} />);
+    expect(screen.getByRole('button', { name: 'Sign Section Head signature' })).toBeInTheDocument();
+    expect(screen.getByText(/Jane Foreman/)).toBeInTheDocument();
+    expect(screen.getAllByText('Waiting').length).toBeGreaterThan(0);
+  });
+
+  it('labels the final level as approve', () => {
+    render(<OvertimeDetail record={record({ status: 'pending', sig_level_1_by: 'A', sig_level_2_by: 'B' })} onClose={() => {}} onEdit={() => {}} onDelete={() => {}} onApprove={() => {}} onReject={() => {}} />);
+    expect(screen.getByRole('button', { name: 'Sign HOD signature and approve' })).toBeInTheDocument();
   });
 
   it('does not offer Cancel request once it is rejected, cancelled or paid', () => {

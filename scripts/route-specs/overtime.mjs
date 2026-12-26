@@ -83,9 +83,9 @@ const spec = {
     const bulk = page.getByRole('region', { name: 'Bulk actions' });
     const bulkText = (await bulk.textContent()) ?? '';
     check(bulkText.includes('4 selected') && bulkText.includes('3 pending'), 'the bulk bar says how many are pending');
-    await bulk.getByRole('button', { name: 'Approve' }).click();
-    await page.getByText(/Approve 3 overtime requests/).first().waitFor({ timeout: 5000 });
-    check(await page.getByText(/Approve 3 overtime requests/).first().isVisible(), 'the signature step says what is being approved');
+    await bulk.getByRole('button', { name: 'Sign next level' }).click();
+    await page.getByText(/Sign next level on 3 overtime requests/).first().waitFor({ timeout: 5000 });
+    check(await page.getByText(/Sign next level on 3 overtime requests/).first().isVisible(), 'the signature step says what is being signed');
     await page.keyboard.press('Escape');
     check(!calls.some(c => c.pathname === '/api/overtime/bulk-status'), 'dismissing the signature step approves nothing');
     await bulk.getByRole('button', { name: 'Clear', exact: true }).click();
@@ -164,7 +164,7 @@ const spec = {
     await page.getByRole('button', { name: /^Open the request from Jane Doe/ }).click();
     const det = dialog('Jane Doe');
     await det.waitFor({ timeout: 5000 });
-    check(await det.getByText('3.0 hours').isVisible() && await det.getByText('17:00 to 20:00').isVisible() && await det.getByRole('button', { name: 'Approve' }).isVisible(), 'the detail shows the time, duration and the pending actions');
+    check(await det.getByText('3.0 hours').isVisible() && await det.getByText('17:00 to 20:00').isVisible() && await det.getByRole('button', { name: 'Sign Foreman signature' }).isVisible(), 'the detail shows the time, duration and the pending actions');
     await shot(page, 'detail@1440');
     await page.keyboard.press('Escape');
 
