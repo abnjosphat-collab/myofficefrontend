@@ -11,7 +11,7 @@
 // across browsers (see useAppShellState); the Data section stays device-local.
 'use client';
 
-import { useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   AppearanceFields, Button, Checkbox, Dialog, Field, Input, Notice, Select, StatusBadge,
@@ -28,6 +28,8 @@ import {
   type MotionPref, type ModuleView,
 } from '@/lib/prefs';
 import { toast } from 'sonner';
+import { disablePush, enablePush, getPushState, type PushState } from '@/lib/pushNotify';
+import { refreshReportTargets, saveReportTargets, REPORT_TARGET_FIELDS, type ReportTargets } from '@/lib/reportTargets';
 import { playSound, setMuted, setVoice, useSoundPrefs, VOICES, VOICE_KEYS, type SoundVoice } from '@/lib/notificationSound';
 import { SecurityPanel } from './mfa-ui';
 
@@ -53,8 +55,10 @@ const MOTION_OPTIONS = [
 /** Account: who is signed in, their display name, a password change, and the
  * access limits their role already carries (scope/department/modules are set
  * by an admin on the account — shown here so nothing is a surprise). */
+const SIGN_LEVEL_NAMES = ['Foreman', 'Section Head', 'HOD'];
+
 function AccountSection() {
-  const { user, profile, refreshProfile, scope, department, modules } = useAuth();
+  const { user, profile, refreshProfile, scope, department, modules, designation, signableLevels } = useAuth();
   // The field shows the typed override, or the profile's name until edited;
   // a successful save clears the override so the refreshed profile shows.
   const [nameOverride, setNameOverride] = useState<string | null>(null);
@@ -111,6 +115,18 @@ function AccountSection() {
       <Field label="Email" description="The address you sign in with. Ask an admin to change it.">
         <p className="font-sans text-body text-ink">{user.email}</p>
       </Field>
+      {signableLevels !== null && (
+        <Field
+          label="Signing access"
+          description={designation
+            ? (signableLevels.length > 0
+                ? `Your designation (${designation}) can sign ${signableLevels.map(l => SIGN_LEVEL_NAMES[l - 1]).join(' and ')} requests.`
+                : `Your designation (${designation}) does not sign leave or overtime requests, so no sign options appear for this account.`)
+            : 'This account is not linked to a personnel record, so it cannot sign leave or overtime requests. Ask an admin to link it in the Admin panel.'}
+        >
+          <p className="font-sans text-body text-ink">{designation ?? 'Not linked'}</p>
+        </Field>
+      )}
       <Field label="Display name" error={nameError || undefined}>
         <Input
           value={name}
@@ -152,6 +168,124 @@ function AccountSection() {
       {passwordError && <Notice tone="danger" title="Password not saved">{passwordError}</Notice>}
       <div>
         <Button pending={passwordBusy} disabled={passwordBusy || password === ''} onClick={savePassword}>Change password</Button>
+      </div>
+    </>
+  );
+}
+
+/** Push alerts on this device: a system notification for a due task reminder,
+ * even with no MyOffice tab open. Off until the person turns it on here (the
+ * browser asks permission at that moment). */
+function PushAlertsSection() {
+  const [state, setState] = useState<PushState | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let live = true;
+    void getPushState().then(next => { if (live) setState(next); }).catch(() => { if (live) setState(null); });
+    return () => { live = false; };
+  }, []);
+
+  const toggle = async (on: boolean) => {
+    setError(''); setBusy(true);
+    try {
+      setState(on ? await enablePush() : await disablePush());
+      toast.success(on ? 'Push alerts are on for this device.' : 'Push alerts are off for this device.');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not change push alerts.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (state && !state.supported) {
+    return (
+      <Field label="Push alerts" description="This browser or device does not support push alerts. Chrome or Edge on desktop or Android works best.">
+        <p className="font-sans text-body-sm text-ink-muted">Not available here.</p>
+      </Field>
+    );
+  }
+
+  return (
+    <>
+      <Field
+        label="Push alerts for task reminders"
+        description={state?.subscribed
+          ? 'On — a reminder alert reaches this device even when MyOffice is closed.'
+          : 'Off — reminders only sound while a MyOffice tab is open on this device.'}
+      >
+        <div>
+          <Button
+            pending={busy}
+            disabled={busy || state === null}
+            onClick={() => void toggle(!state?.subscribed)}
+          >
+            {state?.subscribed ? 'Turn off push alerts' : 'Turn on push alerts'}
+          </Button>
+        </div>
+      </Field>
+      {error && <Notice tone="danger" title="Push alerts not changed">{error}</Notice>}
+    </>
+  );
+}
+
+/** The engineering report targets (admin only): the numbers the monthly
+ * report judges itself against. Saved to the server, so every account
+ * sees the same targets; blank/invalid values are refused with the reason. */
+function ReportTargetsSection() {
+  const [values, setValues] = useState<Partial<Record<keyof ReportTargets, string>>>({});
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let live = true;
+    void refreshReportTargets().then(current => {
+      if (!live) return;
+      setValues(Object.fromEntries(Object.entries(current).map(([k, v]) => [k, String(v)])) as Partial<Record<keyof ReportTargets, string>>);
+    });
+    return () => { live = false; };
+  }, []);
+
+  const save = async () => {
+    setError('');
+    const parsed = {} as ReportTargets;
+    for (const field of REPORT_TARGET_FIELDS) {
+      const raw = values[field.key] ?? '';
+      const number = Number(raw);
+      if (raw.trim() === '' || !Number.isFinite(number) || number < 0) {
+        setError(`${field.label} needs a number.`);
+        return;
+      }
+      parsed[field.key] = number;
+    }
+    setBusy(true);
+    try {
+      await saveReportTargets(parsed);
+      toast.success('Report targets saved.');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not save the report targets.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      {REPORT_TARGET_FIELDS.map(field => (
+        <Field key={field.key} label={field.label} description={field.hint}>
+          <Input
+            type="number"
+            inputMode="decimal"
+            min={0}
+            value={values[field.key] ?? ''}
+            onChange={event => setValues(v => ({ ...v, [field.key]: event.target.value }))}
+          />
+        </Field>
+      ))}
+      {error && <Notice tone="danger" title="Report targets not saved">{error}</Notice>}
+      <div>
+        <Button pending={busy} disabled={busy} onClick={save}>Save report targets</Button>
       </div>
     </>
   );
@@ -245,7 +379,14 @@ export function ShellSettings({
             />
           </Field>
           <Checkbox label="Mute notification sounds" checked={sound.muted} onChange={event => setMuted(event.target.checked)} />
+          <PushAlertsSection />
         </Section>
+
+        {isAtLeast('admin') && (
+          <Section title="Report targets">
+            <ReportTargetsSection />
+          </Section>
+        )}
 
         {user && (
           <Section title="Security">

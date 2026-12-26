@@ -16,6 +16,10 @@
  *   until the page sends `{ type: 'SKIP_WAITING' }` after the user chooses to reload. An app that is already open is
  *   never refreshed under the user.
  * - On activation it removes caches from older worker versions and claims open clients (claiming does not reload them).
+ * - Push: `push` shows a system notification from the server's payload (task
+ *   reminders); `notificationclick` focuses an open MyOffice tab or opens the
+ *   payload's path. Payloads carry only a title, one line of body text and a
+ *   path — never record details.
  */
 export function buildServiceWorkerSource(buildId: string): string {
   const safeId = buildId.replace(/[^A-Za-z0-9._-]/g, '').slice(0, 64) || 'dev';
@@ -55,6 +59,35 @@ self.addEventListener('fetch', event => {
         return response;
       })
       .catch(() => caches.match(request).then(cached => cached || Response.error())),
+  );
+});
+
+self.addEventListener('push', event => {
+  let payload = { title: 'MyOffice reminder', body: 'A task reminder is due.', url: '/tasks-events', tag: '' };
+  try {
+    if (event.data) payload = { ...payload, ...event.data.json() };
+  } catch { /* a malformed payload still shows the generic reminder */ }
+  event.waitUntil(
+    self.registration.showNotification(payload.title, {
+      body: payload.body,
+      tag: payload.tag || undefined,
+      icon: '/icons/icon-192.png',
+      badge: '/icons/icon-192.png',
+      data: { url: payload.url },
+    }),
+  );
+});
+
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  const path = (event.notification.data && event.notification.data.url) || '/';
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(clients => {
+      const open = clients.find(client => client.url.includes(path));
+      if (open) return open.focus();
+      if (clients.length > 0) return clients[0].navigate(path).then(client => (client ? client.focus() : undefined));
+      return self.clients.openWindow(path);
+    }),
   );
 });
 `;

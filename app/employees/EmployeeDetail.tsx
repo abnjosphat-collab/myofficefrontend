@@ -4,7 +4,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Drawer, Button, StatusBadge, Fact, FactList, FactSection, DetailActions, EmailLink, PersonAvatar, PhoneLinks } from '@/components/ui-system';
+import { Drawer, BottomSheet, Button, StatusBadge, Fact, FactList, FactSection, DetailActions, EmailLink, PersonAvatar, PhoneLinks, useMediaQuery, DESKTOP_QUERY } from '@/components/ui-system';
 import { fmtDate, fmtDateTime } from '@/components/shared/utils';
 import { normalizeDesignation, resolveDriverLicense } from '@/lib/employeeCatalog';
 import { formatMineNumber } from '@/lib/registerMatch';
@@ -36,10 +36,14 @@ export function EmployeeDetail({ employee: e, onClose, onEdit, onDelete }: {
   const designation = e ? normalizeDesignation(e.designation) : '';
   const section = e?.section ? normalizeSection(e.section) : '';
   const licence = e ? resolveDriverLicense(e.drivers_license_class) : '';
+  // Phones get the bottom sheet (slide-up + drag-down dismiss); desktop
+  // keeps the side drawer with its card zoom — same pilot as overtime.
+  const desktop = useMediaQuery(DESKTOP_QUERY);
+  const Sheet = desktop ? Drawer : BottomSheet;
   return (
-    <Drawer
+    <Sheet
       open={!!e} onOpenChange={o => { if (!o) onClose(); }} title={e ? fullName(e) : 'Employee'} description={designation || undefined}
-      footer={e && (<DetailActions onDelete={() => onDelete(e)} onClose={onClose} onEdit={() => onEdit(e)} primary="edit"><Button asChild variant="ghost" icon="ppe"><Link href={`/ppe?person=${encodeURIComponent(e.employee_id)}`}>PPE</Link></Button></DetailActions>)} zoomId={e ? `employees:rec:${e.id}` : undefined}
+      footer={e && (<DetailActions onDelete={() => onDelete(e)} onClose={onClose} onEdit={() => onEdit(e)} primary="edit"><Button asChild variant="ghost" icon="ppe"><Link href={`/ppe?person=${encodeURIComponent(e.employee_id)}`}>PPE</Link></Button></DetailActions>)} zoomId={desktop && e ? `employees:rec:${e.id}` : undefined}
     >
       {e && (
         <div className="flex flex-col gap-4">
@@ -99,6 +103,6 @@ export function EmployeeDetail({ employee: e, onClose, onEdit, onDelete }: {
           </FactSection>
         </div>
       )}
-    </Drawer>
+    </Sheet>
   );
 }

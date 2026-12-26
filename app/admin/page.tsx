@@ -46,8 +46,11 @@ function ManageDialog({ user, caller, onClose, onChanged }: { user: UserProfile 
   const [dept, setDept] = useState(DEPARTMENT_SCOPES[0]);
   const [modulesMode, setModulesMode] = useState<'full' | 'limited'>('full');
   const [ticked, setTicked] = useState<string[]>([]);
-  const [busy, setBusy] = useState<'save' | 'scope' | 'modules' | 'active' | 'reset' | 'mfa' | null>(null);
+  const [busy, setBusy] = useState<'save' | 'scope' | 'modules' | 'active' | 'reset' | 'mfa' | 'link' | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [empQuery, setEmpQuery] = useState('');
+  const [empResults, setEmpResults] = useState<{ id: string; first_name: string; last_name: string; designation: string | null }[]>([]);
+  const [empSearched, setEmpSearched] = useState(false);
   useResetOnOpen(user?.id ?? null, () => {
     if (!user) return;
     setRole(user.role);
@@ -59,9 +62,10 @@ function ManageDialog({ user, caller, onClose, onChanged }: { user: UserProfile 
     setModulesMode(mods ? 'limited' : 'full');
     setTicked(mods ? [...new Set(mods)] : []);
     setError(null);
+    setEmpQuery(''); setEmpResults([]); setEmpSearched(false);
   });
 
-  const run = async (kind: 'save' | 'scope' | 'modules' | 'active' | 'reset' | 'mfa', action: () => Promise<void>, done: string) => {
+  const run = async (kind: 'save' | 'scope' | 'modules' | 'active' | 'reset' | 'mfa' | 'link', action: () => Promise<void>, done: string) => {
     setBusy(kind); setError(null);
     try { await action(); toast.success(done); await onChanged(); }
     catch (e) { setError((e as Error).message); }
@@ -111,6 +115,43 @@ function ManageDialog({ user, caller, onClose, onChanged }: { user: UserProfile 
   };
   const toggleTick = (href: string, on: boolean) => setTicked(prev => (on ? [...new Set([...prev, href])] : prev.filter(h => h !== href)));
 
+  // Personnel link: signing eligibility comes from the register designation
+  // this account resolves to. Linking copies the account email onto the
+  // register row (server-side, refused if another row already holds it).
+  const searchEmployees = async () => {
+    const q = empQuery.trim();
+    if (!q || !user) return;
+    setBusy('link'); setError(null);
+    try {
+      // The register search matches one name part at a time, so search the
+      // first and last typed words and merge (deduped by record id).
+      type EmpHit = { id: string; first_name: string; last_name: string; designation: string | null };
+      const words = [...new Set(q.split(/\s+/).filter(Boolean))];
+      const batches = await Promise.all(words.map(word =>
+        api.get<EmpHit[]>(`/api/employees/search/${encodeURIComponent(word)}?search_by=name`).catch(() => [] as EmpHit[]),
+      ));
+      const merged = new Map<string, EmpHit>();
+      for (const batch of batches) for (const hit of Array.isArray(batch) ? batch : []) merged.set(hit.id, hit);
+      setEmpResults([...merged.values()].slice(0, 8));
+      setEmpSearched(true);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  };
+  const linkEmployee = async (employeeId: string) => {
+    if (!user) return;
+    await run('link', () => api.post(`/api/admin/users/${user.id}/link-employee`, { employee_id: employeeId }).then(() => undefined), 'Account linked to the personnel record.');
+    setEmpResults([]); setEmpSearched(false); setEmpQuery('');
+  };
+  const unlinkEmployee = async () => {
+    if (!user) return;
+    if (!await confirm({ title: 'Unlink from the personnel record?', message: `${nameOf(user)} will no longer resolve to a designation, so this account will stop seeing sign options. The record itself is not changed except its email is cleared.`, confirmLabel: 'Unlink', destructive: true })) return;
+    await run('link', () => api.post(`/api/admin/users/${user.id}/unlink-employee`).then(() => undefined), 'Account unlinked.');
+  };
+  const levelNames = (levels?: number[]) => (levels ?? []).map(l => ['Foreman', 'Section Head', 'HOD'][l - 1]).filter(Boolean).join(', ');
+
   return (
     <Dialog
       open={!!user}
@@ -132,6 +173,39 @@ function ManageDialog({ user, caller, onClose, onChanged }: { user: UserProfile 
             <p className="mb-1.5 font-sans text-label font-medium text-ink">Role</p>
             <Segmented label="Role" value={role} onValueChange={setRole} options={ROLES.filter(r => r !== 'super_admin' || caller.role === 'super_admin').map(r => ({ value: r, label: ROLE_LABELS[r] }))} />
             <p className="mt-2 font-sans text-caption text-ink-muted">{ROLE_META[role].desc}</p>
+          </div>
+          <div>
+            <p className="mb-1.5 font-sans text-label font-medium text-ink">Personnel link</p>
+            {user.linked_employee_id ? (
+              <div className="flex flex-col gap-2">
+                <p className="font-sans text-body-sm text-ink">
+                  Designation: <span className="font-medium">{user.designation ?? '—'}</span>
+                  {levelNames(user.signable_levels)
+                    ? <span className="text-ink-muted"> · can sign {levelNames(user.signable_levels)}</span>
+                    : <span className="text-ink-muted"> · cannot sign requests</span>}
+                </p>
+                <div><Button size="sm" variant="ghost" disabled={!!busy} pending={busy === 'link'} onClick={unlinkEmployee}>Unlink record</Button></div>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-2">
+                <p className="font-sans text-body-sm text-ink-muted">
+                  {user.designation
+                    ? `Resolves by name to ${user.designation}${levelNames(user.signable_levels) ? ` (can sign ${levelNames(user.signable_levels)})` : ''} — not linked by email yet.`
+                    : 'Not linked to a personnel record — this account cannot sign anything.'} Link the record by search:
+                </p>
+                <div className="flex gap-2">
+                  <Input aria-label="Search personnel by name" value={empQuery} onChange={e => setEmpQuery(e.target.value)} placeholder="Name on the register" autoComplete="off" onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); void searchEmployees(); } }} />
+                  <Button size="sm" disabled={!!busy || !empQuery.trim()} pending={busy === 'link'} onClick={searchEmployees}>Search</Button>
+                </div>
+                {empSearched && empResults.length === 0 && <p className="font-sans text-caption text-ink-muted">No matching personnel records.</p>}
+                {empResults.map(emp => (
+                  <div key={emp.id} className="flex items-center justify-between gap-2">
+                    <span className="font-sans text-body-sm">{emp.first_name} {emp.last_name}{emp.designation ? <span className="text-ink-muted"> · {emp.designation}</span> : null}</span>
+                    <Button size="sm" disabled={!!busy} onClick={() => void linkEmployee(emp.id)}>Link</Button>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
           <div>
             <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
@@ -259,6 +333,12 @@ function Directory({ caller }: { caller: UserProfile }) {
     {
       id: 'modules', header: 'Modules', sortable: true, hideBelow: 'lg',
       cell: u => { const m = profileModules(u); return m ? <span title={m.join(', ')}><Tag>{m.length} {m.length === 1 ? 'module' : 'modules'}</Tag></span> : <span className="font-sans text-caption text-ink-muted">All</span>; },
+    },
+    {
+      id: 'designation', header: 'Personnel', sortable: true, hideBelow: 'lg',
+      cell: u => u.designation
+        ? <span title={u.linked_employee_id ? 'Linked to a personnel record' : 'Resolves by name — not linked by email'}><Tag>{u.designation}</Tag></span>
+        : <span className="font-sans text-caption text-ink-muted">Not linked</span>,
     },
     { id: 'is_active', header: 'Status', sortable: true, hideBelow: 'md', cell: u => (u.is_active ? <StatusBadge tone="success" icon="active">Active</StatusBadge> : <StatusBadge tone="danger" icon="inactive">Deactivated</StatusBadge>) },
   ];

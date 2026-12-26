@@ -1,7 +1,7 @@
 // FILE: app/engineering_report/page.tsx
 'use client';
 
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, Tooltip, XAxis, YAxis } from 'recharts';
 import { AppShell } from '@/components/app-shell';
 import {
@@ -9,7 +9,8 @@ import {
   isTransientStatus, type DataStatus,
 } from '@/components/ui-system';
 import type { ApiListState } from '@/lib/useApiList';
-import { REPORT_TARGETS, maintenanceFigures, periodLabel, periodKey, periodOptions, productionFigures, statusCounts, type AnyRecord } from '@/lib/engineeringReport';
+import { maintenanceFigures, periodLabel, periodKey, periodOptions, productionFigures, statusCounts, type AnyRecord } from '@/lib/engineeringReport';
+import { getReportTargets, refreshReportTargets, type ReportTargets } from '@/lib/reportTargets';
 import { useEngineeringReportData } from './useEngineeringReportData';
 import { formatLongDate } from '@/lib/format';
 
@@ -57,10 +58,14 @@ function EngineeringReportContent() {
   const { breakdowns, jobCards, production, compliance, lube } = useEngineeringReportData();
   const now = useMemo(() => new Date(), []);
   const [period, setPeriod] = useState(() => periodKey(new Date()));
+  // Targets are admin-editable in Settings; load the server copy once and
+  // re-render against it (defaults show until it lands).
+  const [targets, setTargets] = useState<ReportTargets>(getReportTargets);
+  useEffect(() => { let live = true; void refreshReportTargets().then(next => { if (live) setTargets(next); }); return () => { live = false; }; }, []);
   const options = useMemo(() => periodOptions(now), [now]);
 
   const maint = useMemo(() => maintenanceFigures(breakdowns.items, jobCards.items, period, now), [breakdowns.items, jobCards.items, period, now]);
-  const prod = useMemo(() => productionFigures(production.items, period), [production.items, period]);
+  const prod = useMemo(() => productionFigures(production.items, period, targets.tonnesPerDay), [production.items, period, targets]);
   const comp = useMemo(() => statusCounts(compliance.items), [compliance.items]);
   const lub = useMemo(() => statusCounts(lube.items), [lube.items]);
   const totalStatus = Math.max(1, maint.statusDistribution.reduce((sum, s) => sum + s.count, 0));
@@ -68,7 +73,7 @@ function EngineeringReportContent() {
   const bdUnavailable = unavailable(breakdowns);
   const jcUnavailable = unavailable(jobCards);
   const trendSummary = `Breakdowns per month over the last six months: ${maint.trend.map(t => `${t.month} ${t.count}`).join(', ')}.`;
-  const dailySummary = `Daily tonnes milled against the ${REPORT_TARGETS.tonnesPerDay} tonne target: ${prod.daily.map(d => `${d.date} ${d.tonnes}`).join(', ')}.`;
+  const dailySummary = `Daily tonnes milled against the ${targets.tonnesPerDay} tonne target: ${prod.daily.map(d => `${d.date} ${d.tonnes}`).join(', ')}.`;
 
   return (
     <div className="flex flex-col gap-5">
@@ -86,9 +91,9 @@ function EngineeringReportContent() {
       <Section title="Maintenance performance" source={breakdowns} subject="breakdown records">
         <div className="flex flex-col gap-3">
           <MetricGrid compact>
-            <MetricTile compact label="Breakdowns" tone={vsTarget(maint.breakdowns, REPORT_TARGETS.breakdownsPerMonth, false)} value={maint.breakdowns} detail={`Target ${REPORT_TARGETS.breakdownsPerMonth} or fewer`} loading={pending(breakdowns)} unavailable={bdUnavailable} />
-            <MetricTile compact label="Mean time to repair" tone={vsTarget(maint.mttrHours, REPORT_TARGETS.mttrHours, false)} value={maint.mttrHours === null ? 'No data' : `${fixed(maint.mttrHours)} h`} detail={`Target ${REPORT_TARGETS.mttrHours} h or less`} loading={pending(breakdowns)} unavailable={bdUnavailable} />
-            <MetricTile compact label="Work orders completed" tone={vsTarget(maint.completionPct, REPORT_TARGETS.workOrderCompletionPct, true)} value={maint.completionPct === null ? 'No data' : `${maint.completionPct}%`} detail={`Of ${maint.workOrdersRaised} raised this month. Target ${REPORT_TARGETS.workOrderCompletionPct}%`} loading={pending(jobCards)} unavailable={jcUnavailable} />
+            <MetricTile compact label="Breakdowns" tone={vsTarget(maint.breakdowns, targets.breakdownsPerMonth, false)} value={maint.breakdowns} detail={`Target ${targets.breakdownsPerMonth} or fewer`} loading={pending(breakdowns)} unavailable={bdUnavailable} />
+            <MetricTile compact label="Mean time to repair" tone={vsTarget(maint.mttrHours, targets.mttrHours, false)} value={maint.mttrHours === null ? 'No data' : `${fixed(maint.mttrHours)} h`} detail={`Target ${targets.mttrHours} h or less`} loading={pending(breakdowns)} unavailable={bdUnavailable} />
+            <MetricTile compact label="Work orders completed" tone={vsTarget(maint.completionPct, targets.workOrderCompletionPct, true)} value={maint.completionPct === null ? 'No data' : `${maint.completionPct}%`} detail={`Of ${maint.workOrdersRaised} raised this month. Target ${targets.workOrderCompletionPct}%`} loading={pending(jobCards)} unavailable={jcUnavailable} />
             <MetricTile compact label="Open work orders" value={maint.openWorkOrders} detail="Open or in progress, all dates" loading={pending(jobCards)} unavailable={jcUnavailable} />
           </MetricGrid>
           <MetricGrid compact>
@@ -133,8 +138,8 @@ function EngineeringReportContent() {
 
       <Section title="Production performance" source={production} subject="production records">
         <MetricGrid compact>
-          <MetricTile compact label="Tonnes milled" tone={vsTarget(prod.records ? prod.tonnes : null, REPORT_TARGETS.tonnesPerDay * (prod.records || 1), true)} value={`${prod.tonnes.toLocaleString()} t`} detail={`Target ${REPORT_TARGETS.tonnesPerDay.toLocaleString()} t per record`} loading={pending(production)} unavailable={unavailable(production)} />
-          <MetricTile compact label="Average recovery" tone={vsTarget(prod.recoveryPct, REPORT_TARGETS.recoveryPct, true)} value={prod.recoveryPct === null ? 'No data' : `${fixed(prod.recoveryPct)}%`} detail={`Target ${REPORT_TARGETS.recoveryPct}%`} loading={pending(production)} unavailable={unavailable(production)} />
+          <MetricTile compact label="Tonnes milled" tone={vsTarget(prod.records ? prod.tonnes : null, targets.tonnesPerDay * (prod.records || 1), true)} value={`${prod.tonnes.toLocaleString()} t`} detail={`Target ${targets.tonnesPerDay.toLocaleString()} t per record`} loading={pending(production)} unavailable={unavailable(production)} />
+          <MetricTile compact label="Average recovery" tone={vsTarget(prod.recoveryPct, targets.recoveryPct, true)} value={prod.recoveryPct === null ? 'No data' : `${fixed(prod.recoveryPct)}%`} detail={`Target ${targets.recoveryPct}%`} loading={pending(production)} unavailable={unavailable(production)} />
           <MetricTile compact label="Gold produced" value={`${prod.goldOz.toFixed(1)} oz`} loading={pending(production)} unavailable={unavailable(production)} />
           <MetricTile compact label="Shift records" value={prod.records} loading={pending(production)} unavailable={unavailable(production)} />
         </MetricGrid>
@@ -179,7 +184,7 @@ function EngineeringReportContent() {
       {/* No summary card: every figure already appears in the tiles, charts and status bars above.
           The report tells each number once (audit rule R3). */}
 
-      <p className="pb-2 text-center font-sans text-caption text-ink-muted">Generated {formatLongDate(now)}. Targets used: breakdowns {REPORT_TARGETS.breakdownsPerMonth} or fewer, mean time to repair {REPORT_TARGETS.mttrHours} h or less, work order completion {REPORT_TARGETS.workOrderCompletionPct}%, recovery {REPORT_TARGETS.recoveryPct}%, {REPORT_TARGETS.tonnesPerDay} t per record.</p>
+      <p className="pb-2 text-center font-sans text-caption text-ink-muted">Generated {formatLongDate(now)}. Targets used: breakdowns {targets.breakdownsPerMonth} or fewer, mean time to repair {targets.mttrHours} h or less, work order completion {targets.workOrderCompletionPct}%, recovery {targets.recoveryPct}%, {targets.tonnesPerDay} t per record.</p>
     </div>
   );
 }

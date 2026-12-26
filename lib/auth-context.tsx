@@ -40,6 +40,10 @@ interface AuthContextType {
   // designation may sign nothing. The UI hides sign actions outside this set;
   // the server still enforces eligibility on every signing.
   signableLevels:    number[] | null;
+  // The personnel-register designation this account resolves to (same server
+  // answer as signableLevels), or null when unlinked/unknown. Shown in
+  // Settings so an account can see why it does or does not get sign options.
+  designation:       string | null;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
@@ -54,6 +58,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const setUser = (u: User | null) => { setInputHistoryUser(u?.id ?? null); rawSetUser(u); };
   const [profile,    setProfile]    = useState<UserProfile | null>(null);
   const [signableLevels, setSignableLevels] = useState<number[] | null>(null);
+  const [designation, setDesignation] = useState<string | null>(null);
   const [session,    setSession]    = useState<Session | null>(null);
   const [loading,    setLoading]    = useState(true);
   const [mfaPending, setMfaPending] = useState(false);
@@ -87,10 +92,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void (async () => {
       try {
         const { api } = await import('./apiClient');
-        const mine = await api.get<{ levels?: number[] }>('/api/signatures/my-levels');
-        if (levelsForUser.current === u.id) setSignableLevels(Array.isArray(mine.levels) ? mine.levels : []);
+        const mine = await api.get<{ levels?: number[]; designation?: string | null }>('/api/signatures/my-levels');
+        if (levelsForUser.current === u.id) {
+          setSignableLevels(Array.isArray(mine.levels) ? mine.levels : []);
+          setDesignation(mine.designation ?? null);
+        }
       } catch {
-        if (levelsForUser.current === u.id) setSignableLevels([]);
+        if (levelsForUser.current === u.id) { setSignableLevels([]); setDesignation(null); }
       }
     })();
   };
@@ -122,7 +130,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const applySession = async (next: Session | null) => {
     if (!next) {
       levelsForUser.current = null;
-      setSession(null); setUser(null); setProfile(null); setSignableLevels(null); setMfaPending(false);
+      setSession(null); setUser(null); setProfile(null); setSignableLevels(null); setDesignation(null); setMfaPending(false);
       return;
     }
     let requiresChallenge = false;
@@ -154,7 +162,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // now rejects. (On the initial gate they are already null.)
       setMfaPending(true);
       levelsForUser.current = null;
-      setSession(null); setUser(null); setProfile(null); setSignableLevels(null);
+      setSession(null); setUser(null); setProfile(null); setSignableLevels(null); setDesignation(null);
       return; // user/session stay null — nothing is "signed in" yet
     }
     setMfaPending(false);
@@ -241,7 +249,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // the sign-in toast forever. Clearing here makes sign-out unconditional;
     // the stored session is purged too so it cannot resurrect on reload.
     levelsForUser.current = null;
-    setSession(null); setUser(null); setProfile(null); setSignableLevels(null); setMfaPending(false);
+    setSession(null); setUser(null); setProfile(null); setSignableLevels(null); setDesignation(null); setMfaPending(false);
     try {
       await supabase.auth.signOut();
     } catch {
@@ -260,6 +268,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signInWithGoogle, signInWithEmail, signUpWithEmail, signOut,
       refreshProfile, isAtLeast, scope: profileScope(profile), department: profileDepartment(profile), modules: profileModules(profile),
       signableLevels,
+      designation,
     }}>
       <ApiListScope.Provider value={listScope}>{children}</ApiListScope.Provider>
     </AuthContext.Provider>

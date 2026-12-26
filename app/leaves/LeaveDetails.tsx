@@ -5,7 +5,7 @@
 
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { Drawer, Button, Menu, MenuContent, MenuItem, MenuTrigger, StatusBadge, Fact, FactList, FactSection, DetailActions } from '@/components/ui-system';
+import { Drawer, BottomSheet, Button, Menu, MenuContent, MenuItem, MenuTrigger, StatusBadge, Fact, FactList, FactSection, DetailActions, useMediaQuery, DESKTOP_QUERY } from '@/components/ui-system';
 import { ApprovalGate } from '@/components/shared/ApprovalGate';
 import { SignatureChain } from '@/components/shared/SignatureChain';
 import { SIGNATURE_LEVEL_NAMES, canSignNextLevel, nextSignatureLevel, signActionLabel } from '@/components/shared/signatureLevels';
@@ -35,12 +35,16 @@ export function LeaveDetails({ leave, onClose, onEdit, onDelete, onStatus, initi
   }
   const type = leave ? typeOf(leave.leave_type) : null;
   const meta = leave ? statusMeta(leave.status) : null;
+  // Phones get the bottom sheet (slide-up + drag-down dismiss); desktop
+  // keeps the side drawer with its card zoom — same pilot as overtime.
+  const desktop = useMediaQuery(DESKTOP_QUERY);
+  const Sheet = desktop ? Drawer : BottomSheet;
 
   return (
     <>
-      <Drawer
+      <Sheet
         open={!!leave} onOpenChange={o => { if (!o) onClose(); }}
-        title={leave ? `Leave request #${leave.id}` : 'Leave request'} description={leave ? `${leave.employee_name}, ${type?.name}` : undefined} zoomId={leave ? `leaves:rec:${leave.id}` : undefined}
+        title={leave ? `Leave request #${leave.id}` : 'Leave request'} description={leave ? `${leave.employee_name}, ${type?.name}` : undefined} zoomId={desktop && leave ? `leaves:rec:${leave.id}` : undefined}
         footer={leave && (
           <DetailActions onDelete={() => onDelete(leave)} onEdit={() => onEdit(leave)}>
             <Menu>
@@ -80,7 +84,7 @@ export function LeaveDetails({ leave, onClose, onEdit, onDelete, onStatus, initi
             <RecordHistory table="leaves" recordId={leave.id} />
           </div>
         )}
-      </Drawer>
+      </Sheet>
       {pending && leave && (() => {
         const nextLevel = pending === 'approved' ? nextSignatureLevel(leave) : null;
         return (

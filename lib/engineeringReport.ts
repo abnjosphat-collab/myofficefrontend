@@ -2,15 +2,9 @@
 // derived only from its own source records; a section whose source failed to load is not calculated at
 // all (the page reports it as unavailable instead of showing zeros).
 
-/** Report targets. These thresholds are policy numbers used to colour and label the report; they are not
- *  read from any service. Change them here, in one place, when the targets change. */
-export const REPORT_TARGETS = {
-  breakdownsPerMonth: 20,
-  mttrHours: 4,
-  workOrderCompletionPct: 90,
-  recoveryPct: 92,
-  tonnesPerDay: 1900,
-} as const;
+/** Report targets live in lib/reportTargets.ts (admin-editable in Settings,
+ *  persisted server-side; the defaults there are the original numbers). */
+import { getReportTargets } from './reportTargets';
 
 export type AnyRecord = Record<string, unknown>;
 const num = (v: unknown) => Number(v || 0);
@@ -58,7 +52,7 @@ export function maintenanceFigures(breakdowns: readonly AnyRecord[], jobCards: r
   };
 }
 
-export function productionFigures(production: readonly AnyRecord[], period: string) {
+export function productionFigures(production: readonly AnyRecord[], period: string, tonnesPerDay: number = getReportTargets().tonnesPerDay) {
   const rows = production.filter(p => inPeriod(p.prod_date, period));
   const tonnes = rows.reduce((s, r) => s + num(r.tonnes_milled), 0);
   return {
@@ -67,7 +61,7 @@ export function productionFigures(production: readonly AnyRecord[], period: stri
     recoveryPct: rows.length > 0 ? rows.reduce((s, r) => s + num(r.recovery_pct), 0) / rows.length : null,
     goldOz: rows.reduce((s, r) => s + num(r.gold_produced_oz), 0),
     // Last ten records of the period, oldest first.
-    daily: [...rows].reverse().slice(-10).map(r => ({ date: str(r.prod_date).slice(5), tonnes: num(r.tonnes_milled), target: REPORT_TARGETS.tonnesPerDay })),
+    daily: [...rows].reverse().slice(-10).map(r => ({ date: str(r.prod_date).slice(5), tonnes: num(r.tonnes_milled), target: tonnesPerDay })),
   };
 }
 

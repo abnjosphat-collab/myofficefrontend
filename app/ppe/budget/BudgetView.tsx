@@ -26,6 +26,7 @@ import { fetchBudget, saveBudget } from './budgetApi';
 import { ForecastTables, fmtPpm } from './ForecastTables';
 import { BudgetCharts } from './BudgetCharts';
 import { MONTH_SHORT, downloadBudgetPdf, downloadBudgetXlsx, svgToPng, usd } from './budgetDownloads';
+import { applyPrices, parsePriceRows } from './budgetPriceImport';
 
 const RULE_LABEL: Record<BudgetRule, string> = {
   per_working_day: 'Per working day', per_week: 'Per week', per_month: 'Per month', per_year: 'Per year', matrix: 'Matrix dues',
@@ -322,6 +323,7 @@ export function BudgetView({ people, records, matrix, canManage }: {
               </table>
             </div>
             {canManage && <AddLineForm lines={settings.lines} onAdd={line => patch({ ...settings, lines: [...settings.lines, line] })} />}
+            {canManage && <PriceImportForm onPrices={prices => patch({ ...settings, lines: prices })} lines={settings.lines} />}
           </Card>
 
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
@@ -459,6 +461,64 @@ function WhoEditor({ who, onChange }: { who: BudgetWho; onChange: (who: BudgetWh
         />
       )}
     </span>
+  );
+}
+
+/** Import unit prices from a supplier .xlsx price list: reads the first
+ * sheet on this device only, matches item names to budget lines, and fills
+ * the prices in (Save keeps them, like every other edit here). */
+function PriceImportForm({ lines, onPrices }: { lines: BudgetLineSettings[]; onPrices: (lines: BudgetLineSettings[]) => void }) {
+  const fileRef = useRef<HTMLInputElement | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const onFile = async (file: File | undefined) => {
+    if (!file) return;
+    setBusy(true);
+    try {
+      const ExcelJS = (await import('exceljs')).default;
+      const workbook = new ExcelJS.Workbook();
+      await workbook.xlsx.load(await file.arrayBuffer());
+      const sheet = workbook.worksheets[0];
+      if (!sheet) throw new Error('That workbook has no sheets.');
+      const rows: unknown[][] = [];
+      sheet.eachRow({ includeEmpty: false }, row => {
+        const values = (row.values as unknown[]).slice(1);
+        rows.push(values.map(cell => {
+          if (cell && typeof cell === 'object' && 'result' in (cell as Record<string, unknown>)) {
+            return (cell as { result?: unknown }).result ?? null;
+          }
+          return cell ?? null;
+        }));
+      });
+      const parsed = parsePriceRows(rows);
+      if (parsed.prices.size === 0) {
+        toast.error('No item/price pairs found. The list needs an item column and a price column.');
+        return;
+      }
+      const applied = applyPrices(lines, parsed.prices);
+      if (applied.updated === 0) {
+        toast.error(`Found ${parsed.prices.size} prices, but none matched a budget line name.`);
+        return;
+      }
+      onPrices(applied.lines);
+      toast.success(`${applied.updated} unit price${applied.updated === 1 ? '' : 's'} imported. Press Save to keep ${applied.updated === 1 ? 'it' : 'them'}.`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'That price list could not be read.');
+    } finally {
+      setBusy(false);
+      if (fileRef.current) fileRef.current.value = '';
+    }
+  };
+
+  return (
+    <div className="flex flex-wrap items-end gap-2 border-t border-line-subtle pt-3">
+      <div className="flex flex-col gap-1.5">
+        <span className="font-sans text-label font-medium text-ink">Supplier price list</span>
+        <span className="font-sans text-caption text-ink-muted">An .xlsx with an item column and a price column fills the unit prices above.</span>
+      </div>
+      <Button icon="download" pending={busy} disabled={busy} onClick={() => fileRef.current?.click()}>Import price list (.xlsx)</Button>
+      <input ref={fileRef} type="file" accept=".xlsx" className="sr-only" aria-label="Supplier price list file" onChange={e => void onFile(e.target.files?.[0])} />
+    </div>
   );
 }
 

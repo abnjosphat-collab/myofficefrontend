@@ -10,6 +10,7 @@ import "./globals.css";
 import "../components/ui-system/foundations/themes.css";
 import { MotionToaster } from "@/components/ui-system/patterns/ToastSetup";
 import { Providers } from "@/components/Providers";
+import { RouteFade } from "@/components/ui-system/motion/RouteFade";
 import { MyOfficeAccessBoundary } from "@/components/MyOfficeAccessBoundary";
 // Server component: import the pure appearance module, not the client barrel.
 import { APPEARANCE_BOOTSTRAP } from "@/components/ui-system/appearance/appearance";
@@ -114,7 +115,7 @@ export default function RootLayout({
       </head>
       <body className="antialiased">
         <Providers>
-          <MyOfficeAccessBoundary>{children}</MyOfficeAccessBoundary>
+          <MyOfficeAccessBoundary><RouteFade>{children}</RouteFade></MyOfficeAccessBoundary>
         </Providers>
         {/* Bottom centre: the toast stack (MotionToaster: sonner through its own options, no fork). */}
         <MotionToaster />
