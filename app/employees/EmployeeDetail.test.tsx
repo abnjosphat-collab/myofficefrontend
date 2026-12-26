@@ -1,7 +1,7 @@
 // app/employees/EmployeeDetail.test.tsx — the Personnel detail shows every field the register holds (an empty one reads
 // "Not recorded"), reads "Nil"-style placeholders as none, and carries no cross-module summary: records
 // live in their own modules, linked (PPE) rather than summarised inline.
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import { EmployeeDetail, realEntries } from './EmployeeDetail';
 import type { Employee } from './types';
@@ -34,12 +34,30 @@ describe('EmployeeDetail', () => {
     expect(well).toBeDefined();
   });
 
-  it('opens as the right-side detail panel (the Dallaglio-style layout)', async () => {
+  // jsdom has no matchMedia, so useMediaQuery reads its server value (false =
+  // phone sheet); these tests mock it to observe each real placement.
+  const mockDesktop = (matches: boolean) => vi.stubGlobal('matchMedia', (query: string) => ({
+    matches, media: query, onchange: null,
+    addEventListener: () => {}, removeEventListener: () => {},
+    addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false,
+  }));
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('opens as the right-side detail panel on desktop (the Dallaglio-style layout)', async () => {
+    mockDesktop(true);
     render(<EmployeeDetail employee={person} onClose={() => {}} onEdit={() => {}} onDelete={() => {}} />);
     const dialog = screen.getByRole('dialog');
     expect(dialog.className).toContain('right-0');
     expect(dialog.className).toContain('h-dvh');
     expect(dialog.className).not.toContain('-translate-x-1/2');
+  });
+
+  it('opens as the bottom sheet on phones', async () => {
+    mockDesktop(false);
+    render(<EmployeeDetail employee={person} onClose={() => {}} onEdit={() => {}} onDelete={() => {}} />);
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.className).toContain('bottom-0');
+    expect(dialog.className).not.toContain('right-0');
   });
 
   it('shows every register field, with an empty one as Not recorded', async () => {
