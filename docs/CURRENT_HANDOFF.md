@@ -1395,3 +1395,24 @@ Still open by design/decision (from the investigation, unchanged): tools module 
   CI green before merge; frontend tsc/eslint/docs:check/build clean, route specs for ppe-budget,
   tasks-events (incl. the alarm dialog), leaves and overtime ALL CHECKS PASSED against a local dev
   server; targeted vitest (budget 28, signature levels, deepSign, reminder store, OvertimeDetail) green.
+- **Hide ineligible sign options (26 Dec 2026; backend PR #47, frontend PR #183, both merged):**
+  sign/approve actions render only when the account's designation may sign the next level
+  (`canSignNextLevel` over the server-reported `signableLevels`); the server still enforces
+  eligibility on every signing. Owner-confirmed: signing is designation-only - an Admin role
+  confers no signing (his account resolves to Clerk and sees no sign options).
+- **Push alerts, account linking, report targets, bottom sheets, price import, route fade
+  (26 Dec 2026; backend PR #48, frontend PR #184):** true Web Push for task reminders -
+  `push_subscriptions`/`push_config` (service-role only, migration applied live), VAPID keypair
+  generated server-side and never exposed, subscribe/config endpoints, and a lifespan scheduler
+  that pushes each due reminder once (`tasks_events.reminder_pushed_at`) to subscribed manager
+  devices and prunes dead endpoints. Settings gains the push toggle (`lib/pushNotify.ts`, service
+  worker `push`/`notificationclick` handlers), a signing-access hint from the account's
+  designation, and admin-editable engineering report targets (`app_settings` via
+  `/api/settings/report-targets`; `lib/reportTargets.ts` defaults are the original numbers).
+  Admin panel: users carry their personnel link (designation, signable levels, linked record)
+  with link/unlink by register search (server refuses when another row holds the email).
+  Leaves and employee details join overtime on the phone BottomSheet. PPE Budget Settings
+  imports unit prices from a supplier `.xlsx` (`budgetPriceImport.ts`). `RouteFade` adds the
+  FADE preset on pathname change (off under reduced motion and on `/tools`). Reduced-motion /
+  screen-reader pass verified the Dialog foundation (labelled close, Escape, focus) and the
+  tokens.css reduced-motion blanket rules - already sound, unchanged. vitest `testTimeout` 30 s.
