@@ -1,10 +1,13 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { OvertimeDetail } from './OvertimeDetail';
 import type { OTRecord } from './types';
 
 // The history section is for managers and reads from the server; these tests are about the dialog's own actions.
-vi.mock('@/lib/auth-context', () => ({ useAuth: () => ({ isAtLeast: () => false }) }));
+// signableLevels is the account's server-reported signing eligibility: tests
+// set it per case to prove ineligible accounts are offered no sign action.
+const mockLevels = vi.hoisted(() => ({ value: [1, 2, 3] as number[] | null }));
+vi.mock('@/lib/auth-context', () => ({ useAuth: () => ({ isAtLeast: () => false, signableLevels: mockLevels.value }) }));
 
 const record = (over: Partial<OTRecord> = {}): OTRecord => ({
   id: 1,
@@ -19,6 +22,8 @@ const record = (over: Partial<OTRecord> = {}): OTRecord => ({
   ...over,
 });
 const handlers = () => ({ onClose: vi.fn(), onEdit: vi.fn(), onDelete: vi.fn(), onApprove: vi.fn(), onReject: vi.fn() });
+
+beforeEach(() => { mockLevels.value = [1, 2, 3]; });
 
 describe('OvertimeDetail notes', () => {
   it('always shows a Notes row, with Not recorded when empty', () => {
@@ -82,6 +87,25 @@ describe('OvertimeDetail approval and cancel', () => {
   it('labels the final level as approve', () => {
     render(<OvertimeDetail record={record({ status: 'pending', sig_level_1_by: 'A', sig_level_2_by: 'B' })} onClose={() => {}} onEdit={() => {}} onDelete={() => {}} onApprove={() => {}} onReject={() => {}} />);
     expect(screen.getByRole('button', { name: 'Sign HOD signature and approve' })).toBeInTheDocument();
+  });
+
+  it('offers no sign action to an account that cannot sign the next level', () => {
+    mockLevels.value = [];
+    render(<OvertimeDetail record={record({ status: 'pending' })} onClose={() => {}} onEdit={() => {}} onDelete={() => {}} onApprove={() => {}} onReject={() => {}} />);
+    expect(screen.queryByRole('button', { name: /Sign .* signature/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Reject' })).toBeInTheDocument();
+  });
+
+  it('offers no sign action while the account levels are still loading', () => {
+    mockLevels.value = null;
+    render(<OvertimeDetail record={record({ status: 'rejected' })} onClose={() => {}} onEdit={() => {}} onDelete={() => {}} onApprove={() => {}} onReject={() => {}} />);
+    expect(screen.queryByRole('button', { name: /Sign .* signature/ })).toBeNull();
+  });
+
+  it('hides only the levels the account cannot sign (foreman stand-in is level 2)', () => {
+    mockLevels.value = [1];
+    render(<OvertimeDetail record={record({ status: 'pending', sig_level_1_by: 'A' })} onClose={() => {}} onEdit={() => {}} onDelete={() => {}} onApprove={() => {}} onReject={() => {}} />);
+    expect(screen.queryByRole('button', { name: 'Sign Section Head signature' })).toBeNull();
   });
 
   it('does not offer Cancel request once it is rejected, cancelled or paid', () => {

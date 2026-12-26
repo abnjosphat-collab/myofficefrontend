@@ -23,6 +23,7 @@ const spec = {
     'DELETE /api/leaves/4': {},
     'POST /api/leaves/bulk-status': { succeeded: 2, failed: 0, updated: [] },
     '/api/employees': EMPLOYEES,
+    '/api/signatures/my-levels': { designation: 'Engineering Manager', levels: [1, 2, 3] },
   },
   async ready(page, calls, { check, shot }) {
     const cards = page.getByRole('button', { name: /^View the leave request for/ });

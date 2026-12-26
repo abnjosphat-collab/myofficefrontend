@@ -2,7 +2,7 @@
 // Foreman → Section Head → HOD chain, and the words the UI uses for it.
 import { describe, expect, it } from 'vitest';
 import {
-  hasSignatureChain, nextSignatureLevel, signActionLabel, signedLevelCount,
+  canSignNextLevel, hasSignatureChain, nextSignatureLevel, signActionLabel, signedLevelCount,
   signedToast, signatureProgressNote, type SignatureLevelRecord,
 } from './signatureLevels';
 
@@ -40,6 +40,23 @@ describe('wording', () => {
     expect(signedToast(1)).toContain('Foreman signature signed');
     expect(signedToast(1)).toContain('Waiting for Section Head');
     expect(signedToast(3)).toContain('Approved');
+  });
+});
+
+describe('canSignNextLevel', () => {
+  it('offers the next level only to accounts whose set includes it', () => {
+    expect(canSignNextLevel(unsigned, [1])).toBe(true);
+    expect(canSignNextLevel(unsigned, [2, 3])).toBe(false);
+    expect(canSignNextLevel(oneSigned, [1])).toBe(false);
+    expect(canSignNextLevel(oneSigned, [1, 2])).toBe(true);
+    expect(canSignNextLevel(twoSigned, [3])).toBe(true);
+  });
+
+  it('hides sign actions while loading, for empty sets, and once fully signed', () => {
+    expect(canSignNextLevel(unsigned, null)).toBe(false);
+    expect(canSignNextLevel(unsigned, [])).toBe(false);
+    expect(canSignNextLevel(unsigned, undefined)).toBe(false);
+    expect(canSignNextLevel(allSigned, [1, 2, 3])).toBe(false);
   });
 });
 

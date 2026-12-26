@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import { AppShell } from '@/components/app-shell';
 import { Button, DataRegion, DataTable, Distribution, EmptyState, IconButton, Input, MetricGrid, MetricTile, MotionList, MotionListItem, Notice, PageHeader, Panel, RecordCard, PersonAvatar, SearchField, Select, StatusBadge, Tabs, TabsContent, TabsList, TabsTrigger, Toolbar, UpdatedCaption, ViewToggle, VIEW_CARDS_TABLE, deriveDataStatus, isTransientStatus, useConfirm, useViewPreference, type Column, FilterField, LoadingPulse, RowActions, BulkBar, useBulkSelection, rowId, ZoomLink } from '@/components/ui-system';
 import { ApprovalGate, type SignatureResult } from '@/components/shared/ApprovalGate';
-import { nextSignatureLevel, signedToast, signatureProgressNote } from '@/components/shared/signatureLevels';
+import { SIGNATURE_LEVEL_NAMES, canSignNextLevel, nextSignatureLevel, signedToast, signatureProgressNote } from '@/components/shared/signatureLevels';
 import { downloadLeavesExcel } from './exportLeaves';
 import { fmtDate, fmtDateTime } from '@/components/shared/utils';
 import { todayLocal } from '@/lib/dates';
@@ -64,14 +64,15 @@ function LeavesContent() {
     if (s) setF(prev => ({ ...prev, status: s }));
   }, []);
   // Bell deep link (?open=<id>&sign=approve): land on the record, gate up for a signed-in user.
-  const { user, loading: authLoading, scope } = useAuth();
+  const { user, loading: authLoading, scope, signableLevels } = useAuth();
   const [deepNotice, setDeepNotice] = useState<string | null>(null);
   const [deepSign, setDeepSign] = useState<'approved' | null>(null);
   useRecordDeepLink({
     records: leaves,
-    // Auth must be settled too: the sign guard reads the signed-in state, and
-    // deciding while the profile is still loading would refuse a real signer.
-    ready: (list.loaded || !!list.error) && !authLoading,
+    // Auth must be settled too: the sign guard reads the signed-in state and
+    // the signable levels, and deciding while either is still loading would
+    // refuse a real signer.
+    ready: (list.loaded || !!list.error) && !authLoading && signableLevels !== null,
     listFailed: !list.loaded && !!list.error,
     getId: l => l.id,
     fetchById: fetchLeaveById,
@@ -79,7 +80,8 @@ function LeavesContent() {
     flags: ['sign'],
     onOpen: (record, flags) => {
       setViewingId(record.id);
-      const decision = deepSignDecision('leave request', record, flags.sign, !!user);
+      const nextLvl = nextSignatureLevel(record);
+      const decision = deepSignDecision('leave request', record, flags.sign, !!user, canSignNextLevel(record, signableLevels), nextLvl ? SIGNATURE_LEVEL_NAMES[nextLvl] : null);
       if (decision.notice) setDeepNotice(decision.notice);
       // Deferred past this commit: the gate must mount strictly after the
       // detail dialog, or Radix hides the wrong one (same-commit mounting
@@ -104,6 +106,7 @@ function LeavesContent() {
   // A stale selection is cut down again at submit time.
   const selectedPending = useMemo(() => sel.chosen.filter(l => l.status === 'pending'), [sel.chosen]);
   const selectedApprovable = useMemo(() => sel.chosen.filter(l => l.status === 'pending' || l.status === 'rejected'), [sel.chosen]);
+  const signableSelected = selectedApprovable.some(l => canSignNextLevel(l, signableLevels));
 
   const status = deriveDataStatus({ loaded: list.loaded, loading: list.loading, error: list.error, errorStatus: list.errorStatus, count: filtered.length, transient: isTransientStatus(list.errorStatus) });
   const pending = list.loading && !list.loaded;
@@ -213,7 +216,7 @@ function LeavesContent() {
             <Select className="w-44" aria-label="Filter by leave type" value={f.type} onValueChange={v => set({ type: v })} options={[{ value: 'all', label: 'All leave types' }, ...Object.entries(LEAVE_TYPES).map(([k, t]) => ({ value: k, label: t.name }))]} />
           </Toolbar>
 
-          <BulkBar {...sel.bar} actions={<><span className="font-sans text-caption text-ink-muted">{selectedPending.length} pending{selectedApprovable.length > selectedPending.length ? ` · ${selectedApprovable.length - selectedPending.length} rejected` : ''}</span><Button size="sm" icon="success" disabled={selectedApprovable.length === 0} onClick={() => setBulk('approved')}>Sign next level</Button><Button size="sm" icon="close" disabled={selectedPending.length === 0} onClick={() => setBulk('rejected')}>Reject</Button></>} />
+          <BulkBar {...sel.bar} actions={<><span className="font-sans text-caption text-ink-muted">{selectedPending.length} pending{selectedApprovable.length > selectedPending.length ? ` · ${selectedApprovable.length - selectedPending.length} rejected` : ''}</span>{signableSelected && <Button size="sm" icon="success" onClick={() => setBulk('approved')}>Sign next level</Button>}<Button size="sm" icon="close" disabled={selectedPending.length === 0} onClick={() => setBulk('rejected')}>Reject</Button></>} />
 
           <RegisterNotice count={unmatched.length} noun="leave request" only={unmatchedOnly} onToggle={() => setUnmatchedOnly(v => !v)} onDeleteAll={deletableUnmatched.length > 0 ? { count: deletableUnmatched.length, pending: deleting, run: removeUnmatched } : undefined} />
 

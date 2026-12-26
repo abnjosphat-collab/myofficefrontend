@@ -7,7 +7,7 @@ import { toast } from 'sonner';
 import { AppShell } from '@/components/app-shell';
 import { Button, useConfirm, DataRegion, DataTable, EmptyState, IconButton, Input, Menu, MenuContent, MenuItem, MenuTrigger, MotionList, MotionListItem, Notice, PageHeader, Pagination, RecordCard, PersonAvatar, SearchField, Select, StatusBadge, Tabs, TabsContent, TabsList, TabsTrigger, Toolbar, UpdatedCaption, ViewToggle, VIEW_CARDS_TABLE, deriveDataStatus, isTransientStatus, lookupName, pageSlice, sortRows, useViewPreference, type Column, type SortState, FilterField, LoadingPulse, BulkBar, useBulkSelection, rowId, ZoomLink } from '@/components/ui-system';
 import { ApprovalGate, type SignatureResult } from '@/components/shared/ApprovalGate';
-import { SIGNATURE_LEVEL_NAMES, nextSignatureLevel, signActionLabel, signedToast, signatureProgressNote } from '@/components/shared/signatureLevels';
+import { SIGNATURE_LEVEL_NAMES, canSignNextLevel, nextSignatureLevel, signActionLabel, signedToast, signatureProgressNote } from '@/components/shared/signatureLevels';
 import { DownloadButton } from '@/components/shared/DownloadButton';
 import { fmtDate } from '@/components/shared/utils';
 import { useEmployees } from '@/hooks/useLookups';
@@ -227,20 +227,22 @@ function OvertimeContent() {
   };
   const openGate = (kind: 'approve' | 'reject', rs: OTRecord[]) => { setViewingId(null); setGate({ kind, ids: rs.map(r => String(r.id)) }); };
   // Bell deep link (?open=<id>&sign=approve): land on the record, gate up for a signed-in user.
-  const { user, loading: authLoading, scope } = useAuth();
+  const { user, loading: authLoading, scope, signableLevels } = useAuth();
+  const signableSelected = approvable.some(r => canSignNextLevel(r, signableLevels));
   const [deepNotice, setDeepNotice] = useState<string | null>(null);
   useRecordDeepLink({
     records,
     // Auth must be settled too: the sign guard reads the role, and deciding
     // while the profile is still loading would refuse a real manager.
-    ready: (list.loaded || !!list.error) && !authLoading,
+    ready: (list.loaded || !!list.error) && !authLoading && signableLevels !== null,
     listFailed: !list.loaded && !!list.error,
     getId: r => r.id,
     fetchById: fetchOTById,
     merge: row => list.setItems(prev => (prev.some(r => String(r.id) === String(row.id)) ? prev : [...prev, row])),
     flags: ['sign'],
     onOpen: (record, flags) => {
-      const decision = deepSignDecision('overtime request', record, flags.sign, !!user);
+      const nextLvl = nextSignatureLevel(record);
+      const decision = deepSignDecision('overtime request', record, flags.sign, !!user, canSignNextLevel(record, signableLevels), nextLvl ? SIGNATURE_LEVEL_NAMES[nextLvl] : null);
       if (decision.gate) openGate('approve', [record]);
       else {
         setViewingId(String(record.id));
@@ -255,7 +257,7 @@ function OvertimeContent() {
   const actionsOf = (r: OTRecord) => (
     <span className="inline-flex gap-1">
       {r.status === 'pending' && <>
-        <IconButton icon="success" size="sm" variant="ghost" label={`Approve the request from ${r.employee_name}, ${fmtDate(r.date)}`} onClick={() => openGate('approve', [r])} />
+        {canSignNextLevel(r, signableLevels) && <IconButton icon="success" size="sm" variant="ghost" label={`Approve the request from ${r.employee_name}, ${fmtDate(r.date)}`} onClick={() => openGate('approve', [r])} />}
         <IconButton icon="close" size="sm" variant="ghost" label={`Reject the request from ${r.employee_name}, ${fmtDate(r.date)}`} onClick={() => openGate('reject', [r])} />
       </>}
       {r.status === 'approved' && r.payout_method === 'lieu' && <IconButton icon="clock" size="sm" variant="ghost" label={`Mark the leave as taken for the request from ${r.employee_name}, ${fmtDate(r.date)}`} onClick={() => setTakeFor(r)} />}
@@ -366,7 +368,7 @@ function OvertimeContent() {
             </>
           )}
 
-          <BulkBar {...bulk.bar} actions={<><span className="font-sans text-caption text-ink-muted">{pending.length} pending{approvable.length > pending.length ? ` · ${approvable.length - pending.length} rejected` : ''}</span><Button size="sm" icon="success" disabled={approvable.length === 0} onClick={() => openGate('approve', approvable)}>Sign next level</Button><Button size="sm" icon="close" disabled={pending.length === 0} onClick={() => openGate('reject', pending)}>Reject</Button><Button size="sm" icon="edit" onClick={() => setBulkEditOpen(true)}>Edit</Button></>} />
+          <BulkBar {...bulk.bar} actions={<><span className="font-sans text-caption text-ink-muted">{pending.length} pending{approvable.length > pending.length ? ` · ${approvable.length - pending.length} rejected` : ''}</span>{signableSelected && <Button size="sm" icon="success" onClick={() => openGate('approve', approvable)}>Sign next level</Button>}<Button size="sm" icon="close" disabled={pending.length === 0} onClick={() => openGate('reject', pending)}>Reject</Button><Button size="sm" icon="edit" onClick={() => setBulkEditOpen(true)}>Edit</Button></>} />
 
           <RegisterNotice count={unmatched.length} noun="overtime request" only={unmatchedOnly} onToggle={() => { setUnmatchedOnly(v => !v); setPage(1); }} onDeleteAll={deletableUnmatched.length > 0 ? { count: deletableUnmatched.length, pending: deleting, run: removeUnmatched } : undefined} />
 

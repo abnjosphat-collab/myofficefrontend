@@ -19,6 +19,15 @@ describe('deepSignDecision', () => {
     });
   });
 
+  it('refuses a signed-in account that cannot sign the next level', () => {
+    expect(deepSignDecision('leave request', pending, 'approve', true, false, 'Foreman')).toEqual({
+      gate: false, notice: 'Your designation cannot sign the Foreman signature on this leave request.',
+    });
+    expect(deepSignDecision('leave request', pending, 'approve', true, false)).toEqual({
+      gate: false, notice: 'Your account cannot sign this leave request.',
+    });
+  });
+
   it('names who decided and when', () => {
     const approved = deepSignDecision('leave request', { status: 'approved', approved_by: 'Miriam', approved_at: '2026-10-19T08:00:00Z' }, 'approve', true);
     expect(approved.gate).toBe(false);
