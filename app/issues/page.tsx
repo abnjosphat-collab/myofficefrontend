@@ -136,7 +136,7 @@ function IssuesContent() {
         <TabsContent value="log" className="mt-4 flex flex-col gap-4">
           <Toolbar
             trailing={(<ExportButton
-              disabled={issues.length === 0} pending={fb.pending} success={fb.success}
+              disabled={issues.length === 0} pending={fb.pending} success={fb.success} error={fb.error}
               items={[
                 { label: 'Excel (.xlsx)', icon: 'table-view', onSelect: () => run(() => exportIssuesExcel(issues), `Excel downloaded, ${issues.length} issues.`) },
                 { label: 'PDF', icon: 'pdf', onSelect: () => run(() => exportIssuesPdf(issues), `PDF downloaded, ${issues.length} issues.`) },

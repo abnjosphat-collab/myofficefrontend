@@ -184,7 +184,7 @@ function DriversContent() {
         filtered={hasFilters}
         trailing={(<>
           <ExportButton
-            disabled={filtered.length === 0} pending={fb.pending} success={fb.success}
+            disabled={filtered.length === 0} pending={fb.pending} success={fb.success} error={fb.error}
             items={[
               { label: 'Excel (.xlsx)', icon: 'table-view', onSelect: () => { void fb.run(async () => { try { await exportExcel(filtered); } catch (e) { toast.error(`The Excel file could not be made: ${(e as Error).message}`); throw e; } }); } },
               { label: 'PDF', icon: 'pdf', onSelect: () => { void fb.run(async () => { try { exportPDF(filtered, filterLabel); } catch (e) { toast.error(`The PDF could not be made: ${(e as Error).message}`); throw e; } }); } },

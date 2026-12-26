@@ -14,7 +14,7 @@ const SPRING_TIMING: Record<SpringName, string> = {
   quick: 'duration-[var(--mo-spring-quick-duration)] ease-spring-quick',
 };
 
-function SpringRow({ name }: { name: SpringName }) {
+function SpringRow({ name, trackStyle }: { name: SpringName; trackStyle?: React.CSSProperties }) {
   const [out, setOut] = useState(false);
   const preset = SPRING[name];
   return (
@@ -25,7 +25,7 @@ function SpringRow({ name }: { name: SpringName }) {
           {preset.visualDuration} s · bounce {preset.bounce}
         </p>
       </div>
-      <div className="flex h-8 w-44 items-center rounded-control bg-surface-muted px-2" aria-hidden="true">
+      <div className="flex h-8 w-44 items-center rounded-control bg-surface-muted px-2" aria-hidden="true" style={trackStyle}>
         <span className={cn('block size-4 rounded-full bg-action transition-transform', SPRING_TIMING[name], out && 'translate-x-32')} />
       </div>
       <Button size="sm" onClick={() => setOut(v => !v)}>Replay {name}</Button>
@@ -34,13 +34,24 @@ function SpringRow({ name }: { name: SpringName }) {
 }
 
 export function SpringsSection() {
+  // Tuning aid (26 Dec 2026): pace the smooth CSS row by overriding its
+  // duration token on the row alone. Bounce stays a preset choice, not a
+  // slider — calm-and-precise pins it at 0 (press 0.1); the framer pieces
+  // keep their pinned preset values.
+  const [smoothPct, setSmoothPct] = useState(100);
+  const smoothStyle = { '--mo-spring-smooth-duration': `${Math.round(450 * smoothPct / 100)}ms` } as React.CSSProperties;
   return (
     <Panel title="Springs" description="The four presets and their generated CSS curves. The dot runs on the CSS spring alone; every framer piece below runs on the matching preset.">
       <div className="flex flex-col gap-4">
-        <SpringRow name="smooth" />
+        <SpringRow name="smooth" trackStyle={smoothStyle} />
         <SpringRow name="gentle" />
         <SpringRow name="snappy" />
         <SpringRow name="quick" />
+        <div className="flex flex-wrap items-center gap-3">
+          <label htmlFor="spring-tune" className="font-sans text-label font-medium text-ink">Tune smooth pacing</label>
+          <input id="spring-tune" type="range" min={50} max={200} step={10} value={smoothPct} onChange={e => setSmoothPct(Number(e.target.value))} aria-valuetext={`${smoothPct} percent`} />
+          <span className="font-sans text-caption text-ink-muted tabular">{smoothPct}% of 450 ms settle</span>
+        </div>
         <p className="font-sans text-caption text-ink-muted">FADE (0.15 s ease-out) is the reduced-motion swap; SPIN (0.5 s linear loop) drives spinners only. The highlight wash (1.2 s) is the sole documented cap exception.</p>
       </div>
     </Panel>

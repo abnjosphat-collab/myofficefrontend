@@ -129,7 +129,7 @@ function ArtisanContent() {
     finally { setSaving(false); }
   };
   // A settled draft saves itself quietly; the Saved badge is the only feedback.
-  useAutosave({ draft: editor?.draft ?? null, dirty, busy: saving || opening || fb.pending || fb.success, paused: saveError !== null || blocked.length > 0, onSave: () => { void save({ silent: true }); } });
+  useAutosave({ draft: editor?.draft ?? null, dirty, busy: saving || opening || fb.pending || fb.success || fb.error, paused: saveError !== null || blocked.length > 0, onSave: () => { void save({ silent: true }); } });
   const remove = async (r: ArtisanTimesheetSummary) => {
     if (!await confirm({ title: 'Delete this saved timesheet?', message: `${r.employee_name}, ${periodLabel(r.year, r.month)}. This cannot be undone.`, confirmLabel: 'Delete', destructive: true })) return;
     try {

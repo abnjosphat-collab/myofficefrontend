@@ -78,7 +78,7 @@ export const CATEGORIES: Category[] = [
     id: 'manager-tools', title: 'Manager Tools', description: 'Planning and progress tracking for managers',
     icon: ListTodo, minRole: 'manager',
     modules: [
-      { icon: ListTodo, title: 'Events & Tasks', description: 'Post events and to-dos, track completion by type', href: '/tasks-events', tags: ['Planning'], featured: true },
+      { icon: ListTodo, title: 'Events & Tasks', description: 'Post events and to-dos, track completion by type', href: '/tasks-events', tags: ['Planning'] },
       { icon: History, title: 'Recently deleted', description: 'Put back records deleted anywhere in MyOffice', href: '/recently-deleted', tags: ['Recovery'] },
     ],
   },
@@ -86,7 +86,7 @@ export const CATEGORIES: Category[] = [
     id: 'operations', title: 'Operations & Maintenance', description: 'Keep operations running smoothly',
     icon: Wrench,
     modules: [
-      { icon: ClipboardCheck, title: 'Maintenance',  description: 'Work orders & PM schedules',  href: '/maintenance',  tags: ['Work Orders'], badge: '23', featured: true, metrics: [{ label: 'Open', value: '12' }, { label: 'Completed', value: '156' }] },
+      { icon: ClipboardCheck, title: 'Maintenance',  description: 'Work orders & PM schedules',  href: '/maintenance',  tags: ['Work Orders'], badge: '23', metrics: [{ label: 'Open', value: '12' }, { label: 'Completed', value: '156' }] },
       { icon: AlertTriangle,  title: 'Breakdowns',   description: 'Log equipment breakdowns',    href: '/breakdowns',   tags: ['Failures'], badge: '4', metrics: [{ label: 'Critical', value: '2' }, { label: 'MTTR', value: '4.2h' }] },
       { icon: PackageOpen,    title: 'Spares',       description: 'Spare parts inventory',       href: '/spares',       tags: ['Parts'], badge: '89', metrics: [{ label: 'Available', value: '342' }, { label: 'On Order', value: '56' }] },
       { icon: Fan,            title: 'Compressors',  description: 'Monitor compressor health',  href: '/compressors',  tags: ['Equipment'], badge: '6', metrics: [{ label: 'Running', value: '4' }, { label: 'Efficiency', value: '87%' }] },
@@ -103,8 +103,8 @@ export const CATEGORIES: Category[] = [
     modules: [
       { icon: Clock4,       title: 'NEC Timesheets', description: 'NEC cycle timesheets (13th–12th)',  href: '/timesheets', tags: ['Attendance'], badge: '42', metrics: [{ label: 'Today', value: '38' }, { label: 'On Leave', value: '4' }] },
       { icon: HardHat,      title: 'Artisan Timesheets', description: 'Formal monthly daily timesheets for artisans', href: '/artisan-timesheets', tags: ['Attendance', 'Artisans', 'HR'] },
-      { icon: Calculator,   title: 'Overtime',   description: 'Overtime requests & approvals', href: '/overtime',   tags: ['Payroll'], badge: '6', metrics: [{ label: 'Pending', value: '3' }, { label: 'Approved', value: '12' }] },
-      { icon: CalendarDays, title: 'Leaves',     description: 'Leave applications & balances', href: '/leaves',     tags: ['HR'], badge: '18', metrics: [{ label: 'Pending', value: '5' }, { label: 'Available', value: '87' }] },
+      { icon: Calculator,   title: 'Overtime',   description: 'Overtime requests & approvals', href: '/overtime',   tags: ['Payroll'], badge: '6', featured: true, metrics: [{ label: 'Pending', value: '3' }, { label: 'Approved', value: '12' }] },
+      { icon: CalendarDays, title: 'Leaves',     description: 'Leave applications & balances', href: '/leaves',     tags: ['HR'], badge: '18', featured: true, metrics: [{ label: 'Pending', value: '5' }, { label: 'Available', value: '87' }] },
       { icon: Sun,          title: 'Shifts',     description: 'Shift cycles & standby rosters', href: '/shifts',     tags: ['Scheduling'], badge: '9' },
       { icon: Clock,        title: 'Standby',    description: 'Who stands standby each week, and who answers as duty official', href: '/standby', tags: ['Scheduling'], badge: '8', metrics: [{ label: 'On Call', value: '6' }, { label: 'Coverage', value: '92%' }] },
       { icon: Gauge,        title: 'Availabilities', description: 'Equipment availability records', href: '/availabilities', tags: ['Uptime'], badge: '11' },
@@ -115,11 +115,11 @@ export const CATEGORIES: Category[] = [
     id: 'safety', title: 'Safety & Compliance', description: 'Highest safety standards',
     icon: Shield,
     modules: [
-      { icon: HardHat,       title: 'PPE',              description: 'Protective equipment tracking',  href: '/ppe',             tags: ['Safety'], badge: '56', metrics: [{ label: 'Issued', value: '234' }, { label: 'Due', value: '18' }] },
+      { icon: HardHat,       title: 'PPE',              description: 'Protective equipment tracking',  href: '/ppe',             tags: ['Safety'], badge: '56', featured: true, metrics: [{ label: 'Issued', value: '234' }, { label: 'Due', value: '18' }] },
       { icon: ClipboardList, title: 'SHEQ Inspections', description: 'Structured safety inspections', href: '/sheq_inspection', tags: ['Compliance'], badge: '12', metrics: [{ label: 'Due', value: '4' }, { label: 'Completed', value: '89' }] },
       { icon: FileWarning,   title: 'Near Miss',        description: 'Near miss reporting',            href: '/near_miss',       tags: ['Incidents'], badge: '3', metrics: [{ label: 'Open', value: '2' }, { label: 'Resolved', value: '47' }] },
       { icon: AlertOctagon,  title: 'Work Stoppage',    description: 'SHEQ hold points tracking',     href: '/work_stoppage',   tags: ['Safety'], badge: '1' },
-      { icon: ShieldAlert,   title: 'SHEQ',             description: 'Safety & quality hub',          href: '/sheq',            tags: ['Compliance'], badge: '28', featured: true },
+      { icon: ShieldAlert,   title: 'SHEQ',             description: 'Safety & quality hub',          href: '/sheq',            tags: ['Compliance'], badge: '28' },
       { icon: Eye,           title: 'VFL',              description: 'Visible Felt Leadership',       href: '/vfl',             tags: ['Leadership'], badge: '9' },
       { icon: Target,        title: 'PTO',              description: 'Planned Task Observation',      href: '/pto',             tags: ['Observation'], badge: '5' },
       { icon: MessageSquareWarning, title: 'Complaints', description: 'Safety complaints register',   href: '/safety_complaints', tags: ['Complaints', 'Safety'], badge: '2' },

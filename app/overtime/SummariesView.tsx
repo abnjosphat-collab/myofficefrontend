@@ -136,7 +136,7 @@ export function SummariesView({ records, register, otLoaded }: { records: OTReco
             <Button size="sm" variant="primary" pending={generating} disabled={!otLoaded} onClick={() => void generate()}>
               {computed ? 'Regenerate' : 'Generate'}
             </Button>
-            {computed && <ExportButton label="Download Excel" onPress={download} pending={fb.pending} success={fb.success} />}
+            {computed && <ExportButton label="Download Excel" onPress={download} pending={fb.pending} success={fb.success} error={fb.error} />}
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
             {departments.map(d => (

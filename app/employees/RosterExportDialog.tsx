@@ -12,7 +12,7 @@ export function RosterExportDialog({ open, employees, onOpenChange }: { open: bo
   const [by, setBy] = useState<ExportGroupBy>('section_profession');
   const [format, setFormat] = useState<'excel' | 'pdf'>('excel');
   const fb = useActionFeedback(SAVE_CHECK_MS);
-  const busy = fb.pending || fb.success;
+  const busy = fb.pending || fb.success || fb.error;
   const [error, setError] = useState<string | null>(null);
   const preview = useMemo(() => previewGroups(employees, by), [employees, by]);
   const hint = EXPORT_GROUPS.find(g => g.value === by)?.hint;
@@ -31,7 +31,7 @@ export function RosterExportDialog({ open, employees, onOpenChange }: { open: bo
   return (
     <Dialog
       open={open} onOpenChange={o => { if (!busy) onOpenChange(o); }} size="md" title="Download the organised roster" description="Choose how to group it."
-      footer={<><Button onClick={() => onOpenChange(false)} disabled={busy}>Cancel</Button><Button variant="primary" icon="download" pending={fb.pending} success={fb.success} onClick={run}>Download</Button></>}
+      footer={<><Button onClick={() => onOpenChange(false)} disabled={busy}>Cancel</Button><Button variant="primary" icon="download" pending={fb.pending} success={fb.success} error={fb.error} onClick={run}>Download</Button></>}
     >
       <div className="flex flex-col gap-5">
         <FieldGroup label="Group by" description={hint}><Segmented label="Group by" value={by} onValueChange={setBy} options={EXPORT_GROUPS.map(g => ({ value: g.value, label: g.label }))} /></FieldGroup>

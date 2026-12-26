@@ -14,7 +14,7 @@ export function DownloadDialog(props: Omit<ExportArgs, 'scope' | 'empId'> & { in
   const [scope, setScope] = useState<'combined' | 'individual'>(initialScope ?? 'combined');
   const [empId, setEmpId] = useState(initialEmpId ?? '');
   const fb = useActionFeedback(SAVE_CHECK_MS);
-  const busy = fb.pending || fb.success;
+  const busy = fb.pending || fb.success || fb.error;
   const [error, setError] = useState<string | null>(null);
   const generate = () => {
     if (scope === 'individual' && !empId) { setError('Choose which employee to download.'); return; }
@@ -31,7 +31,7 @@ export function DownloadDialog(props: Omit<ExportArgs, 'scope' | 'empId'> & { in
   return (
     <Dialog
       open onOpenChange={o => { if (!o && !busy) onClose(); }} size="sm" title="Download timesheet" description={fmtPeriod(rest.period)}
-      footer={<><Button onClick={onClose} disabled={busy}>Cancel</Button><Button variant="primary" icon="download" pending={fb.pending} success={fb.success} onClick={generate}>Download</Button></>}
+      footer={<><Button onClick={onClose} disabled={busy}>Cancel</Button><Button variant="primary" icon="download" pending={fb.pending} success={fb.success} error={fb.error} onClick={generate}>Download</Button></>}
     >
       <div className="flex flex-col gap-4">
         {error && <Notice tone="danger" title="Not downloaded">{error}</Notice>}

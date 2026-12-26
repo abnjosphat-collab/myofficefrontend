@@ -66,9 +66,10 @@ export function DownloadButton<T = Record<string, unknown>>({
   // The one boundary cast: rows are addressed by column key below, whatever their static shape.
   const data = sourceData as unknown as readonly Record<string, unknown>[];
   const pdfCols = pdfColumns ?? columns;
-  // The trigger phases: idle â†’ pending â†’ success (held 1.2 s) â†’ idle around
-  // both builds. A failed build toasts and returns to idle with no check.
-  const { pending, success, run } = useActionFeedback(EXPORT_CHECK_MS);
+  // The trigger phases: idle → pending → success or error (held 1.2 s) →
+  // idle around both builds. A failed build toasts and holds the warning
+  // glyph for the same hold instead of snapping back silently.
+  const { pending, success, error, run } = useActionFeedback(EXPORT_CHECK_MS);
   const download = (build: () => Promise<boolean>) => () => void run(async () => {
     if (!await build()) throw new Error('export failed');
   });
@@ -233,7 +234,7 @@ export function DownloadButton<T = Record<string, unknown>>({
   if (formats.length === 1) {
     const onlyFormat = formats[0];
     const build = onlyFormat === 'excel' ? downloadExcel : downloadPDF;
-    return <ExportButton label={label ?? (onlyFormat === 'excel' ? 'Download Excel' : 'Download PDF')} onPress={download(build)} pending={pending} success={success} iconOnly={iconOnly} className={className} />;
+    return <ExportButton label={label ?? (onlyFormat === 'excel' ? 'Download Excel' : 'Download PDF')} onPress={download(build)} pending={pending} success={success} error={error} iconOnly={iconOnly} className={className} />;
   }
 
   return (
@@ -244,6 +245,7 @@ export function DownloadButton<T = Record<string, unknown>>({
       className={className}
       pending={pending}
       success={success}
+      error={error}
       items={[
         { label: 'Excel (.xlsx)', icon: 'table-view', onSelect: download(downloadExcel) },
         { label: 'PDF', icon: 'pdf', onSelect: download(downloadPDF) },

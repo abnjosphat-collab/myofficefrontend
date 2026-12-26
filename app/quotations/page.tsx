@@ -95,10 +95,10 @@ function QuotationsContent() {
           <>
             <Button icon="save" onClick={save}>Save</Button>
             <ExportButton
-              pending={fb.pending} success={fb.success}
+              pending={fb.pending} success={fb.success} error={fb.error}
               items={[
-                { label: 'PDF', icon: 'pdf', disabled: fb.pending || fb.success, onSelect: () => run('pdf') },
-                { label: 'Word', icon: 'download', disabled: fb.pending || fb.success, onSelect: () => run('word') },
+                { label: 'PDF', icon: 'pdf', disabled: fb.pending || fb.success || fb.error, onSelect: () => run('pdf') },
+                { label: 'Word', icon: 'download', disabled: fb.pending || fb.success || fb.error, onSelect: () => run('word') },
               ]}
             />
             <Button icon="plus" onClick={startNew}>New</Button>

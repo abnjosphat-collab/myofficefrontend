@@ -99,8 +99,10 @@ function LeavesContent() {
   const stats = useMemo(() => statsFromLeaves(leaves, todayLocal()), [leaves]);
   const byType = useMemo(() => summariseByType(leaves, Object.keys(LEAVE_TYPES)), [leaves]);
   const byEmployee = useMemo(() => summariseByEmployee(leaves), [leaves]);
-  // Only pending requests can be approved or rejected; a stale selection is cut down again at submit time.
+  // Reject takes pending only; Approve may also sign a rejected request again.
+  // A stale selection is cut down again at submit time.
   const selectedPending = useMemo(() => sel.chosen.filter(l => l.status === 'pending'), [sel.chosen]);
+  const selectedApprovable = useMemo(() => sel.chosen.filter(l => l.status === 'pending' || l.status === 'rejected'), [sel.chosen]);
 
   const status = deriveDataStatus({ loaded: list.loaded, loading: list.loading, error: list.error, errorStatus: list.errorStatus, count: filtered.length, transient: isTransientStatus(list.errorStatus) });
   const pending = list.loading && !list.loaded;
@@ -137,7 +139,7 @@ function LeavesContent() {
   const runBulk = async () => {
     if (!bulk) return;
     try {
-      const r = await bulkSetLeaveStatus(selectedPending.map(l => l.id), bulk);
+      const r = await bulkSetLeaveStatus((bulk === 'approved' ? selectedApprovable : selectedPending).map(l => l.id), bulk);
       if (r.failed > 0) toast.warning(`${r.failed} could not be updated (already processed or missing).`);
       if (r.succeeded > 0) toast.success(`${bulk === 'approved' ? 'Approved' : 'Rejected'} ${r.succeeded} ${r.succeeded === 1 ? 'request' : 'requests'}.`);
       sel.clear(); setBulk(null); await list.refetch();
@@ -205,7 +207,7 @@ function LeavesContent() {
             <Select className="w-44" aria-label="Filter by leave type" value={f.type} onValueChange={v => set({ type: v })} options={[{ value: 'all', label: 'All leave types' }, ...Object.entries(LEAVE_TYPES).map(([k, t]) => ({ value: k, label: t.name }))]} />
           </Toolbar>
 
-          <BulkBar {...sel.bar} actions={<><span className="font-sans text-caption text-ink-muted">{selectedPending.length} pending</span><Button size="sm" icon="success" disabled={selectedPending.length === 0} onClick={() => setBulk('approved')}>Approve</Button><Button size="sm" icon="close" disabled={selectedPending.length === 0} onClick={() => setBulk('rejected')}>Reject</Button></>} />
+          <BulkBar {...sel.bar} actions={<><span className="font-sans text-caption text-ink-muted">{selectedPending.length} pending{selectedApprovable.length > selectedPending.length ? ` · ${selectedApprovable.length - selectedPending.length} rejected` : ''}</span><Button size="sm" icon="success" disabled={selectedApprovable.length === 0} onClick={() => setBulk('approved')}>Approve</Button><Button size="sm" icon="close" disabled={selectedPending.length === 0} onClick={() => setBulk('rejected')}>Reject</Button></>} />
 
           <RegisterNotice count={unmatched.length} noun="leave request" only={unmatchedOnly} onToggle={() => setUnmatchedOnly(v => !v)} onDeleteAll={deletableUnmatched.length > 0 ? { count: deletableUnmatched.length, pending: deleting, run: removeUnmatched } : undefined} />
 
@@ -285,8 +287,8 @@ function LeavesContent() {
       <LeaveForm open={formOpen} leave={editing} leaves={leaves} onOpenChange={o => { setFormOpen(o); if (!o) setEditing(null); }} onSave={save} />
       {bulk && (
         <ApprovalGate
-          title={`${bulk === 'approved' ? 'Approve' : 'Reject'} ${selectedPending.length} leave ${selectedPending.length === 1 ? 'request' : 'requests'}`}
-          description={`${selectedPending.length} pending ${selectedPending.length === 1 ? 'request' : 'requests'} selected`}
+          title={`${bulk === 'approved' ? 'Approve' : 'Reject'} ${(bulk === 'approved' ? selectedApprovable : selectedPending).length} leave ${(bulk === 'approved' ? selectedApprovable : selectedPending).length === 1 ? 'request' : 'requests'}`}
+          description={`${(bulk === 'approved' ? selectedApprovable : selectedPending).length} ${bulk === 'approved' ? 'signable' : 'pending'} ${(bulk === 'approved' ? selectedApprovable : selectedPending).length === 1 ? 'request' : 'requests'} selected`}
           actionLabel={bulk === 'approved' ? 'Sign and approve all' : 'Sign and reject all'} requiredRole="manager"
           variant={bulk === 'approved' ? 'approve' : 'reject'} preferSavedSignature={bulk === 'approved'}
           onConfirm={runBulk} onCancel={() => setBulk(null)}

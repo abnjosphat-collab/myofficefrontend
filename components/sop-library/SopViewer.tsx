@@ -45,7 +45,7 @@ export function SopViewer({ sop, onClose, loadRevisions, canEdit, archived, onEd
       footer={sop && (
         <>
           <ExportButton
-            pending={fb.pending} success={fb.success}
+            pending={fb.pending} success={fb.success} error={fb.error}
             items={[
               { label: 'Download Word', icon: 'download', onSelect: () => { void fb.run(() => Promise.resolve(onExportWord(sop))); } },
               { label: 'Download PDF', icon: 'pdf', onSelect: () => { void fb.run(() => Promise.resolve(onExportPdf(sop))); } },
