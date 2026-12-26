@@ -6,7 +6,7 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '../foundations/cn';
 import { type } from '../foundations/typography';
 import { IconButton } from '../primitives/Button';
-import { DrawerDragPanel, ZoomBoundary, ZoomOverlay, ZoomTarget } from '../motion';
+import { DrawerDragPanel, SheetDragPanel, ZoomBoundary, ZoomOverlay, ZoomTarget } from '../motion';
 import { firstDialogField } from './dialogFocus';
 
 const panelVariants = cva(
@@ -21,6 +21,9 @@ const panelVariants = cva(
         ],
         right: [
           'inset-y-0 right-0 h-dvh w-full max-w-lg rounded-l-panel border-r-0',
+        ],
+        bottom: [
+          'inset-x-0 bottom-0 max-h-[92dvh] w-full rounded-t-panel border-b-0',
         ],
       },
       // The enter/exit choreography. `css` is the tw-animate open (the
@@ -41,6 +44,10 @@ const panelVariants = cva(
       {
         placement: 'right', motion: 'css',
         className: 'data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:slide-in-from-right data-[state=closed]:slide-out-to-right duration-[var(--mo-spring-gentle-duration)] ease-spring-gentle',
+      },
+      {
+        placement: 'bottom', motion: 'css',
+        className: 'data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:slide-in-from-bottom data-[state=closed]:slide-out-to-bottom duration-[var(--mo-spring-gentle-duration)] ease-spring-gentle',
       },
     ],
     defaultVariants: { placement: 'center', size: 'md', motion: 'css' },
@@ -73,8 +80,8 @@ export interface DialogProps extends VariantProps<typeof panelVariants> {
   focusTitle?: boolean;
   /** A surface that dresses dialogs its own way (the Tools workspace). See DialogSkin. */
   skin?: DialogSkin;
-  /** Drag-to-dismiss axis. Drawer passes "x" (phones only, off in reduced motion); centre dialogs never drag. */
-  dragDismiss?: 'x';
+  /** Drag-to-dismiss axis. Drawer passes "x" and BottomSheet passes "y" (phones only, off in reduced motion); centre dialogs never drag. */
+  dragDismiss?: 'x' | 'y';
   /**
    * Shared-element zoom: the panel grows out of the ZoomLink source looked up
    * by this stable id and shrinks back into it on close (a missing or
@@ -147,7 +154,7 @@ export function Dialog({
     },
   };
   const zoom = zoomId !== undefined;
-  const drag = dragDismiss === 'x' && dismissible && !skin && !zoom;
+  const drag = (dragDismiss === 'x' || dragDismiss === 'y') && dismissible && !skin && !zoom;
   const contentClass = skin ? cn(skin.panel, className) : cn(panelVariants({ placement, size, motion: zoom ? 'zoom' : 'css' }), className);
   const panel = (
     <>
@@ -200,7 +207,9 @@ export function Dialog({
             <DialogPrimitive.Overlay className={skin?.overlay ?? `${overlayBase} ${overlayCss}`} />
             {drag ? (
               <DialogPrimitive.Content asChild className={contentClass} {...contentEvents}>
-                <DrawerDragPanel onDismiss={() => attemptClose(false)}>{panel}</DrawerDragPanel>
+                {dragDismiss === 'y'
+                  ? <SheetDragPanel onDismiss={() => attemptClose(false)}>{panel}</SheetDragPanel>
+                  : <DrawerDragPanel onDismiss={() => attemptClose(false)}>{panel}</DrawerDragPanel>}
               </DialogPrimitive.Content>
             ) : (
               <DialogPrimitive.Content

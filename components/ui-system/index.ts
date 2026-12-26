@@ -44,6 +44,7 @@ export { Progress } from './primitives/Progress';
 export { Dialog, type DialogSkin } from './overlays/Dialog';
 export type { DialogProps } from './overlays/Dialog';
 export { Drawer } from './overlays/Drawer';
+export { BottomSheet } from './overlays/BottomSheet';
 export { ConfirmProvider, useConfirm } from './overlays/Confirm';
 export type { ConfirmOptions, ConfirmFn } from './overlays/Confirm';
 export { Popover, PopoverTrigger, PopoverContent, PopoverAnchor, PopoverClose } from './overlays/Popover';
@@ -105,8 +106,8 @@ export type { BulkField } from './patterns/BulkEdit';
 export { MotionToaster, ToastErrorIcon } from './patterns/ToastSetup';
 
 // Motion (the one motion layer; see ./motion and the README "Motion" section)
-export { CHART_DRAW_MS, CHART_STILL_AFTER_MS, EXPORT_CHECK_MS, FADE, FADE_S, HIGHLIGHT_WASH_S, SAVE_CHECK_MS, SPIN, SPRING, FEEDBACK_CLOSE_MS, JUST_SAVED_MS, SIGNATURE_HOLD_MS, TOAST_MS, TOAST_WARNING_MS, MotionProvider, useIsReducedMotion, useMotionSafe, AnimatedIcon, IconSwap, NumberTransition, MotionList, MotionListItem, Presence, presenceMotion, CheckMark, ProgressFill, Disclosure, MotionTableBody, MotionTableRow, SlidingIndicator, useSlidingIndicator, DrawerDragPanel, ZoomLink, ZoomTarget, ZoomBoundary, ZoomOverlay, registerZoomSource, unregisterZoomSource, markZoomSourceUsed, lookupZoomSource, consumeZoomSource } from './motion';
-export type { SpringName, SpringPreset, AnimatedIconEffect, AnimatedIconProps, IconSwapProps, NumberTransitionProps, CheckMarkProps, ProgressFillProps, DisclosureProps, MotionListItemProps, MotionListProps, PresenceProps, MotionTableBodyProps, MotionTableRowProps, IndicatorRect, SlidingIndicatorProps, DrawerDragPanelProps, ZoomLinkProps, ZoomTargetProps } from './motion';
+export { CHART_DRAW_MS, CHART_STILL_AFTER_MS, EXPORT_CHECK_MS, FADE, FADE_S, HIGHLIGHT_WASH_S, SAVE_CHECK_MS, SPIN, SPRING, FEEDBACK_CLOSE_MS, JUST_SAVED_MS, SIGNATURE_HOLD_MS, TOAST_MS, TOAST_WARNING_MS, MotionProvider, useIsReducedMotion, useMotionSafe, AnimatedIcon, IconSwap, NumberTransition, MotionList, MotionListItem, Presence, presenceMotion, CheckMark, ProgressFill, Disclosure, MotionTableBody, MotionTableRow, SlidingIndicator, useSlidingIndicator, DrawerDragPanel, SheetDragPanel, ZoomLink, ZoomTarget, ZoomBoundary, ZoomOverlay, registerZoomSource, unregisterZoomSource, markZoomSourceUsed, lookupZoomSource, consumeZoomSource } from './motion';
+export type { SpringName, SpringPreset, AnimatedIconEffect, AnimatedIconProps, IconSwapProps, NumberTransitionProps, CheckMarkProps, ProgressFillProps, DisclosureProps, MotionListItemProps, MotionListProps, PresenceProps, MotionTableBodyProps, MotionTableRowProps, IndicatorRect, SlidingIndicatorProps, DrawerDragPanelProps, SheetDragPanelProps, ZoomLinkProps, ZoomTargetProps } from './motion';
 
 // Hooks
 export { usePersistentState, oneOf, asString, readStored, storeValue } from './hooks/usePersistentState';

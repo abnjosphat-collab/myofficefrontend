@@ -3,7 +3,7 @@
 // rejected, edit, delete).
 'use client';
 
-import { Drawer, Button, StatusBadge, Fact, FactList, DetailActions } from '@/components/ui-system';
+import { Drawer, BottomSheet, Button, StatusBadge, Fact, FactList, DetailActions, useMediaQuery, DESKTOP_QUERY } from '@/components/ui-system';
 import { fmtDate, fmtDateTime, formatCurrency } from '@/components/shared/utils';
 import { overtimeCostCentre } from './calcOvertime';
 import { payoutMeta, planningMeta, statusMeta, typeMeta } from './overtimeMeta';
@@ -21,9 +21,13 @@ export function OvertimeDetail({ record, takenLeave, onClose, onEdit, onDelete, 
   const type = r ? typeMeta(r.overtime_type) : null;
   const planning = r ? planningMeta(r.planning_status) : null;
   const payout = r ? payoutMeta(r.payout_method) : null;
+  // Pilot (26 Dec 2026): phones get the bottom sheet (slide-up + drag-down
+  // dismiss); desktop keeps the side drawer with its card zoom.
+  const desktop = useMediaQuery(DESKTOP_QUERY);
+  const Sheet = desktop ? Drawer : BottomSheet;
   return (
-    <Drawer
-      open={!!r} onOpenChange={o => { if (!o) onClose(); }} zoomId={r ? `overtime:rec:${r.id}` : undefined}
+    <Sheet
+      open={!!r} onOpenChange={o => { if (!o) onClose(); }} zoomId={desktop && r ? `overtime:rec:${r.id}` : undefined}
       title={r ? `${r.employee_name}` : 'Overtime request'} description={r ? [r.employee_id, r.position].filter(Boolean).join(', ') : undefined}
       footer={r && (
         <DetailActions onDelete={() => onDelete(r)} onClose={onClose} onEdit={() => onEdit(r)}>
@@ -72,6 +76,6 @@ export function OvertimeDetail({ record, takenLeave, onClose, onEdit, onDelete, 
 
         </div>
       )}
-    </Drawer>
+    </Sheet>
   );
 }

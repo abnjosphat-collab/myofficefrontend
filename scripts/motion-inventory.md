@@ -19,6 +19,7 @@ non-test tsx under the four dirs below is missing from this file.
 | Presence / MotionList / MotionListItem / MotionTable (fade+6px in, fade+collapse out, 1.2 s wash) | `motion/Presence.tsx` | appear/disappear, insert highlight | done | Presence |
 | Indicator (measurement + CSS spring, no layoutId) | `motion/Indicator.tsx` | sliding selection | done | Indicator |
 | DrawerDragPanel (coarse-pointer drag, velocity kept) | `motion/DrawerDragPanel.tsx` | drawer gesture | done | Overlay |
+| SheetDragPanel (handle-only coarse-pointer drag down, velocity kept) | `motion/SheetDragPanel.tsx` | sheet gesture | done | — (overtime pilot) |
 | ZoomLink / ZoomTarget / ZoomBoundary / zoomRegistry | `motion/Zoom.tsx`, `zoomRegistry.ts` | card/detail/button zoom, mid-flight reversal, missing-source fallback | done | Zoom |
 
 ## New layer pieces — to do N1
@@ -35,6 +36,7 @@ non-test tsx under the four dirs below is missing from this file.
 |---|---|---|---|---|
 | Dialog (scale 0.98→1 smooth + fade quick; zoomId path) | `overlays/Dialog.tsx` | surface open | done B3/B4 | Overlay |
 | Drawer (edge slide gentle; drag-dismiss; zoom-drawer path) | `overlays/Drawer.tsx` | surface open | done B3/B4 | Overlay |
+| BottomSheet (bottom slide gentle; handle drag-dismiss; zoom-sheet fallback) | `overlays/BottomSheet.tsx` | surface open | done (pilot: overtime detail phones) | — (overtime pilot) |
 | Menu / Popover / Tooltip (fade + 4 px from trigger side, 0.15 s) | `overlays/Menu.tsx`, `Popover.tsx`, `Tooltip.tsx` via `surfaces.ts` | surface open | done B3 | Overlay |
 | Select list, Combobox list | `overlays/Select.tsx`, `Combobox.tsx` via `surfaces.ts` | surface open; highlight instant (keyboard); selected check appears | done B3 | Overlay |
 | Confirm | `overlays/Confirm.tsx` | Dialog motion (scale+fade); button-source zoom NOT applied — promise API erases the source (ASSUMPTIONS.md) | done (Dialog part); zoom no-motion + reason | Overlay |
