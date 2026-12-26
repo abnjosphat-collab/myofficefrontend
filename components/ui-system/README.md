@@ -53,7 +53,7 @@ call: control icons are light, navigation icons regular, emphasis (status, selec
 imported directly only inside `foundations/` (enforced by ESLint).
 
 **Geometry and motion.** Radii: control 7 px, card 12 px, panel 16 px. Data grids use their own sharper pair: cells 2 px (`--mo-radius-cell`), containers 4 px (`--mo-radius-grid`). Cards are stationary: no lift, tilt or glow.
-Durations 120/180/260 ms with `--mo-ease-standard`; a global `prefers-reduced-motion: reduce` rule in `tokens.css` zeroes the duration tokens and stops spinners and skeleton pulses (implemented; **not yet exercised in a browser**). Layers:
+Durations 120/180/260 ms with `--mo-ease-standard`; a global `prefers-reduced-motion: reduce` rule in `tokens.css` zeroes the duration tokens and stops spinners and skeleton pulses. Browser-verified 26 Dec 2026 across all three paths (OS media query, Settings attribute, gallery switch) by the `/dev/motion` route spec and a reduced-motion probe; a dedicated screen-reader pass is still pending. Layers:
 sticky 20, header 30, sidebar 35, overlay 60, dialog 61, popover 70, toast 80, tooltip 90.
 
 **Appearance record.** `localStorage["myoffice_appearance_v1"] = { version: 1, font, fontSize, guidance }`. Precedence when
@@ -126,12 +126,22 @@ join its Field. Legacy typeaheads (`PredictiveInput`, `AutofillInput`) are hoste
 ## Motion
 
 One motion layer in `motion/`, one feel: **calm and precise** — smooth springs,
-no visible bounce, under 0.5 s, motion only where it explains something. All
-framer-motion use goes through `motion/` (enforced by
-`local/no-framer-outside-motion` and `scripts/motion-consistency.mjs`); every
-duration and bounce lives in `motion/presets.ts`, and the CSS `linear()`
-springs in `foundations/tokens.css` are generated from those presets by
+no visible bounce, perceptual durations at or under 0.5 s, motion only where
+it explains something. All framer-motion use goes through `motion/`
+(enforced by `local/no-framer-outside-motion` and
+`scripts/motion-consistency.mjs`); every duration and bounce lives in
+`motion/presets.ts`, and the CSS `linear()` springs in
+`foundations/tokens.css` are generated from those presets by
 `scripts/gen-spring-css.mjs` (re-run it after changing a preset).
+
+Two engines, deliberately not equivalent (core contract, 26 Dec 2026). The JS
+presets are true springs: they preserve velocity when retargeted, so use them
+wherever motion can be interrupted, dragged or reversed (Dialog, Drawer,
+drag panels, icon effects). The generated CSS curves approximate the same
+presets for JS-free transitions; they cannot preserve velocity on retarget,
+so they belong only to discrete entrances and simple state flips. Their
+durations are settle times and may exceed 0.5 s; the cap applies to the
+perceptual durations in `presets.ts`.
 
 Rules (from the WWDC sessions behind PLAN 5.1):
 
@@ -139,6 +149,8 @@ Rules (from the WWDC sessions behind PLAN 5.1):
   action work, is something still happening, what next. Otherwise it doesn't move.
 - Springs, not timing curves. Smooth (bounce 0) almost everywhere, at most 0.1
   for press feedback, hard cap 0.15. Linear only for a repeating spinner.
+  True springs for anything interruptible; CSS spring easings only where the
+  motion is discrete and never retargeted mid-flight.
 - Never wait for a spring to "settle": no logic on animation-complete callbacks,
   no `isAnimating` flags; a transition can start or reverse at any time.
 - Continuity: the thing tapped becomes the thing seen (card zoom, button-grown
@@ -157,7 +169,11 @@ Effect–meaning matrix (one meaning per effect, applied everywhere):
 | Effect | Means | Used for |
 |---|---|---|
 | bounce (once) | it happened / it arrived | bell on new notices; check after save, close, approve; export finished |
-| wiggle (once) | a next step you might overlook | first error's icon on invalid submit; sign-off action; post-import Review |
+| wiggle (once) | a next step you might overlook | first error's icon on invalid submit; sign-off action; post-import Review (x-axis variant slides along the reading direction for directional glyphs) |
+| error (held) | the action failed | Button/IconButton warning-glyph swap in danger tint for the `useActionFeedback` error hold; a failed save keeps its typed values and shows the server message inline |
+| disabled | not available right now | still: dimmed only, no motion (`disabled`/`aria-disabled` on Button) |
+| focus | here is the keyboard focus | the focus ring only, no travel (every control's `focus-ring`) |
+| destructive | about to delete or overwrite | the danger variant's standard press; confirmation always through `useConfirm`, focus starting on Cancel |
 | pulse (while true) | ongoing activity | uploads, background sync, running-job dot |
 | rotate (while true) | a task in progress | spinners only (the only linear motion) |
 | connecting (while true) | trying to reach the server | the "still trying" line while the service wakes |
@@ -175,6 +191,19 @@ parallax, page-to-page transitions, scroll-linked transforms, confetti and
 celebratory flips. One small scroll behaviour: horizontal strips snap with CSS
 `scroll-snap`, no transforms. The Personell study page keeps its 3D tilt.
 
+Programme decisions (26 Dec 2026, from the WWDC animation material): the
+motion layer was rewritten in place — same folder, enforcement and public
+APIs, new core contract (engine split above, completed feedback states,
+one loading language: LoadingPulse for regions, the token-pulse Skeleton
+inline). Routes stay hard cuts (no page transitions or View Transitions this
+programme; list-to-detail continuity stays Dialog/Drawer zoom). No
+bottom-sheet surface this programme — Drawer and Dialog remain the detail
+patterns. Charts keep first-draw-only animation. RTL mirroring, polling-move
+motion, drag-reorder and table-edit motion are out of scope until a surface
+needs them. The floor study surfaces (tilt, ripple, spin) stay study-only
+and are governed by both reduced-motion paths (media query and the Settings
+attribute) in their CSS.
+
 The gallery at `/dev/motion` (signed-in admin only, not in the nav) shows every
 piece and every matrix row with a simulated reduce-motion switch, including
 Selection, Progress fill, Disclosures, Toasts and Sidebar collapse sections.
@@ -183,7 +212,9 @@ Toast and sidebar notes: the toast stack is sonner configured through its own
 options (`patterns/ToastSetup`, no fork): edge enter, re-flow, swipe keeps
 release velocity, success appears once, error wiggles once. The sidebar rail
 eases width on one CSS gentle spring while the labels leave layout at once
-(no crossfade) and return when it expands; the main content never moves.
+(no crossfade) and return when it expands; the main content never moves. The
+mobile navigation drawer (`shell/Frame`) rides the gentle spring panel and
+quick overlay fade, like the Dialog drawer it sits beside.
 
 ## Recipe: migrating a page
 

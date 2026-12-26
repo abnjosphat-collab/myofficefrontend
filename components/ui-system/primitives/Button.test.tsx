@@ -55,6 +55,23 @@ describe('Button success and iconSwap', () => {
     expect(onClick).not.toHaveBeenCalled();
   });
 
+  it('swaps to the warning glyph on error and blocks reactivation', () => {
+    const onClick = vi.fn();
+    const { container } = render(<Button icon="download" error onClick={onClick}>Export</Button>);
+    const swap = container.querySelector('[data-motion-swap="replace"]');
+    expect(swap).toBeInTheDocument();
+    expect(swap?.className).toContain('text-danger');
+    expect(swap?.querySelector('svg')?.outerHTML).toBe(glyphHtml('warning', 'sm'));
+    fireEvent.click(screen.getByRole('button', { name: 'Export' }));
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it('keeps the spinner instant: pending wins over error', () => {
+    const { container } = render(<Button icon="download" pending error>Export</Button>);
+    expect(container.querySelector('[data-motion-swap]')).toBeNull();
+    expect(container.querySelector('svg.animate-spin')).toBeInTheDocument();
+  });
+
   it('swaps the leading icon between states', () => {
     const { container, rerender } = render(<Button icon="copy" iconSwap={{ to: 'check', swapped: false }}>Copy</Button>);
     const swap = () => container.querySelector('[data-motion-swap="replace"]');
@@ -77,6 +94,16 @@ describe('IconButton success and iconSwap', () => {
     const { container } = render(<IconButton icon="download" label="Export" success onClick={onClick} tooltip={false} />);
     const swap = container.querySelector('[data-motion-swap="replace"]');
     expect(swap?.querySelector('svg')?.outerHTML).toBe(glyphHtml('check', 'md'));
+    fireEvent.click(screen.getByRole('button', { name: 'Export' }));
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it('swaps to the warning glyph on error and blocks reactivation', () => {
+    const onClick = vi.fn();
+    const { container } = render(<IconButton icon="download" label="Export" error onClick={onClick} tooltip={false} />);
+    const swap = container.querySelector('[data-motion-swap="replace"]');
+    expect(swap).toBeInTheDocument();
+    expect(swap?.querySelector('svg')?.outerHTML).toBe(glyphHtml('warning', 'md'));
     fireEvent.click(screen.getByRole('button', { name: 'Export' }));
     expect(onClick).not.toHaveBeenCalled();
   });

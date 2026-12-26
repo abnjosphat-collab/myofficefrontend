@@ -122,12 +122,12 @@ export function SidebarFrame({ open, onOpenChange, collapsed, onToggleCollapsed,
       </div>
       <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
         <DialogPrimitive.Portal>
-          <DialogPrimitive.Overlay className="fixed inset-0 z-overlay bg-overlay data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0" />
+          <DialogPrimitive.Overlay className="fixed inset-0 z-overlay bg-overlay duration-[var(--mo-spring-quick-duration)] ease-spring-quick data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0" />
           <DialogPrimitive.Content
             aria-describedby={undefined}
             onOpenAutoFocus={() => { opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null; }}
             onCloseAutoFocus={event => { const target = opener.current; if (target?.isConnected) { event.preventDefault(); target.focus(); } }}
-            className="fixed inset-y-0 left-0 z-dialog flex w-[min(20rem,calc(100vw-3rem))] flex-col gap-3 border-r border-line bg-surface p-3 pb-[max(0.75rem,var(--mo-safe-bottom))] pl-[max(0.75rem,var(--mo-safe-left))] pt-[max(0.75rem,var(--mo-safe-top))] shadow-dialog outline-none data-[state=open]:animate-in data-[state=open]:slide-in-from-left data-[state=closed]:animate-out data-[state=closed]:slide-out-to-left duration-[var(--mo-duration-slow)]"
+            className="fixed inset-y-0 left-0 z-dialog flex w-[min(20rem,calc(100vw-3rem))] flex-col gap-3 border-r border-line bg-surface p-3 pb-[max(0.75rem,var(--mo-safe-bottom))] pl-[max(0.75rem,var(--mo-safe-left))] pt-[max(0.75rem,var(--mo-safe-top))] shadow-dialog outline-none duration-[var(--mo-spring-gentle-duration)] ease-spring-gentle data-[state=open]:animate-in data-[state=open]:slide-in-from-left data-[state=closed]:animate-out data-[state=closed]:slide-out-to-left"
           >
             <div className="flex min-h-[38px] items-center justify-between border-b border-line px-1.5 pb-3">
               <DialogPrimitive.Title className="sr-only">{label}</DialogPrimitive.Title>

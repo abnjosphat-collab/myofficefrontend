@@ -76,6 +76,25 @@ const spec = {
     await page.keyboard.press('Escape');
     await cardZoom.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
     await box.uncheck();
+    // The x-axis wiggle fires for a directional glyph (same meaning, slides).
+    check(await page.getByText('wiggle (x)', { exact: true }).isVisible(), 'the x-axis wiggle demo renders');
+    await page.getByRole('button', { name: 'Point onward' }).click();
+    // The Button error state swaps in the warning glyph and blocks reactivation.
+    await page.getByRole('button', { name: 'Fail the export' }).click();
+    const failedButton = page.getByRole('button', { name: 'Export failed' });
+    check(await failedButton.isVisible(), 'the error demo button shows its failed state');
+    check(await failedButton.locator('[data-motion-swap="replace"]').count() === 1, 'the error state swaps the leading icon');
+    await page.getByRole('button', { name: 'Clear (caller retry)' }).click();
+    check(await page.getByRole('button', { name: 'Fail the export' }).isVisible(), 'the caller clears the error state');
+    // Under the simulated switch, CSS spring transitions collapse to instant.
+    await box.check();
+    const dotDuration = await page.evaluate(() => {
+      const el = document.querySelector('.ease-spring-smooth');
+      return el ? getComputedStyle(el).transitionDuration : null;
+    });
+    check(dotDuration === '0.001s' || dotDuration === '0s', `CSS spring duration collapses under reduced motion (${dotDuration})`);
+    check(await page.locator('main [data-motion-effect="bounce"]').count() === 0, 'discrete icon effects stay still under reduced motion');
+    await box.uncheck();
     // The number stepper rolls.
     await page.getByRole('button', { name: '+10' }).click();
     await shot(page, 'gallery@1440');

@@ -18,6 +18,12 @@ describe('AnimatedIcon (reduced motion)', () => {
     }
   });
 
+  it('renders the x-axis wiggle statically too', () => {
+    const { container } = render(<AnimatedIcon name="chevron-right" effect="wiggle" wiggleAxis="x" trigger={1} />);
+    expect(container.querySelector('svg')).toBeInTheDocument();
+    expect(container.querySelector('[data-motion-effect]')).toBeNull();
+  });
+
   it('clamps a non-finite repeat to a single play', () => {
     const { container } = render(<AnimatedIcon name="bell" effect="bounce" trigger={1} repeat={Infinity} />);
     expect(container.querySelector('svg')).toBeInTheDocument();

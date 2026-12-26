@@ -7,6 +7,17 @@
  * of mind mid-animation never jerks. "Calm and precise" means: smooth (bounce
  * 0) almost everywhere, at most 0.1 for press feedback, hard cap 0.15.
  *
+ * Two engines, deliberately not equivalent (2026-12-26 core contract):
+ * - SPRING here is a true spring. Use it wherever motion can be interrupted,
+ *   dragged or retargeted (Dialog, Drawer, drag panels, icon effects).
+ * - The generated CSS `linear()` curves (`--mo-spring-*` / `ease-spring-*`)
+ *   are sampled approximations of the same presets for JS-free transitions.
+ *   They share the feel of a spring, including its settle time, but a CSS
+ *   transition cannot preserve velocity when retargeted mid-flight. Use them
+ *   only for discrete entrances and simple state flips. The CSS durations
+ *   are settle times and may exceed 0.5 s; the 0.5 s cap applies to the
+ *   perceptual durations below.
+ *
  * Linear is non-physical: it appears only in SPIN (the repeating spinner),
  * never for movement and never for fades.
  *
@@ -108,3 +119,18 @@ export const SIGNATURE_HOLD_MS = 450;
  */
 export const TOAST_MS = 4000;
 export const TOAST_WARNING_MS = 10_000;
+
+/**
+ * LoadingPulse loop timing (ambient loops, not transitions, so outside the
+ * 0.5 s cap like the wash and the holds above — but single-sourced here so
+ * the one loading language carries no raw durations of its own):
+ * LOAD_BAR_S: one equalizer-bar pulse cycle. LOAD_ROW_S: one filling-row
+ * sweep. LOAD_ROW_GAP_S: the pause between sweeps. LOAD_STAGGER_S: the
+ * per-bar/per-row start offset. LOAD_CYCLE_MS: how often the status detail
+ * line cycles to the next message.
+ */
+export const LOAD_BAR_S = 1.05;
+export const LOAD_ROW_S = 1.1;
+export const LOAD_ROW_GAP_S = 0.9;
+export const LOAD_STAGGER_S = 0.14;
+export const LOAD_CYCLE_MS = 1800;

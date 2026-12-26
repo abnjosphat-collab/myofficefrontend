@@ -1,7 +1,7 @@
 // The caps from PLAN 5.1/5.2: no transition over 0.5 s, no bounce over 0.15,
 // linear only in SPIN. The highlight wash is the sole documented exception.
 import { describe, expect, it } from 'vitest';
-import { CHART_DRAW_MS, CHART_STILL_AFTER_MS, EXPORT_CHECK_MS, FADE, FEEDBACK_CLOSE_MS, HIGHLIGHT_WASH_S, JUST_SAVED_MS, SAVE_CHECK_MS, SIGNATURE_HOLD_MS, SPIN, SPRING, TOAST_MS, TOAST_WARNING_MS } from './presets';
+import { CHART_DRAW_MS, CHART_STILL_AFTER_MS, EXPORT_CHECK_MS, FADE, FEEDBACK_CLOSE_MS, HIGHLIGHT_WASH_S, JUST_SAVED_MS, LOAD_BAR_S, LOAD_CYCLE_MS, LOAD_ROW_GAP_S, LOAD_ROW_S, LOAD_STAGGER_S, SAVE_CHECK_MS, SIGNATURE_HOLD_MS, SPIN, SPRING, TOAST_MS, TOAST_WARNING_MS } from './presets';
 
 const transitions = {
   ...SPRING,
@@ -57,6 +57,14 @@ describe('motion preset caps', () => {
     expect(CHART_DRAW_MS).toBeLessThanOrEqual(500);
     expect(CHART_STILL_AFTER_MS).toBe(450);
     expect(CHART_STILL_AFTER_MS).toBeGreaterThan(CHART_DRAW_MS);
+  });
+
+  it('pins the loading loop timing (ambient loops outside the 0.5 s cap)', () => {
+    expect(LOAD_BAR_S).toBe(1.05);
+    expect(LOAD_ROW_S).toBe(1.1);
+    expect(LOAD_ROW_GAP_S).toBe(0.9);
+    expect(LOAD_STAGGER_S).toBe(0.14);
+    expect(LOAD_CYCLE_MS).toBe(1800);
   });
 
   it('keeps the documented table values', () => {
