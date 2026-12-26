@@ -21,6 +21,7 @@ non-test tsx under the four dirs below is missing from this file.
 | DrawerDragPanel (coarse-pointer drag, velocity kept) | `motion/DrawerDragPanel.tsx` | drawer gesture | done | Overlay |
 | SheetDragPanel (handle-only coarse-pointer drag down, velocity kept) | `motion/SheetDragPanel.tsx` | sheet gesture | done | — (overtime pilot) |
 | ZoomLink / ZoomTarget / ZoomBoundary / zoomRegistry | `motion/Zoom.tsx`, `zoomRegistry.ts` | card/detail/button zoom, mid-flight reversal, missing-source fallback | done | Zoom |
+| RouteFade (page-to-page FADE on pathname change; reduced and /tools render untouched) | `motion/RouteFade.tsx` | route change | done | — (layout) |
 
 ## New layer pieces — to do N1
 

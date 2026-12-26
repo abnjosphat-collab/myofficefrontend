@@ -72,6 +72,12 @@ export interface UserProfile {
   // favorites, quick actions, sidebar state — so they follow the person
   // across browsers. Absent on rows predating the 2026-12-17 column.
   shell_preferences?: Record<string, unknown> | null;
+  // Personnel link (admin users list only, from GET /api/admin/users):
+  // the register designation this account resolves to, the signature
+  // levels it may sign, and the register row its email is linked to.
+  designation?: string | null;
+  signable_levels?: number[];
+  linked_employee_id?: string | null;
 }
 
 // ─── Profile helpers ──────────────────────────────────────────────────────────
