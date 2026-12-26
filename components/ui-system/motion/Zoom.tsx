@@ -79,8 +79,8 @@ function zoomStart(source: Rect, panel: Rect): { scaleX: number; scaleY: number;
 export interface ZoomTargetProps {
   /** Stable id of the source to grow out of. Missing/off-screen → the normal open. */
   zoomId: string;
-  /** Which fallback to take: the drawer edge-slide or the dialog scale+fade. */
-  placement?: 'center' | 'right';
+  /** Which fallback to take: the drawer edge-slide, the sheet bottom-slide or the dialog scale+fade. */
+  placement?: 'center' | 'right' | 'bottom';
   children: ReactNode;
   className?: string;
   id?: string;
@@ -153,6 +153,11 @@ export const ZoomTarget = forwardRef<HTMLDivElement, ZoomTargetProps>(function Z
       const slide = animate(panel, { x: 0 }, SPRING.gentle);
       return () => slide.stop();
     }
+    if (placement === 'bottom') {
+      animate(panel, { y: '100%' }, { duration: 0 });
+      const slide = animate(panel, { y: 0 }, SPRING.gentle);
+      return () => slide.stop();
+    }
     animate(panel, { scale: 0.98, opacity: 0 }, { duration: 0 });
     const grow = animate(panel, { scale: 1 }, SPRING.smooth);
     const fade = animate(panel, { opacity: 1 }, SPRING.quick);
@@ -188,6 +193,11 @@ export const ZoomTarget = forwardRef<HTMLDivElement, ZoomTargetProps>(function Z
     }
     if (placement === 'right') {
       const slide = animate(panel, { x: '100%' }, SPRING.gentle);
+      slide.then(finish, finish);
+      return () => slide.stop();
+    }
+    if (placement === 'bottom') {
+      const slide = animate(panel, { y: '100%' }, SPRING.gentle);
       slide.then(finish, finish);
       return () => slide.stop();
     }

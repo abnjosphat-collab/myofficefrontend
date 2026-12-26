@@ -196,9 +196,11 @@ motion layer was rewritten in place — same folder, enforcement and public
 APIs, new core contract (engine split above, completed feedback states,
 one loading language: LoadingPulse for regions, the token-pulse Skeleton
 inline). Routes stay hard cuts (no page transitions or View Transitions this
-programme; list-to-detail continuity stays Dialog/Drawer zoom). No
-bottom-sheet surface this programme — Drawer and Dialog remain the detail
-patterns. Charts keep first-draw-only animation. RTL mirroring, polling-move
+programme; list-to-detail continuity stays Dialog/Drawer zoom). The phone
+detail surface is the bottom sheet (`overlays/BottomSheet`: bottom-anchored
+Dialog, gentle slide-up, grab-handle drag-down dismiss on coarse pointers),
+piloted on overtime detail below the desktop breakpoint; desktop keeps the
+side Drawer. Charts keep first-draw-only animation. RTL mirroring, polling-move
 motion, drag-reorder and table-edit motion are out of scope until a surface
 needs them. The floor study surfaces (tilt, ripple, spin) stay study-only
 and are governed by both reduced-motion paths (media query and the Settings
