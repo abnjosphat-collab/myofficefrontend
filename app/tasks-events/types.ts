@@ -7,6 +7,8 @@ export interface TaskEvent {
   task_type: string;
   event_date?: string | null;
   due_date?: string | null;
+  /** When the alarm should sound (ISO timestamp); null means no reminder. */
+  reminder_at?: string | null;
   responsible_people?: string[] | null;
   status: 'pending' | 'completed';
   priority: string;
@@ -23,6 +25,8 @@ export interface TaskEventFormData {
   task_type: string;
   event_date: string;
   due_date: string;
+  /** A `datetime-local` value in the form; converted to an ISO timestamp on save. */
+  reminder_at: string | null;
   responsible_people: string[];
   priority: string;
 }

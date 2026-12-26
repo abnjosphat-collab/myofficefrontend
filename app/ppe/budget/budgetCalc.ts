@@ -121,6 +121,8 @@ export interface LineResult {
   yearCostBase: number;
   /** No unit price typed yet: quantities only, flagged on the tiles and the line. */
   noPrice: boolean;
+  /** People the line counts: matching staff for consumables, current holders for card items. */
+  peopleCount: number;
   /** Who/what the line counts (consumables) or whose dues (card items). */
   peopleBasis: string;
   sizes: LineSizeRow[];
@@ -142,7 +144,7 @@ export interface BudgetResult {
   monthlyQty: number[];
   monthlyQtyBase: number[];
   byItem: { item: string; cost: number; costBase: number; qty: number }[];
-  bySection: { section: string; cost: number; costBase: number; qty: number }[];
+  bySection: { section: string; cost: number; costBase: number; qty: number; qtyBase: number }[];
   gaps: GapRow[];
   gapsAddedInJanuary: GapRow[];
   starterKit: string[];
@@ -215,6 +217,30 @@ function ruleCountForMonth(rule: BudgetRule, cal: BudgetMonthCal): number {
   if (rule === 'per_week') return cal.weeks;
   if (rule === 'per_month') return 1;
   return 1 / 12;
+}
+
+/**
+ * The average quantity one person needs per month under a consumable line's
+ * rule ("what an individual needs per month") — the editable knob in Settings.
+ * Matrix (card) lines have no per-month rate; their need is the matrix dues.
+ */
+export function perPersonPerMonth(line: BudgetLineSettings, calendar: BudgetCalendar): number {
+  const avgCount = line.rule === 'per_working_day' ? calendar.total_working_days / 12
+    : line.rule === 'per_week' ? calendar.total_weeks / 12
+    : line.rule === 'per_year' ? 1 / 12
+    : 1;
+  return line.qty_per_person * avgCount;
+}
+
+/** Re-express a line so its average per-person-per-month quantity is `monthly`,
+ *  keeping the line's rule (and its calendar shape) — totals recalculate from here. */
+export function withPerPersonPerMonth(line: BudgetLineSettings, monthly: number, calendar: BudgetCalendar): BudgetLineSettings {
+  const avgCount = line.rule === 'per_working_day' ? calendar.total_working_days / 12
+    : line.rule === 'per_week' ? calendar.total_weeks / 12
+    : line.rule === 'per_year' ? 1 / 12
+    : 1;
+  const qty = avgCount > 0 ? monthly / avgCount : 0;
+  return { ...line, qty_per_person: Math.round(qty * 10_000) / 10_000 };
 }
 
 function withBuffer(raw: number, bufferPct: number): number {
@@ -310,10 +336,11 @@ export function calculateBudget(input: BudgetInput): BudgetResult {
     const months: LineMonth[] = [];
     let yearQty = 0, yearCost = 0, yearQtyBase = 0, yearCostBase = 0;
     const sectionSplit = new Map<string, { qty: number; qtyBase: number }>();
+    const matchedStaffAll = staff.filter(p => matchWhoPerson(p, line.who));
     for (let m = 0; m < 12; m++) {
       const cal = calendar.months[m];
       const perPerson = ruleCountForMonth(line.rule, cal) * line.qty_per_person;
-      const matchedStaff = staff.filter(p => matchWhoPerson(p, line.who));
+      const matchedStaff = matchedStaffAll;
       const startedAll = startersAll.filter(s => m >= s.startIndex && matchWhoStarter(s, line.who));
       const startedBase = startersBase.filter(s => m >= s.startIndex && matchWhoStarter(s, line.who));
       const count = matchedStaff.length + startedAll.length;
@@ -340,6 +367,7 @@ export function calculateBudget(input: BudgetInput): BudgetResult {
       unit_price: line.unit_price, buffer_pct: line.buffer_pct, months,
       yearQty, yearCost, yearQtyBase, yearCostBase,
       noPrice: line.unit_price == null,
+      peopleCount: matchedStaffAll.length,
       peopleBasis: line.who.kind === 'everyone' ? 'Everyone on the register' : line.who.kind === 'sections' ? `Sections: ${line.who.sections.join(', ')}` : `Job title contains "${line.who.text}"`,
       sizes: [],
       _sectionSplit: sectionSplit,
@@ -357,6 +385,7 @@ export function calculateBudget(input: BudgetInput): BudgetResult {
     const sizes: LineSizeRow[] = [];
     const sectionQty = new Map<string, { qty: number; qtyBase: number }>();
     let peopleBasis = 'Nobody holds this type yet';
+    let holdersCount = 0;
     {
       const dues: { month: number; person: string; name: string; size: string; provisional: boolean }[] = [];
       const jan1 = `${year}-01-01`;
@@ -394,6 +423,7 @@ export function calculateBudget(input: BudgetInput): BudgetResult {
       const gapDues = settings.add_gaps_in_january ? gaps.filter(g => normalizePpeType(g.type) === normType && !held.get(g.person)?.has(normType)) : [];
       for (const g of gapDues) dues.push({ month: 0, person: g.person, name: g.personName, size: '', provisional: false });
       const holders = new Set(dues.filter(d => !d.provisional).map(d => d.person));
+      holdersCount = holders.size;
       peopleBasis = holders.size === 0 ? 'Nobody holds this type yet' : `${holders.size} holder${holders.size === 1 ? '' : 's'}`;
       const byPersonSize = new Map<string, { name: string; size: string; qty: number; qtyBase: number }>();
       dues.forEach(d => {
@@ -433,6 +463,7 @@ export function calculateBudget(input: BudgetInput): BudgetResult {
       unit_price: price, buffer_pct: buffer, months,
       yearQty, yearCost, yearQtyBase, yearCostBase,
       noPrice: price == null,
+      peopleCount: holdersCount,
       peopleBasis,
       sizes: sizes.sort((a, b) => a.personName.localeCompare(b.personName)),
       _sectionSplit: sectionQty,
@@ -483,14 +514,14 @@ export function calculateBudget(input: BudgetInput): BudgetResult {
     });
   }
   const byItem = lines.map(l => ({ item: l.item, cost: l.yearCost, costBase: l.yearCostBase, qty: l.yearQty }));
-  const sectionAgg = new Map<string, { cost: number; costBase: number; qty: number }>();
+  const sectionAgg = new Map<string, { cost: number; costBase: number; qty: number; qtyBase: number }>();
   for (const l of lines) {
     const split = (l as LineResult & { _sectionSplit?: Map<string, { qty: number; qtyBase: number }> })._sectionSplit;
     if (!split) continue;
     const unit = l.unit_price ?? 0;
     for (const [sec, q] of split) {
-      const at = sectionAgg.get(sec) ?? { cost: 0, costBase: 0, qty: 0 };
-      at.qty += q.qty; at.cost += q.qty * unit; at.costBase += q.qtyBase * unit;
+      const at = sectionAgg.get(sec) ?? { cost: 0, costBase: 0, qty: 0, qtyBase: 0 };
+      at.qty += q.qty; at.qtyBase += q.qtyBase; at.cost += q.qty * unit; at.costBase += q.qtyBase * unit;
       sectionAgg.set(sec, at);
     }
     delete (l as LineResult & { _sectionSplit?: unknown })._sectionSplit;

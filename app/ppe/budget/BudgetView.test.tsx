@@ -1,6 +1,8 @@
-// app/ppe/budget/BudgetView.test.tsx — the Budget tab renders tiles, allocations and the
-// manager gate; saving and downloads are covered by budgetApi/downloads tests and the route spec.
-import { render, screen, waitFor, within } from '@testing-library/react';
+// app/ppe/budget/BudgetView.test.tsx — the Budget tab renders tiles, the forecast and
+// settings sub-tabs, the manager gate, and per-person-per-month recalculation; saving
+// and downloads are covered by budgetApi/downloads tests and the route spec.
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { ConfirmProvider } from '@/components/ui-system';
 import { BudgetView } from './BudgetView';
@@ -49,15 +51,42 @@ function show(ui: React.ReactElement) {
 }
 
 describe('BudgetView', () => {
-  it('renders tiles, charts, allocations and the month grid', async () => {
+  it('renders tiles and the forecast, with allocations under Settings and the grid under Monthly detail', async () => {
+    const user = userEvent.setup();
     mockFetch();
     show(<BudgetView people={PEOPLE} records={RECORDS} matrix={{ worksuit: 6 }} canManage />);
     await waitFor(() => expect(screen.getByText('Total cost')).toBeInTheDocument());
-    const allocations = screen.getByRole('table', { name: 'Allocations' });
+    // Forecast is the landing sub-tab: what we expect to use, by item.
+    const forecast = screen.getByRole('table', { name: 'Forecast by item' });
+    expect(within(forecast).getByText('Dust masks')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /What we expect to use/ })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('tab', { name: /Settings/ }));
+    const allocations = await screen.findByRole('table', { name: 'Allocations' });
     expect(within(allocations).getByText('Dust masks')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Month grid' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('tab', { name: /Monthly detail/ }));
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Month by month' })).toBeInTheDocument());
     expect(screen.getByRole('button', { name: 'Download' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Saved' })).toBeInTheDocument();
+  });
+
+  it('recalculates every total when what one person needs per month is adjusted', async () => {
+    const user = userEvent.setup();
+    mockFetch();
+    show(<BudgetView people={PEOPLE} records={RECORDS} matrix={{ worksuit: 6 }} canManage />);
+    await waitFor(() => expect(screen.getByText('Total cost')).toBeInTheDocument());
+    // 2 staff + 10 starters at 1 dust mask per working day (253 days) + 2 worksuit dues.
+    await waitFor(() => expect(screen.getAllByText('3,038').length).toBeGreaterThan(0));
+
+    await user.click(screen.getByRole('tab', { name: /Settings/ }));
+    const input = await screen.findByLabelText('Dust masks per person per month');
+    fireEvent.change(input, { target: { value: '2' } });
+
+    // ~2 masks per person per month on the per-working-day shape, rounded up
+    // monthly: 294 masks across the year, + 2 worksuit dues.
+    await waitFor(() => expect(screen.getAllByText('296').length).toBeGreaterThan(0));
+    expect(input).toHaveValue(2);
   });
 
   it('hides editing from non-managers', async () => {

@@ -97,6 +97,13 @@ export interface OTRecord {
   approved_at?: string | null;
   rejected_by?: string | null;
   rejected_at?: string | null;
+  /** The three signature levels (Foreman → Section Head → HOD), stamped by the server as each level signs. */
+  sig_level_1_by?: string | null;
+  sig_level_1_at?: string | null;
+  sig_level_2_by?: string | null;
+  sig_level_2_at?: string | null;
+  sig_level_3_by?: string | null;
+  sig_level_3_at?: string | null;
 }
 
 export interface OTForm {

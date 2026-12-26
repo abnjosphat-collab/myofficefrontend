@@ -1,6 +1,6 @@
-// /ppe Budget tab: tiles, allocations, downloads. Separate from ppe.mjs because that
-// file's issue-picker flow predates the type-to-search NameTypeahead change and fails
-// before any tab checks run; the budget checks stand alone here instead.
+// /ppe Budget tab: tiles, forecast/charts/monthly/settings sub-tabs, downloads.
+// Separate from ppe.mjs because that file's issue-picker flow predates the
+// type-to-search NameTypeahead change and fails before any tab checks run.
 const BUDGET_SETTINGS = {
   lines: [
     { key: 'dust_masks', item: 'Dust masks', rule: 'per_working_day', qty_per_person: 1, who: { kind: 'everyone', sections: [], text: '' }, unit_price: 2, buffer_pct: 0 },
@@ -37,9 +37,21 @@ const spec = {
     await page.getByRole('tab', { name: 'Budget' }).click();
     await page.getByText('Total cost').waitFor({ timeout: 8000 });
     check(await page.getByText('Total cost').isVisible(), 'the budget shows its tiles');
-    check(await page.getByRole('table', { name: 'Allocations' }).getByText('Dust masks').isVisible(), 'the budget lists its allocation lines');
+    // Forecast lands first: what we expect to use next year, by item.
+    check(await page.getByRole('table', { name: 'Forecast by item' }).getByText('Dust masks').isVisible(), 'the forecast lists expected use by item');
+    await shot(page, 'budget-forecast@1440');
+
+    await page.getByRole('tab', { name: 'Settings' }).click();
+    check(await page.getByRole('table', { name: 'Allocations' }).getByText('Dust masks').isVisible(), 'settings lists its allocation lines');
+    check(await page.getByLabel('Dust masks per person per month').isVisible(), 'per-person-per-month rates are editable');
+
+    await page.getByRole('tab', { name: 'Monthly detail' }).click();
+    check(await page.getByRole('heading', { name: 'Month by month' }).isVisible(), 'monthly detail shows the month grid');
     check(await page.getByRole('button', { name: 'Download' }).isVisible(), 'the budget offers its downloads');
-    check(await page.getByRole('heading', { name: 'Month grid' }).isVisible(), 'the budget shows the month grid');
+    await shot(page, 'budget-monthly@1440');
+
+    await page.getByRole('tab', { name: 'Charts' }).click();
+    check(await page.getByText('Lines ranked by cost').isVisible(), 'charts live in their own sub-tab');
     await shot(page, 'budget@1440');
   },
 };

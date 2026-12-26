@@ -1,4 +1,5 @@
-// app/ppe/budget/budgetDownloads.ts — the Budget view's XLSX (7 sheets) and PDF downloads.
+// app/ppe/budget/budgetDownloads.ts — the Budget view's XLSX (Summary, Forecast by item,
+// monthly quantity/cost, by section, order by size, starters, gaps, assumptions) and PDF.
 // Built on the same libraries and brand as the other exports (exceljs, jsPDF,
 // file-saver, EXPORT_BRAND_*), and the file name says the year and date via exportFilename.
 // XLSX totals are real SUM formulas; budgetDownloads.test.ts reads them back and
@@ -8,7 +9,7 @@
 import { toast } from 'sonner';
 import { EXPORT_BRAND_ARGB, EXPORT_BRAND_RGB, excelColumnLetter, exportFilename, saveExcelWorkbook, styleExcelHeaderRow } from '@/lib/exportUtils';
 import { formatDate } from '@/lib/format';
-import type { BudgetCalendar, BudgetResult, BudgetSettings } from './budgetCalc';
+import { perPersonPerMonth, type BudgetCalendar, type BudgetResult, type BudgetSettings } from './budgetCalc';
 
 export const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -20,7 +21,13 @@ export interface BudgetDownloadMeta {
   year: number;
   people: number;
   useProvisional: boolean;
+  /** Register headcount per section, for the By section sheet. */
+  sectionPeople?: Record<string, number>;
 }
+
+const RULE_LABEL: Record<string, string> = {
+  per_working_day: 'Per working day', per_week: 'Per week', per_month: 'Per month', per_year: 'Per year', matrix: 'Matrix dues',
+};
 
 function pickQtyCost(line: BudgetResult['lines'][number], m: number, useProvisional: boolean) {
   const cell = line.months[m];
@@ -65,90 +72,121 @@ export function buildBudgetWorkbook(ExcelJS: Xlsx, result: BudgetResult, calenda
     styleExcelHeaderRow(head);
     const rows: [string, string | number][] = [
       ['Total cost', totalCost],
-      [`Lines without a price`, noPrice],
+      ['Lines without a price', noPrice],
       ['Budget lines', result.lines.length],
       ['People', people],
       ['Biggest line', biggest ? `${biggest.item} (${usd(useProvisional ? biggest.cost : biggest.costBase)})` : '—'],
     ];
-    rows.forEach(([k, v]) => {
+    rows.forEach(([k, v], i) => {
       const r = ws.addRow([k, v]);
-      if (typeof v === 'number') money(r.getCell(2));
+      if (i === 0 && typeof v === 'number') money(r.getCell(2));
     });
-    ws.columns = [{ width: 26 }, { width: 30 }, { width: 16 }, { width: 18 }];
+    ws.columns = [{ width: 26 }, { width: 18 }, { width: 16 }, { width: 18 }];
     const m0 = ws.rowCount + 2;
     const mh = ws.getRow(m0);
-    ['Month', 'Quantity', 'Cost (USD)'].forEach((h, i) => { mh.getCell(i + 1).value = h; });
+    ['Month', 'Quantity', 'Cost (USD)', 'Cumulative cost'].forEach((h, i) => { mh.getCell(i + 1).value = h; });
     styleExcelHeaderRow(mh);
     const monthly = useProvisional ? result.monthlyQty.map((q, i) => ({ q, c: result.monthlyCost[i] })) : result.monthlyQtyBase.map((q, i) => ({ q, c: result.monthlyCostBase[i] }));
     monthly.forEach((m, i) => {
-      const r = ws.addRow([MONTH_SHORT[i], m.q, m.c]);
+      const rowNum = m0 + 1 + i;
+      const r = ws.addRow([MONTH_SHORT[i], m.q, m.c, { formula: `SUM($C$${m0 + 1}:C${rowNum})` }]);
       money(r.getCell(3));
+      money(r.getCell(4));
     });
     const totalRow = m0 + 13; // header at m0, 12 month rows at m0+1..m0+12, total below them
-    const tr = ws.addRow(['Total', { formula: `SUM(B${m0 + 1}:B${totalRow - 1})` }, { formula: `SUM(C${m0 + 1}:C${totalRow - 1})` }]);
+    const tr = ws.addRow(['Total', { formula: `SUM(B${m0 + 1}:B${totalRow - 1})` }, { formula: `SUM(C${m0 + 1}:C${totalRow - 1})` }, { formula: `SUM(C${m0 + 1}:C${totalRow - 1})` }]);
     tr.font = { bold: true };
     money(tr.getCell(3));
+    money(tr.getCell(4));
   }
 
-  // ── 2. Monthly by line (quantity and cost) ──────────────────────────────
+  // ── 2. Forecast by item ─────────────────────────────────────────────────
   {
-    const ws = wb.addWorksheet('Monthly by line');
-    const cols = 1 + 12 * 2 + 2;
-    const first = titleBlock(ws, `PPE Budget ${year} — monthly by line`, result.lines.length + ' lines · quantities round up per month', cols);
+    const totalCost = useProvisional ? result.monthlyCost.reduce((a, b) => a + b, 0) : result.monthlyCostBase.reduce((a, b) => a + b, 0);
+    const ws = wb.addWorksheet('Forecast by item');
+    const first = titleBlock(ws, `PPE Budget ${year} — forecast by item`, 'Expected use in ' + year + ', highest cost first · quantities round up per month', 8);
     const head = ws.getRow(first);
-    const headers = ['Item'];
-    MONTH_SHORT.forEach(m => { headers.push(`${m} qty`, `${m} cost`); });
-    headers.push('Year qty', 'Year cost');
-    headers.forEach((h, i) => { head.getCell(i + 1).value = h; });
+    ['Item', 'Basis', 'People', 'Per person/month', 'Unit price (USD)', 'Year qty', 'Year cost (USD)', 'Share'].forEach((h, i) => { head.getCell(i + 1).value = h; });
     styleExcelHeaderRow(head);
     ws.views = [{ state: 'frozen', ySplit: first, xSplit: 1 }];
-    const colLetter = excelColumnLetter;
+    const settingByKey = new Map(settings.lines.map(l => [l.key, l]));
+    const sorted = [...result.lines].sort((a, b) => lineYear(b, useProvisional).cost - lineYear(a, useProvisional).cost);
+    sorted.forEach(line => {
+      const yt = lineYear(line, useProvisional);
+      const setting = settingByKey.get(line.key);
+      const ppm = line.rule === 'matrix' || !setting ? 'Matrix dues' : Math.round(perPersonPerMonth(setting, calendar) * 100) / 100;
+      const r = ws.addRow([
+        line.item, RULE_LABEL[line.rule] ?? line.rule, line.peopleCount, ppm,
+        line.unit_price ?? '', yt.qty, line.noPrice ? '' : yt.cost,
+        line.noPrice || totalCost === 0 ? '' : yt.cost / totalCost,
+      ]);
+      money(r.getCell(5));
+      money(r.getCell(7));
+      r.getCell(8).numFmt = '0.0%';
+    });
+    const last = first + sorted.length;
+    const tr = ws.addRow(['Total', '', '', '', '', { formula: `SUM(F${first + 1}:F${last})` }, { formula: `SUM(G${first + 1}:G${last})` }, totalCost === 0 ? '' : 1]);
+    tr.font = { bold: true };
+    money(tr.getCell(7));
+    tr.getCell(8).numFmt = '0.0%';
+    ws.columns = [{ width: 28 }, { width: 16 }, { width: 10 }, { width: 17 }, { width: 17 }, { width: 12 }, { width: 17 }, { width: 10 }];
+  }
+
+  // ── 3. Monthly quantity and cost by item (one narrow sheet each) ───────
+  const monthlySheet = (name: string, subtitle: string, pick: 'qty' | 'cost') => {
+    const ws = wb.addWorksheet(name);
+    const cols = 1 + 12 + 1;
+    const first = titleBlock(ws, `PPE Budget ${year} — ${name.toLowerCase()}`, subtitle, cols);
+    const head = ws.getRow(first);
+    ['Item', ...MONTH_SHORT, pick === 'qty' ? 'Year qty' : 'Year cost (USD)'].forEach((h, i) => { head.getCell(i + 1).value = h; });
+    styleExcelHeaderRow(head);
+    ws.views = [{ state: 'frozen', ySplit: first, xSplit: 1 }];
     result.lines.forEach((line, li) => {
       const rowNum = first + 1 + li;
       const vals: (string | number | { formula: string })[] = [line.item];
-      let yearQty = 0, yearCost = 0;
-      for (let m = 0; m < 12; m++) {
-        const { qty, cost } = pickQtyCost(line, m, useProvisional);
-        vals.push(qty, cost);
-        yearQty += qty; yearCost += cost;
-      }
-      void yearQty; void yearCost;
-      // Year totals are real formulas over the row's own month cells.
-      const qtyCells = Array.from({ length: 12 }, (_, m) => `${colLetter(2 + m * 2)}${rowNum}`);
-      const costCells = Array.from({ length: 12 }, (_, m) => `${colLetter(3 + m * 2)}${rowNum}`);
-      const r = ws.addRow([...vals, { formula: `SUM(${qtyCells.join(',')})` }, { formula: `SUM(${costCells.join(',')})` }]);
-      for (let m = 0; m < 12; m++) money(r.getCell(3 + m * 2));
-      money(r.getCell(cols));
+      for (let m = 0; m < 12; m++) vals.push(pickQtyCost(line, m, useProvisional)[pick]);
+      const cells = Array.from({ length: 12 }, (_, m) => `${excelColumnLetter(2 + m)}${rowNum}`);
+      const r = ws.addRow([...vals, { formula: `SUM(${cells.join(',')})` }]);
+      if (pick === 'cost') for (let c = 2; c <= cols; c++) money(r.getCell(c));
     });
     ws.columns = [{ width: 28 }, ...Array.from({ length: cols - 1 }, () => ({ width: 12 }))];
-  }
+    return ws;
+  };
+  monthlySheet('Monthly quantity by item', 'Units needed each month, rounded up per month', 'qty');
+  monthlySheet('Monthly cost by item', 'Cost each month in USD (lines without a price cost 0)', 'cost');
 
-  // ── 3. By section ───────────────────────────────────────────────────────
+  // ── 4. By section ───────────────────────────────────────────────────────
   {
+    const totalCost = useProvisional ? result.monthlyCost.reduce((a, b) => a + b, 0) : result.monthlyCostBase.reduce((a, b) => a + b, 0);
     const ws = wb.addWorksheet('By section');
-    const first = titleBlock(ws, `PPE Budget ${year} — by section`, 'Consumables split by qualifying headcount; card items by holder section', 3);
+    const first = titleBlock(ws, `PPE Budget ${year} — by section`, 'Consumables split by qualifying headcount; card items by holder section', 5);
     const head = ws.getRow(first);
-    ['Section', 'Quantity', 'Cost (USD)'].forEach((h, i) => { head.getCell(i + 1).value = h; });
+    ['Section', 'People', 'Quantity', 'Cost (USD)', 'Share'].forEach((h, i) => { head.getCell(i + 1).value = h; });
     styleExcelHeaderRow(head);
-    const rows = [...result.bySection].sort((a, b) => b.cost - a.cost);
-    // The section split is headcount-based, so the base variant scales by the global base/full ratios.
-    const factor = (base: number, full: number) => (useProvisional || full === 0 ? 1 : base / full);
-    const qFactor = factor(result.monthlyQtyBase.reduce((a, b) => a + b, 0), result.monthlyQty.reduce((a, b) => a + b, 0));
-    const cFactor = factor(result.monthlyCostBase.reduce((a, b) => a + b, 0), result.monthlyCost.reduce((a, b) => a + b, 0));
+    ws.views = [{ state: 'frozen', ySplit: first, xSplit: 1 }];
+    const rows = [...result.bySection]
+      .map(s => ({
+        section: s.section,
+        qty: useProvisional ? s.qty : s.qtyBase,
+        cost: useProvisional ? s.cost : s.costBase,
+      }))
+      .sort((a, b) => b.cost - a.cost);
     rows.forEach(s => {
-      const r = ws.addRow([s.section, Math.round(s.qty * qFactor), Math.round(s.cost * cFactor * 100) / 100]);
-      money(r.getCell(3));
+      const r = ws.addRow([s.section, meta.sectionPeople?.[s.section] ?? '', s.qty, Math.round(s.cost * 100) / 100, totalCost === 0 ? '' : s.cost / totalCost]);
+      money(r.getCell(4));
+      r.getCell(5).numFmt = '0.0%';
     });
-    ws.columns = [{ width: 24 }, { width: 14 }, { width: 18 }];
+    ws.columns = [{ width: 24 }, { width: 10 }, { width: 14 }, { width: 18 }, { width: 10 }];
   }
 
-  // ── 4. Order by size (card items) ───────────────────────────────────────
+  // ── 5. Order by size (card items) ───────────────────────────────────────
   {
     const ws = wb.addWorksheet('Order by size');
     const first = titleBlock(ws, `PPE Budget ${year} — order by size`, 'Card items with each holder’s last size (boots, worksuits)', 4);
     const head = ws.getRow(first);
     ['Item', 'Holder', 'Size', 'Quantity'].forEach((h, i) => { head.getCell(i + 1).value = h; });
     styleExcelHeaderRow(head);
+    ws.views = [{ state: 'frozen', ySplit: first }];
     for (const line of result.lines) {
       if (line.kind !== 'card') continue;
       for (const s of line.sizes) ws.addRow([line.item, s.personName, s.size || '—', s.qty]);

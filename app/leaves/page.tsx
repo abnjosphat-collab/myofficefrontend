@@ -5,7 +5,8 @@ import { Suspense, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { AppShell } from '@/components/app-shell';
 import { Button, DataRegion, DataTable, Distribution, EmptyState, IconButton, Input, MetricGrid, MetricTile, MotionList, MotionListItem, Notice, PageHeader, Panel, RecordCard, PersonAvatar, SearchField, Select, StatusBadge, Tabs, TabsContent, TabsList, TabsTrigger, Toolbar, UpdatedCaption, ViewToggle, VIEW_CARDS_TABLE, deriveDataStatus, isTransientStatus, useConfirm, useViewPreference, type Column, FilterField, LoadingPulse, RowActions, BulkBar, useBulkSelection, rowId, ZoomLink } from '@/components/ui-system';
-import { ApprovalGate } from '@/components/shared/ApprovalGate';
+import { ApprovalGate, type SignatureResult } from '@/components/shared/ApprovalGate';
+import { nextSignatureLevel, signedToast, signatureProgressNote } from '@/components/shared/signatureLevels';
 import { downloadLeavesExcel } from './exportLeaves';
 import { fmtDate, fmtDateTime } from '@/components/shared/utils';
 import { todayLocal } from '@/lib/dates';
@@ -62,14 +63,14 @@ function LeavesContent() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (s) setF(prev => ({ ...prev, status: s }));
   }, []);
-  // Bell deep link (?open=<id>&sign=approve): land on the record, gate up for a manager.
-  const { isAtLeast, loading: authLoading, scope } = useAuth();
+  // Bell deep link (?open=<id>&sign=approve): land on the record, gate up for a signed-in user.
+  const { user, loading: authLoading, scope } = useAuth();
   const [deepNotice, setDeepNotice] = useState<string | null>(null);
   const [deepSign, setDeepSign] = useState<'approved' | null>(null);
   useRecordDeepLink({
     records: leaves,
-    // Auth must be settled too: the sign guard reads the role, and deciding
-    // while the profile is still loading would refuse a real manager.
+    // Auth must be settled too: the sign guard reads the signed-in state, and
+    // deciding while the profile is still loading would refuse a real signer.
     ready: (list.loaded || !!list.error) && !authLoading,
     listFailed: !list.loaded && !!list.error,
     getId: l => l.id,
@@ -78,7 +79,7 @@ function LeavesContent() {
     flags: ['sign'],
     onOpen: (record, flags) => {
       setViewingId(record.id);
-      const decision = deepSignDecision('leave request', record, flags.sign, isAtLeast('manager'));
+      const decision = deepSignDecision('leave request', record, flags.sign, !!user);
       if (decision.notice) setDeepNotice(decision.notice);
       // Deferred past this commit: the gate must mount strictly after the
       // detail dialog, or Radix hides the wrong one (same-commit mounting
@@ -117,9 +118,14 @@ function LeavesContent() {
     catch (e) { throw new Error(`The request was not saved: ${(e as Error).message}`); }
     await list.refetch();
   };
-  const changeStatus = async (l: Leave, next: Leave['status']) => {
+  const changeStatus = async (l: Leave, next: Leave['status'], approvalSignature?: string) => {
     if (next === 'pending' && !await confirm({ title: 'Set this request back to pending?', message: `${l.employee_name}'s decision will be undone and it will need approving again.`, confirmLabel: 'Set to pending' })) return;
-    try { await setLeaveStatus(l.id, next); toast.success(`Status changed to ${statusMeta(next).label.toLowerCase()}.`); setViewingId(null); await list.refetch(); }
+    const signedLevel = next === 'approved' ? nextSignatureLevel(l) : null;
+    try {
+      await setLeaveStatus(l.id, next, approvalSignature);
+      toast.success(next === 'approved' && signedLevel ? signedToast(signedLevel) : `Status changed to ${statusMeta(next).label.toLowerCase()}.`);
+      setViewingId(null); await list.refetch();
+    }
     catch (e) { toast.error(`The status was not changed: ${(e as Error).message}`); throw e; }
   };
   const remove = async (l: Leave) => {
@@ -136,12 +142,12 @@ function LeavesContent() {
       ids: deletableUnmatched.map(l => l.id), run: id => deleteLeave(String(id)), singular: 'leave request', plural: 'leave requests', after: () => list.refetch(),
     });
   };
-  const runBulk = async () => {
+  const runBulk = async (sig: SignatureResult) => {
     if (!bulk) return;
     try {
-      const r = await bulkSetLeaveStatus((bulk === 'approved' ? selectedApprovable : selectedPending).map(l => l.id), bulk);
-      if (r.failed > 0) toast.warning(`${r.failed} could not be updated (already processed or missing).`);
-      if (r.succeeded > 0) toast.success(`${bulk === 'approved' ? 'Approved' : 'Rejected'} ${r.succeeded} ${r.succeeded === 1 ? 'request' : 'requests'}.`);
+      const r = await bulkSetLeaveStatus((bulk === 'approved' ? selectedApprovable : selectedPending).map(l => l.id), bulk, bulk === 'approved' ? sig.dataUrl : undefined);
+      if (r.failed > 0) toast.warning(`${r.failed} could not be ${bulk === 'approved' ? 'signed' : 'updated'} (already processed, missing, or your designation cannot sign its next level).`);
+      if (r.succeeded > 0) toast.success(`${bulk === 'approved' ? 'Signed' : 'Rejected'} ${r.succeeded} ${r.succeeded === 1 ? 'request' : 'requests'}.`);
       sel.clear(); setBulk(null); await list.refetch();
     } catch (e) { toast.error(`The bulk update failed: ${(e as Error).message}`); throw e; }
   };
@@ -151,7 +157,7 @@ function LeavesContent() {
     { id: 'type', header: 'Type', hideBelow: 'md', cell: l => <TypeTag type={l.leave_type} /> },
     { id: 'dates', header: 'Dates', cell: l => <span className="whitespace-nowrap tabular">{fmtDate(l.start_date)} to {fmtDate(l.end_date)}</span> },
     { id: 'days', header: 'Days', numeric: true, hideBelow: 'md', cell: l => <span className="tabular">{daysText(l.total_days)}</span> },
-    { id: 'status', header: 'Status', cell: l => <StatusTag status={l.status} /> },
+    { id: 'status', header: 'Status', cell: l => { const note = l.status === 'pending' ? signatureProgressNote(l) : null; return <div><StatusTag status={l.status} />{note && <p className="mt-0.5 text-caption text-ink-muted">{note}</p>}</div>; } },
     { id: 'applied', header: 'Applied', hideBelow: 'lg', cell: l => <span className="whitespace-nowrap tabular text-ink-muted">{fmtDateTime(l.applied_date)}</span> },
   ];
 
@@ -207,7 +213,7 @@ function LeavesContent() {
             <Select className="w-44" aria-label="Filter by leave type" value={f.type} onValueChange={v => set({ type: v })} options={[{ value: 'all', label: 'All leave types' }, ...Object.entries(LEAVE_TYPES).map(([k, t]) => ({ value: k, label: t.name }))]} />
           </Toolbar>
 
-          <BulkBar {...sel.bar} actions={<><span className="font-sans text-caption text-ink-muted">{selectedPending.length} pending{selectedApprovable.length > selectedPending.length ? ` · ${selectedApprovable.length - selectedPending.length} rejected` : ''}</span><Button size="sm" icon="success" disabled={selectedApprovable.length === 0} onClick={() => setBulk('approved')}>Approve</Button><Button size="sm" icon="close" disabled={selectedPending.length === 0} onClick={() => setBulk('rejected')}>Reject</Button></>} />
+          <BulkBar {...sel.bar} actions={<><span className="font-sans text-caption text-ink-muted">{selectedPending.length} pending{selectedApprovable.length > selectedPending.length ? ` · ${selectedApprovable.length - selectedPending.length} rejected` : ''}</span><Button size="sm" icon="success" disabled={selectedApprovable.length === 0} onClick={() => setBulk('approved')}>Sign next level</Button><Button size="sm" icon="close" disabled={selectedPending.length === 0} onClick={() => setBulk('rejected')}>Reject</Button></>} />
 
           <RegisterNotice count={unmatched.length} noun="leave request" only={unmatchedOnly} onToggle={() => setUnmatchedOnly(v => !v)} onDeleteAll={deletableUnmatched.length > 0 ? { count: deletableUnmatched.length, pending: deleting, run: removeUnmatched } : undefined} />
 
@@ -287,9 +293,11 @@ function LeavesContent() {
       <LeaveForm open={formOpen} leave={editing} leaves={leaves} onOpenChange={o => { setFormOpen(o); if (!o) setEditing(null); }} onSave={save} />
       {bulk && (
         <ApprovalGate
-          title={`${bulk === 'approved' ? 'Approve' : 'Reject'} ${(bulk === 'approved' ? selectedApprovable : selectedPending).length} leave ${(bulk === 'approved' ? selectedApprovable : selectedPending).length === 1 ? 'request' : 'requests'}`}
-          description={`${(bulk === 'approved' ? selectedApprovable : selectedPending).length} ${bulk === 'approved' ? 'signable' : 'pending'} ${(bulk === 'approved' ? selectedApprovable : selectedPending).length === 1 ? 'request' : 'requests'} selected`}
-          actionLabel={bulk === 'approved' ? 'Sign and approve all' : 'Sign and reject all'} requiredRole="manager"
+          title={bulk === 'approved'
+            ? `Sign next level on ${(selectedApprovable).length} leave ${(selectedApprovable).length === 1 ? 'request' : 'requests'}`
+            : `Reject ${selectedPending.length} leave ${selectedPending.length === 1 ? 'request' : 'requests'}`}
+          description={`${(bulk === 'approved' ? selectedApprovable : selectedPending).length} ${bulk === 'approved' ? 'signable' : 'pending'} ${(bulk === 'approved' ? selectedApprovable : selectedPending).length === 1 ? 'request' : 'requests'} selected${bulk === 'approved' ? ' — each signs at its next level' : ''}`}
+          actionLabel={bulk === 'approved' ? 'Sign all' : 'Sign and reject all'} requiredRole={bulk === 'approved' ? undefined : 'manager'}
           variant={bulk === 'approved' ? 'approve' : 'reject'} preferSavedSignature={bulk === 'approved'}
           onConfirm={runBulk} onCancel={() => setBulk(null)}
         />

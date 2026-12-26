@@ -1,21 +1,21 @@
-// app/ppe/budget/BudgetView.tsx — the 2027 PPE Budget view: tiles, charts, the editable
-// allocations table, the month grid, starters/gaps/assumptions panels, Save with an
-// unsaved-changes guard, Reset to defaults and the PDF/XLSX downloads.
+// app/ppe/budget/BudgetView.tsx — the PPE Budget view in four sub-tabs: Forecast (what
+// we expect to use next year, by item/month/section), Charts, Monthly detail per line,
+// and Settings (per-person-per-month allocations, starters, gaps, assumptions).
+// Editing a per-person-per-month rate recalculates every total live; Save persists.
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Bar, BarChart, CartesianGrid, ComposedChart, Line, LineChart, Tooltip, XAxis, YAxis,
-} from 'recharts';
 import { toast } from 'sonner';
 import {
-  Button, Card, Chart, ChartPanel, Checkbox, DataRegion, EmptyState, ExportButton, Field, Input, MetricGrid, MetricTile,
-  Notice, Segmented, Select, Textarea, chartColor, chartTheme, deriveDataStatus, useConfirm,
+  Button, Card, Checkbox, DataRegion, EmptyState, ExportButton, Field, Input, MetricGrid, MetricTile,
+  CHART_STILL_AFTER_MS, Notice, Segmented, Select, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, deriveDataStatus, useConfirm,
 } from '@/components/ui-system';
 import type { EmployeeRow, PPERecord } from '../types';
 import { normalizePpeType } from '../ppeTypes';
 import {
   calculateBudget,
+  perPersonPerMonth,
+  withPerPersonPerMonth,
   type BudgetInput,
   type BudgetLineSettings,
   type BudgetRule,
@@ -23,6 +23,8 @@ import {
   type BudgetWho,
 } from './budgetCalc';
 import { fetchBudget, saveBudget } from './budgetApi';
+import { ForecastTables, fmtPpm } from './ForecastTables';
+import { BudgetCharts } from './BudgetCharts';
 import { MONTH_SHORT, downloadBudgetPdf, downloadBudgetXlsx, svgToPng, usd } from './budgetDownloads';
 
 const RULE_LABEL: Record<BudgetRule, string> = {
@@ -56,6 +58,7 @@ export function BudgetView({ people, records, matrix, canManage }: {
   const [saving, setSaving] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [costMode, setCostMode] = useState<'cost' | 'qty'>('cost');
+  const [tab, setTab] = useState('forecast');
   const monthlyChartRef = useRef<HTMLDivElement>(null);
   const rankedChartRef = useRef<HTMLDivElement>(null);
 
@@ -131,75 +134,68 @@ export function BudgetView({ people, records, matrix, canManage }: {
   const staffCount = budgetPeople.length;
   const starterCount = (settings?.confirmed.count ?? 0) + (useProvisional ? (settings?.provisional.count ?? 0) : 0);
   const biggest = result?.byItem[0];
-  const provisionalNote = settings && (settings.provisional.count > 0 ? ` (+${settings.provisional.count} provisional)` : '');
 
-  // ── charts ──────────────────────────────────────────────────────────────
-  const topLines = useMemo(() => (result?.lines ?? []).slice(0, 7), [result]);
-  // Stable categorical slots for the stacked chart: a line keeps its colour while the
-  // top-7 set is unchanged, whatever its rank — slots follow item identity (item order),
-  // never ranked position. Slot 8 stays reserved for the "Other lines" aggregate.
-  const slotByKey = useMemo(() => {
-    const map = new Map<string, number>();
-    [...topLines].sort((a, b) => a.item.localeCompare(b.item)).forEach((l, i) => map.set(l.key, (i % 7) + 1));
-    return map;
-  }, [topLines]);
-  const monthlyStacked = useMemo(() => {
+  // ── forecast tables ─────────────────────────────────────────────────────
+  const forecastRows = useMemo(() => (!result || !serverCalendar ? [] : result.lines.map(line => {
+    const yt = lineYear(line, useProvisional);
+    const setting = settingsByKey.get(line.key);
+    return {
+      line, qty: yt.qty, cost: yt.cost,
+      ppm: line.rule === 'matrix' || !setting ? null : perPersonPerMonth(setting, serverCalendar),
+    };
+  }).sort((a, b) => b.cost - a.cost)), [result, useProvisional, settingsByKey, serverCalendar]);
+  const sectionPeople = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const p of budgetPeople) {
+      const s = p.section.trim() || 'Unassigned';
+      m.set(s, (m.get(s) ?? 0) + 1);
+    }
+    return m;
+  }, [budgetPeople]);
+  const forecastSections = useMemo(() => (result?.bySection ?? []).map(s => ({
+    section: s.section,
+    people: sectionPeople.get(s.section) ?? 0,
+    qty: useProvisional ? s.qty : s.qtyBase,
+    cost: useProvisional ? s.cost : s.costBase,
+  })).sort((a, b) => b.cost - a.cost), [result, useProvisional, sectionPeople]);
+  const monthRows = useMemo(() => {
     if (!result) return [];
-    const other = result.lines.slice(7);
+    let cumulative = 0;
     return MONTH_SHORT.map((label, m) => {
-      const row: Record<string, string | number> = { label };
-      topLines.forEach((l, i) => {
-        const c = l.months[m];
-        row[`s${i}`] = Math.round((costMode === 'cost' ? (useProvisional ? c.cost : c.costBase) : (useProvisional ? c.qty : c.qtyBase)) * 100) / 100;
-      });
-      const rest = other.reduce((t, l) => {
-        const c = l.months[m];
-        return t + (costMode === 'cost' ? (useProvisional ? c.cost : c.costBase) : (useProvisional ? c.qty : c.qtyBase));
-      }, 0);
-      if (other.length > 0) row.other = Math.round(rest * 100) / 100;
-      return row;
-    });
-  }, [result, topLines, costMode, useProvisional]);
-  const ranked = useMemo(() => (result?.byItem ?? []).slice(0, 12).map(b => ({
-    name: b.item.length > 22 ? `${b.item.slice(0, 21)}…` : b.item,
-    value: Math.round((useProvisional ? b.cost : b.costBase) * 100) / 100,
-  })), [result, useProvisional]);
-  const bySection = useMemo(() => (result?.bySection ?? []).map(s => ({
-    name: s.section, value: Math.round(s.cost * 100) / 100,
-  })), [result]);
-  const actualVsPlan = useMemo(() => {
-    if (!result) return [];
-    return MONTH_SHORT.map((label, m) => ({
-      label,
-      actual: result.actuals[m]?.count ?? 0,
-      plan: Math.round((useProvisional ? result.monthlyCost[m] : result.monthlyCostBase[m]) * 100) / 100,
-    }));
-  }, [result, useProvisional]);
-  const cumulative = useMemo(() => {
-    if (!result) return [];
-    let running = 0;
-    return MONTH_SHORT.map((label, m) => {
-      running += useProvisional ? result.monthlyCost[m] : result.monthlyCostBase[m];
-      return { label, value: Math.round(running * 100) / 100 };
+      const cost = useProvisional ? result.monthlyCost[m] : result.monthlyCostBase[m];
+      cumulative += cost;
+      return { label, qty: useProvisional ? result.monthlyQty[m] : result.monthlyQtyBase[m], cost, cumulative };
     });
   }, [result, useProvisional]);
+  const provisionalNote = settings && (settings.provisional.count > 0 ? ` (+${settings.provisional.count} provisional)` : '');
 
   const download = async (kind: 'xlsx' | 'pdf') => {
     if (!result || !serverCalendar || !settings || downloading) return;
     setDownloading(true);
     try {
       if (kind === 'xlsx') {
-        await downloadBudgetXlsx(result, serverCalendar, settings, { year, people: staffCount + starterCount, useProvisional });
+        await downloadBudgetXlsx(result, serverCalendar, settings, { year, people: staffCount + starterCount, useProvisional, sectionPeople: Object.fromEntries(sectionPeople) });
       } else {
-        const grab = async (ref: React.RefObject<HTMLDivElement | null>) => {
-          const svg = ref.current?.querySelector('svg');
-          if (!svg) throw new Error('chart not ready');
-          return svgToPng(svg as SVGSVGElement);
-        };
-        await downloadBudgetPdf(result, settings, { year, people: staffCount + starterCount, useProvisional }, {
-          monthlyCost: await grab(monthlyChartRef),
-          ranked: await grab(rankedChartRef),
-        });
+        // The PDF embeds the two chart images: show the Charts tab (and let it
+        // lay out) so their SVGs exist, then restore wherever the person was.
+        const wasTab = tab;
+        if (wasTab !== 'charts') {
+          setTab('charts');
+          await new Promise(r => setTimeout(r, CHART_STILL_AFTER_MS));
+        }
+        try {
+          const grab = async (ref: React.RefObject<HTMLDivElement | null>) => {
+            const svg = ref.current?.querySelector('svg');
+            if (!svg) throw new Error('chart not ready');
+            return svgToPng(svg as SVGSVGElement);
+          };
+          await downloadBudgetPdf(result, settings, { year, people: staffCount + starterCount, useProvisional }, {
+            monthlyCost: await grab(monthlyChartRef),
+            ranked: await grab(rankedChartRef),
+          });
+        } finally {
+          if (wasTab !== 'charts') setTab(wasTab);
+        }
       }
     } finally {
       setDownloading(false);
@@ -242,105 +238,33 @@ export function BudgetView({ people, records, matrix, canManage }: {
             <MetricTile label="Biggest line" value={biggest?.item ?? '—'} detail={biggest ? usd(useProvisional ? biggest.cost : biggest.costBase) : undefined} />
           </MetricGrid>
 
-          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-            <ChartPanel
-              title={`Monthly ${costMode === 'cost' ? 'cost' : 'quantity'} by item`}
-              description="Stacked by budget line."
-              summary={`Monthly ${costMode === 'cost' ? `cost, peaking at ${usd(Math.max(...result.monthlyCost))}` : `quantity, peaking at ${Math.max(...result.monthlyQty)} units`}. Top line: ${topLines[0]?.item ?? 'none'}.`}
-              controls={<Segmented label="Show" value={costMode} onValueChange={setCostMode} options={[{ value: 'cost', label: 'Cost' }, { value: 'qty', label: 'Quantity' }]} />}
-            >
-              <div ref={monthlyChartRef} className="overflow-x-auto">
-                <Chart height={260} minWidth={560}>
-                  <BarChart data={monthlyStacked} margin={{ top: 12, right: 12, bottom: 2, left: -6 }} accessibilityLayer={false}>
-                    <CartesianGrid strokeDasharray="3 3" stroke={chartTheme.grid} vertical={false} />
-                    <XAxis dataKey="label" tick={chartTheme.axisTick} axisLine={false} tickLine={false} minTickGap={16} />
-                    <YAxis tick={chartTheme.axisTick} axisLine={false} tickLine={false} allowDecimals={false} width={44} />
-                    <Tooltip {...chartTheme.tooltip} />
-                    {topLines.map((l, i) => (
-                      <Bar key={l.key} dataKey={`s${i}`} name={l.item} stackId="total" fill={chartColor((slotByKey.get(l.key) ?? 1) as 1)} />
-                    ))}
-                    {result.lines.length > 7 && <Bar dataKey="other" name="Other lines" stackId="total" fill={chartColor(8)} />}
-                  </BarChart>
-                </Chart>
-              </div>
-            </ChartPanel>
+          <Tabs value={tab} onValueChange={setTab}>
+            <TabsList aria-label="Budget views">
+              <TabsTrigger value="forecast" icon="analytics">Forecast</TabsTrigger>
+              <TabsTrigger value="charts" icon="gauge">Charts</TabsTrigger>
+              <TabsTrigger value="monthly" icon="calendar">Monthly detail</TabsTrigger>
+              <TabsTrigger value="settings" icon="settings">Settings</TabsTrigger>
+            </TabsList>
 
-            <ChartPanel
-              title="Lines ranked by cost"
-              description="Year totals, highest first."
-              summary={`Highest: ${ranked[0]?.name ?? 'none'} at ${usd(ranked[0]?.value ?? 0)}.`}
-            >
-              <div ref={rankedChartRef}>
-                <Chart height={Math.max(210, ranked.length * 34)}>
-                  <BarChart data={ranked} layout="vertical" margin={{ top: 8, right: 18, bottom: 2, left: 2 }} accessibilityLayer={false}>
-                    <CartesianGrid strokeDasharray="3 3" stroke={chartTheme.grid} horizontal={false} />
-                    <XAxis type="number" tick={chartTheme.axisTick} axisLine={false} tickLine={false} />
-                    <YAxis type="category" dataKey="name" width={150} tick={chartTheme.axisTick} axisLine={false} tickLine={false} />
-                    <Tooltip {...chartTheme.tooltip} formatter={(value: unknown) => [usd(Number(value)), 'Year cost']} />
-                    <Bar dataKey="value" barSize={16} radius={[0, 6, 6, 0]} fill={chartColor(1)} />
-                  </BarChart>
-                </Chart>
-              </div>
-            </ChartPanel>
+            <TabsContent value="forecast" className="mt-4 flex flex-col gap-4">
+              <ForecastTables year={year} provisionalCount={useProvisional ? settings.provisional.count : 0} rows={forecastRows} months={monthRows} sections={forecastSections} totalCost={totalCost} totalQty={totalQty} />
+            </TabsContent>
 
-            <ChartPanel
-              title="Cost by section"
-              description="Card items by holder section; consumables by qualifying headcount."
-              summary={bySection.length === 0 ? 'Nothing budgeted by section.' : `Highest: ${bySection[0]?.name} at ${usd(bySection[0]?.value ?? 0)}.`}
-            >
-              <Chart height={220}>
-                <BarChart data={bySection} margin={{ top: 12, right: 12, bottom: 2, left: -6 }} accessibilityLayer={false}>
-                  <CartesianGrid strokeDasharray="3 3" stroke={chartTheme.grid} vertical={false} />
-                  <XAxis dataKey="name" tick={chartTheme.axisTick} axisLine={false} tickLine={false} />
-                  <YAxis tick={chartTheme.axisTick} axisLine={false} tickLine={false} width={44} />
-                  <Tooltip {...chartTheme.tooltip} formatter={(value: unknown) => [usd(Number(value)), 'Year cost']} />
-                  <Bar dataKey="value" barSize={28} radius={[6, 6, 0, 0]} fill={chartColor(1)} />
-                </BarChart>
-              </Chart>
-            </ChartPanel>
+            <TabsContent value="charts" className="mt-4">
+              <BudgetCharts result={result} year={year} useProvisional={useProvisional} costMode={costMode} onCostModeChange={setCostMode} totalCost={totalCost} monthlyChartRef={monthlyChartRef} rankedChartRef={rankedChartRef} />
+            </TabsContent>
 
-            <ChartPanel
-              title={`Last 12 months actual vs ${year} plan`}
-              description="Issued items per month against the budgeted monthly cost."
-              summary={`Actual issues peak at ${Math.max(...actualVsPlan.map(p => p.actual))} in a month; the plan peaks at ${usd(Math.max(...actualVsPlan.map(p => p.plan)))}.`}
-            >
-              <Chart height={220}>
-                <ComposedChart data={actualVsPlan} margin={{ top: 12, right: 12, bottom: 2, left: -6 }} accessibilityLayer={false}>
-                  <CartesianGrid strokeDasharray="3 3" stroke={chartTheme.grid} vertical={false} />
-                  <XAxis dataKey="label" tick={chartTheme.axisTick} axisLine={false} tickLine={false} minTickGap={16} />
-                  <YAxis yAxisId="left" tick={chartTheme.axisTick} axisLine={false} tickLine={false} allowDecimals={false} width={36} />
-                  <YAxis yAxisId="right" orientation="right" tick={chartTheme.axisTick} axisLine={false} tickLine={false} width={44} />
-                  <Tooltip {...chartTheme.tooltip} />
-                  <Bar yAxisId="left" dataKey="actual" name="Issued (actual)" fill={chartColor(2)} barSize={14} radius={[4, 4, 0, 0]} />
-                  <Line yAxisId="right" type="monotone" dataKey="plan" name="Plan (USD)" stroke={chartColor(1)} strokeWidth={2} dot={false} />
-                </ComposedChart>
-              </Chart>
-            </ChartPanel>
-
-            <ChartPanel
-              title="Cumulative cost through the year"
-              description="Running total of the budgeted cost."
-              summary={`Reaches ${usd(totalCost)} by December.`}
-            >
-              <Chart height={200}>
-                <LineChart data={cumulative} margin={{ top: 12, right: 12, bottom: 2, left: -6 }} accessibilityLayer={false}>
-                  <CartesianGrid strokeDasharray="3 3" stroke={chartTheme.grid} vertical={false} />
-                  <XAxis dataKey="label" tick={chartTheme.axisTick} axisLine={false} tickLine={false} minTickGap={16} />
-                  <YAxis tick={chartTheme.axisTick} axisLine={false} tickLine={false} width={44} />
-                  <Tooltip {...chartTheme.tooltip} formatter={(value: unknown) => [usd(Number(value)), 'Cumulative']} />
-                  <Line type="monotone" dataKey="value" stroke={chartColor(1)} strokeWidth={2} dot={false} />
-                </LineChart>
-              </Chart>
-            </ChartPanel>
-          </div>
-
+            <TabsContent value="settings" className="mt-4 flex flex-col gap-4">
           <Card padding="lg" className="flex flex-col gap-3">
-            <h2 className="font-sans text-title font-semibold text-ink">Allocations</h2>
+            <div>
+              <h2 className="font-sans text-title font-semibold text-ink">Allocations</h2>
+              <p className="mt-0.5 font-sans text-body-sm text-ink-muted">Set what one person needs per month for each consumable — the forecast, charts and totals recalculate as you change it. Matrix items follow replacement dues from the PPE matrix.</p>
+            </div>
             <div className="overflow-x-auto">
               <table aria-label="Allocations" className="w-full min-w-[880px] border-collapse font-sans text-body-sm">
                 <thead>
                   <tr className="text-left text-ink-muted">
-                    {['Item', 'Rule', 'Qty each', 'Who', 'Unit price (USD)', 'Buffer %', 'Year qty', 'Year cost'].map(h => (
+                    {['Item', 'Rule', 'Per person / month', 'Who', 'Unit price (USD)', 'Buffer %', 'Year qty', 'Year cost'].map(h => (
                       <th key={h} scope="col" className="border-b border-line-subtle px-2 py-2 font-medium">{h}</th>
                     ))}
                     {canManage && <th scope="col" className="border-b border-line-subtle px-2 py-2"><span className="sr-only">Remove</span></th>}
@@ -356,8 +280,12 @@ export function BudgetView({ people, records, matrix, canManage }: {
                         <td className="px-2 py-2 text-ink">{line.item}{line.noPrice && <span className="ml-2 text-caption text-ink-muted">no price</span>}</td>
                         <td className="px-2 py-2 text-ink-muted">{RULE_LABEL[line.rule]}</td>
                         <td className="px-2 py-2">
-                          {line.rule === 'matrix' || !canManage || !editable ? <span className="text-ink-muted">{line.rule === 'matrix' ? '—' : editable?.qty_per_person}</span> : (
-                            <Input aria-label={`${line.item} quantity each`} type="number" min="0" step="any" className="w-24" value={String(editable.qty_per_person)} onChange={e => patchLine(line.key, { qty_per_person: Math.max(0, Number(e.target.value)) })} />
+                          {line.rule === 'matrix' ? (
+                            <span className="text-ink-muted">{(() => { const iv = Object.entries(matrix).find(([k]) => normalizePpeType(k) === normalizePpeType(line.item))?.[1]; return iv ? `every ${iv} mo` : 'Matrix dues'; })()}</span>
+                          ) : !canManage || !editable || !serverCalendar ? (
+                            <span className="text-ink-muted">{editable && serverCalendar ? fmtPpm(perPersonPerMonth(editable, serverCalendar)) : '—'}</span>
+                          ) : (
+                            <Input aria-label={`${line.item} per person per month`} type="number" min="0" step="any" className="w-24" value={fmtPpm(perPersonPerMonth(editable, serverCalendar))} onChange={e => patchLine(line.key, withPerPersonPerMonth(editable, Math.max(0, Number(e.target.value)), serverCalendar))} />
                           )}
                         </td>
                         <td className="px-2 py-2">
@@ -394,37 +322,6 @@ export function BudgetView({ people, records, matrix, canManage }: {
               </table>
             </div>
             {canManage && <AddLineForm lines={settings.lines} onAdd={line => patch({ ...settings, lines: [...settings.lines, line] })} />}
-          </Card>
-
-          <Card padding="lg" className="flex flex-col gap-3">
-            <h2 className="font-sans text-title font-semibold text-ink">Month grid</h2>
-            <div className="overflow-x-auto">
-              <table aria-label="Month grid" className="w-full min-w-[1020px] border-collapse font-sans text-body-sm">
-                <thead>
-                  <tr className="text-left text-ink-muted">
-                    <th scope="col" className="sticky left-0 bg-surface px-2 py-2 font-medium">Item</th>
-                    {MONTH_SHORT.map(m => <th key={m} scope="col" className="px-2 py-2 text-right font-medium">{m}</th>)}
-                    <th scope="col" className="px-2 py-2 text-right font-medium">Year</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {result.lines.map(line => {
-                    const yt = lineYear(line, useProvisional);
-                    return (
-                      <tr key={line.key} className="border-t border-line-subtle">
-                        <th scope="row" className="sticky left-0 bg-surface px-2 py-2 text-left font-normal text-ink">{line.item}</th>
-                        {line.months.map((c, m) => (
-                          <td key={m} className="px-2 py-2 text-right text-ink" title={c.basis || undefined}>
-                            {useProvisional ? c.qty : c.qtyBase}{line.noPrice ? '' : ` · ${usd(useProvisional ? c.cost : c.costBase)}`}
-                          </td>
-                        ))}
-                        <td className="px-2 py-2 text-right font-medium text-ink">{yt.qty.toLocaleString('en-US')}{line.noPrice ? '' : ` · ${usd(yt.cost)}`}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
           </Card>
 
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
@@ -487,6 +384,53 @@ export function BudgetView({ people, records, matrix, canManage }: {
               {result.unknownTypes.map(u => `${u.type} (${u.count})`).join(', ')} — listed here and never projected.
             </Notice>
           )}
+            </TabsContent>
+
+            <TabsContent value="monthly" className="mt-4">
+          <Card padding="lg" className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-sans text-title font-semibold text-ink">Month by month</h2>
+              <Segmented label="Show monthly values as" value={costMode} onValueChange={setCostMode} options={[{ value: 'cost', label: 'Cost' }, { value: 'qty', label: 'Quantity' }]} />
+            </div>
+            <div className="overflow-x-auto">
+              <table aria-label="Month grid" className="w-full min-w-[1020px] border-collapse font-sans text-body-sm">
+                <thead>
+                  <tr className="text-left text-ink-muted">
+                    <th scope="col" className="sticky left-0 bg-surface px-2 py-2 font-medium">Item</th>
+                    {MONTH_SHORT.map(m => <th key={m} scope="col" className="px-2 py-2 text-right font-medium">{m}</th>)}
+                    <th scope="col" className="px-2 py-2 text-right font-medium">Year</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {result.lines.map(line => {
+                    const yt = lineYear(line, useProvisional);
+                    return (
+                      <tr key={line.key} className="border-t border-line-subtle">
+                        <th scope="row" className="sticky left-0 bg-surface px-2 py-2 text-left font-normal text-ink">{line.item}</th>
+                        {line.months.map((c, m) => (
+                          <td key={m} className="px-2 py-2 text-right tabular text-ink" title={c.basis || undefined}>
+                            {costMode === 'cost' ? (line.noPrice ? '—' : usd(useProvisional ? c.cost : c.costBase)) : (useProvisional ? c.qty : c.qtyBase).toLocaleString('en-US')}
+                          </td>
+                        ))}
+                        <td className="px-2 py-2 text-right font-medium tabular text-ink">{costMode === 'cost' ? (line.noPrice ? '—' : usd(yt.cost)) : yt.qty.toLocaleString('en-US')}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+                <tfoot>
+                  <tr className="border-t border-line font-medium text-ink">
+                    <th scope="row" className="sticky left-0 bg-surface px-2 py-2 text-left">Total</th>
+                    {monthRows.map(r => (
+                      <td key={r.label} className="px-2 py-2 text-right tabular">{costMode === 'cost' ? usd(r.cost) : r.qty.toLocaleString('en-US')}</td>
+                    ))}
+                    <td className="px-2 py-2 text-right tabular">{costMode === 'cost' ? usd(totalCost) : totalQty.toLocaleString('en-US')}</td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </Card>
+            </TabsContent>
+          </Tabs>
         </div>
       )}
     </DataRegion>

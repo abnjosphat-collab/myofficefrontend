@@ -66,7 +66,7 @@ describe('budget workbook', () => {
     const result = calculateBudget(inp);
     const meta: BudgetDownloadMeta = { year: 2027, people: 4, useProvisional: true };
     const wb = buildBudgetWorkbook(ExcelJS, result, inp.calendar, inp.settings, meta);
-    expect(wb.worksheets.map(w => w.name)).toEqual(['Summary', 'Monthly by line', 'By section', 'Order by size', 'New starters', 'Gaps', 'Assumptions']);
+    expect(wb.worksheets.map(w => w.name)).toEqual(['Summary', 'Forecast by item', 'Monthly quantity by item', 'Monthly cost by item', 'By section', 'Order by size', 'New starters', 'Gaps', 'Assumptions']);
 
     // Summary TOTAL row formulas cover exactly the 12 month rows.
     const summary = wb.getWorksheet('Summary')!;
@@ -77,18 +77,30 @@ describe('budget workbook', () => {
     expect(evalSum(summary, qtyFormula.formula)).toBe(result.monthlyQty.reduce((a, b) => a + b, 0));
     expect(evalSum(summary, costFormula.formula)).toBeCloseTo(result.monthlyCost.reduce((a, b) => a + b, 0), 6);
 
-    // Monthly-by-line year totals match each line's year totals.
-    const monthly = wb.getWorksheet('Monthly by line')!;
+    // Monthly sheets' year totals match each line's year totals (col N = 14).
     const headRow = 4;
-    monthly.eachRow((row, rowNumber) => {
+    for (const [sheetName, pick] of [['Monthly quantity by item', 'yearQty'], ['Monthly cost by item', 'yearCost']] as const) {
+      const monthly = wb.getWorksheet(sheetName)!;
+      monthly.eachRow((row, rowNumber) => {
+        if (rowNumber <= headRow) return;
+        const item = String(row.getCell(1).value);
+        const line = result.lines.find(l => l.item === item)!;
+        expect(line, item).toBeDefined();
+        const yearTotal = row.getCell(14).value as ExcelJS.CellFormulaValue;
+        if (pick === 'yearQty') expect(evalSum(monthly, yearTotal.formula)).toBe(line.yearQty);
+        else expect(evalSum(monthly, yearTotal.formula)).toBeCloseTo(line.yearCost, 6);
+      });
+    }
+
+    // Forecast sheet carries the same year totals per line.
+    const forecast = wb.getWorksheet('Forecast by item')!;
+    forecast.eachRow((row, rowNumber) => {
       if (rowNumber <= headRow) return;
       const item = String(row.getCell(1).value);
+      if (item === 'Total') return;
       const line = result.lines.find(l => l.item === item)!;
-      expect(line, item).toBeDefined();
-      const yearQty = row.getCell(26).value as ExcelJS.CellFormulaValue;
-      const yearCost = row.getCell(27).value as ExcelJS.CellFormulaValue;
-      expect(evalSum(monthly, yearQty.formula)).toBe(line.yearQty);
-      expect(evalSum(monthly, yearCost.formula)).toBeCloseTo(line.yearCost, 6);
+      expect(row.getCell(6).value).toBe(line.yearQty);
+      expect(row.getCell(7).value).toBeCloseTo(line.yearCost, 6);
     });
   });
 
@@ -97,11 +109,11 @@ describe('budget workbook', () => {
     const result = calculateBudget(inp);
     const meta: BudgetDownloadMeta = { year: 2027, people: 3, useProvisional: false };
     const wb = buildBudgetWorkbook(ExcelJS, result, inp.calendar, inp.settings, meta);
-    const monthly = wb.getWorksheet('Monthly by line')!;
+    const monthly = wb.getWorksheet('Monthly quantity by item')!;
     monthly.eachRow((row, rowNumber) => {
       if (rowNumber <= 4) return;
       const line = result.lines.find(l => l.item === String(row.getCell(1).value))!;
-      const yearQty = row.getCell(26).value as ExcelJS.CellFormulaValue;
+      const yearQty = row.getCell(14).value as ExcelJS.CellFormulaValue;
       expect(evalSum(monthly, yearQty.formula)).toBe(line.yearQtyBase);
     });
   });

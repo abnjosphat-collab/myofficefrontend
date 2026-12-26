@@ -60,10 +60,10 @@ const spec = {
     await table.getByRole('row').filter({ hasText: 'Cy Gamma' }).getByRole('checkbox').check();
     const bulkText = (await page.getByRole('region', { name: 'Bulk actions' }).textContent()) ?? '';
     check(bulkText.includes('2 selected') && bulkText.includes('2 pending'), 'the bulk bar says how many selected requests are pending');
-    await page.getByRole('region', { name: 'Bulk actions' }).getByRole('button', { name: 'Approve' }).click();
-    await page.getByText(/Approve 2 leave requests/).first().waitFor({ timeout: 5000 });
+    await page.getByRole('region', { name: 'Bulk actions' }).getByRole('button', { name: 'Sign next level' }).click();
+    await page.getByText(/Sign next level on 2 leave requests/).first().waitFor({ timeout: 5000 });
     await shot(page, 'gate@1440');
-    check(await page.getByText(/Approve 2 leave requests/).first().isVisible(), 'the signature step says what is being approved');
+    check(await page.getByText(/Sign next level on 2 leave requests/).first().isVisible(), 'the signature step says what is being signed');
     await page.keyboard.press('Escape');
     await page.waitForTimeout(400);
     check(!calls.some(c => c.pathname === '/api/leaves/bulk-status'), 'dismissing the signature step approves nothing');

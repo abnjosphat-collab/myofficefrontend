@@ -22,6 +22,7 @@ import { useAppShellState } from './useAppShellState';
 import { AppShellContext } from './context';
 import { QuickActionsManagePanel } from './QuickActionsManagePanel';
 import { ActiveNoticesPopup } from './ActiveNoticesPopup';
+import { ReminderAlarm } from './ReminderAlarm';
 
 // The sidebar lists the favourites only. An empty list keeps the sidebar's Recent section out of sight without removing it from the component.
 const NO_RECENT_MODULES: never[] = [];
@@ -112,6 +113,7 @@ export function AppShell({ children, migrated = false }: { children: ReactNode; 
       />
       <QuickActionsManagePanel open={s.quickActionsManageOpen} onClose={() => s.setQuickActionsManageOpen(false)} />
       <ActiveNoticesPopup />
+      <ReminderAlarm />
     </AppShellContext.Provider>
   );
 }

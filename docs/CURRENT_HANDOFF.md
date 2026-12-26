@@ -1370,3 +1370,28 @@ Still open by design/decision (from the investigation, unchanged): tools module 
   green CI rerun; both CMMS PRs include Scheduled WOs from the start.
 - Rollback: revert the individual PRs. CMMS tables are inert without the code; the polish steps are
   independent commits on their own PRs.
+- **Signature levels, task alarm reminders, spares scrolling, PPE budget restructure (26 Dec 2026;**
+  **backend PR #46 merged, frontend `feat/signature-levels`):** Leaves and overtime now sign
+  Foreman → Section Head → HOD in strict order (`app/signature_levels.py`, designation-based eligibility
+  resolved from the account by email then unique name, fail-closed; foreman stands in at level 2; the
+  Engineering Manager never signs level 2). `status='approved'` lands only at level 3; interim signings
+  stay pending with stamps kept through reject/re-sign. Reject stays manager-gated. Frontend shows the
+  chain (`SignatureChain`), labels actions by the next level ("Sign Foreman signature" … "Sign HOD
+  signature and approve"), drops the manager role gate on approve (server enforces designation; its 403
+  shows in the gate), and sends the drawn signature on single and bulk signings. Migrations applied live
+  (`supabase_migration_signature_levels_2026-12-26.sql`). Tasks & Events gains `reminder_at`: the shell's
+  `ReminderAlarm` (manager accounts) polls the bounded `GET /api/tasks-events/due-reminders` (pending,
+  2-hour catch-up window) and sounds a looping Web-Audio alarm with Mark complete / Snooze 10 min /
+  Snooze 1 hour / Open / Dismiss, plus a browser notification when permitted; fired firings are remembered
+  per account on the device with a 90-second cross-tab claim. Spares lists in the overtime form and
+  detail are capped (`max-h-56`, scroll inside). The PPE Budget is reorganised into Forecast / Charts /
+  Monthly detail / Settings sub-tabs: the Forecast answers "what we expect to use next year" by item
+  (matrix dues for card items, per-person rates for consumables), month (with cumulative) and section;
+  Settings edits each consumable's per-person-per-month quantity (`perPersonPerMonth` /
+  `withPerPersonPerMonth` in `budgetCalc.ts`, rule shape preserved) and every total, chart and table
+  recalculates live. XLSX is rebuilt clean: Summary (KPIs + monthly with cumulative formulas),
+  Forecast by item, Monthly quantity/cost by item (separate narrow sheets), By section with people and
+  shares, Order by size, New starters, Gaps, Assumptions. Verified: backend 3252 pytest passed + PR #46
+  CI green before merge; frontend tsc/eslint/docs:check/build clean, route specs for ppe-budget,
+  tasks-events (incl. the alarm dialog), leaves and overtime ALL CHECKS PASSED against a local dev
+  server; targeted vitest (budget 28, signature levels, deepSign, reminder store, OvertimeDetail) green.

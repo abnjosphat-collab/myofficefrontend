@@ -9,13 +9,13 @@ describe('deepSignDecision', () => {
     expect(deepSignDecision('leave request', pending, 'view', true)).toEqual({ gate: false, notice: null });
   });
 
-  it('opens the gate for a pending record and a manager', () => {
+  it('opens the gate for a pending record and a signed-in user', () => {
     expect(deepSignDecision('leave request', pending, 'approve', true)).toEqual({ gate: true, notice: null });
   });
 
-  it('refuses a non-manager with a notice', () => {
+  it('refuses a signed-out visitor with a notice', () => {
     expect(deepSignDecision('overtime request', pending, 'approve', false)).toEqual({
-      gate: false, notice: 'Only a manager can approve this overtime request.',
+      gate: false, notice: 'You need to sign in to sign this overtime request.',
     });
   });
 

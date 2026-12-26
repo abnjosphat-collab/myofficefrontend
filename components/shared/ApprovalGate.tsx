@@ -17,7 +17,9 @@ interface ApprovalGateProps {
   description?: string;
   /** Label on the confirm button inside the signature pad */
   actionLabel?: string;
-  /** Minimum role required to approve. Defaults to 'manager' */
+  /** Minimum role required to approve. Omit for designation-gated signing
+   *  (leaves/overtime signature levels): only sign-in is checked here and the
+   *  server enforces who may sign the next level. */
   requiredRole?: UserRole;
   /** Called with the signature after auth + signature pass */
   onConfirm: (sig: SignatureResult) => Promise<void> | void;
@@ -37,7 +39,7 @@ const ROLE_LABELS: Record<UserRole, string> = {
 
 export function ApprovalGate({
   title, description, actionLabel = 'Sign & Approve',
-  requiredRole = 'manager',
+  requiredRole,
   onConfirm, onCancel,
   preferSavedSignature = false,
 }: ApprovalGateProps) {
@@ -47,7 +49,7 @@ export function ApprovalGate({
   const [error, setError] = useState<string | null>(null);
 
   const isLoggedIn = !!user && !loading;
-  const isAuthorized = isLoggedIn && isAtLeast(requiredRole);
+  const isAuthorized = isLoggedIn && (!requiredRole || isAtLeast(requiredRole));
   const displayName = profile?.full_name || user?.email?.split('@')[0] || '';
 
   const handleSign = async (sig: SignatureResult) => {
@@ -71,13 +73,15 @@ export function ApprovalGate({
           <span className="inline-flex size-12 items-center justify-center rounded-full bg-warning-soft text-warning"><Icon name="lock" size="xl" /></span>
           <div>
             <p className="font-sans text-body font-semibold text-ink">Sign in required</p>
-            <p className="mt-1 font-sans text-body-sm text-ink-muted">You must be signed in as a {ROLE_LABELS[requiredRole]} or above to {actionLabel.toLowerCase().replace('sign & ', '').replace('sign and ', '')}.</p>
+            <p className="mt-1 font-sans text-body-sm text-ink-muted">{requiredRole
+              ? <>You must be signed in as a {ROLE_LABELS[requiredRole]} or above to {actionLabel.toLowerCase().replace('sign & ', '').replace('sign and ', '')}.</>
+              : 'You must be signed in to sign.'}</p>
           </div>
           <Button variant="primary" icon="sign-in" onClick={onCancel}>Sign in to continue</Button>
         </div>
       )}
 
-      {isLoggedIn && !isAuthorized && (
+      {isLoggedIn && !isAuthorized && requiredRole && (
         <div className="flex flex-col items-center gap-4 py-2 text-center">
           <span className="inline-flex size-12 items-center justify-center rounded-full bg-danger-soft text-danger"><Icon name="shield" size="xl" /></span>
           <div>

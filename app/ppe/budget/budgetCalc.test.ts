@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest';
 import {
   calculateBudget,
   monthIndexOf,
+  perPersonPerMonth,
+  withPerPersonPerMonth,
   type BudgetCalendar,
   type BudgetInput,
   type BudgetPerson,
@@ -314,5 +316,48 @@ describe('basics', () => {
       settings: settings(),
     }));
     expect(result.prematureRate['worksuit']).toEqual({ rate: 0.5, premature: 1, total: 2 });
+  });
+});
+
+describe('per-person-per-month adjustment', () => {
+  const cal = calendar(); // 253 working days, 52 weeks
+
+  it('reads the effective monthly rate of each rule', () => {
+    expect(perPersonPerMonth(everyoneLine('a', 'A', 'per_month', 3), cal)).toBe(3);
+    expect(perPersonPerMonth(everyoneLine('b', 'B', 'per_year', 12), cal)).toBe(1);
+    expect(perPersonPerMonth(everyoneLine('c', 'C', 'per_working_day', 1), cal)).toBeCloseTo(253 / 12, 6);
+    expect(perPersonPerMonth(everyoneLine('d', 'D', 'per_week', 2), cal)).toBeCloseTo(2 * 52 / 12, 6);
+  });
+
+  it('round-trips: setting the monthly rate keeps the rule and hits the rate', () => {
+    const line = everyoneLine('masks', 'Dust masks', 'per_working_day', 1);
+    const adjusted = withPerPersonPerMonth(line, 21.0833, cal);
+    expect(adjusted.rule).toBe('per_working_day');
+    expect(perPersonPerMonth(adjusted, cal)).toBeCloseTo(21.0833, 3);
+  });
+
+  it('adjusting what one person needs per month recalculates the year totals', () => {
+    const people = [person('C1'), person('C2')];
+    const base = settings({ lines: [everyoneLine('masks', 'Dust masks', 'per_month', 2, 3)] });
+    const before = calculateBudget(input({ people, settings: base }));
+    const adjusted = settings({ lines: [withPerPersonPerMonth(base.lines[0], 5, cal)] });
+    const after = calculateBudget(input({ people, settings: adjusted }));
+    expect(lineByKey(before, 'masks').yearCost).toBe(2 * 2 * 12 * 3);
+    expect(lineByKey(after, 'masks').yearCost).toBe(2 * 5 * 12 * 3);
+    expect(after.monthlyCost.reduce((a, b) => a + b, 0)).toBe(lineByKey(after, 'masks').yearCost);
+  });
+
+  it('carries people counts for lines and sections', () => {
+    const result = calculateBudget(input({
+      people: [person('C1'), person('C2', { section: 'Electrical' })],
+      records: [record('C1', 'worksuit', '2026-08-10')],
+      matrix: { worksuit: 6 },
+      settings: settings({ lines: [everyoneLine('masks', 'Dust masks', 'per_month', 1)] }),
+    }));
+    expect(lineByKey(result, 'masks').peopleCount).toBe(2);
+    expect(lineByKey(result, 'card:worksuit').peopleCount).toBe(1);
+    const mech = result.bySection.find(s => s.section === 'Mechanical')!;
+    expect(mech.qtyBase).toBeGreaterThan(0);
+    expect(mech.qty).toBeGreaterThanOrEqual(mech.qtyBase);
   });
 });

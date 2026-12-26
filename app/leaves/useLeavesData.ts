@@ -23,7 +23,8 @@ const days = (d: Partial<Leave>) => {
 
 export const createLeave = (data: Partial<Leave>) => api.post<Leave>('/api/leaves', { ...data, applied_date: new Date().toISOString(), status: 'pending', ...days(data) });
 export const updateLeave = (id: string, data: Partial<Leave>) => api.patch<Leave>(`/api/leaves/${id}`, { ...data, ...days(data) });
-export const setLeaveStatus = (id: string, status: Leave['status']) => api.patch<Leave>(`/api/leaves/${id}`, { status });
+export const setLeaveStatus = (id: string, status: Leave['status'], approvalSignature?: string) =>
+  api.patch<Leave>(`/api/leaves/${id}`, { status, ...(approvalSignature ? { approval_signature: approvalSignature } : {}) });
 export const deleteLeave = async (id: string) => { await api.delete(`/api/leaves/${id}`); };
 
 /** One request for a `?open=` deep link; null when the server has no such record. */
@@ -37,6 +38,8 @@ export async function fetchLeaveById(id: string): Promise<Leave | null> {
 }
 
 export interface BulkResult { succeeded: number; failed: number; updated: Array<Record<string, unknown>> }
-/** Approve or reject many pending requests in one call (manager only, enforced by the server). */
-export const bulkSetLeaveStatus = (ids: string[], status: 'approved' | 'rejected') =>
-  api.post<BulkResult>('/api/leaves/bulk-status', { status, ids: ids.map(i => parseInt(i, 10)).filter(n => !Number.isNaN(n)) });
+/** Sign or reject many requests in one call. Approving signs each request's
+ *  next signature level (the server enforces designation eligibility per row);
+ *  rejecting stays manager-only server-side. */
+export const bulkSetLeaveStatus = (ids: string[], status: 'approved' | 'rejected', approvalSignature?: string) =>
+  api.post<BulkResult>('/api/leaves/bulk-status', { status, ...(approvalSignature ? { approval_signature: approvalSignature } : {}), ids: ids.map(i => parseInt(i, 10)).filter(n => !Number.isNaN(n)) });
