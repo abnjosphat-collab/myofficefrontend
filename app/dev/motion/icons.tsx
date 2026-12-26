@@ -63,6 +63,7 @@ function DemoRow({ label, hint, control, visual }: { label: string; hint: string
 export function AnimatedIconSection() {
   const [bounces, setBounces] = useState(0);
   const [wiggles, setWiggles] = useState(0);
+  const [wigglesX, setWigglesX] = useState(0);
   const [repeats, setRepeats] = useState(0);
   const [badge, setBadge] = useState(true);
   return (
@@ -71,6 +72,7 @@ export function AnimatedIconSection() {
         <DemoRow label="bounce" hint="it happened / it arrived" control={<Button size="sm" onClick={() => setBounces(n => n + 1)}>Notify</Button>} visual={<AnimatedIcon name="bell" effect="bounce" trigger={bounces} size="md" />} />
         <DemoRow label="bounce ×3" hint="optional repeat count, never forever" control={<Button size="sm" onClick={() => setRepeats(n => n + 1)}>Fire ×3</Button>} visual={<AnimatedIcon name="check" effect="bounce" trigger={repeats} repeat={2} size="md" />} />
         <DemoRow label="wiggle" hint="a next step you might overlook" control={<Button size="sm" onClick={() => setWiggles(n => n + 1)}>Validate</Button>} visual={<AnimatedIcon name="warning" effect="wiggle" trigger={wiggles} size="md" />} />
+        <DemoRow label="wiggle (x)" hint="same meaning, sliding along the reading direction" control={<Button size="sm" onClick={() => setWigglesX(n => n + 1)}>Point onward</Button>} visual={<AnimatedIcon name="chevron-right" effect="wiggle" wiggleAxis="x" trigger={wigglesX} size="md" />} />
         <DemoRow label="appear" hint="it came (presence fade)" control={<Button size="sm" aria-pressed={badge} onClick={() => setBadge(v => !v)}>{badge ? 'Hide' : 'Show'}</Button>} visual={<Presence visible={badge}><AnimatedIcon name="starred" effect="appear" size="md" /></Presence>} />
       </div>
     </Panel>

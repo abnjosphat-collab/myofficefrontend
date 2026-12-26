@@ -107,6 +107,17 @@
   .slab[data-press]:active { transform: none; }
 }
 
+/* The Settings "Reduce" choice drives the same stillness via the root
+   attribute (the motion core's second reduced-motion path). */
+:global(:root[data-mo-motion="reduce"]) .fan[data-running],
+:global(:root[data-mo-motion="reduce"]) .saved::before,
+:global(:root[data-mo-motion="reduce"]) .urgent,
+:global(:root[data-mo-motion="reduce"]) .ripple[data-pulse],
+:global(:root[data-mo-motion="reduce"]) :global(.group):hover .fan[data-running='true'],
+:global(:root[data-mo-motion="reduce"]) :global(.group):hover .urgent { animation: none; }
+:global(:root[data-mo-motion="reduce"]) .slab { transition: none; }
+:global(:root[data-mo-motion="reduce"]) .slab[data-press]:active { transform: none; }
+
 /* Month view: a reading after a gap carries a small corner mark. */
 .spanMark { display: inline-block; width: 6px; height: 6px; border-radius: 1px; background: var(--mo-warning); }
 

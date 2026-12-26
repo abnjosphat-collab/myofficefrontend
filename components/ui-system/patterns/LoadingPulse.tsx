@@ -7,6 +7,7 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { cn } from '../foundations/cn';
+import { LOAD_BAR_S, LOAD_CYCLE_MS, LOAD_ROW_GAP_S, LOAD_ROW_S, LOAD_STAGGER_S, SPRING } from '../motion/presets';
 
 const BAR_HEIGHTS = [10, 18, 13];
 
@@ -20,7 +21,7 @@ function EqualizerBars({ large = false }: { large?: boolean }) {
           className="block w-[3px] rounded-full bg-action"
           style={{ height: h, transformOrigin: 'bottom' }}
           animate={reduce ? undefined : { scaleY: [0.45, 1, 0.45], opacity: [0.5, 1, 0.5] }}
-          transition={reduce ? undefined : { duration: 1.05, repeat: Infinity, ease: 'easeInOut', delay: i * 0.14 }}
+          transition={reduce ? undefined : { duration: LOAD_BAR_S, repeat: Infinity, ease: 'easeInOut', delay: i * LOAD_STAGGER_S }}
         />
       ))}
     </span>
@@ -38,7 +39,7 @@ function FillingRows({ rows = 4 }: { rows?: number }) {
             style={reduce ? { width: '55%' } : undefined}
             initial={reduce ? false : { width: '0%' }}
             animate={reduce ? undefined : { width: ['0%', '100%'] }}
-            transition={reduce ? undefined : { duration: 1.1, repeat: Infinity, repeatDelay: 0.9, ease: 'easeInOut', delay: i * 0.28 }}
+            transition={reduce ? undefined : { duration: LOAD_ROW_S, repeat: Infinity, repeatDelay: LOAD_ROW_GAP_S, ease: 'easeInOut', delay: i * LOAD_STAGGER_S * 2 }}
           />
         </div>
       ))}
@@ -51,7 +52,7 @@ function CyclingDetail({ messages }: { messages: string[] }) {
   const [index, setIndex] = useState(0);
   useEffect(() => {
     if (reduce || messages.length < 2) return;
-    const id = setInterval(() => setIndex(i => (i + 1) % messages.length), 1800);
+    const id = setInterval(() => setIndex(i => (i + 1) % messages.length), LOAD_CYCLE_MS);
     return () => clearInterval(id);
   }, [reduce, messages.length]);
   if (reduce || messages.length < 2) {
@@ -66,7 +67,7 @@ function CyclingDetail({ messages }: { messages: string[] }) {
           initial={{ y: 8, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
           exit={{ y: -8, opacity: 0 }}
-          transition={{ duration: 0.25 }}
+          transition={SPRING.quick}
         >
           {messages[index]}
         </motion.span>

@@ -91,8 +91,9 @@ values and show the server message on failure. The notification bell reports a f
 Skip link as the first Tab stop; `main` is `tabIndex=-1`; the sidebar is a persistent landmark on desktop and a Radix drawer
 below `lg` (focus trap, Escape, focus return); `aria-current="page"` on the active destination; `aria-pressed` on toggles
 and filters; icon-only controls require a label; status is never colour alone; touch targets grow under `pointer: coarse`.
-Verified by the harness listed in [`TESTING.md`](./TESTING.md) at 1440, 820, 390 and 320 px; reduced motion and
-screen-reader passes are **not yet verified**.
+Verified by the harness listed in [`TESTING.md`](./TESTING.md) at 1440, 820, 390 and 320 px; reduced motion was
+browser-verified on 26 Dec 2026 (OS media query, Settings attribute and gallery switch, via the `/dev/motion`
+route spec and probe); a dedicated screen-reader pass is **not yet verified**.
 
 ## Verification contract
 

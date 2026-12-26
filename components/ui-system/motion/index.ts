@@ -2,11 +2,14 @@
  * @/components/ui-system/motion — the one motion layer for MyOffice.
  * All framer-motion use goes through this folder (enforced by
  * `local/no-framer-outside-motion` and `scripts/motion-consistency.mjs`).
- * Feel: "calm and precise" — smooth springs, no visible bounce, under 0.5 s,
- * motion only where it explains something. See the UI system README's
- * "Motion" section for the rules and the effect-meaning matrix.
+ * Feel: "calm and precise" — smooth springs, no visible bounce, perceptual
+ * durations at or under 0.5 s, motion only where it explains something.
+ * True springs (JS) drive interruptible motion; generated CSS `linear()`
+ * curves approximate the same presets for discrete transitions and cannot
+ * preserve velocity on retarget. See the UI system README's "Motion"
+ * section for the rules and the effect-meaning matrix.
  */
-export { CHART_DRAW_MS, CHART_STILL_AFTER_MS, EXPORT_CHECK_MS, FADE, FADE_S, FEEDBACK_CLOSE_MS, HIGHLIGHT_WASH_S, JUST_SAVED_MS, SAVE_CHECK_MS, SIGNATURE_HOLD_MS, SPIN, SPRING, TOAST_MS, TOAST_WARNING_MS } from './presets';
+export { CHART_DRAW_MS, CHART_STILL_AFTER_MS, EXPORT_CHECK_MS, FADE, FADE_S, FEEDBACK_CLOSE_MS, HIGHLIGHT_WASH_S, JUST_SAVED_MS, LOAD_BAR_S, LOAD_CYCLE_MS, LOAD_ROW_GAP_S, LOAD_ROW_S, LOAD_STAGGER_S, SAVE_CHECK_MS, SIGNATURE_HOLD_MS, SPIN, SPRING, TOAST_MS, TOAST_WARNING_MS } from './presets';
 export type { SpringName, SpringPreset } from './presets';
 export { MotionProvider } from './MotionProvider';
 export { useIsReducedMotion, useMotionSafe } from './useMotionSafe';

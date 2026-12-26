@@ -67,6 +67,8 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement>, Va
   pending?: boolean;
   /** Shows the check (swapped up-up from the icon): the action finished. Blocks repeat activation while shown. */
   success?: boolean;
+  /** Shows the warning glyph (swapped down-up, danger tint): the action failed. Blocks repeat activation while shown; the caller clears it. Beats success; pending beats both. */
+  error?: boolean;
   /** Swaps the leading icon between `icon` and `to` instead of rendering it statically. Ignored without `icon`. */
   iconSwap?: ButtonIconSwap;
   /** Render the child element (e.g. a Next <Link>) with button styling. */
@@ -75,14 +77,16 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement>, Va
 }
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-  { className, variant, size, fullWidth, icon, iconAfter, pending = false, success = false, iconSwap, asChild = false, disabled, children, type, onClick, ...rest },
+  { className, variant, size, fullWidth, icon, iconAfter, pending = false, success = false, error = false, iconSwap, asChild = false, disabled, children, type, onClick, ...rest },
   ref,
 ) {
   const Comp = asChild ? Slot : 'button';
   const iconSize = ICON_FOR_SIZE[size ?? 'md'];
   // Leading-icon priority: the spinner is instant (it is not an icon to swap);
-  // success swaps up-up to the check; a state flip swaps the icon in place.
+  // error swaps down-up to the warning glyph; success swaps up-up to the
+  // check; a state flip swaps the icon in place.
   const leading = pending ? <Spinner />
+    : error ? <IconSwap from={icon ?? 'pending'} to="warning" swapped size={iconSize} className="text-danger" />
     : success ? <IconSwap from={icon ?? 'pending'} to="check" swapped direction="up-up" size={iconSize} />
     : iconSwap && icon ? <IconSwap from={icon} to={iconSwap.to} swapped={iconSwap.swapped} direction={iconSwap.direction} slash={iconSwap.slash} size={iconSize} />
     : icon ? <Icon name={icon} size={iconSize} />
@@ -103,7 +107,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       disabled={asChild ? undefined : disabled || pending}
       aria-disabled={asChild && (disabled || pending) ? true : undefined}
       aria-busy={pending || undefined}
-      onClick={pending || success ? undefined : onClick}
+      onClick={pending || success || error ? undefined : onClick}
       {...rest}
     >
       {asChild ? children : content}
@@ -160,13 +164,15 @@ export interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonEle
   bounceTrigger?: unknown;
   /** Shows the check (swapped up-up from the icon): the action finished. Blocks repeat activation while shown. */
   success?: boolean;
+  /** Shows the warning glyph (swapped down-up, danger tint): the action failed. Blocks repeat activation while shown; the caller clears it. Beats success; pending beats both. */
+  error?: boolean;
   /** Swaps the icon between `icon` and `to` instead of rendering it statically. The `label` follows the caller's state. */
   iconSwap?: ButtonIconSwap;
 }
 
 /** Icon-only action. The label is mandatory so the control is never unnamed, and it shows as a tooltip on hover and focus. */
 export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton(
-  { icon, label, tooltip, tooltipSide = 'bottom', badge, variant, size, pending = false, pressed, bounceTrigger, success = false, iconSwap, className, disabled, type, onClick, ...rest },
+  { icon, label, tooltip, tooltipSide = 'bottom', badge, variant, size, pending = false, pressed, bounceTrigger, success = false, error = false, iconSwap, className, disabled, type, onClick, ...rest },
   ref,
 ) {
   const button = (
@@ -178,10 +184,11 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
       aria-busy={pending || undefined}
       disabled={disabled || pending}
       className={cn(iconButtonVariants({ variant, size }), badge != null && 'relative', icon === 'close' && closeTurn, pressed && 'bg-action-soft text-action', className)}
-      onClick={pending || success ? undefined : onClick}
+      onClick={pending || success || error ? undefined : onClick}
       {...rest}
     >
       {pending ? <Spinner />
+        : error ? <IconSwap from={icon} to="warning" swapped size={size === 'lg' ? 'lg' : 'md'} className="text-danger" />
         : success ? <IconSwap from={icon} to="check" swapped direction="up-up" size={size === 'lg' ? 'lg' : 'md'} />
         : iconSwap ? <IconSwap from={icon} to={iconSwap.to} swapped={iconSwap.swapped} direction={iconSwap.direction} slash={iconSwap.slash} size={size === 'lg' ? 'lg' : 'md'} />
         : bounceTrigger !== undefined ? <AnimatedIcon name={icon} effect="bounce" trigger={bounceTrigger} size={size === 'lg' ? 'lg' : 'md'} />

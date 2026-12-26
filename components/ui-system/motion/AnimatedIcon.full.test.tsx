@@ -36,6 +36,13 @@ describe('AnimatedIcon (full motion)', () => {
     expect(container.querySelector('[data-motion-effect="wiggle"]')).toBeInTheDocument();
   });
 
+  it('renders the x-axis wiggle wrapper for directional glyphs', () => {
+    const { container } = render(<AnimatedIcon name="chevron-right" effect="wiggle" wiggleAxis="x" trigger={1} />);
+    const scope = container.querySelector('[data-motion-effect="wiggle"]') as HTMLElement;
+    expect(scope).toBeInTheDocument();
+    expect(scope.style.transform).toBe('');
+  });
+
   it('clamps a non-finite repeat instead of looping forever', () => {
     const { container } = render(<AnimatedIcon name="bell" effect="bounce" trigger={1} repeat={Infinity} />);
     expect(container.querySelector('[data-motion-effect="bounce"]')).toBeInTheDocument();

@@ -14,7 +14,8 @@ import { useIsReducedMotion } from './useMotionSafe';
  *
  * Effect meanings (one meaning per effect, applied everywhere):
  * - bounce (once): it happened, or it arrived
- * - wiggle (once): a next step you might overlook
+ * - wiggle (once): a next step you might overlook (rotate by default; `x`
+ *   slides along the reading direction for directional glyphs)
  * - replace: see IconSwap (the state of this control flipped)
  * - appear: it came (presence fade)
  *
@@ -32,6 +33,8 @@ export interface AnimatedIconProps {
   trigger?: unknown;
   /** Discrete effects only: extra repeats after the first play. Must be finite — never "forever". */
   repeat?: number;
+  /** Wiggle only: rotate in place (default) or slide along x (directional glyphs: arrows, chevrons). */
+  wiggleAxis?: 'rotate' | 'x';
   size?: IconSize | number;
   weight?: IconContextWeight;
   className?: string;
@@ -50,6 +53,9 @@ const DISCRETE_FRAMES: Record<'bounce' | 'wiggle', Array<Record<string, number>>
   wiggle: [{ rotate: -12 }, { rotate: 10 }, { rotate: -6 }, { rotate: 0 }],
 };
 
+/** The x-slide wiggle: a short out-and-back along the reading direction. */
+const WIGGLE_X_FRAMES: Array<Record<string, number>> = [{ x: -4 }, { x: 4 }, { x: -2 }, { x: 0 }];
+
 /** Finite repeat count; non-finite ("forever") is clamped to a single play. */
 function finiteRepeat(repeat: number | undefined): number {
   if (repeat === undefined) return 0;
@@ -62,7 +68,7 @@ function finiteRepeat(repeat: number | undefined): number {
   return Math.max(0, Math.floor(repeat));
 }
 
-function DiscreteIcon({ name, effect, trigger, repeat, size, weight, className, label }: AnimatedIconProps & { effect: 'bounce' | 'wiggle' }) {
+function DiscreteIcon({ name, effect, trigger, repeat, wiggleAxis, size, weight, className, label }: AnimatedIconProps & { effect: 'bounce' | 'wiggle' }) {
   const [scope, animate] = useAnimate();
   // Restraint: fire only when `trigger` changes from a previous value — never
   // on mount, including a StrictMode double-invoked mount (a boolean "mounted"
@@ -70,6 +76,7 @@ function DiscreteIcon({ name, effect, trigger, repeat, size, weight, className, 
   const prev = useRef(trigger);
   const running = useRef<{ stop: () => void } | null>(null);
   const times = finiteRepeat(repeat);
+  const frames = effect === 'wiggle' && wiggleAxis === 'x' ? WIGGLE_X_FRAMES : DISCRETE_FRAMES[effect];
   useEffect(() => {
     if (prev.current === trigger) return;
     prev.current = trigger;
@@ -77,7 +84,7 @@ function DiscreteIcon({ name, effect, trigger, repeat, size, weight, className, 
     running.current?.stop();
     const run = async () => {
       for (let r = 0; r <= times && !cancelled; r++) {
-        for (const frame of DISCRETE_FRAMES[effect]) {
+        for (const frame of frames) {
           if (cancelled) return;
           const controls = animate(scope.current, frame, SPRING.snappy);
           running.current = controls;

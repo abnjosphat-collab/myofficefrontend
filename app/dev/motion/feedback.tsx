@@ -65,6 +65,7 @@ export function DisclosureSection() {
 }
 
 export function ToastSection() {
+  const [failed, setFailed] = useState(false);
   return (
     <Panel title="Toasts" description="The stack enters from the bottom edge and re-flows on the smooth spring; swiping away keeps the release velocity. The success icon appears once, the error icon wiggles once. Fire one and watch.">
       <div className="flex flex-wrap gap-2">
@@ -72,6 +73,11 @@ export function ToastSection() {
         <Button size="sm" onClick={() => toast.info('Refresh in the background.', { description: 'Lists update themselves quietly.' })}>Info toast</Button>
         <Button size="sm" onClick={() => toast.warning('Service due within a week.', { description: 'Compressor 3 is heading for its 500 h service.' })}>Warning toast</Button>
         <Button size="sm" onClick={() => toast.error('Reading not saved.', { description: 'The previous reading could not be loaded.' })}>Error toast</Button>
+      </div>
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <Button size="sm" icon="download" error={failed} onClick={() => setFailed(true)}>{failed ? 'Export failed' : 'Fail the export'}</Button>
+        {failed && <Button size="sm" variant="ghost" onClick={() => setFailed(false)}>Clear (caller retry)</Button>}
+        <span className="font-sans text-caption text-ink-muted">Button error state: the warning glyph swaps in (danger tint) and blocks reactivation while shown. In production the hold comes from useActionFeedback.</span>
       </div>
     </Panel>
   );
