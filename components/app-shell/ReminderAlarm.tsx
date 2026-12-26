@@ -73,6 +73,14 @@ export function ReminderAlarm() {
 
   useAutoRefresh(check, { every: 30_000, enabled });
   useEffect(() => { void check(); }, [check]);
+  // Returning to the tab is also a check moment: an alarm due while away
+  // sounds as soon as the person comes back, not up to a tick later.
+  useEffect(() => {
+    if (!enabled) return undefined;
+    const onFocus = () => { void check(); };
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, [enabled, check]);
 
   // Browser autoplay policy: the first gesture anywhere unlocks the alarm tone.
   useEffect(() => {

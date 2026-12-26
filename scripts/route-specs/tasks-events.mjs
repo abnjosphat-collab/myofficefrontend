@@ -9,6 +9,11 @@ const ITEMS = [
   { id: 4, title: 'Legacy item', status: 'pending' },
 ];
 const COMMENTS = [{ id: 1, task_id: 1, author: 'Ann Alpha', text: 'Parts ordered.', created_at: '2026-10-01T08:00:00Z' }];
+// The due-reminders fixture stays disarmed ([]) until the ready scenario arms it:
+// an alarm firing in the empty/failing/create scenarios would modal-block their
+// own controls. ready() arms it, raises a focus check, then disarms again.
+let alarmArmed = false;
+
 const spec = {
   route: '/tasks-events',
   h1: 'Events and tasks',
@@ -20,17 +25,21 @@ const spec = {
     'DELETE /api/tasks-events/2': {},
     '/api/tasks-events/1/comments': request => (request.method() === 'POST' ? { id: 2, task_id: 1, author: 'shell-check@example.invalid', text: 'On site now.', created_at: '2026-10-03T08:00:00Z' } : COMMENTS),
     '/api/employees': [{ id: 1, employee_id: 'E1', first_name: 'Ann', last_name: 'Alpha', department: 'Mining' }, { id: 2, employee_id: 'E2', first_name: 'Bob', last_name: 'Beta', department: 'Mining' }],
-    '/api/tasks-events/due-reminders': [{ id: 5, title: 'Call stores about the pump seal', reminder_at: new Date(Date.now() - 60_000).toISOString(), status: 'pending' }],
+    '/api/tasks-events/due-reminders': () => (alarmArmed ? [{ id: 5, title: 'Call stores about the pump seal', reminder_at: new Date(Date.now() - 60_000).toISOString(), status: 'pending' }] : []),
   },
   async ready(page, calls, { check, shot }) {
-    // A due reminder raises the alarm dialog over the board; deal with it first.
+    // A due reminder raises the alarm dialog over the board; arm it, trigger a
+    // focus check, deal with it, then disarm for the remaining scenarios.
+    alarmArmed = true;
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
     const alarm = page.getByRole('dialog', { name: 'Reminder due' });
-    const alarmed = await alarm.waitFor({ timeout: 6000 }).then(() => true).catch(() => false);
-    check(alarmed && await alarm.getByText('Call stores about the pump seal').isVisible(), 'a due reminder raises the alarm with the task named');
+    const alarmed = await alarm.waitFor({ timeout: 8000 }).then(() => true).catch(() => false);
+    check(alarmed && await alarm.getByText('Call stores about the pump seal', { exact: true }).isVisible(), 'a due reminder raises the alarm with the task named');
     if (alarmed) {
       await alarm.getByRole('button', { name: 'Dismiss' }).click();
       await alarm.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
     }
+    alarmArmed = false;
     const table = page.getByRole('table', { name: 'Events and tasks' });
     check(await table.getByRole('row').count() === 5, 'header plus four items (a legacy item with no type does not crash)');
     check(await table.getByText('Overdue').first().isVisible(), 'an overdue item is labelled in words');
