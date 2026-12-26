@@ -8,7 +8,8 @@ import { toast } from 'sonner';
 import { Drawer, Button, Menu, MenuContent, MenuItem, MenuTrigger, StatusBadge, Fact, FactList, FactSection, DetailActions } from '@/components/ui-system';
 import { ApprovalGate } from '@/components/shared/ApprovalGate';
 import { SignatureChain } from '@/components/shared/SignatureChain';
-import { SIGNATURE_LEVEL_NAMES, nextSignatureLevel, signActionLabel } from '@/components/shared/signatureLevels';
+import { SIGNATURE_LEVEL_NAMES, canSignNextLevel, nextSignatureLevel, signActionLabel } from '@/components/shared/signatureLevels';
+import { useAuth } from '@/lib/auth-context';
 import { fmtDate, fmtDateTime } from '@/components/shared/utils';
 import { typeOf } from './leaveTypes';
 import { daysText, statusMeta } from './leaveMeta';
@@ -22,6 +23,7 @@ export function LeaveDetails({ leave, onClose, onEdit, onDelete, onStatus, initi
   /** Deep-link entry: open the approve/reject gate once for the given leave. */
   initialAction?: 'approved' | 'rejected' | null;
 }) {
+  const { signableLevels } = useAuth();
   const [pending, setPending] = useState<'approved' | 'rejected' | null>(null);
   // Deep-link entry, one shot per leave: adjusted during render (the
   // documented pattern for state derived from props), so closing the gate
@@ -44,7 +46,7 @@ export function LeaveDetails({ leave, onClose, onEdit, onDelete, onStatus, initi
             <Menu>
               <MenuTrigger asChild><Button variant="primary" iconAfter="chevron-down">Update status</Button></MenuTrigger>
               <MenuContent>
-                {leave.status !== 'approved' && <MenuItem icon="success" onSelect={() => setPending('approved')}>{signActionLabel(leave)}</MenuItem>}
+                {leave.status !== 'approved' && canSignNextLevel(leave, signableLevels) && <MenuItem icon="success" onSelect={() => setPending('approved')}>{signActionLabel(leave)}</MenuItem>}
                 {leave.status !== 'rejected' && <MenuItem icon="close" tone="danger" onSelect={() => setPending('rejected')}>Reject</MenuItem>}
                 {leave.status !== 'pending' && <MenuItem icon="undo" onSelect={() => { void onStatus(leave, 'pending').catch(e => toast.error(e instanceof Error ? e.message : 'The request could not be set back to pending.')); }}>Mark pending</MenuItem>}
               </MenuContent>

@@ -52,6 +52,7 @@ const spec = {
       return { created: true, leave: takenLieu };
     },
     '/api/employees': EMPLOYEES,
+    '/api/signatures/my-levels': { designation: 'Engineering Manager', levels: [1, 2, 3] },
     '/api/spares': [{ id: 1, description: 'Bearing 6204', stock_code: 'B-6204', unit_price: 12.5, current_quantity: 4, category: 'Bearings' }],
   },
   async ready(page, calls, { check, shot }) {

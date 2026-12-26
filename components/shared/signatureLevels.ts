@@ -48,6 +48,15 @@ export function hasSignatureChain(rec: SignatureLevelRecord): boolean {
   return signedLevelCount(rec) > 0;
 }
 
+/** May this account sign the record's next level? `levels` is the server-reported
+ *  set from the account's designation (null while loading): unknown or empty
+ *  means no sign action is offered. The server still enforces on submit. */
+export function canSignNextLevel(rec: SignatureLevelRecord, levels: readonly number[] | null | undefined): boolean {
+  if (!levels?.length) return false;
+  const next = nextSignatureLevel(rec);
+  return next !== null && levels.includes(next);
+}
+
 /** Button/gate wording for signing the next level: "Sign Foreman signature",
  *  "Sign Section Head signature", "Sign HOD signature and approve". */
 export function signActionLabel(rec: SignatureLevelRecord): string {

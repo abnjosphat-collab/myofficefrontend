@@ -1,7 +1,7 @@
 // lib/deepSign.ts — the bell's `sign=approve` guard, shared by the leaves and
 // overtime deep links: the gate opens only for a pending record viewed by a
-// signed-in user (who may sign the next level is the server's call, by
-// designation); every other case opens the detail with a notice saying why.
+// signed-in user whose designation may sign the next level; every other case
+// opens the detail with a notice saying why.
 import { formatDate } from './format';
 
 export interface SignableRecord {
@@ -17,6 +17,8 @@ export function deepSignDecision(
   record: SignableRecord,
   sign: string | null,
   signedIn: boolean,
+  canSign = true,
+  levelName: string | null = null,
 ): { gate: boolean; notice: string | null } {
   if (sign !== 'approve') return { gate: false, notice: null };
   if (record.status !== 'pending') {
@@ -33,5 +35,6 @@ export function deepSignDecision(
     return { gate: false, notice: `This ${noun} is no longer pending.` };
   }
   if (!signedIn) return { gate: false, notice: `You need to sign in to sign this ${noun}.` };
+  if (!canSign) return { gate: false, notice: levelName ? `Your designation cannot sign the ${levelName} signature on this ${noun}.` : `Your account cannot sign this ${noun}.` };
   return { gate: true, notice: null };
 }

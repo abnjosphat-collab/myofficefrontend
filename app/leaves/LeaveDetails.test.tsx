@@ -8,7 +8,7 @@ import type { Leave } from './types';
 // Approving is designation-gated server-side now, so the gate title names the
 // next signature level ("Foreman signature" for an unsigned request).
 vi.mock('@/lib/auth-context', () => ({
-  useAuth: () => ({ user: null, profile: null, isAtLeast: () => false, loading: false }),
+  useAuth: () => ({ user: null, profile: null, isAtLeast: () => false, loading: false, signableLevels: [1, 2, 3] }),
 }));
 
 const leave = (over: Partial<Leave> = {}): Leave => ({

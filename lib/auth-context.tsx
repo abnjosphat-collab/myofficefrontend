@@ -35,6 +35,11 @@ interface AuthContextType {
   scope:             string | null;
   department:        string | null;
   modules:           string[] | null;
+  // Signature levels (1-3) this account may sign on leaves/overtime, from the
+  // server's designation rules — null while loading or signed out, [] when the
+  // designation may sign nothing. The UI hides sign actions outside this set;
+  // the server still enforces eligibility on every signing.
+  signableLevels:    number[] | null;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
@@ -48,6 +53,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // sign-in lands in the shared signed-out bucket (the F-13 leak this prevents).
   const setUser = (u: User | null) => { setInputHistoryUser(u?.id ?? null); rawSetUser(u); };
   const [profile,    setProfile]    = useState<UserProfile | null>(null);
+  const [signableLevels, setSignableLevels] = useState<number[] | null>(null);
   const [session,    setSession]    = useState<Session | null>(null);
   const [loading,    setLoading]    = useState(true);
   const [mfaPending, setMfaPending] = useState(false);
@@ -69,9 +75,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     lastUserId.current = id;
   }, [user]);
 
+  const levelsForUser = useRef<string | null>(null);
   const loadProfile = async (u: User) => {
     const p = await upsertProfile(u);
     setProfile(p);
+    // Which signature levels this account's designation may sign (server-derived).
+    // Fire-and-forget: sign-in must never wait on it. Loaded lazily through the
+    // API client; any failure leaves [] — sign actions stay hidden, guessing
+    // open is wrong. The ref stops a slow answer landing after sign-out.
+    levelsForUser.current = u.id;
+    void (async () => {
+      try {
+        const { api } = await import('./apiClient');
+        const mine = await api.get<{ levels?: number[] }>('/api/signatures/my-levels');
+        if (levelsForUser.current === u.id) setSignableLevels(Array.isArray(mine.levels) ? mine.levels : []);
+      } catch {
+        if (levelsForUser.current === u.id) setSignableLevels([]);
+      }
+    })();
   };
 
   const refreshProfile = async () => {
@@ -100,7 +121,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // half-authenticated state, independent of which UI triggered the sign-in.
   const applySession = async (next: Session | null) => {
     if (!next) {
-      setSession(null); setUser(null); setProfile(null); setMfaPending(false);
+      levelsForUser.current = null;
+      setSession(null); setUser(null); setProfile(null); setSignableLevels(null); setMfaPending(false);
       return;
     }
     let requiresChallenge = false;
@@ -131,7 +153,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // set would keep the app fetching with an aal1 token the backend
       // now rejects. (On the initial gate they are already null.)
       setMfaPending(true);
-      setSession(null); setUser(null); setProfile(null);
+      levelsForUser.current = null;
+      setSession(null); setUser(null); setProfile(null); setSignableLevels(null);
       return; // user/session stay null — nothing is "signed in" yet
     }
     setMfaPending(false);
@@ -217,7 +240,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // showing the user as signed in, with background refreshes 401ing into
     // the sign-in toast forever. Clearing here makes sign-out unconditional;
     // the stored session is purged too so it cannot resurrect on reload.
-    setSession(null); setUser(null); setProfile(null); setMfaPending(false);
+    levelsForUser.current = null;
+    setSession(null); setUser(null); setProfile(null); setSignableLevels(null); setMfaPending(false);
     try {
       await supabase.auth.signOut();
     } catch {
@@ -235,6 +259,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user, profile, session, loading, mfaPending, completeMfaChallenge,
       signInWithGoogle, signInWithEmail, signUpWithEmail, signOut,
       refreshProfile, isAtLeast, scope: profileScope(profile), department: profileDepartment(profile), modules: profileModules(profile),
+      signableLevels,
     }}>
       <ApiListScope.Provider value={listScope}>{children}</ApiListScope.Provider>
     </AuthContext.Provider>
