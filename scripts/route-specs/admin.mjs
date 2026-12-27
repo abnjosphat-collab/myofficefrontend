@@ -60,7 +60,9 @@ const spec = {
     check(await dlg.getByText(/Resolves by name to Foreman/).isVisible(), 'the dialog shows the name-resolved designation');
     await dlg.getByLabel('Search personnel by name').fill('Mia Manager');
     await dlg.getByRole('button', { name: 'Search', exact: true }).click();
-    await dlg.getByText(/Mia Manager/).last().waitFor({ timeout: 5000 });
+    // Wait for the result row itself (its Link button), not the dialog title,
+    // which also contains her name and would satisfy the wait instantly.
+    await dlg.getByRole('button', { name: 'Link', exact: true }).waitFor({ timeout: 8000 });
     check(calls.some(c => { try { return decodeURIComponent(c.pathname).includes('/api/employees/search/Mia Manager'); } catch { return c.pathname.includes('Mia'); } }), 'the linking search sends the full typed name in one tokenized call');
     await dlg.getByRole('button', { name: 'Link', exact: true }).click();
     await page.waitForTimeout(600);
