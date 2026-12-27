@@ -27,6 +27,8 @@ describe('calcWorkingLeaveDays', () => {
     expect(calcWorkingLeaveDays('2026-04-30', '2026-05-04')).toBe(2);
     expect(isWorkingLeaveDay('2026-05-01')).toBe(false);
     expect(isWorkingLeaveDay('2026-09-15')).toBe(false);
+    // Contrast (F-7): the same weekday holiday IS a timesheet completion weekday.
+    expect(isWorkingLeaveDay('2026-04-03')).toBe(false); // Good Friday
     expect(calcWorkingLeaveDays('2026-09-14', '2026-09-16')).toBe(2);
   });
 

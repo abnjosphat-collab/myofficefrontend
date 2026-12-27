@@ -1,8 +1,8 @@
 import { zimHolidayName } from '@/lib/zimHolidays';
-import { computeDayStatus } from '@/app/shifts/calcShifts';
-import type { ShiftAssignment } from '@/app/shifts/types';
+import { computeDayStatus } from '@/lib/calcShifts';
+import type { ShiftAssignment } from '@/lib/shiftTypes';
 import type { ApprovedLeaveRecord, ApprovedOvertimeRecord } from '@/app/timesheets/types';
-import { typeOf } from '@/app/leaves/leaveTypes';
+import { typeOf } from '@/lib/leaveTypes';
 import { LEAVE_TYPE_TO_DAY_STATUS, dayStatusLabel, isLeaveDayStatus } from './dayStatus';
 import { LEAVE_NORMAL_HRS } from './hourAlloc';
 import { roundHours2 } from './hourFormat';

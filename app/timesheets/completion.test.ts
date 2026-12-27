@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countPeriodCompletion, findNextMissingDay, isMissingWorkingDay } from './completion';
+import { countPeriodCompletion, findNextMissingDay, isMissingWorkingDay, isTimesheetCompletionWeekday } from './completion';
 
 describe('period completion', () => {
   it('uses the same weekday cells in its numerator and denominator', () => {
@@ -13,6 +13,17 @@ describe('period completion', () => {
       { employee_id: 1, date: '2026-08-17' },
       { employee_id: 2, date: '2026-08-14' },
     ])).toEqual({ filled: 2, possible: 2 });
+  });
+});
+
+describe('completion weekday intent (F-7)', () => {
+  it('a weekday public holiday is completable here, unlike a leave working day', () => {
+    // Munhumutapa Day 2026-09-15 is a Tuesday holiday: still a completion weekday.
+    expect(isTimesheetCompletionWeekday('2026-09-15')).toBe(true);
+    expect(isMissingWorkingDay('2026-09-15', '2026-09-15', false)).toBe(true);
+    const holiday = new Date(2026, 8, 15);
+    expect(countPeriodCompletion(['1'], [holiday], [])).toEqual({ filled: 0, possible: 1 });
+    expect(countPeriodCompletion(['1'], [holiday], [{ employee_id: 1, date: '2026-09-15' }])).toEqual({ filled: 1, possible: 1 });
   });
 });
 

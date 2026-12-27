@@ -12,7 +12,7 @@ import { Checkbox, StatusBadge, cn } from '@/components/ui-system';
 import { DayBreakdown } from '@/components/shared/timesheet/DayBreakdown';
 import { DayTable, DayTableNum, type DayTableRow } from '@/components/shared/timesheet/DayTable';
 import { otTypeLabel } from '@/components/shared/timesheet/overtimeLabels';
-import { typeOf } from '@/app/leaves/leaveTypes';
+import { typeOf } from '@/lib/leaveTypes';
 import { formatDate } from '@/lib/format';
 import { zimHolidayName } from '@/lib/zimHolidays';
 import type { Sources } from './artisanLogic';

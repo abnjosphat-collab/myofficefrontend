@@ -3,6 +3,12 @@
 // year without a hardcoded table needing yearly upkeep. Munhumutapa Day (15 Sep) applies
 // from 2026 onward (SI 148 of 2026). All date math uses local Date getters (never
 // toISOString) — see lib/dates.ts for why that matters for UTC+ users.
+//
+// Scope (F-7): this operational list is mirrored by approve-backend/app/zim_holidays.py;
+// lib/zimHolidays.fixture.json (and the backend copy) pin both sides to the same dates.
+// It identifies holidays for NEC timesheet display/credits and, via calcLeaveDays, for
+// leave working-day exclusion. Timesheet completion deliberately does NOT use it:
+// app/timesheets/completion.ts counts Mon–Fri including holidays. Two rules, two names.
 
 /** First calendar year Munhumutapa Day (15 September) is a public holiday. */
 export const MUNHUMUTAPA_DAY_FIRST_YEAR = 2026;
@@ -53,6 +59,7 @@ export function getZimHolidays(year: number): ZimHoliday[] {
     { date: `${year}-02-21`, name: 'Robert Gabriel Mugabe National Youth Day' },
     { date: toLocalISODate(addDays(easter, -2)), name: 'Good Friday' },
     { date: toLocalISODate(addDays(easter, -1)), name: 'Easter Saturday' },
+    { date: toLocalISODate(easter), name: 'Easter Sunday' },
     { date: toLocalISODate(addDays(easter, 1)), name: 'Easter Monday' },
     { date: `${year}-04-18`, name: 'Independence Day' },
     { date: `${year}-05-01`, name: "Workers' Day" },
@@ -66,7 +73,27 @@ export function getZimHolidays(year: number): ZimHoliday[] {
     { date: `${year}-12-25`, name: 'Christmas Day' },
     { date: `${year}-12-26`, name: 'Boxing Day' },
   ];
-  return holidays.sort((a, b) => a.date.localeCompare(b.date));
+  // Act s2 provisos: a scheduled holiday falling on Sunday is also observed the
+  // following Monday (skipped when that Monday is itself scheduled, e.g. Easter
+  // Monday); Boxing Day falling on Monday extends to Tuesday. Owner-approved.
+  const scheduled = new Set(holidays.map(h => h.date));
+  const observed: ZimHoliday[] = [];
+  for (const h of holidays) {
+    const d = new Date(`${h.date}T00:00:00`);
+    if (d.getDay() === 0) {
+      const monday = toLocalISODate(addDays(d, 1));
+      if (!scheduled.has(monday)) observed.push({ date: monday, name: `${h.name} (observed)` });
+    }
+  }
+  const boxing = holidays.find(h => h.name === 'Boxing Day');
+  if (boxing) {
+    const boxingDate = new Date(`${boxing.date}T00:00:00`);
+    if (boxingDate.getDay() === 1) {
+      const tuesday = toLocalISODate(addDays(boxingDate, 1));
+      if (!scheduled.has(tuesday)) observed.push({ date: tuesday, name: 'Boxing Day (observed)' });
+    }
+  }
+  return [...holidays, ...observed].sort((a, b) => a.date.localeCompare(b.date));
 }
 
 /** Cache of year → date(YYYY-MM-DD) → holiday name, built lazily per year touched. */

@@ -135,11 +135,12 @@ export function buildNightExtensionByDate(
   humanEmpId: string,
   approved: ApprovedOvertimeRecord[],
   dbEmpId?: string,
+  ambiguousCodes?: ReadonlySet<string>,
 ): Record<string, NightInterval[]> {
   const out: Record<string, NightInterval[]> = {};
   const seen = new Set<number>();
   approved.forEach(ot => {
-    if (!overtimeMatchesTimesheetEmployee(ot, humanEmpId, dbEmpId)) return;
+    if (!overtimeMatchesTimesheetEmployee(ot, humanEmpId, dbEmpId, ambiguousCodes)) return;
     if (ot.id != null) {
       if (seen.has(ot.id)) return;
       seen.add(ot.id);
@@ -351,6 +352,7 @@ export function moduleOt15FormulaAddends(
   timesheets: TimesheetEntry[],
   approvedOvertime: ApprovedOvertimeRecord[],
   periodDates: string[],
+  ambiguousCodes?: ReadonlySet<string>,
 ): number[] {
   const periodSet = new Set(periodDates);
   const seenOtIds = new Set<number>();
@@ -362,7 +364,7 @@ export function moduleOt15FormulaAddends(
     .filter(ot => {
       if (!moduleRecordIncluded(ot.status)) return false;
       if (!periodSet.has(ot.date)) return false;
-      if (!overtimeMatchesTimesheetEmployee(ot, humanEmpId, dbEmpId)) return false;
+      if (!overtimeMatchesTimesheetEmployee(ot, humanEmpId, dbEmpId, ambiguousCodes)) return false;
       return OT_TYPE_TO_BUCKET[ot.overtime_type] === 'ot15';
     })
     .sort((a, b) => a.date.localeCompare(b.date) || (a.id ?? 0) - (b.id ?? 0))

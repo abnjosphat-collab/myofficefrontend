@@ -7,7 +7,7 @@
 
 import { useMemo } from 'react';
 import { Button, Fact, FactList, StatusBadge, Tabs, TabsContent, TabsList, TabsTrigger, Tag, useMediaQuery, usePersistentState } from '@/components/ui-system';
-import { typeOf } from '@/app/leaves/leaveTypes';
+import { typeOf } from '@/lib/leaveTypes';
 import { DayBreakdown, type BreakdownRecord } from '@/components/shared/timesheet/DayBreakdown';
 import { DayCard, DayCardsShell, DayHoursList } from '@/components/shared/timesheet/DayCards';
 import { DayTable, DayTableNum, type DayTableRow } from '@/components/shared/timesheet/DayTable';
@@ -60,7 +60,7 @@ const otLine = (ot: ApprovedOvertimeRecord, prefix = ''): BreakdownRecord => ({
   note: ot.reason,
 });
 
-export function NecPersonView({ employee, period, days, entries, approvedLeaves, approvedOvertime, totals, onEditDay, onDownload }: {
+export function NecPersonView({ employee, period, days, entries, approvedLeaves, approvedOvertime, totals, onEditDay, onDownload, ambiguousHumanCodes }: {
   employee: Employee;
   period: Period;
   days: Date[];
@@ -68,6 +68,8 @@ export function NecPersonView({ employee, period, days, entries, approvedLeaves,
   entries: TimesheetEntry[];
   approvedLeaves: ApprovedLeaveRecord[];
   approvedOvertime: ApprovedOvertimeRecord[];
+  /** Mine numbers shared by two register rows; code-only module records never join on them (F-6). */
+  ambiguousHumanCodes?: ReadonlySet<string>;
   /** The person's authoritative period figures from calcEmployeeTotals. */
   totals: HourTotals;
   onEditDay: (day: Date, entry?: TimesheetEntry) => void;
@@ -78,7 +80,7 @@ export function NecPersonView({ employee, period, days, entries, approvedLeaves,
   const [daysView, setDaysView] = usePersistentState<'cards' | 'quick'>('myoffice_nec_dayview', narrow ? 'cards' : 'quick', raw => (raw === 'cards' || raw === 'quick' ? raw : undefined));
   const [summaryOpen, setSummaryOpen] = usePersistentState<boolean>('myoffice_nec_summary_open', false, raw => (typeof raw === 'boolean' ? raw : undefined));
   const mine = normalizeTimesheetEmployeeCode(employee.employeeId);
-  const nightExtension = useMemo(() => buildNightExtensionByDate(employee.employeeId, approvedOvertime, employee.id), [employee.employeeId, employee.id, approvedOvertime]);
+  const nightExtension = useMemo(() => buildNightExtensionByDate(employee.employeeId, approvedOvertime, employee.id, ambiguousHumanCodes), [employee.employeeId, employee.id, approvedOvertime, ambiguousHumanCodes]);
 
   const necDays: NecDay[] = useMemo(() => days.map(day => {
     const ds = fmtDate(day);
@@ -86,8 +88,10 @@ export function NecPersonView({ employee, period, days, entries, approvedLeaves,
     const buckets = entry
       ? necDayBuckets(entry, { nightExtensionIntervals: nightExtension[ds] })
       : { normal: 0, ot15Module: 0, ot20: 0, nightAllowance: 0, nightExcess: 0, standby: false };
-    const mineLeave = (l: ApprovedLeaveRecord) => normalizeTimesheetEmployeeCode(l.employee_id) === mine && ds >= l.start_date && ds <= l.end_date && moduleRecordIncluded(l.status) && !isTransferredLieuLeave(l);
-    const mineOt = (ot: ApprovedOvertimeRecord) => overtimeMatchesTimesheetEmployee(ot, employee.employeeId, employee.id) && ot.date === ds && moduleRecordIncluded(ot.status);
+    const mineLeave = (l: ApprovedLeaveRecord) => (l.employee_db_id != null
+      ? String(l.employee_db_id) === employee.id
+      : !ambiguousHumanCodes?.has(mine) && normalizeTimesheetEmployeeCode(l.employee_id) === mine) && ds >= l.start_date && ds <= l.end_date && moduleRecordIncluded(l.status) && !isTransferredLieuLeave(l);
+    const mineOt = (ot: ApprovedOvertimeRecord) => overtimeMatchesTimesheetEmployee(ot, employee.employeeId, employee.id, ambiguousHumanCodes) && ot.date === ds && moduleRecordIncluded(ot.status);
     const dayLeaves = approvedLeaves.filter(mineLeave);
     const dayOt = approvedOvertime.filter(mineOt);
     return {
@@ -98,7 +102,7 @@ export function NecPersonView({ employee, period, days, entries, approvedLeaves,
       pendingOvertime: dayOt.filter(ot => !isApproved(ot.status)),
       holiday: zimHolidayName(ds),
     };
-  }), [days, entries, employee.id, employee.employeeId, mine, approvedLeaves, approvedOvertime, nightExtension]);
+  }), [days, entries, employee.id, employee.employeeId, mine, approvedLeaves, approvedOvertime, nightExtension, ambiguousHumanCodes]);
 
   const footnotes = useMemo(() => {
     const notes: string[] = [];

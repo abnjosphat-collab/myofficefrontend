@@ -92,6 +92,26 @@ const spec = {
     await page.waitForTimeout(500);
     check(calls.some(c => c.method === 'DELETE' && c.pathname === '/api/artisan-timesheets/5'), 'deleting asks first, then deletes');
   },
+  // F-1 regression: the artisan Quick view is the same shared DayTable — at 390px
+  // it must scroll inside its own region, never widen the page.
+  async mobile(page, { check, shot }) {
+    await page.getByRole('combobox', { name: 'Artisan' }).click();
+    await page.getByRole('option', { name: /Ann Alpha/ }).click();
+    const glance = page.getByRole('table', { name: /Every day of the month/ });
+    await glance.waitFor({ timeout: 8000 });
+    check(await glance.isVisible(), 'the artisan Quick view table opens at 390px');
+    const m = await page.evaluate(() => {
+      const region = document.querySelector('table')?.closest('[role="region"]');
+      return {
+        overflowPx: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        regionScroll: region ? region.scrollWidth : 0,
+        regionClient: region ? region.clientWidth : 0,
+      };
+    });
+    check(m.overflowPx <= 0, 'opening the artisan table at 390px does not widen the page', `${m.overflowPx}px`);
+    check(m.regionScroll > m.regionClient, 'the artisan table itself scrolls inside its region at 390px', JSON.stringify(m));
+    await shot(page, 'quick-table@390');
+  },
   empty: { data: { '/api/employees': [] }, text: 'No artisan employees found' },
   failing: { paths: ['/api/employees'], text: 'artisans could not be loaded', notShown: ['No artisan employees found'], async recovered(page, { check }) { await page.getByRole('combobox', { name: 'Artisan' }).waitFor({ timeout: 8000 }).catch(() => {}); check(await page.getByRole('combobox', { name: 'Artisan' }).isVisible(), 'Try again loads the artisans'); } },
 };

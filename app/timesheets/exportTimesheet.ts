@@ -43,10 +43,12 @@ function appendTimesheetExcelSignatures(
 export interface ExportArgs {
   employees: Employee[]; timesheets: TimesheetEntry[]; approvedOvertime: ApprovedOvertimeRecord[]; getHourTotals: (empId: string) => HourTotals;
   period: Period; scope: 'combined' | 'individual'; empId: string;
+  /** Mine numbers shared by two register rows; code-only OT never joins on them (F-6). */
+  ambiguousHumanCodes?: ReadonlySet<string>;
 }
 
 /** The two downloads for one roster, period and scope. */
-export function makeExporters({ employees, timesheets, approvedOvertime, getHourTotals, period, scope, empId }: ExportArgs) {
+export function makeExporters({ employees, timesheets, approvedOvertime, getHourTotals, period, scope, empId, ambiguousHumanCodes }: ExportArgs) {
   const days = getDays(period);
   const tabLabel = 'NEC';
 
@@ -134,7 +136,7 @@ export function makeExporters({ employees, timesheets, approvedOvertime, getHour
         const empIdDisplay = emp.employeeId || '';
         const rowVals: (string | number)[] = [empIdDisplay || '—', emp.name, emp.position || ''];
         days.forEach(day => rowVals.push(dayCell(getEntry(emp.id, day), day)));
-        const ot15Addends = moduleOt15FormulaAddends(emp.id, emp.employeeId || '', timesheets, approvedOvertime, periodDateStrs);
+        const ot15Addends = moduleOt15FormulaAddends(emp.id, emp.employeeId || '', timesheets, approvedOvertime, periodDateStrs, ambiguousHumanCodes);
         rowVals.push(totals.actual, totals.reg, totals.ot15, totals.ot20, totals.standbyBonus, totals.nightAllowanceBonus);
 
         const dataRow = ws.getRow(FIRST_DATA_ROW + ei);

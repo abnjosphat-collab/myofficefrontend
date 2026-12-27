@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildMonthDayRows } from './calcTotals';
 import { autoPopulateMonthRows, pendingFootnoteText, pendingForDay, pendingMonthTotals, pendingSummaryText } from './autoPopulate';
-import type { ShiftAssignment } from '@/app/shifts/types';
+import type { ShiftAssignment } from '@/lib/shiftTypes';
 
 describe('autoPopulateMonthRows', () => {
   it('marks approved leave days with day_status from the Leaves module', () => {

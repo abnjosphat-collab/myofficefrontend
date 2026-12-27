@@ -87,19 +87,44 @@ function TimesheetsContent() {
   const openDownload = (preset: { scope: 'combined' | 'individual'; empId: string } | null) => { setDownloadPreset(preset); setShowDownload(true); };
 
   // Leaves and overtime store the human employee number; timesheets use the database id. This is the join between them.
-  const employeeIdByHuman = useMemo(() => { const m = new Map<string, string>(); allEmployees.forEach(e => { if (e.employeeId) m.set(normalizeTimesheetEmployeeCode(e.employeeId), e.id); }); return m; }, [allEmployees]);
+  // A mine number held by two register rows is ambiguous (F-6): code-based joins refuse it instead of guessing.
+  const employeeIdentity = useMemo(() => {
+    const m = new Map<string, string>();
+    const ambiguous = new Set<string>();
+    allEmployees.forEach(e => {
+      if (!e.employeeId) return;
+      const code = normalizeTimesheetEmployeeCode(e.employeeId);
+      if (!code) return;
+      const prev = m.get(code);
+      if (prev && prev !== e.id) ambiguous.add(code);
+      else m.set(code, e.id);
+    });
+    return { employeeIdByHuman: m, ambiguousHumanCodes: ambiguous };
+  }, [allEmployees]);
+  const { employeeIdByHuman, ambiguousHumanCodes } = employeeIdentity;
   // The grid's data: real saved timesheets with approved leave and overtime laid over them. A real entry always wins; the overlay only fills gaps or adds on top.
-  const effectiveTimesheets = useMemo(() => mergeEffectiveTimesheets({
-    timesheets, approvedLeaves, approvedOvertime, shiftAssignments, dayStrs: periodDateStrs, rosterIds, employeeIdByHuman, leaveTypeToStatus: LEAVE_TYPE_TO_STATUS, statusLabel: status => statusMeta(status).label,
-  }), [timesheets, approvedLeaves, approvedOvertime, shiftAssignments, employeeIdByHuman, rosterIds, periodDateStrs]);
+  // Module records that cannot be matched to Personnel are counted (never named) and surfaced below (F-6).
+  const mergeResult = useMemo(() => {
+    const unresolvedModuleRecords = { leaves: 0, overtime: 0, standby: 0 };
+    const entries = mergeEffectiveTimesheets({
+      timesheets, approvedLeaves, approvedOvertime, shiftAssignments, dayStrs: periodDateStrs, rosterIds, employeeIdByHuman, leaveTypeToStatus: LEAVE_TYPE_TO_STATUS, statusLabel: status => statusMeta(status).label,
+      ambiguousHumanCodes, unresolvedModuleRecords,
+    });
+    return { entries, unresolvedModuleRecords };
+  }, [timesheets, approvedLeaves, approvedOvertime, shiftAssignments, employeeIdByHuman, ambiguousHumanCodes, rosterIds, periodDateStrs]);
+  const effectiveTimesheets = mergeResult.entries;
+  const unresolvedModuleRecords = mergeResult.unresolvedModuleRecords;
+  const unresolvedTotal = unresolvedModuleRecords.leaves + unresolvedModuleRecords.overtime + unresolvedModuleRecords.standby;
+  const unresolvedSignature = `${periodDateStrs[0] ?? ''}:${unresolvedModuleRecords.leaves}/${unresolvedModuleRecords.overtime}/${unresolvedModuleRecords.standby}`;
+  const [dismissedUnresolved, setDismissedUnresolved] = usePersistentState('ts_unmatched_module_dismissed_v1', '', asString);
 
   const getHourTotals = useCallback((empId: string) => {
     const emp = allEmployees.find(e => e.id === empId);
     return calcEmployeeTotals(empId, effectiveTimesheets, {
       periodDates: periodDateStrs, applyRegFloorWithoutAbsent: true,
-      nightExtensionByDate: emp ? buildNightExtensionByDate(emp.employeeId, approvedOvertime, emp.id) : undefined,
+      nightExtensionByDate: emp ? buildNightExtensionByDate(emp.employeeId, approvedOvertime, emp.id, ambiguousHumanCodes) : undefined,
     });
-  }, [effectiveTimesheets, periodDateStrs, allEmployees, approvedOvertime]);
+  }, [effectiveTimesheets, periodDateStrs, allEmployees, approvedOvertime, ambiguousHumanCodes]);
 
   const entryKeys = useMemo(() => new Set(effectiveTimesheets.map(ts => `${ts.employee_id}:${ts.date}`)), [effectiveTimesheets]);
   const selectedPerson = rosterEmployees.find(e => e.id === personId) ?? rosterEmployees[0] ?? null;
@@ -221,6 +246,16 @@ function TimesheetsContent() {
         </Notice>
       )}
 
+      {!loading && !initialUnavailable && unresolvedTotal > 0 && dismissedUnresolved !== unresolvedSignature && (
+        <Notice tone="warning" title={`${unresolvedTotal} module ${unresolvedTotal === 1 ? 'record' : 'records'} could not be matched to Personnel`} action={<Button size="sm" variant="ghost" aria-label="Dismiss the unmatched-records notice" onClick={() => setDismissedUnresolved(unresolvedSignature)}>Dismiss</Button>}>
+          {[
+            unresolvedModuleRecords.leaves > 0 && `${unresolvedModuleRecords.leaves} leave`,
+            unresolvedModuleRecords.overtime > 0 && `${unresolvedModuleRecords.overtime} overtime`,
+            unresolvedModuleRecords.standby > 0 && `${unresolvedModuleRecords.standby} standby`,
+          ].filter(Boolean).join(', ')} {unresolvedTotal === 1 ? 'record is' : 'records are'} not shown on this timesheet. The mine number matches nobody in Personnel (or more than one person) — fix it in Personnel, Leaves, Overtime or Shifts.
+        </Notice>
+      )}
+
       {!loading && !initialUnavailable && (
         <>
           <Toolbar inline={2} filtered={search !== ''} onClear={() => setSearch('')}>
@@ -264,7 +299,7 @@ function TimesheetsContent() {
                     <Field label="Employee" className="w-64">
                       <Select aria-label="Employee" value={selectedPerson.id} onValueChange={v => { setPersonId(v); setCursor(c => (c && c.employeeId === v ? c : null)); }} options={rosterEmployees.map(e => ({ value: e.id, label: e.name }))} />
                     </Field>
-                    <NecPersonView employee={selectedPerson} period={activePeriod} days={days} entries={effectiveTimesheets} approvedLeaves={approvedLeaves} approvedOvertime={approvedOvertime} totals={getHourTotals(selectedPerson.id)} onEditDay={(day, entry) => openEditor(selectedPerson, day, entry)} onDownload={() => openDownload({ scope: 'individual', empId: selectedPerson.id })} />
+                    <NecPersonView employee={selectedPerson} period={activePeriod} days={days} entries={effectiveTimesheets} approvedLeaves={approvedLeaves} approvedOvertime={approvedOvertime} totals={getHourTotals(selectedPerson.id)} ambiguousHumanCodes={ambiguousHumanCodes} onEditDay={(day, entry) => openEditor(selectedPerson, day, entry)} onDownload={() => openDownload({ scope: 'individual', empId: selectedPerson.id })} />
                   </div>
                 ) : <EmptyState icon="employees" title="No employees on this roster" description="Set NEC employment on the Personnel page and they appear here on their own." />
               ) : (
@@ -282,7 +317,7 @@ function TimesheetsContent() {
               <div className="order-first xl:order-none xl:sticky xl:top-4">
                 <EntryEditor
                   key={`${editCell.employee.id}:${fmtDate(editCell.date)}`} employee={editCell.employee} date={editCell.date} entry={editCell.entry}
-                  onSave={data => edit.saveEntry(editCell.employee.id, editCell.date, data)} onDelete={editCell.entry?.id ? () => edit.deleteEntry(editCell.entry!.id!) : undefined} onClose={closeEditor}
+                  onSave={data => edit.saveEntry(editCell.employee.id, editCell.date, data, editCell.entry ?? null)} onDelete={editCell.entry?.id ? () => edit.deleteEntry(editCell.entry!.id!) : undefined} onClose={closeEditor}
                   onSaveNext={saveAndNext}
                   onBulk={() => { const emp = editCell.employee; const ds = fmtDate(editCell.date); returnFocusKey.current = null; setEditCell(null); setBulkOpen({ anchor: emp, dates: [ds], ids: [emp.id] }); }}
                 />
@@ -298,7 +333,7 @@ function TimesheetsContent() {
           onSave={entries => edit.bulkSave(entries)} onClear={edit.bulkClear} onClose={() => setBulkOpen(null)}
         />
       )}
-      {showDownload && <DownloadDialog key={downloadPreset ? `preset-${downloadPreset.scope}-${downloadPreset.empId}` : 'default'} employees={rosterEmployees} timesheets={effectiveTimesheets} approvedOvertime={approvedOvertime} getHourTotals={getHourTotals} period={activePeriod} initialScope={downloadPreset?.scope} initialEmpId={downloadPreset?.empId} onClose={() => setShowDownload(false)} />}
+      {showDownload && <DownloadDialog key={downloadPreset ? `preset-${downloadPreset.scope}-${downloadPreset.empId}` : 'default'} employees={rosterEmployees} timesheets={effectiveTimesheets} approvedOvertime={approvedOvertime} getHourTotals={getHourTotals} period={activePeriod} ambiguousHumanCodes={ambiguousHumanCodes} initialScope={downloadPreset?.scope} initialEmpId={downloadPreset?.empId} onClose={() => setShowDownload(false)} />}
       <Dialog open={showNotes} onOpenChange={o => { if (!o) setShowNotes(false); }} size="lg" title="Period notes" description="Context for each person in this period. Kept in this browser only.">
         <PeriodNotes key={notesKeyFor(activePeriod)} storageKey={notesKeyFor(activePeriod)} people={rosterEmployees} />
       </Dialog>

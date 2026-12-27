@@ -13,7 +13,7 @@ import { apiListGeneration, forgetApiSnapshot, freshApiSnapshot, rememberApiSnap
 import { ApiListScope } from '@/lib/apiListScope';
 import { toast } from 'sonner';
 import { toLocalISODate } from '@/lib/dates';
-import type { ShiftAssignment } from '@/app/shifts/types';
+import type { ShiftAssignment } from '@/lib/shiftTypes';
 import type { ApprovedLeaveRecord, ApprovedOvertimeRecord, Employee, Period, TimesheetEntry } from './types';
 import { periodUsesUnsignedModuleRecords } from './necModuleBatch';
 import { moduleRecordIncluded } from './moduleApproval';

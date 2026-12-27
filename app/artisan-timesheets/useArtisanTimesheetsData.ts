@@ -7,7 +7,7 @@
 import { api } from '@/lib/apiClient';
 import { retryTransient } from '@/lib/transientRetry';
 import { useApiList } from '@/lib/useApiList';
-import type { ShiftAssignment } from '@/app/shifts/types';
+import type { ShiftAssignment } from '@/lib/shiftTypes';
 import type { ApprovedLeaveRecord, ApprovedOvertimeRecord } from '@/app/timesheets/types';
 import { staffFrom, type Sources, type Staff } from './artisanLogic';
 import type { ArtisanTimesheetRecord, ArtisanTimesheetSummary } from './types';

@@ -18,7 +18,8 @@ export function calcCalendarLeaveDays(start?: string | null, end?: string | null
   return Math.round((e.getTime() - s.getTime()) / 86400000) + 1;
 }
 
-/** True for Mon–Fri that are not Zimbabwe public holidays. */
+/** Leave working day: Mon–Fri excluding Zimbabwe public holidays (entitlement counting).
+ *  Contrast timesheet completion weekdays (app/timesheets/completion.ts), which include holidays. */
 export function isWorkingLeaveDay(dateStr: string): boolean {
   const d = parseISODate(dateStr);
   const dow = d.getDay();

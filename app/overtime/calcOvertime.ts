@@ -2,6 +2,7 @@
 // (per-employee daily/weekly rollup) and the Similar-Reason grouping heuristic, split out
 // of page.tsx per the "extract + test business logic" standard (app/timesheets/calcTotals.ts
 // precedent). Previously inline in page.tsx with no test coverage at all.
+import { calcHours } from '@/lib/calcHours';
 import type { EmployeeLookup } from '@/hooks/useLookups';
 import { defaultDayShiftTimes } from '@/lib/shiftTimePresets';
 import { zimHolidayName } from '@/lib/zimHolidays';
@@ -94,16 +95,9 @@ export function isFutureOvertimeDate(dateStr?: string, now: Date = new Date()): 
   return new Date(day.y, day.mo - 1, day.d).getTime() > today.getTime();
 }
 
-export function calcHours(start?: string, end?: string): number {
-  if (!start || !end) return 0;
-  const [sh, sm] = start.split(':').map(Number);
-  const [eh, em] = end.split(':').map(Number);
-  let diff = (eh * 60 + em) - (sh * 60 + sm);
-  // Overnight job — end time is on the next day (e.g. 23:00 -> 00:00 is a
-  // continuous 1-hour shift, not "start after end").
-  if (diff < 0) diff += 24 * 60;
-  return Math.max(0, diff / 60);
-}
+// calcHours now lives in lib/calcHours.ts (F-3 shared helper); re-exported so
+// existing overtime callers keep their import path and behaviour.
+export { calcHours };
 
 // ─── WEEKLY SUMMARY (per-employee daily/weekly rollup) ────────────────────────
 // Replaces the fragile manual-Excel workflow: a week spanning two months used to
