@@ -1,29 +1,30 @@
-// app/timesheets/page.tsx — the NEC timesheets: one row for each person on the NEC roster and one cell for each day of the NEC
-// cycle, with leave and overtime from the other modules laid over what was entered; opening a person (their name in the roster)
-// shows their period as day cards or a quick-view table in a dialog, like an artisan's month. Enter a day, fill across days,
-// assign shifts in bulk (with undo), see each person's totals, and download the result as Excel or PDF. Period
-// notes live in their own dialog and stay in this browser; the roster itself is exactly the register (NEC, not archived). The payroll rules (the 208 cap,
-// overtime buckets, night allowance) are in
-// calcTotals and are unchanged.
+// app/timesheets/page.tsx — the NEC timesheets workspace: the crew grid and one person's period are two views of the same page
+// (a labelled switch, or a person's name), sharing the period, the search and the day editor beside them. One row for each person
+// on the NEC roster and one cell for each day of the NEC cycle, with leave and overtime from the other modules laid over what was
+// entered. Enter a day, jump to the next missing day, fill across days, assign shifts in bulk (with undo), see each person's
+// totals in their view, and download the result as Excel or PDF. Period notes live in their own dialog and stay in this browser;
+// the roster itself is exactly the register (NEC, not archived). The payroll rules (the 208 cap, overtime buckets, night
+// allowance) are in calcTotals and are unchanged.
 // Salaried artisans have their own module (artisan-timesheets); this page lists NEC employment types only.
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { toast } from 'sonner';
 import { AppShell } from '@/components/app-shell';
-import { Button, Dialog, EmptyState, ExportButton, Field, IconButton, Notice, PageHeader, SearchField, Select, Textarea, Toolbar, MoreMenu, LoadingPulse, asString, usePersistentState } from '@/components/ui-system';
+import { Button, Dialog, EmptyState, ExportButton, Field, IconButton, Notice, PageHeader, SearchField, Segmented, Select, Textarea, Toolbar, MoreMenu, LoadingPulse, asString, cn, useMediaQuery, usePersistentState } from '@/components/ui-system';
+import { formatFullDate } from '@/lib/format';
 import { BulkAssignDialog } from './BulkAssignDialog';
 import { calcEmployeeTotals, buildNightExtensionByDate } from './calcTotals';
-import { countPeriodCompletion } from './completion';
+import { findNextMissingDay } from './completion';
 import { DownloadDialog } from './DownloadDialog';
 import { normalizeTimesheetEmployeeCode } from './employeeCode';
-import { EntryDialog } from './EntryDialog';
+import { EntryEditor } from './EntryEditor';
 import { mergeEffectiveTimesheets } from './mergeEffectiveTimesheets';
 import { NecPersonView } from './NecPersonView';
-import { ModuleApprovalIndicator } from './ModuleApprovalIndicator';
 import { NecScanImportPanel } from './necImport/NecScanImportPanel';
 import { TimesheetGrid } from './TimesheetGrid';
 import { LEAVE_TYPE_TO_STATUS, RETIRED_ROSTER_KEYS, fmtDate, defaultPeriodMonth, fmtPeriod, getDays, getNECPeriod, missingEmploymentType, necRosterIds, notesKeyFor, statusMeta } from './timesheetMeta';
-import type { EditCell, Employee, Period } from './types';
+import type { EditCell, Employee, Period, TimesheetEntry } from './types';
 import { useTimesheetEditing } from './useTimesheetEditing';
 import { useTimesheetsData } from './useTimesheetsData';
 
@@ -54,7 +55,18 @@ function TimesheetsContent() {
   const [showImport, setShowImport] = useState(false);
   const [bulkOpen, setBulkOpen] = useState<{ anchor: Employee; dates?: string[]; ids?: string[] } | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
-  const [personDetail, setPersonDetail] = useState<Employee | null>(null);
+  // One workspace, two views. Until the clerk picks one, narrow screens start on the person list and wide ones on the crew grid.
+  const narrow = useMediaQuery('(max-width: 760px)');
+  const [view, setView] = useState<'crew' | 'person' | null>(null);
+  const resolvedView = view ?? (narrow ? 'person' : 'crew');
+  const [personId, setPersonId] = useState<string | null>(null);
+  const [cursor, setCursor] = useState<{ employeeId: string; dateStr: string } | null>(null);
+  const [missingNote, setMissingNote] = useState<string | null>(null);
+  const returnFocusKey = useRef<string | null>(null);
+  const gridScrollRef = useRef<HTMLDivElement | null>(null);
+  const setGridScrollEl = useCallback((el: HTMLDivElement | null) => { gridScrollRef.current = el; }, []);
+  const savedGridScroll = useRef<{ top: number; left: number } | null>(null);
+  const todayStr = fmtDate(new Date());
   const [showNotes, setShowNotes] = useState(false);
   const [downloadPreset, setDownloadPreset] = useState<{ scope: 'combined' | 'individual'; empId: string } | null>(null);
 
@@ -89,10 +101,77 @@ function TimesheetsContent() {
     });
   }, [effectiveTimesheets, periodDateStrs, allEmployees, approvedOvertime]);
 
-  const summary = useMemo(() => {
-    const tot = rosterEmployees.reduce((a, e) => { const t = getHourTotals(e.id); return { actual: a.actual + t.actual, reg: a.reg + t.reg, ot15: a.ot15 + t.ot15, ot20: a.ot20 + t.ot20, night: a.night + t.nightAllowanceBonus, standby: a.standby + t.standbyBonus }; }, { actual: 0, reg: 0, ot15: 0, ot20: 0, night: 0, standby: 0 });
-    return { ...tot, ...countPeriodCompletion(rosterIds, days, effectiveTimesheets) };
-  }, [getHourTotals, rosterEmployees, rosterIds, days, effectiveTimesheets]);
+  const entryKeys = useMemo(() => new Set(effectiveTimesheets.map(ts => `${ts.employee_id}:${ts.date}`)), [effectiveTimesheets]);
+  const selectedPerson = rosterEmployees.find(e => e.id === personId) ?? rosterEmployees[0] ?? null;
+
+  const switchView = (next: 'crew' | 'person') => {
+    if (next === 'person' && resolvedView === 'crew' && gridScrollRef.current) {
+      savedGridScroll.current = { top: gridScrollRef.current.scrollTop, left: gridScrollRef.current.scrollLeft };
+    }
+    setView(next);
+    setMissingNote(null);
+  };
+  // Coming back to the crew grid puts it where the clerk left it.
+  useEffect(() => {
+    if (resolvedView !== 'crew' || !savedGridScroll.current) return;
+    const s = savedGridScroll.current;
+    savedGridScroll.current = null;
+    const raf = requestAnimationFrame(() => { const el = gridScrollRef.current; if (el) { el.scrollTop = s.top; el.scrollLeft = s.left; } });
+    return () => cancelAnimationFrame(raf);
+  }, [resolvedView]);
+
+  // Every period change goes through here, so no editor, cursor or stale note carries across periods.
+  const changePeriod = (m: Date) => { setCurrentMonth(m); setEditCell(null); setCursor(null); setMissingNote(null); };
+
+  const openEditor = (employee: Employee, date: Date, entry?: TimesheetEntry) => {
+    setCursor({ employeeId: employee.id, dateStr: fmtDate(date) });
+    returnFocusKey.current = `${employee.id}:${fmtDate(date)}`;
+    setEditCell({ employee, date, entry });
+  };
+  const closeEditor = () => {
+    setEditCell(null);
+    const focusKey = returnFocusKey.current;
+    returnFocusKey.current = null;
+    if (focusKey) requestAnimationFrame(() => { document.querySelector<HTMLElement>(`[data-cell-key="${focusKey}"]`)?.focus(); });
+  };
+  const goNextMissing = () => {
+    const target = findNextMissingDay({
+      employees: rosterEmployees, days, entryKeys, todayStr, cursor,
+      personId: resolvedView === 'person' ? (selectedPerson?.id ?? null) : null,
+    });
+    if (!target) {
+      setMissingNote(resolvedView === 'person' && selectedPerson ? `No missing working days for ${selectedPerson.name.split(' ')[0]} in this period.` : 'No missing working days in this period.');
+      return;
+    }
+    const emp = rosterEmployees[target.employeeIndex];
+    const day = days[target.dayIndex];
+    setMissingNote(`Next missing: ${emp.name}, ${formatFullDate(day)}.`);
+    if (resolvedView === 'crew') {
+      requestAnimationFrame(() => {
+        const container = gridScrollRef.current;
+        const cell = document.querySelector<HTMLElement>(`[data-cell-key="${emp.id}:${target.dateStr}"]`);
+        if (container && cell) {
+          const cr = container.getBoundingClientRect(); const r = cell.getBoundingClientRect();
+          container.scrollBy({ left: r.left - cr.left - (cr.width - r.width) / 2, top: r.top - cr.top - (cr.height - r.height) / 2, behavior: 'smooth' });
+        }
+      });
+    }
+    openEditor(emp, day, undefined);
+  };
+  const saveAndNext = () => {
+    if (!editCell) return;
+    const emp = editCell.employee;
+    const target = findNextMissingDay({
+      employees: rosterEmployees, days, entryKeys, todayStr,
+      cursor: { employeeId: emp.id, dateStr: fmtDate(editCell.date) }, personId: emp.id,
+    });
+    if (!target) {
+      toast.info(`No more missing working days for ${emp.name.split(' ')[0]}.`);
+      closeEditor();
+      return;
+    }
+    openEditor(emp, days[target.dayIndex], undefined);
+  };
   const selectedRoll = useMemo(() => {
     const sel = rosterEmployees.filter(e => selectedIds.has(e.id));
     if (sel.length === 0) return null;
@@ -100,7 +179,6 @@ function TimesheetsContent() {
   }, [rosterEmployees, selectedIds, getHourTotals]);
 
   const edit = useTimesheetEditing({ timesheets, setTimesheets, effectiveTimesheets });
-  const payable = summary.reg + summary.ot15 + summary.ot20 + summary.night + summary.standby;
 
   const toggleEmployee = useCallback((id: string) => setSelectedIds(prev => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; }), []);
   const toggleAll = useCallback(() => setSelectedIds(prev => (rosterEmployees.length > 0 && rosterEmployees.every(e => prev.has(e.id)) ? new Set() : new Set(rosterEmployees.map(e => e.id)))), [rosterEmployees]);
@@ -113,7 +191,7 @@ function TimesheetsContent() {
 
   const initialUnavailable = Boolean(loadError) && allEmployees.length === 0;
   const unavailable = loading || initialUnavailable;
-  const shiftMonth = (by: number) => setCurrentMonth(d => new Date(d.getFullYear(), d.getMonth() + by, 1));
+  const shiftMonth = (by: number) => changePeriod(new Date(currentMonth.getFullYear(), currentMonth.getMonth() + by, 1));
 
   return (
     <div className="flex flex-col gap-4">
@@ -122,11 +200,11 @@ function TimesheetsContent() {
         description={`NEC roster, ${fmtPeriod(activePeriod)}.`}
         actions={(
           <>
+            <ExportButton label="Download" onPress={() => openDownload(null)} disabled={unavailable} />
             <MoreMenu items={[
               { label: 'Import scans', icon: 'documents' as const, disabled: unavailable, onSelect: () => setShowImport(true) },
               { label: 'Period notes', icon: 'edit' as const, disabled: unavailable || rosterEmployees.length === 0, onSelect: () => setShowNotes(true) },
             ]} />
-            <Button variant="primary" icon="calendar" title="Fill or clear shifts for many people and days at once" disabled={unavailable || rosterEmployees.length === 0} onClick={() => setBulkOpen({ anchor: rosterEmployees[0] })}>Bulk assign shifts</Button>
           </>
         )}
       />
@@ -145,24 +223,25 @@ function TimesheetsContent() {
 
       {!loading && !initialUnavailable && (
         <>
-          <Toolbar inline={2} filtered={search !== ''} onClear={() => setSearch('')} trailing={(
-            <ExportButton label="Download" onPress={() => openDownload(null)} disabled={unavailable} />
-          )}>
-            <div className="flex items-center gap-1.5">
+          <Toolbar inline={2} filtered={search !== ''} onClear={() => setSearch('')}>
+            <div className="flex flex-wrap items-center gap-1.5">
               <IconButton icon="chevron-left" variant="outline" label="Previous period" onClick={() => shiftMonth(-1)} />
               <div className="min-w-36 text-center"><p className="font-sans text-label font-semibold text-ink">{fmtPeriod(activePeriod)}</p><p className="font-sans text-caption text-ink-muted">{days.length} days, 13th to the 12th</p></div>
               <IconButton icon="chevron-right" variant="outline" label="Next period" onClick={() => shiftMonth(1)} />
-              <Button variant="ghost" onClick={() => setCurrentMonth(defaultPeriodMonth())}>Current period</Button>
+              <Select aria-label="Jump to period" className="w-64 max-w-full" value={fmtDate(currentMonth)} onValueChange={v => changePeriod(new Date(`${v}T00:00:00`))}
+                options={[-2, -1, 0, 1, 2].map(off => { const m = new Date(currentMonth.getFullYear(), currentMonth.getMonth() + off, 1); return { value: fmtDate(m), label: fmtPeriod(getNECPeriod(m)) }; })} />
+              {fmtDate(currentMonth) !== fmtDate(defaultPeriodMonth()) && <Button variant="ghost" onClick={() => changePeriod(defaultPeriodMonth())}>Current period</Button>}
             </div>
             <SearchField value={search} onValueChange={setSearch} placeholder="Search name, position or department" wrapperClassName="min-w-48 max-w-md flex-1" />
             <Select aria-label="Sort by" className="w-44" value={sortBy} onValueChange={v => setSortBy(v === 'dept' ? 'dept' : 'name')} options={[{ value: 'name', label: 'Sort by name' }, { value: 'dept', label: 'Sort by department' }]} />
+            <Segmented label="View" value={resolvedView} onValueChange={v => switchView(v === 'person' ? 'person' : 'crew')} options={[{ value: 'crew', label: 'Crew' }, { value: 'person', label: 'Person' }]} />
           </Toolbar>
-          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 font-sans text-caption text-ink-muted" role="status">
-            <span className="tabular">Payable <strong className="text-ink">{payable.toFixed(1)}h</strong> · {summary.filled} of {summary.possible} days filled</span>
-            <span aria-hidden>·</span>
-            <span>Leaves and overtime</span>
-            <ModuleApprovalIndicator approval={{ approved: 1, pending: 1 }} legend />
-          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button variant="secondary" disabled={unavailable || rosterEmployees.length === 0} onClick={goNextMissing}>Next missing day</Button>
+            <span role="status" aria-live="polite" className="font-sans text-caption text-ink-muted">{missingNote ?? 'Jumps to the next working day with no entry.'}</span>
+            <span className="flex-1" />
+            <Button variant="primary" icon="calendar" title="Fill or clear shifts for many people and days at once" disabled={unavailable || rosterEmployees.length === 0} onClick={() => setBulkOpen({ anchor: rosterEmployees[0] })}>Bulk assign shifts</Button>
+          </div>
 
       {selectedIds.size > 0 && (
         <section aria-label="Selected employees" className="flex flex-col gap-2 rounded-control border border-line bg-action-soft px-4 py-3">
@@ -177,22 +256,42 @@ function TimesheetsContent() {
         </section>
       )}
 
-            <TimesheetGrid
-              employees={rosterEmployees} timesheets={effectiveTimesheets} days={days} getHourTotals={getHourTotals}
-              onCellClick={(emp, day, entry) => setEditCell({ employee: emp, date: day, entry })} onQuickAdd={edit.quickAdd} onQuickRemove={edit.quickRemove}
-              onBulkAssign={emp => setBulkOpen({ anchor: emp, ids: [emp.id] })} onBulkDay={openBulkForDay} onFillDays={edit.fillDays} onOpenPerson={emp => setPersonDetail(emp)}
-              selectedEmployeeIds={selectedIds} onToggleEmployeeSelect={toggleEmployee} onToggleAllEmployeeSelect={toggleAll}
-            />
+          <div className={cn('grid grid-cols-1 items-start gap-4', editCell && 'xl:grid-cols-[minmax(0,1fr)_22rem]')}>
+            <div className="min-w-0 overflow-x-clip">
+              {resolvedView === 'person' ? (
+                selectedPerson ? (
+                  <div className="flex flex-col gap-3">
+                    <Field label="Employee" className="w-64">
+                      <Select aria-label="Employee" value={selectedPerson.id} onValueChange={v => { setPersonId(v); setCursor(c => (c && c.employeeId === v ? c : null)); }} options={rosterEmployees.map(e => ({ value: e.id, label: e.name }))} />
+                    </Field>
+                    <NecPersonView employee={selectedPerson} period={activePeriod} days={days} entries={effectiveTimesheets} approvedLeaves={approvedLeaves} approvedOvertime={approvedOvertime} totals={getHourTotals(selectedPerson.id)} onEditDay={(day, entry) => openEditor(selectedPerson, day, entry)} onDownload={() => openDownload({ scope: 'individual', empId: selectedPerson.id })} />
+                  </div>
+                ) : <EmptyState icon="employees" title="No employees on this roster" description="Set NEC employment on the Personnel page and they appear here on their own." />
+              ) : (
+                <TimesheetGrid
+                  employees={rosterEmployees} timesheets={effectiveTimesheets} days={days} getHourTotals={getHourTotals}
+                  onCellClick={(emp, day, entry) => openEditor(emp, day, entry)} onQuickAdd={edit.quickAdd} onQuickRemove={edit.quickRemove}
+                  onBulkAssign={emp => setBulkOpen({ anchor: emp, ids: [emp.id] })} onBulkDay={openBulkForDay} onFillDays={edit.fillDays}
+                  onOpenPerson={emp => { setPersonId(emp.id); switchView('person'); }}
+                  selectedEmployeeIds={selectedIds} onToggleEmployeeSelect={toggleEmployee} onToggleAllEmployeeSelect={toggleAll}
+                  onScrollContainer={setGridScrollEl}
+                />
+              )}
+            </div>
+            {editCell && (
+              <div className="order-first xl:order-none xl:sticky xl:top-4">
+                <EntryEditor
+                  key={`${editCell.employee.id}:${fmtDate(editCell.date)}`} employee={editCell.employee} date={editCell.date} entry={editCell.entry}
+                  onSave={data => edit.saveEntry(editCell.employee.id, editCell.date, data)} onDelete={editCell.entry?.id ? () => edit.deleteEntry(editCell.entry!.id!) : undefined} onClose={closeEditor}
+                  onSaveNext={saveAndNext}
+                  onBulk={() => { const emp = editCell.employee; const ds = fmtDate(editCell.date); returnFocusKey.current = null; setEditCell(null); setBulkOpen({ anchor: emp, dates: [ds], ids: [emp.id] }); }}
+                />
+              </div>
+            )}
+          </div>
         </>
       )}
 
-      {editCell && (
-        <EntryDialog
-          key={`${editCell.employee.id}:${fmtDate(editCell.date)}`} employee={editCell.employee} date={editCell.date} entry={editCell.entry}
-          onSave={data => edit.saveEntry(editCell.employee.id, editCell.date, data)} onDelete={editCell.entry?.id ? () => edit.deleteEntry(editCell.entry!.id!) : undefined} onClose={() => setEditCell(null)}
-          onBulk={() => { const emp = editCell.employee; const ds = fmtDate(editCell.date); setEditCell(null); setBulkOpen({ anchor: emp, dates: [ds], ids: [emp.id] }); }}
-        />
-      )}
       {bulkOpen && (
         <BulkAssignDialog
           initialEmployee={bulkOpen.anchor} allEmployees={rosterEmployees} period={activePeriod} timesheets={effectiveTimesheets} prefillDates={bulkOpen.dates} initialSelectedEmployeeIds={bulkOpen.ids}
@@ -200,9 +299,6 @@ function TimesheetsContent() {
         />
       )}
       {showDownload && <DownloadDialog key={downloadPreset ? `preset-${downloadPreset.scope}-${downloadPreset.empId}` : 'default'} employees={rosterEmployees} timesheets={effectiveTimesheets} approvedOvertime={approvedOvertime} getHourTotals={getHourTotals} period={activePeriod} initialScope={downloadPreset?.scope} initialEmpId={downloadPreset?.empId} onClose={() => setShowDownload(false)} />}
-      <Dialog open={!!personDetail} onOpenChange={o => { if (!o) setPersonDetail(null); }} size="xl" zoomId={personDetail ? `nec:person:${personDetail.id}` : undefined} title={personDetail?.name ?? 'Person'} description={personDetail ? `${fmtPeriod(activePeriod)} · ${personDetail.position}` : undefined}>
-        {personDetail && <NecPersonView employee={personDetail} period={activePeriod} days={days} entries={effectiveTimesheets} approvedLeaves={approvedLeaves} approvedOvertime={approvedOvertime} totals={getHourTotals(personDetail.id)} onEditDay={(day, entry) => setEditCell({ employee: personDetail, date: day, entry })} onDownload={() => openDownload({ scope: 'individual', empId: personDetail.id })} />}
-      </Dialog>
       <Dialog open={showNotes} onOpenChange={o => { if (!o) setShowNotes(false); }} size="lg" title="Period notes" description="Context for each person in this period. Kept in this browser only.">
         <PeriodNotes key={notesKeyFor(activePeriod)} storageKey={notesKeyFor(activePeriod)} people={rosterEmployees} />
       </Dialog>

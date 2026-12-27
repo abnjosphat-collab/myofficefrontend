@@ -139,24 +139,33 @@ export function useTimesheetEditing({ timesheets, setTimesheets, effectiveTimesh
   const quickAdd = async (emp: Employee, day: Date) => { await bulkSave([buildDefaultEntry(emp, day)]); };
   const quickRemove = async (emp: Employee, entry: TimesheetEntry) => { await bulkClear([{ employee_id: parseInt(emp.id), date: entry.date }]); };
 
-  /** Excel-style fill across days: copies normal hours and shift times (or Off) only; overtime and allowances stay on each target, and leave days are protected. */
-  const fillDays = async (emp: Employee, sourceDay: Date, targetDays: Date[], sourceEntry?: TimesheetEntry) => {
+  /** Excel-style fill across days: copies normal hours and shift times (or Off) only; overtime and allowances stay on each target, and leave days are protected.
+   *  With `missingOnly` (the grid drag, keyboard fill and Fill-range dialog), a target that already has any effective entry — saved or
+   *  derived — is kept as it is; deliberate overwrites stay with the day editor and bulk assign. */
+  const fillDays = async (emp: Employee, sourceDay: Date, targetDays: Date[], sourceEntry?: TimesheetEntry, opts?: { missingOnly?: boolean }) => {
     if (targetDays.length === 0) return;
     if (sourceEntry && !canFillFromSource(sourceEntry)) { toast.info('Fill uses normal work hours only: pick a work day (not leave or 2.0×).'); return; }
     const empId = parseInt(emp.id);
     const fillFrom = sourceEntry ? extractFillFromSource(sourceEntry) : extractFillFromSource(buildDefaultEntry(emp, sourceDay) as TimesheetEntry);
     const entries: Entry[] = [];
     let skipped = 0;
+    let kept = 0;
     for (const day of targetDays) {
       const dateStr = fmtDate(day);
       const existing = resolveFillTargetEntry(emp.id, dateStr, timesheets, effectiveTimesheets);
       if (isFillProtectedTarget(existing)) { skipped += 1; continue; }
+      if (opts?.missingOnly && existing) { kept += 1; continue; }
       if (fillFrom.kind === 'off') entries.push(timesheetWritePayload(applyOffFill(fillFrom.status, existing, empId, dateStr)));
       else entries.push(timesheetWritePayload(applyNormalHoursFill(fillFrom.normal, existing, empId, dateStr, fillFrom.kind === 'normal' ? fillFrom.nightAllowance : undefined)));
     }
-    if (entries.length === 0) { toast.info(skipped > 0 ? `No cells filled: ${skipped} protected leave ${plural(skipped, 'day', 'days')} skipped.` : 'Nothing to fill.'); return; }
+    if (entries.length === 0) {
+      const why = [skipped > 0 ? `${skipped} protected leave ${plural(skipped, 'day', 'days')} skipped` : null, kept > 0 ? `${kept} entered ${plural(kept, 'day', 'days')} kept` : null].filter(Boolean).join('; ');
+      toast.info(why ? `No cells filled: ${why}.` : 'Nothing to fill.');
+      return;
+    }
     await bulkSave(entries, { quiet: true });
-    if (skipped > 0) toast.info(`Skipped ${skipped} leave ${plural(skipped, 'day', 'days')} (owned by the Leaves module).`);
+    const notes = [skipped > 0 ? `Skipped ${skipped} leave ${plural(skipped, 'day', 'days')} (owned by the Leaves module).` : null, kept > 0 ? `Kept ${kept} entered ${plural(kept, 'day', 'days')} as they were.` : null].filter(Boolean);
+    notes.forEach(n => toast.info(n!));
   };
 
   return { saveEntry, deleteEntry, bulkSave, bulkClear, quickAdd, quickRemove, fillDays };

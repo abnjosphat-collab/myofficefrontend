@@ -6,7 +6,7 @@
 'use client';
 
 import { useMemo } from 'react';
-import { Button, Fact, FactList, StatusBadge, Tabs, TabsContent, TabsList, TabsTrigger, Tag, usePersistentState } from '@/components/ui-system';
+import { Button, Fact, FactList, StatusBadge, Tabs, TabsContent, TabsList, TabsTrigger, Tag, useMediaQuery, usePersistentState } from '@/components/ui-system';
 import { typeOf } from '@/app/leaves/leaveTypes';
 import { DayBreakdown, type BreakdownRecord } from '@/components/shared/timesheet/DayBreakdown';
 import { DayCard, DayCardsShell, DayHoursList } from '@/components/shared/timesheet/DayCards';
@@ -73,7 +73,9 @@ export function NecPersonView({ employee, period, days, entries, approvedLeaves,
   onEditDay: (day: Date, entry?: TimesheetEntry) => void;
   onDownload: () => void;
 }) {
-  const [daysView, setDaysView] = usePersistentState<'cards' | 'quick'>('myoffice_nec_dayview', 'quick', raw => (raw === 'cards' || raw === 'quick' ? raw : undefined));
+  // Narrow screens start on day cards (the quick-view table is 880px wide and would blow out a phone page); wide screens on the table.
+  const narrow = useMediaQuery('(max-width: 760px)');
+  const [daysView, setDaysView] = usePersistentState<'cards' | 'quick'>('myoffice_nec_dayview', narrow ? 'cards' : 'quick', raw => (raw === 'cards' || raw === 'quick' ? raw : undefined));
   const [summaryOpen, setSummaryOpen] = usePersistentState<boolean>('myoffice_nec_summary_open', false, raw => (typeof raw === 'boolean' ? raw : undefined));
   const mine = normalizeTimesheetEmployeeCode(employee.employeeId);
   const nightExtension = useMemo(() => buildNightExtensionByDate(employee.employeeId, approvedOvertime, employee.id), [employee.employeeId, employee.id, approvedOvertime]);
@@ -163,7 +165,7 @@ export function NecPersonView({ employee, period, days, entries, approvedLeaves,
       key: d.ds,
       cells: [
         <button
-          key="edit" type="button" onClick={() => onEditDay(d.day, d.entry)}
+          key="edit" type="button" data-cell-key={`${employee.id}:${d.ds}`} onClick={() => onEditDay(d.day, d.entry)}
           aria-label={d.entry ? `Edit ${d.label}` : `Add an entry for ${d.label}`}
           title={d.entry ? `Edit ${d.label}` : `Add an entry for ${d.label}`}
           className="focus-ring rounded-control hover:underline"
@@ -193,7 +195,7 @@ export function NecPersonView({ employee, period, days, entries, approvedLeaves,
     <div className="flex flex-col gap-4">
       <div>
         <h2 className="sr-only">{employee.name}, {fmtPeriod(period)}</h2>
-        <FactList columns={3} aria-label="Employee">
+        <FactList columns={1} className="min-[640px]:grid-cols-3" aria-label="Employee">
           <Fact label="Mine number">{employee.employeeId}</Fact>
           <Fact label="Department">{employee.department}</Fact>
           <Fact label="Position">{employee.position}</Fact>
@@ -243,7 +245,7 @@ export function NecPersonView({ employee, period, days, entries, approvedLeaves,
                   {d.entry && <p className="font-sans text-body-sm tabular text-ink-muted">Shift {d.entry.start_time || '—'} – {d.entry.end_time || '—'}</p>}
                   {d.entry?.notes?.trim() && <p className="font-sans text-body-sm text-ink-muted">{d.entry.notes.trim()}</p>}
                   {d.entry && <ModuleApprovalIndicator approval={d.entry._moduleApproval} />}
-                  <div><Button size="sm" icon={d.entry ? 'edit' : 'plus'} onClick={() => onEditDay(d.day, d.entry)}>{d.entry ? 'Edit day' : 'Add entry'}</Button></div>
+                  <div><Button size="sm" icon={d.entry ? 'edit' : 'plus'} data-cell-key={`${employee.id}:${d.ds}`} onClick={() => onEditDay(d.day, d.entry)}>{d.entry ? 'Edit day' : 'Add entry'}</Button></div>
                 </DayCard>
               );
             })}
