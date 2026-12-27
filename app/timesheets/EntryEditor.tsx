@@ -1,5 +1,6 @@
 // app/timesheets/EntryEditor.tsx — one person's one day, edited in a side panel beside the roster or person view (never a modal
-// stacked over another surface): Standard and Off first, then the status, shift times (the hours, night hours and night allowance
+// stacked over another surface): one day-choice control (Standard shift, Off, or Other — the full status list revealed only
+// there), one outcome line saying what the choice credits, then shift times (the hours, night hours and night allowance
 // follow the times), standby and notes revealed below. Overtime itself is not typed here: it comes from the Overtime module, and
 // stored callout overtime shows read-only and is kept as it is. Opening a derived (unsaved) cell pre-fills this, and saving turns
 // it into a real entry. A refused save stays in the panel with its reason and the draft intact; "Save and next" moves straight to
@@ -8,7 +9,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { Button, Checkbox, Fact, FactList, FactSection, Field, IconButton, Input, Notice, Select, StatusBadge, useConfirm } from '@/components/ui-system';
+import { Button, Checkbox, Fact, FactList, FactSection, Field, IconButton, Input, Notice, Segmented, Select, StatusBadge, useConfirm } from '@/components/ui-system';
 import { ShiftTimeRange } from '@/components/shared/ShiftTimeRange';
 import { TIMESHEET_BULK_SHIFT_PRESETS } from '@/lib/shiftTimePresets';
 import { recordShiftTimeUsage } from '@/lib/shiftTimePresetsPersonal';
@@ -47,12 +48,32 @@ export function EntryEditor({ employee, date, entry, onSave, onDelete, onClose, 
   const calloutHours = parseFloat(form.callout_overtime_hours) || 0;
   const calloutCount = parseInt(form.callout_count, 10) || 0;
   const hasCallouts = calloutHours > 0 || calloutCount > 0;
-  // The two everyday choices first: this role's standard shift, and Off. The Status select below still covers the rest.
   const stdHours = normalShiftHours(employee.position);
   const stdEnd = normalShiftEnd(stdHours);
-  const isStandard = !LEAVE_STATUSES.has(form.status) && !ZERO_HOUR_STATUSES.has(form.status) && form.start_time === '07:00' && form.end_time === stdEnd;
+  // A worked day on this role's standard times (a paid holiday carries standard-looking times but is not a worked day).
+  const workedStandard = (f: EntryForm) => !LEAVE_STATUSES.has(f.status) && !ZERO_HOUR_STATUSES.has(f.status) && f.status !== 'holiday_paid' && f.start_time === '07:00' && f.end_time === stdEnd;
   const applyStandard = () => { setSaveError(null); setForm(f => settle({ ...f, status: DOUBLE_TIME_STATUSES.has(f.status) ? f.status : 'work', start_time: '07:00', end_time: stdEnd })); };
   const applyOff = () => { setSaveError(null); setForm(f => withStatus(f, 'off')); };
+  // One home for the day choice: Standard, Off, or Other (the full status list). The intent is derived from the draft —
+  // standard times on a worked day is Standard, status Off is Off, everything else is Other — so the pressed segment
+  // always tells the truth about the draft. Other reveals the Status select, which also stays visible whenever the
+  // draft already is an Other day (leave, absent, a paid or worked holiday, custom times).
+  const intent: 'standard' | 'off' | 'other' = form.status === 'off' ? 'off' : workedStandard(form) ? 'standard' : 'other';
+  const [showTypes, setShowTypes] = useState(false);
+  const typesVisible = intent === 'other' || showTypes;
+  // The segment the control shows: opening Other marks Other pressed even while the draft is still a standard day.
+  const segValue: 'standard' | 'off' | 'other' = showTypes ? 'other' : intent;
+  const landsOnPrimary = (next: EntryForm) => next.status === 'off' || workedStandard(next);
+  const pickIntent = (value: 'standard' | 'off' | 'other') => {
+    if (value === 'standard') { setShowTypes(false); applyStandard(); }
+    else if (value === 'off') { setShowTypes(false); applyOff(); }
+    else setShowTypes(true);
+  };
+  const pickStatus = (status: StatusKey) => {
+    const next = withStatus(form, status);
+    setForm(next);
+    if (landsOnPrimary(next)) setShowTypes(false);
+  };
 
   useEffect(() => { headingRef.current?.focus(); }, []);
 
@@ -93,26 +114,31 @@ export function EntryEditor({ employee, date, entry, onSave, onDelete, onClose, 
       </div>
 
       <div className="flex flex-col gap-4">
-        {holiday && <Notice tone="info" icon="calendar" title={`Zimbabwe public holiday: ${holiday}`}>{form.status === 'holiday_paid' ? 'Not worked, so 8 regular hours are credited. Enter shift times, or choose PPH, if they worked it.' : 'Worked on the holiday: the normal shift hours stay in Normal, and every hour worked also counts at 2.0×.'}</Notice>}
+        {holiday && <Notice tone="info" icon="calendar" title={`Zimbabwe public holiday: ${holiday}`}>{form.status === 'holiday_paid' ? 'If they worked it, choose PPH (worked holiday) as the day type.' : 'Enter the actual shift times for the hours worked.'}</Notice>}
         {entry?._auto && <Notice tone="info" title="Derived day">{`This day comes from ${derivedSource(entry._auto)} and is not saved yet. Saving makes it the timesheet entry for the day.`}</Notice>}
-        <div className="grid grid-cols-2 gap-2" role="group" aria-label="Quick entry">
-          <Button type="button" variant={isStandard ? 'primary' : 'secondary'} aria-pressed={isStandard} aria-label={`Standard shift, 07:00 to ${stdEnd}`} onClick={applyStandard} disabled={busy}>
-            <span className="flex flex-col items-start"><span className="font-medium">Standard shift</span><span className="text-caption opacity-80">07:00–{stdEnd} · {stdHours}h</span></span>
-          </Button>
-          <Button type="button" variant={form.status === 'off' ? 'primary' : 'secondary'} aria-pressed={form.status === 'off'} aria-label="Off, no hours" onClick={applyOff} disabled={busy}>
-            <span className="flex flex-col items-start"><span className="font-medium">Off</span><span className="text-caption opacity-80">0 hours</span></span>
-          </Button>
-        </div>
-        <Field label="Status">
-          <Select aria-label="Status" value={form.status} onValueChange={v => setForm(f => withStatus(f, v as StatusKey))} options={OPTIONS} disabled={busy} />
-        </Field>
-        {LEAVE_STATUSES.has(form.status) && <p className="font-sans text-body-sm text-ink-muted">8 hours are credited for {statusMeta(form.status).label}.</p>}
+        <fieldset disabled={busy} className="m-0 flex flex-col gap-3 border-0 p-0">
+          <Segmented
+            label="Day choice: standard shift, off, or another day type"
+            value={segValue}
+            onValueChange={pickIntent}
+            options={[{ value: 'standard', label: 'Standard shift' }, { value: 'off', label: 'Off' }, { value: 'other', label: 'Other' }]}
+            className="w-full [&>button]:flex-1 [&>button]:justify-center"
+          />
+          {typesVisible && (
+            <Field label="Status">
+              <Select aria-label="Status" value={form.status} onValueChange={v => pickStatus(v as StatusKey)} options={OPTIONS} disabled={busy} />
+            </Field>
+          )}
+        </fieldset>
         {dt && <p className="font-sans text-body-sm text-ink-muted">{form.status === 'holiday' ? <>The normal shift hours stay in Normal, and every hour worked also counts as <strong className="text-ink">2.0× (double time)</strong>. Enter the actual shift times.</> : <>All hours worked count as <strong className="text-ink">2.0× (double time)</strong>. Enter the actual shift times.</>}</p>}
-        {ZERO_HOUR_STATUSES.has(form.status) && <p className="font-sans text-body-sm text-ink-muted">0 hours recorded: {statusMeta(form.status).label} days are not credited.</p>}
+        {!dt && LEAVE_STATUSES.has(form.status) && <p className="font-sans text-body-sm text-ink-muted">8 hours are credited for {statusMeta(form.status).label}.</p>}
+        {!dt && form.status === 'holiday_paid' && <p className="font-sans text-body-sm text-ink-muted">8 hours credited — the holiday was not worked.</p>}
+        {!dt && ZERO_HOUR_STATUSES.has(form.status) && <p className="font-sans text-body-sm text-ink-muted">0 hours recorded: {statusMeta(form.status).label} days are not credited.</p>}
+        {!dt && intent === 'standard' && <p className="font-sans text-body-sm text-ink-muted">{form.start_time}–{form.end_time} · {stdHours} hours</p>}
 
         {!ZERO_HOUR_STATUSES.has(form.status) && form.status !== 'holiday_paid' && (
           <section aria-label="Shift" className="flex flex-col gap-3 rounded-card border border-line bg-surface-subtle p-4">
-            <h3 className="font-sans text-label font-semibold text-ink">{dt ? 'Shift (all hours at double time)' : 'Shift'}</h3>
+            <h3 className="font-sans text-label font-semibold text-ink">Shift</h3>
             <ShiftTimeRange start={form.start_time} end={form.end_time} builtin={TIMESHEET_BULK_SHIFT_PRESETS} onChange={(s, e) => setForm(f => withTimes(f, s, e))} startError={timeError || undefined} />
             {form.nightshift_hours > 0 && <p className="font-sans text-caption text-ink-muted">{form.nightshift_hours.toFixed(2)}h between 18:00 and 06:00 count as night allowance. Overtime from the Overtime module that extends this shift adds its night-window hours too; callout hours are kept separately.</p>}
           </section>
