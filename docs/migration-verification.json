@@ -238,8 +238,8 @@
     "/compressors": {
       "status": "verified",
       "date": "2026-12-17",
-      "scope": "Rendered with a fixture session and mocked API at 1440 and 390 px (screenshots inspected: floor, hovered pod, unit drawer with a reading typed, phone); no horizontal overflow at either width; axe WCAG 2.1 AA clean on the floor and with the drawer open; route spec covers pods incl. a legacy record with no totals, a failed history load, invalid and valid reading, status change. No live data. Re-verified 17 Dec 2026 (system-workflow audit Wave 1): route spec ALL CHECKS PASSED on a local production build; desktop screenshot inspected; no browser errors or horizontal page scroll at 390/820/844/1180 px.",
-      "note": "The redesigned floor (3D backdrop with flat cards, figure strip as filter, side panel per unit, week and month views, services, analytics, fleet; Excel and PDF downloads) replaced the earlier page on 2026-10-10. Compressors come from the Equipment register; service completion belongs to Maintenance. Reduced-motion users get a still page."
+      "scope": "Rendered with a fixture session and mocked API at 1440 and 390 px plus tablet widths; ready, empty and failed-load states; route spec covers the register incl. a legacy record with no totals, search and status filtering, the services-due strip, a failed history load in the drawer, invalid and valid reading, status change, recording a service, add-from-register and removal. No live data. Rebuilt 2026-12-16 (register, not floor): route spec ALL CHECKS PASSED on a local production build; no browser errors or horizontal page scroll at 390/820/844/1180 px.",
+      "note": "Register rebuild (2026-12-16): one register page (search, status filter, cards/table, services-due strip) with a detail drawer for the daily cumulative reading, status, service recording, starting hours and removal; add-from-Equipment-register dialog. Replaces the 2026-10-10 floor with its five views. Compressors come from the Equipment register."
     },
     "/availability": {
       "status": "verified",
