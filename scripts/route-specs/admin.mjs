@@ -2,10 +2,11 @@
 const SELF = '00000000-0000-4000-8000-000000000009';
 const USERS = [
   { id: SELF, email: 'shell-check@example.invalid', full_name: 'Shell Check', avatar_url: null, role: 'admin', is_active: true, created_at: '2026-01-01' },
-  { id: 'u-super', email: 'owner@example.invalid', full_name: 'Olga Owner', avatar_url: null, role: 'super_admin', is_active: true, created_at: '2026-01-01' },
-  { id: 'u-mgr', email: 'mia@example.invalid', full_name: 'Mia Manager', avatar_url: null, role: 'manager', is_active: true, created_at: '2026-01-02' },
-  { id: 'u-view', email: 'vic@example.invalid', full_name: null, avatar_url: null, role: 'viewer', is_active: false, created_at: '2026-01-03' },
+  { id: 'u-super', email: 'owner@example.invalid', full_name: 'Olga Owner', avatar_url: null, role: 'super_admin', is_active: true, created_at: '2026-01-01', designation: null, signable_levels: [], linked_employee_id: null },
+  { id: 'u-mgr', email: 'mia@example.invalid', full_name: 'Mia Manager', avatar_url: null, role: 'manager', is_active: true, created_at: '2026-01-02', designation: 'Foreman', signable_levels: [1, 2], linked_employee_id: null },
+  { id: 'u-view', email: 'vic@example.invalid', full_name: null, avatar_url: null, role: 'viewer', is_active: false, created_at: '2026-01-03', designation: 'Clerk', signable_levels: [], linked_employee_id: 'e-vic' },
 ];
+const EMP_MIA = { id: 'e-mia', first_name: 'Mia', last_name: 'Manager', designation: 'Foreman', employee_id: 'C2001' };
 const spec = {
   route: '/admin',
   h1: 'Admin panel',
@@ -15,6 +16,9 @@ const spec = {
     'PATCH /api/admin/users/u-view/active': {},
     'POST /api/admin/users/u-mgr/reset-password': {},
     'POST /api/admin/users/invite': { ok: true },
+    '/api/employees/search/Mia%20Manager': [EMP_MIA],
+    '/api/employees/search/Mia Manager': [EMP_MIA],
+    'POST /api/admin/users/u-mgr/link-employee': { ...USERS[2], linked_employee_id: 'e-mia' },
   },
   async ready(page, calls, { check, shot }) {
     const table = page.getByRole('table', { name: 'User accounts' });
@@ -51,6 +55,19 @@ const spec = {
     await page.getByRole('alertdialog').getByRole('button', { name: 'Send email' }).click();
     await page.waitForTimeout(600);
     check(calls.some(c => c.method === 'POST' && c.pathname === '/api/admin/users/u-mgr/reset-password'), 'confirming sends the reset email');
+    // Personnel link: Mia resolves by name but is not linked yet; searching her
+    // full name queries both name parts and offers the register record.
+    check(await dlg.getByText(/Resolves by name to Foreman/).isVisible(), 'the dialog shows the name-resolved designation');
+    await dlg.getByLabel('Search personnel by name').fill('Mia Manager');
+    await dlg.getByRole('button', { name: 'Search', exact: true }).click();
+    // Wait for the result row itself (its Link button), not the dialog title,
+    // which also contains her name and would satisfy the wait instantly.
+    await dlg.getByRole('button', { name: 'Link', exact: true }).waitFor({ timeout: 8000 });
+    check(calls.some(c => { try { return decodeURIComponent(c.pathname).includes('/api/employees/search/Mia Manager'); } catch { return c.pathname.includes('Mia'); } }), 'the linking search sends the full typed name in one tokenized call');
+    await dlg.getByRole('button', { name: 'Link', exact: true }).click();
+    await page.waitForTimeout(600);
+    const link = calls.filter(c => c.method === 'POST' && c.pathname === '/api/admin/users/u-mgr/link-employee').pop();
+    check(link?.body?.employee_id === 'e-mia', 'linking posts the register record id', JSON.stringify(link?.body));
     await dlg.getByRole('button', { name: 'Close', exact: true }).click();
 
     // reactivate (no confirmation needed); deactivate does need one
@@ -61,6 +78,14 @@ const spec = {
     await page.waitForTimeout(600);
     const act = calls.filter(c => c.method === 'PATCH' && c.pathname.endsWith('/active')).pop();
     check(act?.pathname === '/api/admin/users/u-view/active' && act.body.active === true, 'reactivating sends active: true without a confirmation', JSON.stringify(act?.body));
+    // Vic is linked as a Clerk (cannot sign); cancelling the unlink sends nothing.
+    check(await dlg2.getByText(/Designation:/).isVisible(), 'the linked designation is shown');
+    check(await dlg2.getByText(/cannot sign requests/).isVisible(), 'a linked Clerk is shown as unable to sign');
+    await dlg2.getByRole('button', { name: 'Unlink record' }).click();
+    const unlinkConfirm = page.getByRole('alertdialog');
+    await unlinkConfirm.waitFor({ timeout: 5000 });
+    await unlinkConfirm.getByRole('button', { name: 'Cancel' }).click();
+    check(!calls.some(c => c.pathname.endsWith('/unlink-employee')), 'cancelling the unlink sends nothing');
   },
   create: {
     open: 'Invite user', dialog: 'Invite user', path: '/api/admin/users/invite', listPath: '/api/admin/users', submit: 'Send invite',

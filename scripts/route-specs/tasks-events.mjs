@@ -106,7 +106,10 @@ const spec = {
     requiredText: 'Enter a title.',
     async fill(dialog) { await dialog.getByLabel(/^Title/).fill('Order spares'); },
     async kept(dialog) { return (await dialog.getByLabel(/^Title/).inputValue()) === 'Order spares'; },
-    body: b => b.title === 'Order spares' && b.task_type === 'Task' && b.priority === 'Medium' && Array.isArray(b.responsible_people),
+    // Blank optional fields must travel as null, never '': the real DATE
+    // columns reject '' and the whole save failed (2026-12-27 incident).
+    body: b => b.title === 'Order spares' && b.task_type === 'Task' && b.priority === 'Medium' && Array.isArray(b.responsible_people)
+      && b.event_date === null && b.due_date === null && b.reminder_at === null && b.description === null,
   },
   empty: { data: { '/api/tasks-events': [] }, text: 'Nothing on the board yet' },
   failing: { paths: ['/api/tasks-events'], text: 'Events and tasks could not be loaded', notShown: ['Nothing on the board yet'], async recovered(page, { check }) { check(await page.getByRole('table', { name: 'Events and tasks' }).isVisible(), 'Try again loads the board'); } },

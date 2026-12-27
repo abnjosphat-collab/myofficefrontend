@@ -45,6 +45,16 @@ describe('ShellSearch entities', () => {
     expect(get).not.toHaveBeenCalled();
   });
 
+  it('links a person into their own department register', async () => {
+    get.mockResolvedValue({
+      people: [{ id: 9, label: 'Pam Miner', sublabel: 'C9001 · Fitter', department: 'Mining' }],
+      equipment: [], documents: [],
+    });
+    renderSearch('miner');
+    fireEvent.click(await screen.findByText('Pam Miner'));
+    expect(push).toHaveBeenCalledWith('/employees?department=Mining&q=Pam%20Miner');
+  });
+
   it('keeps static matches when the entity lookup fails', async () => {
     get.mockRejectedValue(new Error('offline'));
     renderSearch('personnel');

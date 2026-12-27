@@ -67,10 +67,16 @@ export const isFiltered = (f: RosterFilters) => f.search.trim() !== '' || f.cls 
 export const artisansOnly = (f: RosterFilters) => f.role === ARTISAN_FILTER_VALUE;
 
 export function filterEmployees(list: Employee[], f: RosterFilters): Employee[] {
-  const s = f.search.trim().toLowerCase();
+  // Tokenized: every typed word must match some field, so a full name in
+  // either order ("Josphat Dandira" / "Dandira Josphat") finds the person.
+  const tokens = f.search.trim().toLowerCase().split(/\s+/).filter(Boolean);
   return list.filter(e => {
     if (f.show === 'active' ? e.archived === true : f.show === 'archived' ? e.archived !== true : false) return false;
-    if (s && ![fullName(e), e.employee_id, e.designation, normalizeDesignation(e.designation), e.id_number, e.section].some(v => (v ?? '').toLowerCase().includes(s))) return false;
+    if (tokens.length > 0) {
+      const fields = [fullName(e), e.employee_id, e.designation, normalizeDesignation(e.designation), e.id_number, e.section]
+        .map(v => (v ?? '').toLowerCase());
+      if (!tokens.every(tok => fields.some(v => v.includes(tok)))) return false;
+    }
     if (f.cls !== 'all' && (e.employee_class || 'Unclassified') !== f.cls) return false;
     if (f.etype !== 'all' && (e.employment_type || '') !== f.etype) return false;
     if (f.section !== 'all' && normalizeSection(e.section) !== f.section) return false;

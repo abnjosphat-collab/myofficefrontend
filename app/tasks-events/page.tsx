@@ -16,7 +16,7 @@ import { useAuth } from '@/lib/auth-context';
 import { exportFilename } from '@/lib/exportUtils';
 import { ItemDetailsDialog, ItemFormDialog } from './dialogs';
 import { PRIORITY_TONE, TYPE_TONE, isOverdue, reminderState } from './meta';
-import { PRIORITIES, TASK_TYPES, type TaskEvent, type TaskEventFormData } from './types';
+import { PRIORITIES, TASK_TYPES, type TaskEvent, type TaskEventPayload } from './types';
 import { completeTaskEvent, createTaskEvent, deleteTaskEvent, reopenTaskEvent, updateTaskEvent, useTasksEvents } from './useTasksEventsData';
 import { useConfirmDelete } from '@/lib/useConfirmDelete';
 import { useRecordDeepLink } from '@/lib/useRecordDeepLink';
@@ -87,7 +87,7 @@ function Board({ completedBy }: { completedBy: string }) {
   const clearFilters = () => { setSearch(''); setStatusF(ALL); setTypeF(ALL); setPriorityF(ALL); setOverdueOnly(false); };
 
   const openForm = (item: TaskEvent | null) => { setViewingId(null); setEditing(item); setFormOpen(true); };
-  const save = async (id: number | null, data: TaskEventFormData) => {
+  const save = async (id: number | null, data: TaskEventPayload) => {
     try { if (id === null) await createTaskEvent(data); else await updateTaskEvent(id, data); }
     catch (e) { throw new Error(`Not saved: ${(e as Error).message}`); }
     await refetch();

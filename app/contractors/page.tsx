@@ -4,7 +4,7 @@
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { AppShell } from '@/components/app-shell';
-import { Button, DataRegion, DataTable, DetailActions, Dialog, EmptyState, Field, FormDialog, Input, MetricGrid, MetricTile, MotionList, MotionListItem, PageHeader, Progress, Rating, RecordCard, RowActions, Segmented, Select, StatusBadge, Tag, Toolbar, ViewToggle, VIEW_CARDS_TABLE, ZoomLink, deriveDataStatus, isTransientStatus, sortRows, useConfirm, useViewPreference, type Column, type SortState, Fact, FactList, FactSection, BulkBar, useBulkSelection, rowId } from '@/components/ui-system';
+import { Button, DataRegion, DataTable, DetailActions, Dialog, EmptyState, Field, FormDialog, Input, MetricGrid, MetricTile, MotionList, MotionListItem, PageHeader, Progress, Rating, RecordCard, RowActions, SearchField, Segmented, Select, StatusBadge, Tag, Toolbar, ViewToggle, VIEW_CARDS_TABLE, ZoomLink, deriveDataStatus, isTransientStatus, sortRows, useConfirm, useViewPreference, type Column, type SortState, Fact, FactList, FactSection, BulkBar, useBulkSelection, rowId } from '@/components/ui-system';
 import { statusTone } from '@/lib/status';
 import { DownloadButton, type DLColumn } from '@/components/shared/DownloadButton';
 import { exportFilename } from '@/lib/exportUtils';
@@ -168,6 +168,7 @@ function ContractorFormDialog({ open, contractor, onOpenChange, onSaved }: { ope
 function ContractorsContent() {
   const confirm = useConfirm();
   const { contractors, loading, loaded, error, errorStatus, fetchContractors } = useContractorsData();
+  const [search, setSearch] = useState('');
   const [tradeFilter, setTradeFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState<'all' | CStatus>('all');
   const [view, setView] = useViewPreference('contractors', VIEW_CARDS_TABLE);
@@ -186,10 +187,13 @@ function ContractorsContent() {
     } catch (e) { toast.error(`The contractor was not deleted: ${(e as Error).message}`); }
   };
 
-  const displayed = useMemo(
-    () => contractors.filter(c => tradeFilter === 'all' || c.trade === tradeFilter).filter(c => statusFilter === 'all' || c.status === statusFilter),
-    [contractors, tradeFilter, statusFilter],
-  );
+  const displayed = useMemo(() => {
+    const tokens = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    return contractors
+      .filter(c => tradeFilter === 'all' || c.trade === tradeFilter)
+      .filter(c => statusFilter === 'all' || c.status === statusFilter)
+      .filter(c => tokens.length === 0 || tokens.every(tok => [c.company, c.trade, c.contact, c.phone].some(v => (v ?? '').toLowerCase().includes(tok))));
+  }, [contractors, tradeFilter, statusFilter, search]);
   const tableRows = useMemo(() => sortRows(displayed, sort, sortValue), [displayed, sort]);
 
   // Grouped by trade for the card view: alphabetical, "Unspecified" last.
@@ -203,8 +207,8 @@ function ContractorsContent() {
   }, [displayed]);
 
   const status = deriveDataStatus({ loaded, loading, error, errorStatus, count: displayed.length, transient: isTransientStatus(errorStatus) });
-  const listCalm = JSON.stringify([tradeFilter, statusFilter]);
-  const filtered = tradeFilter !== 'all' || statusFilter !== 'all';
+  const listCalm = JSON.stringify([tradeFilter, statusFilter, search]);
+  const filtered = tradeFilter !== 'all' || statusFilter !== 'all' || search.trim() !== '';
   const stats = {
     total: contractors.length,
     active: contractors.filter(c => c.status === 'active').length,
@@ -250,6 +254,7 @@ function ContractorsContent() {
           <ViewToggle value={view} onValueChange={setView} options={VIEW_CARDS_TABLE} />
         </>)}
       >
+        <SearchField value={search} onValueChange={v => { setSearch(v); }} placeholder="Search company, trade, contact or phone" wrapperClassName="min-w-56 max-w-md flex-1 max-md:max-w-none max-md:basis-full" />
         <Select className="w-52" aria-label="Filter by trade" value={tradeFilter} onValueChange={setTradeFilter} options={[{ value: 'all', label: 'All trades' }, ...TRADES.map(trade => ({ value: trade, label: trade }))]} />
         <Segmented label="Status" value={statusFilter} onValueChange={setStatusFilter} options={STATUS_OPTIONS} />
       </Toolbar>
@@ -266,7 +271,7 @@ function ContractorsContent() {
         error={error}
         onRetry={fetchContractors}
         empty={filtered
-          ? <EmptyState icon="search" title="No contractors match these filters" description="Try a different trade or status." action={<Button onClick={() => { setTradeFilter('all'); setStatusFilter('all'); }}>Clear filters</Button>} />
+          ? <EmptyState icon="search" title="No contractors match these filters" description="Try a different search, trade or status." action={<Button onClick={() => { setSearch(''); setTradeFilter('all'); setStatusFilter('all'); }}>Clear filters</Button>} />
           : <EmptyState icon="contractor" title="No contractors yet" description="Add the first contractor to start the register." action={<ZoomLink zoomId="contractors:new" className="inline-block"><Button variant="primary" icon="plus" onClick={() => setAdding(true)}>Add contractor</Button></ZoomLink>} />}
       >
         {view === 'cards' ? (
