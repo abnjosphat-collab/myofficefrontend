@@ -1416,3 +1416,20 @@ Still open by design/decision (from the investigation, unchanged): tools module 
   FADE preset on pathname change (off under reduced motion and on `/tools`). Reduced-motion /
   screen-reader pass verified the Dialog foundation (labelled close, Escape, focus) and the
   tokens.css reduced-motion blanket rules - already sound, unchanged. vitest `testTimeout` 30 s.
+- **Task save fix + tokenized search + test-gap/cleanup pass (27 Dec 2026; backend PR #49,
+  frontend PR #185):** Tasks & Events create failed with a generic 500 whenever Event/Due date
+  were blank - the form sent `''` into DATE columns (Postgres 22P02). `buildTaskPayload` now
+  sends nulls and the backend models strip `''` -> None; the route spec captures the POST body.
+  Search is tokenized (every word must match some name part) in `/api/search`, employees
+  `/search`, the register filter and both search surfaces (one shared `useGlobalSearch` hook;
+  homepage now shows people/equipment/documents too; hits link into their own department).
+  Unscoped shell search excludes separate-department people exactly like the register (parity
+  change: Mining hits leave unscoped shell results; scoped behaviour unchanged), and archived
+  people are filtered in SQL before the group limit. New SearchFields on contractors,
+  compliance-register and saved quotations. Test-gap pass from the full scan: push client +
+  service-worker push handlers, mounted push/settings/admin-linking routers, ShellSettings
+  push/report-targets/designation sections, reportTargets cache, RouteFade, CRUD round-trips
+  for the smoke-only routers. `docs/ERP_MAP.md` records the module map, duplication backlog,
+  missing-function backlog and orphan expose-or-delete list. Verified: backend full suite
+  3295 passed; frontend tsc/eslint/docs:check/build clean, route specs for the touched pages
+  ALL CHECKS PASSED locally.
