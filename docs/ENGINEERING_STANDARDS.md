@@ -1,5 +1,8 @@
 # Frontend engineering standards
 
+**Scope:** this repository only. The backend counterpart is
+`docs/ENGINEERING_STANDARDS.md` in the backend repo (`approve-backend`).
+
 **See also:** [PRODUCT.md](./PRODUCT.md) and workspace `docs/PRODUCT.md` for the standing product/quality brief.
 
 Short, on purpose. Four rules, each pointing at a real example already in this

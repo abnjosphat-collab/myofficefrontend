@@ -7,7 +7,7 @@ import { profileFeatures } from '@/lib/scope';
 import { APPEARANCE_KEY, DEFAULT_APPEARANCE, applyAppearanceToDocument, effectiveAppearance, persistAppearance, type Appearance } from './appearance';
 import { getAppearanceSnapshot, getServerAppearanceSnapshot, setAppearance, subscribeAppearance } from './appearanceStore';
 
-type AppearanceContextValue = {
+export type AppearanceContextValue = {
   appearance: Appearance;
   /** True once the stored preference has been read on the client (false during SSR / first paint). */
   ready: boolean;

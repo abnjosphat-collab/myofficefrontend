@@ -4,12 +4,11 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Checkbox, EmptyState, cn } from '@/components/ui-system';
+import { Checkbox, EmptyState, Icon, cn } from '@/components/ui-system';
 import { zimHolidayName } from '@/lib/zimHolidays';
 import { DOUBLE_TIME_STATUSES, NEC_REG_CAP, ZERO_HOUR_STATUSES } from './calcTotals';
 import { fillTargetDayIndices, isFillProtectedTarget } from './fillEntry';
 import { attachFillPointerDrag, type FillDragState } from './fillDrag';
-import { ModuleApprovalIndicator } from './ModuleApprovalIndicator';
 import { moduleApprovalDescription } from './moduleApproval';
 import { TimesheetDayCell } from './TimesheetDayCell';
 import { TimesheetEmployeeCell } from './TimesheetEmployeeCell';
@@ -22,7 +21,8 @@ export function entryCellTitle(entry: TimesheetEntry): string {
   const parts: string[] = [statusMeta(entry.status).label];
   if (entry.start_time && entry.end_time) parts.push(`${entry.start_time} to ${entry.end_time}`);
   if (!ZERO_HOUR_STATUSES.has(entry.status)) {
-    if (DOUBLE_TIME_STATUSES.has(entry.status as StatusKey)) parts.push(`${((entry.holiday_overtime_hours || 0) + (entry.regular_hours || 0)).toFixed(1)}h at 2.0×`);
+    if (entry.status === 'holiday') parts.push(`${(entry.regular_hours || 0).toFixed(1)}h normal, ${((entry.regular_hours || 0) + (entry.overtime_hours || 0) + (entry.holiday_overtime_hours || 0)).toFixed(1)}h at 2.0×`);
+    else if (DOUBLE_TIME_STATUSES.has(entry.status as StatusKey)) parts.push(`${((entry.regular_hours || 0) + (entry.overtime_hours || 0) + (entry.holiday_overtime_hours || 0)).toFixed(1)}h at 2.0×`);
     else {
       parts.push(`${(entry.regular_hours || 0).toFixed(1)}h regular`);
       if ((entry.overtime_hours || 0) > 0) parts.push(`+${entry.overtime_hours!.toFixed(1)}h overtime at 1.5×`);
@@ -115,7 +115,6 @@ export function TimesheetGrid({ employees, timesheets, days, getHourTotals, onCe
   return (
     <div className="flex flex-col gap-2">
       {hint && <p role="status" aria-live="polite" className="rounded-control border border-line bg-action-soft px-3 py-2 font-sans text-caption text-ink"><strong>Fill:</strong> {hint.off ? 'Off' : `${hint.hrs}h`} to {hint.n} {hint.n === 1 ? 'day' : 'days'}. Escape cancels{hint.n > 0 ? ', Enter applies' : ''}.</p>}
-      <div className="flex flex-wrap items-center gap-3 px-1 font-sans text-caption text-ink-muted"><span>Leaves and overtime</span><ModuleApprovalIndicator approval={{ approved: 1, pending: 1 }} legend /></div>
       {/* A scrollable region must be keyboard-focusable so keyboard users can scroll it. */}
       {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
       <div ref={scrollRef} tabIndex={0} role="region" aria-label="Timesheet grid (scrollable)" className={cn('max-h-[min(72dvh,880px)] min-h-72 overflow-auto rounded-grid border border-line', fillDrag && 'cursor-ew-resize select-none')}>
@@ -129,12 +128,12 @@ export function TimesheetGrid({ employees, timesheets, days, getHourTotals, onCe
               {days.map(d => {
                 const ds = fmtDate(d); const holiday = zimHolidayName(ds); const wk = d.getDay() === 0 || d.getDay() === 6;
                 return (
-                  <th key={ds} scope="col" className={cn(TH, 'min-w-[4.75rem] border-r border-line-subtle px-0.5', holiday && 'bg-action-soft')}>
+                  <th key={ds} scope="col" className={cn(TH, 'group/dayhead min-w-[4.75rem] border-r border-line-subtle px-0.5', holiday && 'bg-action-soft')}>
                     <button type="button" aria-label={holiday ? `Bulk assign ${holiday}, ${ds}` : `Bulk assign all employees on ${ds}`} title={holiday ? `${holiday}: bulk assign this day` : 'Bulk assign this day for everyone'} onClick={() => onBulkDay(d)}
                       className="focus-ring flex w-full flex-col items-center gap-0.5 rounded-cell py-1.5 hover:bg-surface-subtle">
                       <span className={wk ? 'text-ink-subtle' : undefined}>{formatWeekday(d)}</span>
                       <span className={cn('font-sans text-body-sm tabular', ds === today ? 'font-bold text-ink' : 'text-ink')}>{d.getDate()}</span>
-                      <span className="text-tip font-normal">{holiday ? 'Holiday' : formatMonth(d)}</span>
+                      <span className="flex items-center gap-0.5 text-tip font-normal">{holiday ? 'Holiday' : formatMonth(d)}<span aria-hidden className="inline-flex text-ink-muted [@media(hover:hover)]:invisible [@media(hover:hover)]:group-hover/dayhead:visible [@media(hover:hover)]:group-focus-within/dayhead:visible"><Icon name="plus" size="xs" /></span></span>
                     </button>
                   </th>
                 );
@@ -144,7 +143,7 @@ export function TimesheetGrid({ employees, timesheets, days, getHourTotals, onCe
               <th scope="col" className={cn(TH, 'min-w-14')} title={`max(Actual - ${NEC_REG_CAP}, 0) + the 1.5× overtime from the Overtime module.`}>1.5×</th>
               <th scope="col" className={cn(TH, 'min-w-14')}>2.0×</th>
               <th scope="col" className={cn(TH, 'min-w-16')}>Standby</th>
-              <th scope="col" className={cn(TH, 'min-w-16')} title="Period total: 18:00 to 06:00 from shift times (and overtime after shift end).">Night</th>
+              <th scope="col" className={cn(TH, 'min-w-16')} title="Rostered hours inside 18:00–06:00 plus qualifying overtime that extends the shift.">Night</th>
             </tr>
           </thead>
           <tbody>
@@ -173,11 +172,10 @@ export function TimesheetGrid({ employees, timesheets, days, getHourTotals, onCe
             })}
             <tr className="bg-surface-muted font-semibold">
               <th scope="row" className="sticky left-0 z-20 border-r border-t-2 border-line bg-surface-muted px-3 py-3 text-left"><p className="font-sans text-label text-ink">Period totals</p><p className="font-sans text-caption font-normal text-ink-muted">{employees.length} {employees.length === 1 ? 'employee' : 'employees'}</p></th>
-              {days.map(day => {
-                const sum = employees.reduce((s, emp) => { const e = getEntry(emp.id, day); return s + (e?.regular_hours || 0) + (e?.overtime_hours || 0); }, 0);
-                // Two sides, two colors (strong top rule, subtle column rule) — not competing; split so the one-string check stays meaningful.
-                return <td key={fmtDate(day)} className={cn('border-t-2 border-t-line px-0.5 py-3 text-center font-sans text-caption font-normal tabular text-ink-muted', 'border-r border-r-line-subtle')}>{sum > 0 ? sum.toFixed(0) : ''}</td>;
-              })}
+              {days.map(day => (
+                // No per-day sums: raw field sums here would disagree with the bucket totals above.
+                <td key={fmtDate(day)} aria-hidden="true" className={cn('border-t-2 border-t-line px-0.5 py-3', 'border-r border-r-line-subtle')} />
+              ))}
               {[grand.actual, grand.reg, grand.ot15, grand.ot20, grand.standby, grand.night].map((v, i) => <td key={i} className="border-t-2 border-line px-2 py-3 text-center font-sans text-body tabular text-ink">{v.toFixed(1)}</td>)}
             </tr>
           </tbody>

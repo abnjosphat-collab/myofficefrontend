@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NecPersonView } from './NecPersonView';
-import { buildEarlyMorningOtDatesForEmployee, buildModuleOt15ByDateForEmployee, calcEmployeeTotals } from './calcTotals';
+import { buildNightExtensionByDate, calcEmployeeTotals } from './calcTotals';
 import type { Employee, TimesheetEntry } from './types';
 
 const employee: Employee = {
@@ -31,11 +31,10 @@ const overtime = [
 ];
 
 const props = () => {
-  const moduleOt15ByDate = buildModuleOt15ByDateForEmployee(employee.employeeId, overtime);
-  const earlyMorningOtDates = buildEarlyMorningOtDatesForEmployee(employee.employeeId, overtime);
+  const nightExtensionByDate = buildNightExtensionByDate(employee.employeeId, overtime);
   const totals = calcEmployeeTotals(employee.id, entries, {
     periodDates: ['2026-09-14', '2026-09-15', '2026-09-16', '2026-09-17', '2026-09-18', '2026-09-19'],
-    applyRegFloorWithoutAbsent: true, moduleOt15ByDate, earlyMorningOtDates,
+    applyRegFloorWithoutAbsent: true, nightExtensionByDate,
   });
   return {
     employee, period, days, entries, approvedLeaves: leaves, approvedOvertime: overtime, totals,

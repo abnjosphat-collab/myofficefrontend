@@ -61,7 +61,7 @@ export function EntryDialog({ employee, date, entry, onSave, onDelete, onClose, 
       secondaryAction={onDelete ? <Button variant="danger-quiet" icon="delete" onClick={remove}>Delete entry</Button> : undefined}
     >
       <div className="flex flex-col gap-4">
-        {holiday && <Notice tone="info" icon="calendar" title={`Zimbabwe public holiday: ${holiday}`}>{form.status === 'holiday_paid' ? 'Not worked, so 8 regular hours are credited. Enter shift times, or choose PPH, if they worked it.' : 'Worked on the holiday: all hours count at 2.0×.'}</Notice>}
+        {holiday && <Notice tone="info" icon="calendar" title={`Zimbabwe public holiday: ${holiday}`}>{form.status === 'holiday_paid' ? 'Not worked, so 8 regular hours are credited. Enter shift times, or choose PPH, if they worked it.' : 'Worked on the holiday: the normal shift hours stay in Normal, and every hour worked also counts at 2.0×.'}</Notice>}
         <div className="grid grid-cols-2 gap-2" role="group" aria-label="Quick entry">
           <Button type="button" variant={isStandard ? 'primary' : 'secondary'} aria-pressed={isStandard} aria-label={`Standard shift, 07:00 to ${stdEnd}`} onClick={applyStandard}>
             <span className="flex flex-col items-start"><span className="font-medium">Standard shift</span><span className="text-caption opacity-80">07:00–{stdEnd} · {stdHours}h</span></span>
@@ -74,14 +74,14 @@ export function EntryDialog({ employee, date, entry, onSave, onDelete, onClose, 
           <Select aria-label="Status" value={form.status} onValueChange={v => setForm(f => withStatus(f, v as StatusKey))} options={OPTIONS} />
         </Field>
         {LEAVE_STATUSES.has(form.status) && <p className="font-sans text-body-sm text-ink-muted">8 hours are credited for {statusMeta(form.status).label}.</p>}
-        {dt && <p className="font-sans text-body-sm text-ink-muted">All hours worked count as <strong className="text-ink">2.0× (double time)</strong>. Enter the actual shift times.</p>}
+        {dt && <p className="font-sans text-body-sm text-ink-muted">{form.status === 'holiday' ? <>The normal shift hours stay in Normal, and every hour worked also counts as <strong className="text-ink">2.0× (double time)</strong>. Enter the actual shift times.</> : <>All hours worked count as <strong className="text-ink">2.0× (double time)</strong>. Enter the actual shift times.</>}</p>}
         {ZERO_HOUR_STATUSES.has(form.status) && <p className="font-sans text-body-sm text-ink-muted">0 hours recorded: {statusMeta(form.status).label} days are not credited.</p>}
 
         {!ZERO_HOUR_STATUSES.has(form.status) && form.status !== 'holiday_paid' && (
           <section aria-label="Shift" className="flex flex-col gap-3 rounded-card border border-line bg-surface-subtle p-4">
             <h3 className="font-sans text-label font-semibold text-ink">{dt ? 'Shift (all hours at double time)' : 'Shift'}</h3>
             <ShiftTimeRange start={form.start_time} end={form.end_time} builtin={TIMESHEET_BULK_SHIFT_PRESETS} onChange={(s, e) => setForm(f => withTimes(f, s, e))} startError={timeError || undefined} />
-            {form.nightshift_hours > 0 && <p className="font-sans text-caption text-ink-muted">{form.nightshift_hours.toFixed(2)}h between 18:00 and 06:00 count as night allowance. Callout hours are kept separately.</p>}
+            {form.nightshift_hours > 0 && <p className="font-sans text-caption text-ink-muted">{form.nightshift_hours.toFixed(2)}h between 18:00 and 06:00 count as night allowance. Overtime from the Overtime module that extends this shift adds its night-window hours too; callout hours are kept separately.</p>}
           </section>
         )}
 

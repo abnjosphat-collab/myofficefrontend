@@ -12,5 +12,6 @@
   "excludePrivate": true,
   "excludeProtected": true,
   "categorizeByGroup": true,
-  "skipErrorChecking": true
+  "skipErrorChecking": true,
+  "treatWarningsAsErrors": true
 }

@@ -15,7 +15,7 @@ import { TotalsStrip } from '@/components/shared/timesheet/TotalsStrip';
 import { otTypeLabel } from '@/components/shared/timesheet/overtimeLabels';
 import { formatDate, formatWeekday } from '@/lib/format';
 import { zimHolidayName } from '@/lib/zimHolidays';
-import { buildEarlyMorningOtDatesForEmployee, buildModuleOt15ByDateForEmployee } from './calcTotals';
+import { buildNightExtensionByDate } from './calcTotals';
 import { normalizeTimesheetEmployeeCode, overtimeMatchesTimesheetEmployee } from './employeeCode';
 import { approvedOvertimeHours } from './mergeEffectiveTimesheets';
 import { moduleRecordIncluded } from './moduleApproval';
@@ -76,14 +76,13 @@ export function NecPersonView({ employee, period, days, entries, approvedLeaves,
   const [daysView, setDaysView] = usePersistentState<'cards' | 'quick'>('myoffice_nec_dayview', 'quick', raw => (raw === 'cards' || raw === 'quick' ? raw : undefined));
   const [summaryOpen, setSummaryOpen] = usePersistentState<boolean>('myoffice_nec_summary_open', false, raw => (typeof raw === 'boolean' ? raw : undefined));
   const mine = normalizeTimesheetEmployeeCode(employee.employeeId);
-  const moduleOt15 = useMemo(() => buildModuleOt15ByDateForEmployee(employee.employeeId, approvedOvertime, employee.id), [employee.employeeId, employee.id, approvedOvertime]);
-  const earlyMorning = useMemo(() => buildEarlyMorningOtDatesForEmployee(employee.employeeId, approvedOvertime, employee.id), [employee.employeeId, employee.id, approvedOvertime]);
+  const nightExtension = useMemo(() => buildNightExtensionByDate(employee.employeeId, approvedOvertime, employee.id), [employee.employeeId, employee.id, approvedOvertime]);
 
   const necDays: NecDay[] = useMemo(() => days.map(day => {
     const ds = fmtDate(day);
     const entry = entries.find(ts => String(ts.employee_id) === String(employee.id) && ts.date === ds);
     const buckets = entry
-      ? necDayBuckets(entry, { moduleOt15ForDay: moduleOt15[ds] ?? 0, earlyMorningModuleOt: earlyMorning.has(ds) })
+      ? necDayBuckets(entry, { nightExtensionIntervals: nightExtension[ds] })
       : { normal: 0, ot15Module: 0, ot20: 0, nightAllowance: 0, nightExcess: 0, standby: false };
     const mineLeave = (l: ApprovedLeaveRecord) => normalizeTimesheetEmployeeCode(l.employee_id) === mine && ds >= l.start_date && ds <= l.end_date && moduleRecordIncluded(l.status) && !isTransferredLieuLeave(l);
     const mineOt = (ot: ApprovedOvertimeRecord) => overtimeMatchesTimesheetEmployee(ot, employee.employeeId, employee.id) && ot.date === ds && moduleRecordIncluded(ot.status);
@@ -97,7 +96,7 @@ export function NecPersonView({ employee, period, days, entries, approvedLeaves,
       pendingOvertime: dayOt.filter(ot => !isApproved(ot.status)),
       holiday: zimHolidayName(ds),
     };
-  }), [days, entries, employee.id, employee.employeeId, mine, approvedLeaves, approvedOvertime, moduleOt15, earlyMorning]);
+  }), [days, entries, employee.id, employee.employeeId, mine, approvedLeaves, approvedOvertime, nightExtension]);
 
   const footnotes = useMemo(() => {
     const notes: string[] = [];

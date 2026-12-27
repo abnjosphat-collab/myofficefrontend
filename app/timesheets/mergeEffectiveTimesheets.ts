@@ -5,10 +5,9 @@ import { calcHours as calcOvertimeHours } from '@/app/overtime/calcOvertime';
 import { computeDayStatus } from '@/app/shifts/calcShifts';
 import type { ShiftAssignment } from '@/app/shifts/types';
 import { zimHolidayName } from '@/lib/zimHolidays';
-import { syncRosterNightFields } from './calcTotals';
+import { nightExtensionIntervalFor, syncRosterNightFields, type NightInterval } from './calcTotals';
 import { normalizeTimesheetEmployeeCode, timesheetEmployeeCodesMatch } from './employeeCode';
 import { addModuleApproval, moduleRecordIncluded } from './moduleApproval';
-import { isNightRosterTail } from './nightRosterOvertime';
 import { isTransferredLieuLeave, type ApprovedLeaveRecord, type ApprovedOvertimeRecord, type StatusKey, type TimesheetEntry } from './types';
 
 function resolveDbEmployeeId(humanCode: string, employeeIdByHuman: Map<string, string>): string | undefined {
@@ -29,6 +28,14 @@ export const OT_TYPE_TO_BUCKET: Record<string, 'ot15' | 'ot20'> = {
 export function approvedOvertimeHours(ot: ApprovedOvertimeRecord): number {
   if (ot.hours != null && !Number.isNaN(ot.hours)) return Math.max(0, ot.hours);
   return calcOvertimeHours(ot.start_time, ot.end_time);
+}
+
+/** Identity of the roster standby period covering a date, so explicitly separate adjacent periods
+ *  (or a standby-type assignment) can be told apart from one continuous period in calcEmployeeTotals. */
+function standbyPeriodIdFor(assignment: ShiftAssignment, dateStr: string): string | undefined {
+  if (assignment.shift_type === 'standby') return `roster:${assignment.id}`;
+  const p = (assignment.standby_periods || []).find(p => dateStr >= p.from && dateStr <= p.to);
+  return p ? `roster:${assignment.id}:${p.from}:${p.to}` : undefined;
 }
 
 function isOnStandbyRoster(assignment: ShiftAssignment | undefined, dateStr: string): boolean {
@@ -213,9 +220,10 @@ export function mergeEffectiveTimesheets(input: MergeEffectiveTimesheetsInput): 
       if (!isOnStandbyRoster(assignment, ds)) return;
       const key = `${dbId}:${ds}`;
       const existing = merged.get(key);
+      const periodId = assignment ? standbyPeriodIdFor(assignment, ds) : undefined;
       if (existing?.id) {
-        if (!existing.standby_allowance) {
-          merged.set(key, { ...existing, standby_allowance: true });
+        if (!existing.standby_allowance || existing._standbyPeriodId !== periodId) {
+          merged.set(key, { ...existing, standby_allowance: true, _standbyPeriodId: periodId });
         }
         return;
       }
@@ -233,20 +241,29 @@ export function mergeEffectiveTimesheets(input: MergeEffectiveTimesheetsInput): 
       merged.set(key, {
         ...base,
         standby_allowance: true,
+        _standbyPeriodId: periodId,
         notes: base.notes?.includes('Standby roster') ? base.notes : base.notes ? `${base.notes}; Standby roster` : 'Auto: Standby roster',
       });
     });
   });
 
-  const earlyMorningOtKeys = new Set<string>();
+  // Night-extension candidates by employee:date (deduped by record id). Roster evidence and
+  // abutment are applied per entry in rosterNightAllowanceHours; callout/breakdown/emergency
+  // records never become candidates (nightExtensionIntervalFor).
+  const nightExtensionByKey = new Map<string, NightInterval[]>();
+  const seenExtensionIds = new Set<number>();
   approvedOvertime.forEach(ot => {
     if (!moduleRecordIncluded(ot.status)) return;
-    if (OT_TYPE_TO_BUCKET[ot.overtime_type] !== 'ot15') return;
-    if (!isNightRosterTail(ot)) return;
+    const iv = nightExtensionIntervalFor(ot);
+    if (!iv) return;
     const dbId = ot.employee_db_id != null ? String(ot.employee_db_id) : resolveDbEmployeeId(ot.employee_id, employeeIdByHuman);
     if (!dbId || !rosterIdSet.has(dbId) || !dayStrSet.has(ot.date)) return;
-    if (approvedOvertimeHours(ot) <= 0) return;
-    earlyMorningOtKeys.add(`${dbId}:${ot.date}`);
+    if (ot.id != null) {
+      if (seenExtensionIds.has(ot.id)) return;
+      seenExtensionIds.add(ot.id);
+    }
+    const key = `${dbId}:${ot.date}`;
+    nightExtensionByKey.set(key, [...(nightExtensionByKey.get(key) ?? []), iv]);
   });
 
   return [...merged.values()].map(raw => {
@@ -262,10 +279,6 @@ export function mergeEffectiveTimesheets(input: MergeEffectiveTimesheetsInput): 
       ? { ...raw, holiday_overtime_hours: worked, total_hours: (raw.regular_hours || 0) + (raw.overtime_hours || 0) + worked + (raw.nightshift_hours || 0) + (raw.callout_overtime_hours || 0) }
       : raw;
     const key = `${e.employee_id}:${e.date}`;
-    const mod = moduleOtByKey.get(key);
-    return syncRosterNightFields(e, {
-      moduleOt15ForDay: mod?.ot15 ?? 0,
-      earlyMorningModuleOt: earlyMorningOtKeys.has(key),
-    });
+    return syncRosterNightFields(e, { nightExtensionIntervals: nightExtensionByKey.get(key) });
   });
 }

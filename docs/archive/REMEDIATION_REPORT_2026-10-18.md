@@ -1,5 +1,10 @@
 # Remediation report — frontend (Phases 3–5) + final verification, 2026-10-18 scan
 
+> Historical evidence, archived 2026-12-27. This is the canonical copy; the
+> backend copy is a pointer stub. Durable decisions from this audit live in
+> the maintained guides (`docs/CURRENT_HANDOFF.md`, `docs/ENGINEERING_STANDARDS.md`,
+> `docs/UI_ARCHITECTURE.md`), not here.
+
 Independent quality scan dated 2026-10-18, remediated per the owner-supplied
 5-phase prompt. This file covers the frontend repo (Phases 3–5) and the final
 full verification. The backend repo (Phases 1–2) is reported in

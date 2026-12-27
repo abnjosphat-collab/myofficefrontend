@@ -2,7 +2,7 @@
 import { overtimeMatchesTimesheetEmployee } from './employeeCode';
 import { approvedOvertimeHours, OT_TYPE_TO_BUCKET } from './mergeEffectiveTimesheets';
 import type { ApprovedOvertimeRecord, HourTotals, StatusKey, TimesheetEntry } from './types';
-import { isNightRosterTail } from './nightRosterOvertime';
+import { isNightExtensionExcluded } from './nightRosterOvertime';
 import { moduleRecordIncluded } from './moduleApproval';
 
 /** Full 18:00–06:00 night allowance window (12h). */
@@ -76,31 +76,83 @@ export function isEarlyMorningOvertimeStart(start?: string): boolean {
   return !Number.isNaN(h) && h < 6;
 }
 
-export type NightAllowanceCalcOpts = {
-  /** Same-day approved 1.5× OT with start before 06:00 (completes 18:00–06:00 window). */
-  earlyMorningModuleOt?: boolean;
-};
+/** Minutes on the payroll-date axis: 18:00 is 1080 and the night window runs to 06:00 next day (1800). */
+export interface NightInterval { startMin: number; endMin: number }
 
-export function buildEarlyMorningOtDatesForEmployee(
+const NIGHT_WINDOWS: ReadonlyArray<readonly [number, number]> = [[0, 360], [1080, 1800]];
+
+function clockMinutes(t: string | undefined): number | null {
+  if (!t?.trim()) return null;
+  const [h, m] = parseClock(t);
+  return Number.isNaN(h) || Number.isNaN(m) ? null : h * 60 + m;
+}
+
+function mergeNightIntervals(intervals: NightInterval[]): NightInterval[] {
+  const sorted = [...intervals].sort((a, b) => a.startMin - b.startMin || a.endMin - b.endMin);
+  const merged: NightInterval[] = [];
+  for (const iv of sorted) {
+    const last = merged[merged.length - 1];
+    if (last && iv.startMin <= last.endMin) last.endMin = Math.max(last.endMin, iv.endMin);
+    else merged.push({ ...iv });
+  }
+  return merged;
+}
+
+function nightWindowOverlapMinutes(intervals: NightInterval[]): number {
+  let total = 0;
+  for (const iv of mergeNightIntervals(intervals)) {
+    for (const [ws, we] of NIGHT_WINDOWS) total += Math.max(0, Math.min(iv.endMin, we) - Math.max(iv.startMin, ws));
+  }
+  return total;
+}
+
+/** Rostered shift on the payroll axis (a post-midnight end rolls into the next day, as calcNightHours). */
+function rosterInterval(start: string, end: string): NightInterval {
+  const s = clockMinutes(start) ?? 0;
+  let e = clockMinutes(end) ?? 0;
+  if (e <= s) e += 1440;
+  return { startMin: s, endMin: e };
+}
+
+/**
+ * One overtime record as a night-extension candidate interval, or null when it can never extend a
+ * night roster (rejected, callout/breakdown/emergency, no start time, or no hours). Whether a
+ * candidate actually extends a roster is decided per entry against the rostered shift.
+ */
+export function nightExtensionIntervalFor(ot: ApprovedOvertimeRecord): NightInterval | null {
+  if (!moduleRecordIncluded(ot.status)) return null;
+  if (isNightExtensionExcluded(ot)) return null;
+  const start = clockMinutes(ot.start_time);
+  const hours = approvedOvertimeHours(ot);
+  if (start === null || !(hours > 0)) return null;
+  // Pre-noon starts sit on the night that began the previous evening (04:00 → 28:00 on this axis).
+  const startMin = start < 720 ? start + 1440 : start;
+  return { startMin, endMin: startMin + Math.round(hours * 60) };
+}
+
+/** Extension-candidate intervals by payroll date for one employee, deduped by record id. */
+export function buildNightExtensionByDate(
   humanEmpId: string,
   approved: ApprovedOvertimeRecord[],
   dbEmpId?: string,
-): Set<string> {
-  const out = new Set<string>();
+): Record<string, NightInterval[]> {
+  const out: Record<string, NightInterval[]> = {};
+  const seen = new Set<number>();
   approved.forEach(ot => {
     if (!overtimeMatchesTimesheetEmployee(ot, humanEmpId, dbEmpId)) return;
-    if (!moduleRecordIncluded(ot.status)) return;
-    if (OT_TYPE_TO_BUCKET[ot.overtime_type] !== 'ot15') return;
-    if (!isNightRosterTail(ot)) return;
-    if (approvedOvertimeHours(ot) <= 0) return;
-    out.add(ot.date);
+    if (ot.id != null) {
+      if (seen.has(ot.id)) return;
+      seen.add(ot.id);
+    }
+    const iv = nightExtensionIntervalFor(ot);
+    if (iv) (out[ot.date] ??= []).push(iv);
   });
   return out;
 }
 
 /**
- * Shift clock span for night overlap: the rostered shift only (start and end as recorded; with no end, start plus the regular hours).
- * Overtime from the Overtime module is NOT part of it: night allowance is paid on shift hours, overtime is paid as overtime.
+ * Shift clock span for night overlap: the rostered shift (start and end as recorded; with no end, start plus the regular hours).
+ * Qualifying module overtime that extends this shift joins it in rosterNightAllowanceHours; overtime on its own never does.
  */
 export function resolveShiftTimesForNight(e: RosterNightAllowanceEntry): { start: string; end: string } | null {
   const st = e.start_time?.trim();
@@ -113,46 +165,40 @@ export function resolveShiftTimesForNight(e: RosterNightAllowanceEntry): { start
   return { start: st, end: en };
 }
 
-/** Module 1.5× OT hours by date for one employee (human `employee_id` on OT records). */
-export function buildModuleOt15ByDateForEmployee(
-  humanEmpId: string,
-  approved: ApprovedOvertimeRecord[],
-  dbEmpId?: string,
-): Record<string, number> {
-  const out: Record<string, number> = {};
-  approved.forEach(ot => {
-    if (!overtimeMatchesTimesheetEmployee(ot, humanEmpId, dbEmpId) || !moduleRecordIncluded(ot.status)) return;
-    if (OT_TYPE_TO_BUCKET[ot.overtime_type] !== 'ot15') return;
-    const h = approvedOvertimeHours(ot);
-    if (h <= 0) return;
-    out[ot.date] = (out[ot.date] ?? 0) + h;
-  });
-  return out;
+/** Whether roster clock times exist to compute the allowance from (legacy stored hours then cannot add on top). */
+export function hasRosterTimesForNight(e: RosterNightAllowanceEntry): boolean {
+  return resolveShiftTimesForNight(e) !== null;
 }
 
-/** Row OT for night calc — use module total when saved row is missing merged OT hours. */
-export function entryForNightAllowanceCalc(
-  e: RosterNightAllowanceEntry,
-  moduleOt15ForDay = 0,
-): RosterNightAllowanceEntry {
-  const rowOt = e.overtime_hours || 0;
-  if (moduleOt15ForDay > rowOt) return { ...e, overtime_hours: moduleOt15ForDay };
-  return e;
-}
+export type NightAllowanceCalcOpts = {
+  /** Extension-candidate overtime intervals for this date (see buildNightExtensionByDate). */
+  nightExtensionIntervals?: NightInterval[];
+};
 
 /**
- * Night shift allowance: the hours of a **rostered shift** (start/end) that fall inside 18:00–06:00 (14:00–22:00 → 4h, 22:00–06:00 → 8h,
- * 18:00–06:00 → 12h). It never counts overtime from the Overtime module (that is paid under overtime) and never a callout.
- * Scan/import may store hours without times when `nightshift_allowance` is set; those stored hours are used only when there are no times.
- * `opts` is accepted for older callers and ignored: an early-morning overtime record no longer completes the night window.
+ * Night shift allowance (confirmed rule): rostered hours inside 18:00–06:00, plus qualifying module
+ * overtime that extends that rostered night shift, for its actual worked time inside the window.
+ * Overlapping roster/overtime time counts once (union). Extension requires roster evidence: the
+ * rostered shift itself must reach into the window, and the overtime interval must overlap or abut
+ * it. Callout/breakdown/emergency overtime is excluded at candidate building. Legacy behaviour is
+ * unchanged when there are no roster times (stored hours count only when the allowance flag is set).
  */
 export function rosterNightAllowanceHours(
   e: RosterNightAllowanceEntry,
-  _opts?: NightAllowanceCalcOpts,
+  opts?: NightAllowanceCalcOpts,
 ): number {
   if (LEAVE_STATUSES.has(e.status) || ZERO_HOUR_STATUSES.has(e.status)) return 0;
   const times = resolveShiftTimesForNight(e);
-  if (times) return calcNightHours(times.start, times.end);
+  if (times) {
+    const roster = rosterInterval(times.start, times.end);
+    const intervals = [roster];
+    if (nightWindowOverlapMinutes([roster]) > 0) {
+      for (const iv of opts?.nightExtensionIntervals ?? []) {
+        if (iv.startMin <= roster.endMin && iv.endMin >= roster.startMin) intervals.push(iv);
+      }
+    }
+    return nightWindowOverlapMinutes(intervals) / 60;
+  }
   const nh = e.nightshift_hours || 0;
   if (nh > 0 && e.nightshift_allowance) return nh;
   return 0;
@@ -162,17 +208,18 @@ export function deriveNightshiftAllowanceFlag(e: RosterNightAllowanceEntry): boo
   return rosterNightAllowanceHours(e) > 0;
 }
 
-export type SyncRosterNightOpts = NightAllowanceCalcOpts & {
-  moduleOt15ForDay?: number;
-};
+export type SyncRosterNightOpts = NightAllowanceCalcOpts;
 
 /** Align stored night fields with shift times (grid display + exports). */
 export function syncRosterNightFields<T extends TimesheetEntry>(e: T, opts?: SyncRosterNightOpts): T {
   if (LEAVE_STATUSES.has(e.status) || ZERO_HOUR_STATUSES.has(e.status)) return e;
-  const forNight = entryForNightAllowanceCalc(e, opts?.moduleOt15ForDay ?? 0);
-  const allow = rosterNightAllowanceHours(forNight, opts);
+  const allow = rosterNightAllowanceHours(e, opts);
   if (allow > 0) {
     return { ...e, nightshift_hours: allow, nightshift_allowance: true };
+  }
+  // Roster times now compute no allowance: stale stored night hours must not keep charging.
+  if (hasRosterTimesForNight(e) && (e.nightshift_hours || 0) > 0) {
+    return { ...e, nightshift_hours: 0, nightshift_allowance: false };
   }
   return e;
 }
@@ -181,10 +228,8 @@ export type CalcEmployeeTotalsOpts = {
   periodDates?: string[];
   /** NEC: Reg defaults to 208 when Actual < 208 unless the employee was Absent (not Off). */
   applyRegFloorWithoutAbsent?: boolean;
-  /** Module 1.5× OT by date when row `overtime_hours` is missing/stale (night allow after shift end). */
-  moduleOt15ByDate?: Record<string, number>;
-  /** Dates with approved module OT starting before 06:00 on that row. */
-  earlyMorningOtDates?: Set<string>;
+  /** Night-extension candidate overtime intervals by date (see buildNightExtensionByDate). */
+  nightExtensionByDate?: Record<string, NightInterval[]>;
 };
 
 /** True if the employee has any deliberate **Absent** day in the period (Off/rest does not count). */
@@ -208,6 +253,16 @@ export function employeeHasAbsentInPeriod(
 export const apply208 = (reg: number, ot15: number) =>
   reg <= NEC_REG_CAP ? { reg, ot15 } : { reg: NEC_REG_CAP, ot15: ot15 + (reg - NEC_REG_CAP) };
 
+/** Whole days from date a to date b (YYYY-MM-DD), or null when either is unparseable. */
+function daysBetweenDates(a: string, b: string): number | null {
+  const parse = (v: string) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v.trim());
+    return m ? Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : NaN;
+  };
+  const d = parse(b) - parse(a);
+  return Number.isNaN(d) ? null : Math.round(d / 86400000);
+}
+
 export function calcEmployeeTotals(
   empId: string,
   timesheets: TimesheetEntry[],
@@ -219,29 +274,48 @@ export function calcEmployeeTotals(
   let night = 0;
   let standbyBonus = 0;
   let inStandbyRun = false;
+  let standbyRunKey = '';
+  let prevStandbyDate = '';
   let nightAllowanceBonus = 0;
 
   timesheets
     .filter(t => String(t.employee_id) === String(empId))
     .sort((a, b) => a.date.localeCompare(b.date))
     .forEach(e => {
-      if (DOUBLE_TIME_STATUSES.has(e.status)) {
+      if (e.status === 'holiday') {
+        // Worked public holiday (confirmed rule): every worked hour is at 2.0x AND the normal shift
+        // hours stay in Normal/Actual (a 10h shift plus 2h overtime is 10 Normal and 12 at 2.0x).
+        normalSum += e.regular_hours || 0;
+        ot20 += (e.regular_hours || 0) + (e.overtime_hours || 0) + (e.holiday_overtime_hours || 0);
+      } else if (DOUBLE_TIME_STATUSES.has(e.status)) {
         ot20 += (e.regular_hours || 0) + (e.overtime_hours || 0) + (e.holiday_overtime_hours || 0);
       } else {
         normalSum += e.regular_hours || 0;
         ot15Module += e.overtime_hours || 0;
         ot20 += e.holiday_overtime_hours || 0;
       }
+      // Night allowance: rostered hours inside 18:00–06:00 plus qualifying extension overtime (union,
+      // counted once). With roster times the computed figure is authoritative: legacy stored night
+      // hours above it never add a second charge for the same hours.
       const nh = e.nightshift_hours || 0;
-      const forNight = entryForNightAllowanceCalc(e, opts?.moduleOt15ByDate?.[e.date] ?? 0);
-      const allowH = rosterNightAllowanceHours(forNight, {
-        earlyMorningModuleOt: opts?.earlyMorningOtDates?.has(e.date),
-      });
+      const allowH = rosterNightAllowanceHours(e, { nightExtensionIntervals: opts?.nightExtensionByDate?.[e.date] });
       nightAllowanceBonus += allowH;
-      if (nh > allowH) night += nh - allowH;
+      if (!hasRosterTimesForNight(e) && nh > allowH) night += nh - allowH;
+      // Standby: flat 8h once per distinct period. A run continues only across adjacent calendar
+      // days in the same period: a date gap (even with no saved row) or a different explicitly
+      // separate roster period starts a new 8h.
       if (e.standby_allowance) {
-        if (!inStandbyRun) { standbyBonus += 8; inStandbyRun = true; }
-      } else inStandbyRun = false;
+        const key = e._standbyPeriodId ?? '__manual__';
+        const gap = prevStandbyDate ? daysBetweenDates(prevStandbyDate, e.date) : null;
+        if (!inStandbyRun || key !== standbyRunKey || gap !== 1) standbyBonus += 8;
+        inStandbyRun = true;
+        standbyRunKey = key;
+        prevStandbyDate = e.date;
+      } else {
+        inStandbyRun = false;
+        standbyRunKey = '';
+        prevStandbyDate = '';
+      }
     });
 
   const actual = normalSum;

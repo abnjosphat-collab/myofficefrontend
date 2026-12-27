@@ -51,8 +51,9 @@ Define metrics precisely (numerator, denominator, period, statuses included, reo
 | UI tokens and components | `components/shared/design-system/README.md` |
 | Environment, verification commands, git | MyOffice workspace `.claude/skills/myoffice-conventions/SKILL.md` |
 | Work order map | [WORK_ORDERS.md](./WORK_ORDERS.md) |
-| NEC timesheet payroll rules | [NEC_TIMESHEET_RULES.md](./NEC_TIMESHEET_RULES.md) |
-| ChatGPT → Cursor timesheet prompts | [TIMESHEETS_FOR_CHATGPT_PROMPTS.md](./TIMESHEETS_FOR_CHATGPT_PROMPTS.md) |
+| NEC timesheet payroll rules | backend repo `docs/NEC_TIMESHEET_RULES.md` (canonical there; [pointer stub](./NEC_TIMESHEET_RULES.md)) |
+| Tools & Equipment backend contract | backend repo `docs/TOOLS_WORKSPACE.md` |
+| ChatGPT → Cursor timesheet prompts (archived) | [TIMESHEETS_FOR_CHATGPT_PROMPTS.md](./archive/TIMESHEETS_FOR_CHATGPT_PROMPTS.md) |
 | Engineering process | [ENGINEERING_PRINCIPLES.md](./ENGINEERING_PRINCIPLES.md) |
 | Tools & Equipment decisions | [TOOLS_WORKSPACE.md](./TOOLS_WORKSPACE.md) |
 

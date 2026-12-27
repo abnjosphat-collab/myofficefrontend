@@ -12,13 +12,14 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AppShell } from '@/components/app-shell';
 import { Button, Dialog, EmptyState, ExportButton, Field, IconButton, Notice, PageHeader, SearchField, Select, Textarea, Toolbar, MoreMenu, LoadingPulse, asString, usePersistentState } from '@/components/ui-system';
 import { BulkAssignDialog } from './BulkAssignDialog';
-import { calcEmployeeTotals, buildEarlyMorningOtDatesForEmployee, buildModuleOt15ByDateForEmployee } from './calcTotals';
+import { calcEmployeeTotals, buildNightExtensionByDate } from './calcTotals';
 import { countPeriodCompletion } from './completion';
 import { DownloadDialog } from './DownloadDialog';
 import { normalizeTimesheetEmployeeCode } from './employeeCode';
 import { EntryDialog } from './EntryDialog';
 import { mergeEffectiveTimesheets } from './mergeEffectiveTimesheets';
 import { NecPersonView } from './NecPersonView';
+import { ModuleApprovalIndicator } from './ModuleApprovalIndicator';
 import { NecScanImportPanel } from './necImport/NecScanImportPanel';
 import { TimesheetGrid } from './TimesheetGrid';
 import { LEAVE_TYPE_TO_STATUS, RETIRED_ROSTER_KEYS, fmtDate, defaultPeriodMonth, fmtPeriod, getDays, getNECPeriod, missingEmploymentType, necRosterIds, notesKeyFor, statusMeta } from './timesheetMeta';
@@ -84,8 +85,7 @@ function TimesheetsContent() {
     const emp = allEmployees.find(e => e.id === empId);
     return calcEmployeeTotals(empId, effectiveTimesheets, {
       periodDates: periodDateStrs, applyRegFloorWithoutAbsent: true,
-      moduleOt15ByDate: emp ? buildModuleOt15ByDateForEmployee(emp.employeeId, approvedOvertime, emp.id) : undefined,
-      earlyMorningOtDates: emp ? buildEarlyMorningOtDatesForEmployee(emp.employeeId, approvedOvertime, emp.id) : undefined,
+      nightExtensionByDate: emp ? buildNightExtensionByDate(emp.employeeId, approvedOvertime, emp.id) : undefined,
     });
   }, [effectiveTimesheets, periodDateStrs, allEmployees, approvedOvertime]);
 
@@ -124,6 +124,7 @@ function TimesheetsContent() {
           <>
             <MoreMenu items={[
               { label: 'Import scans', icon: 'documents' as const, disabled: unavailable, onSelect: () => setShowImport(true) },
+              { label: 'Period notes', icon: 'edit' as const, disabled: unavailable || rosterEmployees.length === 0, onSelect: () => setShowNotes(true) },
             ]} />
             <Button variant="primary" icon="calendar" title="Fill or clear shifts for many people and days at once" disabled={unavailable || rosterEmployees.length === 0} onClick={() => setBulkOpen({ anchor: rosterEmployees[0] })}>Bulk assign shifts</Button>
           </>
@@ -144,11 +145,8 @@ function TimesheetsContent() {
 
       {!loading && !initialUnavailable && (
         <>
-          <Toolbar filtered={search !== ''} trailing={(
-            <>
-              <Button variant="ghost" icon="edit" onClick={() => setShowNotes(true)} disabled={unavailable || rosterEmployees.length === 0}>Period notes</Button>
-              <ExportButton label="Download" onPress={() => openDownload(null)} disabled={unavailable} />
-            </>
+          <Toolbar inline={2} filtered={search !== ''} onClear={() => setSearch('')} trailing={(
+            <ExportButton label="Download" onPress={() => openDownload(null)} disabled={unavailable} />
           )}>
             <div className="flex items-center gap-1.5">
               <IconButton icon="chevron-left" variant="outline" label="Previous period" onClick={() => shiftMonth(-1)} />
@@ -158,10 +156,13 @@ function TimesheetsContent() {
             </div>
             <SearchField value={search} onValueChange={setSearch} placeholder="Search name, position or department" wrapperClassName="min-w-48 max-w-md flex-1" />
             <Select aria-label="Sort by" className="w-44" value={sortBy} onValueChange={v => setSortBy(v === 'dept' ? 'dept' : 'name')} options={[{ value: 'name', label: 'Sort by name' }, { value: 'dept', label: 'Sort by department' }]} />
-            {search !== '' && <Button variant="ghost" icon="close" onClick={() => setSearch('')}>Clear search</Button>}
-            <span className="flex-1" />
-            <p className="font-sans text-caption text-ink-muted tabular" role="status">Payable <strong className="text-ink">{payable.toFixed(1)}h</strong> · {summary.filled} of {summary.possible} days filled</p>
           </Toolbar>
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 font-sans text-caption text-ink-muted" role="status">
+            <span className="tabular">Payable <strong className="text-ink">{payable.toFixed(1)}h</strong> · {summary.filled} of {summary.possible} days filled</span>
+            <span aria-hidden>·</span>
+            <span>Leaves and overtime</span>
+            <ModuleApprovalIndicator approval={{ approved: 1, pending: 1 }} legend />
+          </p>
 
       {selectedIds.size > 0 && (
         <section aria-label="Selected employees" className="flex flex-col gap-2 rounded-control border border-line bg-action-soft px-4 py-3">
