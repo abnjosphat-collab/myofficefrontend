@@ -11,7 +11,11 @@ import type { MaintenanceSchedule, WorkOrder } from './types';
 
 vi.mock('@/lib/auth-context', () => ({ useAuth: vi.fn() }));
 vi.mock('@/hooks/useLookups', () => ({ useLookupList: () => [], useEmployees: () => [], useEquipment: () => [], useSpares: () => [] }));
-vi.mock('./api', () => ({ updateWorkOrder: vi.fn(), recordBreakdownForWorkOrder: vi.fn(), createWorkOrder: vi.fn(), deleteSchedule: vi.fn(), updateSchedule: vi.fn() }));
+vi.mock('./api', () => ({
+  updateWorkOrder: vi.fn(), recordBreakdownForWorkOrder: vi.fn(), createWorkOrder: vi.fn(),
+  deleteSchedule: vi.fn(), updateSchedule: vi.fn(),
+  fetchArtisanEntries: vi.fn(async () => []), addArtisanEntry: vi.fn(),
+}));
 vi.mock('./useMaintenanceData', () => ({ useLinkedBreakdown: () => ({ breakdown: null, loading: false, failed: false, refetch: vi.fn() }) }));
 
 const authMock = vi.mocked(useAuth);
