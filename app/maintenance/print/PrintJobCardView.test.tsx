@@ -2,15 +2,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ConfirmProvider } from '@/components/ui-system';
-import { fetchWorkOrderById } from '../api';
+import { fetchArtisanEntries, fetchWorkOrderById } from '../api';
 import { useLinkedBreakdown } from '../useMaintenanceData';
 import { PrintJobCardView } from './PrintJobCardView';
-import type { WorkOrder } from '../types';
+import type { ArtisanEntry, WorkOrder } from '../types';
 
-vi.mock('../api', () => ({ fetchWorkOrderById: vi.fn() }));
+vi.mock('../api', () => ({ fetchWorkOrderById: vi.fn(), fetchArtisanEntries: vi.fn() }));
 vi.mock('../useMaintenanceData', () => ({ useLinkedBreakdown: vi.fn() }));
 
 const fetchMock = vi.mocked(fetchWorkOrderById);
+const entriesMock = vi.mocked(fetchArtisanEntries);
 const linkedMock = vi.mocked(useLinkedBreakdown);
 
 const order = (over: Partial<WorkOrder> = {}): WorkOrder => ({
@@ -29,6 +30,7 @@ const show = (id = '7') => render(<ConfirmProvider><PrintJobCardView workOrderId
 beforeEach(() => {
   vi.clearAllMocks();
   window.print = vi.fn();
+  entriesMock.mockResolvedValue([]);
   linkedMock.mockReturnValue({ breakdown: null, loading: false, failed: false, refetch: vi.fn() });
 });
 
@@ -72,6 +74,20 @@ describe('PrintJobCardView', () => {
     linkedMock.mockReturnValue({ breakdown: null, loading: false, failed: true, refetch: vi.fn() });
     rerender(<ConfirmProvider><PrintJobCardView workOrderId="7" /></ConfirmProvider>);
     expect(await screen.findByText('The downtime could not be loaded.')).toBeInTheDocument();
+  });
+
+  it('lists each artisan\u2019s entries on the card, and omits the section when there are none', async () => {
+    fetchMock.mockResolvedValue(order());
+    const entry = {
+      id: 41, work_order_id: '7', artisan_name: 'Jane Fitter', work_done: 'Replaced the seal and refilled oil.',
+      time_work_started: '08:00', time_work_finished: '09:30', entry_date: '2026-10-25', cause_of_failure: 'Seal worn',
+    } satisfies ArtisanEntry;
+    entriesMock.mockResolvedValue([entry]);
+    show();
+    expect(await screen.findByRole('heading', { name: 'Artisan entries' })).toBeInTheDocument();
+    expect(screen.getByText('Replaced the seal and refilled oil.')).toBeInTheDocument();
+    expect(screen.getByText('Jane Fitter')).toBeInTheDocument();
+    expect(screen.getByText(/Cause: Seal worn/)).toBeInTheDocument();
   });
 
   it('prints on the Print button', async () => {
