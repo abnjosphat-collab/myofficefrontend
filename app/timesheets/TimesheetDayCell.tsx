@@ -74,7 +74,7 @@ export function TimesheetDayCell({
             </>
           ) : <span aria-hidden className="text-ink-subtle [@media(hover:hover)]:invisible">+</span>}
         </button>
-        {entry?._auto && !entry._moduleApproval && <span title="Derived entry: click to review" className="pointer-events-none absolute left-1 top-1 size-2 rounded-full bg-action" aria-hidden />}
+        {entry?._auto && !entry._moduleApproval && <span title="Derived entry: click to review" className="pointer-events-none absolute left-1 top-1 size-2 rounded-full bg-action ring-1 ring-surface" aria-hidden />}
         <div
           role="button" tabIndex={0} title="Drag across days to fill missing days with normal hours or Off, or tap to choose a range. Entered and leave days are kept; overtime is not copied. From the keyboard: Enter, then the arrow keys, then Enter." aria-label={`Fill from ${dateKey}`}
           onPointerDown={startFillPointer} onKeyDown={startFillKey}

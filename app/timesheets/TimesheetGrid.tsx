@@ -175,10 +175,10 @@ export function TimesheetGrid({ employees, timesheets, days, getHourTotals, onCe
                 return (
                   <th key={ds} scope="col" className={cn(TH, 'group/dayhead min-w-[4.75rem] border-r border-line-subtle px-0.5', holiday && 'bg-action-soft')}>
                     <button type="button" aria-label={holiday ? `Bulk assign ${holiday}, ${ds}` : `Bulk assign all employees on ${ds}`} title={holiday ? `${holiday}: bulk assign this day` : 'Bulk assign this day for everyone'} onClick={() => onBulkDay(d)}
-                      className="focus-ring flex w-full flex-col items-center gap-0.5 rounded-cell py-1.5 hover:bg-surface-subtle">
-                      <span className={wk ? 'text-ink-subtle' : undefined}>{formatWeekday(d)}</span>
-                      <span className={cn('font-sans text-body-sm tabular', ds === today ? 'font-bold text-ink' : 'text-ink')}>{d.getDate()}</span>
-                      <span className="flex items-center gap-0.5 text-tip font-normal">{holiday ? 'Holiday' : formatMonth(d)}<span aria-hidden className="inline-flex text-ink-muted [@media(hover:hover)]:invisible [@media(hover:hover)]:group-hover/dayhead:visible [@media(hover:hover)]:group-focus-within/dayhead:visible"><Icon name="plus" size="xs" /></span></span>
+                      className="focus-ring flex w-full flex-col items-center gap-0.5 rounded-cell py-1.5 leading-tight hover:bg-surface-subtle">
+                      <span className={cn('w-full text-center', wk && 'text-ink-subtle')}>{formatWeekday(d)}</span>
+                      <span className={cn('w-full text-center font-sans text-body-sm tabular', ds === today ? 'font-bold text-ink' : 'text-ink')}>{d.getDate()}</span>
+                      <span className="relative block w-full text-center text-tip font-normal">{holiday ? 'Holiday' : formatMonth(d)}<span aria-hidden className="absolute right-0.5 top-1/2 inline-flex -translate-y-1/2 text-ink-muted [@media(hover:hover)]:invisible [@media(hover:hover)]:group-hover/dayhead:visible [@media(hover:hover)]:group-focus-within/dayhead:visible"><Icon name="plus" size="xs" /></span></span>
                     </button>
                   </th>
                 );

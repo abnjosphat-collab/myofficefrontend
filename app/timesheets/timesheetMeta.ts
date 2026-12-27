@@ -15,7 +15,7 @@ export const STATUS_META: Record<StatusKey, StatusMeta> = {
   special_leave: { label: 'Special Leave', short: 'Special', abbr: 'SL', tone: absenceTone('special_leave'), icon: 'calendar' },
   // 'holiday' = worked ON the public holiday (2.0x, "PPH"). The not-worked case is 'holiday_paid'.
   holiday: { label: 'PPH (Worked Holiday)', short: 'PPH', abbr: 'PPH', tone: 'brand', icon: 'calendar' },
-  holiday_paid: { label: 'Paid Holiday', short: 'PH', abbr: 'PH', tone: 'warning', icon: 'calendar' },
+  holiday_paid: { label: 'Paid Holiday', short: 'PH', abbr: 'PH', tone: 'brand', icon: 'calendar' },
   training: { label: 'Training', short: 'Train', abbr: 'Trn', tone: absenceTone('training'), icon: 'calendar' },
   off: { label: 'Off', short: 'Off', abbr: 'Off', tone: 'neutral', icon: 'close' },
   absent: { label: 'Absent', short: 'Absent', abbr: 'Abs', tone: absenceTone('absent'), icon: 'warning' },
