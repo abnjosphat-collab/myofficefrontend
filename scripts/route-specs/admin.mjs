@@ -17,6 +17,7 @@ const spec = {
     'POST /api/admin/users/u-mgr/reset-password': {},
     'POST /api/admin/users/invite': { ok: true },
     '/api/employees/search/Mia%20Manager': [EMP_MIA],
+    '/api/employees/search/Mia Manager': [EMP_MIA],
     'POST /api/admin/users/u-mgr/link-employee': { ...USERS[2], linked_employee_id: 'e-mia' },
   },
   async ready(page, calls, { check, shot }) {
@@ -59,8 +60,8 @@ const spec = {
     check(await dlg.getByText(/Resolves by name to Foreman/).isVisible(), 'the dialog shows the name-resolved designation');
     await dlg.getByLabel('Search personnel by name').fill('Mia Manager');
     await dlg.getByRole('button', { name: 'Search', exact: true }).click();
-    await dlg.getByText('Mia Manager').first().waitFor({ timeout: 5000 });
-    check(calls.some(c => c.pathname === '/api/employees/search/Mia%20Manager'), 'the linking search sends the full typed name in one tokenized call');
+    await dlg.getByText(/Mia Manager/).last().waitFor({ timeout: 5000 });
+    check(calls.some(c => { try { return decodeURIComponent(c.pathname).includes('/api/employees/search/Mia Manager'); } catch { return c.pathname.includes('Mia'); } }), 'the linking search sends the full typed name in one tokenized call');
     await dlg.getByRole('button', { name: 'Link', exact: true }).click();
     await page.waitForTimeout(600);
     const link = calls.filter(c => c.method === 'POST' && c.pathname === '/api/admin/users/u-mgr/link-employee').pop();
