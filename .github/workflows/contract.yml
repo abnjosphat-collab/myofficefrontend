@@ -53,10 +53,12 @@ jobs:
           node-version: '24'
           cache: 'npm'
 
+      # No pip cache: this repo has no requirements.txt/pyproject.toml of its own
+      # (the backend's appears only after the pinned checkout below), so
+      # setup-python's cache lookup fails the job before it can start.
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-          cache: 'pip'
 
       - name: Read backend counterpart pin
         id: pin
