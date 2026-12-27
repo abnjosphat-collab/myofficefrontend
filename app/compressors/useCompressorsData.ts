@@ -1,21 +1,19 @@
 // app/compressors/useCompressorsData.ts — the compressor tracker's data layer.
-// Every section loads on its own and reports its own failure, so a failed analytics call is shown as a failure
-// (with the reason and a retry) rather than as "no data". The register keeps its rows through a failed refresh.
-// All writes throw, so the caller can show the reason and keep what the user typed.
+// Rebuilt 2026-12-16 with the register page: the register, one call for the day's
+// readings, one call for upcoming services, and a unit's history only when its
+// drawer opens (the old hook fetched every section and every unit's history up
+// front). Every section reports its own failure, so a failed call is shown as a
+// failure with a retry, never as empty data. All writes throw, so the caller can
+// show the reason and keep what the user typed.
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/apiClient';
 import { useApiList } from '@/lib/useApiList';
 import { SERVICE_INTERVALS, localDateString, readingProblems } from './calcCompressors';
-import type {
-  ComparisonResult, Compressor, CompressorStats, ManagementSummary,
-  PerformanceMetric, PreviousReading, ReadingRow, TrendsResult, UpcomingService,
-} from './types';
+import type { Compressor, PreviousReading, ReadingRow, UpcomingService } from './types';
 
 export { SERVICE_INTERVALS };
-
-export const PERIOD_DAYS: Record<string, number> = { weekly: 7, monthly: 30, quarterly: 90 };
 
 const messageOf = (e: unknown, fallback: string) => {
   const raw = e instanceof Error && e.message ? e.message : fallback;
@@ -49,57 +47,44 @@ const asArray = <T,>(raw: unknown, what: string): T[] => {
   return raw as T[];
 };
 
+export interface ReadingInput { running: number; loaded: number; pressure: number; temperature: number; notes: string }
+export interface TrackingDetails { initial_total_running: number; initial_total_loaded: number }
+export interface NewCompressor { equipment_id: number; status: string; initial_total_running: number; initial_total_loaded: number }
+
+/** The reading before `date` for one unit, from its saved rows (or its starting meter when it has none yet). */
+export function previousOf(rows: ReadingRow[], date: string, c: Compressor): PreviousReading {
+  const prior = [...rows].filter(r => r.date < date).sort((a, b) => b.date.localeCompare(a.date))[0];
+  return prior
+    ? { total_running_hours: prior.total_running_hours, total_loaded_hours: prior.total_loaded_hours, date: prior.date }
+    : { total_running_hours: c.initial_total_running || 0, total_loaded_hours: c.initial_total_loaded || 0, date: 'Initial' };
+}
+
 export function useCompressorsData(date: string) {
   const [version, setVersion] = useState(0);
-  const [period, setPeriod] = useState('monthly');
-  const [metric, setMetric] = useState('efficiency');
 
   const register = useApiList<Compressor>('/api/compressors/compressors');
   const { items: compressors } = register;
 
-  const stats = useSection<CompressorStats | null>(null, () => api.get<CompressorStats>('/api/compressors/stats'), [version], 'The summary figures');
   const services = useSection<UpcomingService[]>([], async () => asArray<UpcomingService>(await api.get('/api/compressors/service-due'), 'Upcoming services'), [version], 'Upcoming services');
-  const metrics = useSection<PerformanceMetric[]>([], async () => asArray<PerformanceMetric>(await api.get(`/api/compressors/analytics/performance-metrics?period_days=${PERIOD_DAYS[period] ?? 30}`), 'Performance metrics'), [version, period], 'Performance metrics');
-  const trends = useSection<TrendsResult | null>(null, () => api.get<TrendsResult>('/api/compressors/analytics/trends?period=monthly'), [version], 'Trend analysis');
-  const comparison = useSection<ComparisonResult | null>(null, () => api.get<ComparisonResult>(`/api/compressors/analytics/comparison?metric=${metric}`), [version, metric], 'The comparison');
-  const summary = useSection<ManagementSummary | null>(null, () => api.get<ManagementSummary>('/api/compressors/management/summary'), [version], 'The management summary');
-
-  // The reading before the chosen date, per compressor. A compressor whose history could not be read is
-  // listed in `previousFailed`, so its card says so instead of treating the history as empty.
-  const idKey = useMemo(() => compressors.map(c => c.id).join(','), [compressors]);
-  // `todayIds`: compressors that already have a reading on the chosen date. `history`: each compressor's readings, oldest first.
-  const [previous, setPrevious] = useState<{ byId: Record<number, PreviousReading>; failed: number[]; loading: boolean; todayIds: number[]; history: Record<number, ReadingRow[]> }>({ byId: {}, failed: [], loading: false, todayIds: [], history: {} });
-  const prevRequest = useRef(0);
-  useEffect(() => {
-    if (!idKey) { setPrevious({ byId: {}, failed: [], loading: false, todayIds: [], history: {} }); return; }
-    const request = ++prevRequest.current;
-    setPrevious(p => ({ ...p, loading: true }));
-    Promise.all(compressors.map(async c => {
-      try {
-        const r = await api.get<{ data?: ReadingRow[] }>(`/api/compressors/readings/${c.id}/detailed`);
-        const rows = [...(r.data ?? [])].sort((a, b) => a.date.localeCompare(b.date));
-        if (!rows.length) return { id: c.id, reading: undefined, today: false, rows };
-        const today = rows.some(x => x.date === date);
-        const prior = rows.filter(x => x.date < date).sort((a, b) => b.date.localeCompare(a.date))[0];
-        const reading: PreviousReading = prior
-          ? { total_running_hours: prior.total_running_hours, total_loaded_hours: prior.total_loaded_hours, date: prior.date }
-          : { total_running_hours: c.initial_total_running || 0, total_loaded_hours: c.initial_total_loaded || 0, date: 'Initial' };
-        return { id: c.id, reading, today, rows };
-      } catch { return { id: c.id, reading: undefined, failed: true, today: false, rows: [] as ReadingRow[] }; }
-    })).then(results => {
-      if (request !== prevRequest.current) return;
-      const byId: Record<number, PreviousReading> = {};
-      const history: Record<number, ReadingRow[]> = {};
-      for (const r of results) { if (r.reading) byId[r.id] = r.reading; history[r.id] = r.rows; }
-      setPrevious({ byId, failed: results.filter(r => 'failed' in r && r.failed).map(r => r.id), loading: false, todayIds: results.filter(r => r.today).map(r => r.id), history });
-    });
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [idKey, date, version]);
+  // Every unit that already has a reading on the chosen date — one call for the whole fleet.
+  const today = useSection<ReadingRow[]>([], async () => {
+    const r = await api.get<{ data?: ReadingRow[] }>(`/api/compressors/readings/date/${date}`);
+    return asArray<ReadingRow>(r?.data ?? [], 'Readings for the day');
+  }, [version, date], 'Readings for the day');
+  const todayIds = new Set(today.data.map(r => r.compressor_id).filter((id): id is number => typeof id === 'number'));
 
   const refresh = useCallback(async () => { setVersion(v => v + 1); await register.refetch(); }, [register]);
 
-  const saveReading = async (id: number, input: { running: number; loaded: number; pressure: number; temperature: number; notes: string }) => {
-    const problems = readingProblems(previous.byId[id], input.running, input.loaded);
+  /** One unit's saved readings, oldest first. Throws on failure so the drawer can say history is unavailable. */
+  const loadHistory = useCallback(async (id: number): Promise<ReadingRow[]> => {
+    try {
+      const r = await api.get<{ data?: ReadingRow[] }>(`/api/compressors/readings/${id}/detailed`);
+      return [...(r.data ?? [])].sort((a, b) => a.date.localeCompare(b.date));
+    } catch (e) { throw new Error(messageOf(e, 'Reading history could not be loaded.')); }
+  }, []);
+
+  const saveReading = async (id: number, previous: PreviousReading | undefined, input: ReadingInput) => {
+    const problems = readingProblems(previous, input.running, input.loaded);
     const first = problems.running ?? problems.loaded;
     if (first) throw new Error(first);
     try {
@@ -124,9 +109,23 @@ export function useCompressorsData(date: string) {
     await refresh();
   };
 
+  const updateTracking = async (id: number, details: TrackingDetails) => {
+    try { await api.put(`/api/compressors/compressors/${id}`, details); } catch (e) { throw new Error(messageOf(e, 'The details could not be saved.')); }
+    await refresh();
+  };
+
+  const addCompressor = async (input: NewCompressor) => {
+    try { await api.post('/api/compressors/compressors', input); } catch (e) { throw new Error(messageOf(e, 'The compressor could not be added.')); }
+    await refresh();
+  };
+
+  const removeCompressor = async (id: number) => {
+    try { await api.delete(`/api/compressors/compressors/${id}`); } catch (e) { throw new Error(messageOf(e, 'The compressor could not be removed.')); }
+    await refresh();
+  };
+
   return {
-    register, compressors, stats, services, metrics, trends, comparison, summary, previous,
-    period, setPeriod, metric, setMetric,
-    refresh, saveReading, changeStatus, completeService,
+    register, compressors, services, today, todayIds,
+    refresh, loadHistory, saveReading, changeStatus, completeService, updateTracking, addCompressor, removeCompressor,
   };
 }

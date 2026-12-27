@@ -1,300 +1,223 @@
-// app/compressors/page.tsx — the compressors floor.
-// One screen built around the daily job: see the fleet, record today's meter readings, see services coming. Depth comes
-// from raised surfaces over a 3D backdrop. Nothing loops for ever: things move once, while hovered, or when an event
-// arrives (a saved reading, a status change, a unit falling due for service), which also plays a short chime unless
-// muted.
+// app/compressors/page.tsx — the compressors register.
+// Rebuilt 2026-12-16 from the old five-view "floor" into one register screen, the
+// same pattern as Personnel and Equipment: search, a status filter, the day's
+// readings state, services coming, and one detail drawer per compressor. The
+// daily job is the page: pick the date, see who still owes a reading, open a unit,
+// record its meter. See docs/compressors-redesign-2026-12-16.md.
 'use client';
 
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import Link from 'next/link';
 import { AppShell } from '@/components/app-shell';
-import { Button, DataRegion, Disclosure, EmptyState, Icon, IconButton, Input, MetricGrid, MetricTile, MotionList, MotionListItem, PageHeader, Presence, Segmented, Select, ZoomLink, deriveDataStatus, isTransientStatus, JUST_SAVED_MS } from '@/components/ui-system';
-import { useLookupList } from '@/hooks/useLookups';
+import {
+  Button, DataRegion, DataTable, EmptyState, Input, MotionList, MotionListItem, PageHeader,
+  RecordCard, SearchField, Segmented, StatusBadge, Toolbar, UpdatedCaption, ViewToggle,
+  VIEW_CARDS_TABLE, ZoomLink, deriveDataStatus, isTransientStatus, useViewPreference, type Column,
+} from '@/components/ui-system';
+import { DownloadButton } from '@/components/shared/DownloadButton';
+import { useConfirmDelete } from '@/lib/useConfirmDelete';
+import { exportFilename } from '@/lib/exportUtils';
 import { formatDate, formatWeekday } from '@/lib/format';
-import { AnalyticsTab } from './AnalyticsTab';
-import { ManagementTab } from './ManagementTab';
-import { ServicesTab } from './ServicesTab';
+import { AddCompressorDialog } from './AddCompressorDialog';
+import { CompressorDrawer } from './CompressorDrawer';
 import { localDateString } from './calcCompressors';
-import { STATUS_META, hours } from './meta';
+import { REGISTER_COLUMNS, registerRows } from './exports';
+import { serviceLife } from './floorLogic';
+import { STATUS_KEYS, STATUS_META, hours } from './meta';
 import type { Compressor } from './types';
 import { useCompressorsData } from './useCompressorsData';
-import { DownloadButton } from '@/components/shared/DownloadButton';
-import { exportFilename } from '@/lib/exportUtils';
-import { REGISTER_COLUMNS, SERVICES_COLUMNS, registerRows, servicesFromRegister } from './exports';
-import { useFloorSignals } from '@/components/shared/floor/signals';
-import { serviceLife, statusAccent } from './floorLogic';
-import { UnitDrawer } from './UnitDrawer';
-import { UnitPod } from './UnitPod';
-import { MonthView } from './MonthView';
-import { UnitView } from './UnitView';
-import s from '@/components/shared/floor/floor.module.css';
 
 const ALL = '__all__';
-const RUNWAY_KEY = 'compressors.floor.runwayOpen';
-type View = 'floor' | 'month' | 'services' | 'analytics' | 'fleet' | 'unit';
 const parseDay = (v: string) => { const [y, m, d] = v.split('-').map(Number); return new Date(y, m - 1, d); };
 const dayLabel = (v: string) => `${formatWeekday(parseDay(v))} ${formatDate(parseDay(v))}`;
 
-/**
- * The pod grid, memoised on its own props: opening or closing the drawer only
- * changes `openId` in the floor, which is not a grid prop, so the 25 pods
- * (and their MotionList/ZoomLink wrappers) never reconcile on open or close.
- * `calmKey` still settles the grid when the filters change.
- */
-const UnitGrid = memo(function UnitGrid({ shown, recorded, justSaved, kicks, calmKey, onOpen }: {
-  shown: Compressor[]; recorded: Set<number>; justSaved: number | null; kicks: Record<number, number>; calmKey: string; onOpen: (id: number) => void;
-}) {
-  return (
-    <MotionList as="div" className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4" calmKey={calmKey}>{shown.map(c => <MotionListItem as="div" key={c.id}><ZoomLink zoomId={`compressors:unit:${c.id}`}><UnitPod compressor={c} recordedToday={recorded.has(c.id)} justSaved={justSaved === c.id} kick={kicks[c.id] ?? 0} onOpen={onOpen} /></ZoomLink></MotionListItem>)}</MotionList>
-  );
-});
+function matchesSearch(c: Compressor, tokens: string[]): boolean {
+  const hay = [c.name, c.equipment_code, c.model, c.capacity, c.location, STATUS_META[c.status]?.label ?? c.status].filter(Boolean).join(' ').toLowerCase();
+  return tokens.every(t => hay.includes(t));
+}
 
-
-function CompressorFloor() {
+function CompressorsRegister() {
   const [date, setDate] = useState(() => localDateString(new Date()));
   const d = useCompressorsData(date);
-  const { register, previous } = d;
-  const compressors = register.items;
-  const lookupLocations = useLookupList('location');
-  const [view, setView] = useState<View>('floor');
-  const [layout, setLayout] = useState<'pods' | 'list'>('pods');
-  const [location, setLocation] = useState(ALL);
+  const { register, compressors, todayIds } = d;
+  const [search, setSearch] = useState('');
   const [statusF, setStatusF] = useState(ALL);
+  const [view, setView] = useViewPreference('compressors', VIEW_CARDS_TABLE, 'table');
   const [openId, setOpenId] = useState<number | null>(null);
-  // The compressor whose week and month are open, and the view to return to.
-  const [unitId, setUnitId] = useState<number | null>(null);
-  const showUnit = (id: number) => { setOpenId(null); setUnitId(id); setView('unit'); };
-  const [ym, setYm] = useState(() => { const t = new Date(); return { y: t.getFullYear(), m: t.getMonth() + 1 }; });
-  const [justSaved, setJustSaved] = useState<number | null>(null);
-  // Each unit's event count: bumping it spins that unit's fan up once.
-  const [kicks, setKicks] = useState<Record<number, number>>({});
-  const kick = (id: number) => setKicks(k => ({ ...k, [id]: (k[id] ?? 0) + 1 }));
-  const { signal } = useFloorSignals();
+  const [adding, setAdding] = useState(false);
+  const confirmDelete = useConfirmDelete();
 
-  useEffect(() => { if (justSaved == null) return; const t = window.setTimeout(() => setJustSaved(null), JUST_SAVED_MS); return () => window.clearTimeout(t); }, [justSaved]);
-
-  const locations = useMemo(() => [...new Set([...lookupLocations, ...compressors.map(c => c.location).filter(Boolean)])].sort(), [lookupLocations, compressors]);
-  const shown = useMemo(() => compressors.filter(c => (location === ALL || c.location === location) && (statusF === ALL || c.status === statusF)), [compressors, location, statusF]);
-  const recorded = useMemo(() => new Set(previous.todayIds), [previous.todayIds]);
-  const dueSoon = useMemo(() => compressors.map(c => ({ c, life: serviceLife(c.total_running_hours) })).filter(x => x.life.next).sort((a, b) => (a.life.hoursLeft ?? 0) - (b.life.hoursLeft ?? 0)), [compressors]);
+  const tokens = useMemo(() => search.toLowerCase().split(/\s+/).filter(Boolean), [search]);
+  const shown = useMemo(
+    () => compressors.filter(c => (statusF === ALL || c.status === statusF) && matchesSearch(c, tokens)),
+    [compressors, statusF, tokens],
+  );
   const open = compressors.find(c => c.id === openId) ?? null;
-  const status = deriveDataStatus({ loaded: register.loaded, loading: register.loading, error: register.error, errorStatus: register.errorStatus, count: shown.length, transient: isTransientStatus(register.errorStatus) });
+  const filtered = tokens.length > 0 || statusF !== ALL;
+  const clearFilters = () => { setSearch(''); setStatusF(ALL); };
   const isToday = date === localDateString(new Date());
+  const status = deriveDataStatus({ loaded: register.loaded, loading: register.loading, error: register.error, errorStatus: register.errorStatus, count: shown.length, transient: isTransientStatus(register.errorStatus) });
+  const calmKey = `${date}|${statusF}|${search}|${view}`;
 
-  // A unit that has just fallen within a week of its service is an event: announce it once.
-  const urgentKey = dueSoon.filter(x => x.life.urgent).map(x => x.c.id).join(',');
-  const seenUrgent = useRef<Set<number> | null>(null);
-  useEffect(() => {
-    if (!register.loaded) return;
-    const now = new Set(urgentKey ? urgentKey.split(',').map(Number) : []);
-    const before = seenUrgent.current;
-    seenUrgent.current = now;
-    const fresh = before ? [...now].filter(id => !before.has(id)) : [...now];
-    if (!fresh.length) return;
-    signal('alert');
-    if (before) {
-      const names = compressors.filter(c => fresh.includes(c.id)).map(c => c.name);
-      toast.warning(`${names.join(', ')} ${names.length === 1 ? 'is' : 'are'} now due for service within a week.`);
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- reacts to the urgent set only
-  }, [urgentKey, register.loaded]);
+  const trackedEquipmentIds = useMemo(
+    () => new Set(compressors.map(c => c.equipment_id).filter((id): id is number => typeof id === 'number')),
+    [compressors],
+  );
+
+  const dueSoon = useMemo(
+    () => [...d.services.data].filter(s => s.days_remaining <= 30).sort((a, b) => a.hours_remaining - b.hours_remaining),
+    [d.services.data],
+  );
+
+  const remove = (c: Compressor) => void confirmDelete({
+    title: `Remove ${c.name} from tracking?`,
+    message: 'Tracking stops and the compressor leaves this register. The unit stays in the Equipment register, and its saved readings stay saved. This cannot be undone here.',
+    what: c.name,
+    run: async () => { await d.removeCompressor(c.id); },
+    done: `${c.name} removed from tracking.`,
+    after: () => setOpenId(null),
+  });
+
+  const nextService = (c: Compressor) => {
+    const life = serviceLife(c.total_running_hours);
+    return life.next ? `${life.hoursLeft?.toFixed(0)} h to ${life.next} h` : 'All passed';
+  };
+  const todayBadge = (c: Compressor) => (todayIds.has(c.id)
+    ? <StatusBadge tone="success">Recorded</StatusBadge>
+    : <StatusBadge tone="warning">Reading due</StatusBadge>);
+
+  const COLUMNS: Column<Compressor>[] = [
+    { id: 'name', header: 'Compressor', sticky: true, cell: c => (
+      <div className="min-w-0">
+        <p className="font-medium text-ink">{c.name.trim()}</p>
+        <p className="font-sans text-caption text-ink-muted">{[c.equipment_code, c.model].filter(Boolean).join(' · ') || '—'}</p>
+      </div>
+    ) },
+    { id: 'location', header: 'Location', hideBelow: 'md', cell: c => c.location?.trim() || <span className="text-ink-muted">—</span> },
+    { id: 'status', header: 'Status', cell: c => <StatusBadge tone={STATUS_META[c.status]?.tone ?? 'neutral'}>{STATUS_META[c.status]?.label ?? c.status}</StatusBadge> },
+    { id: 'running', header: 'Running', cell: c => <span className="tabular">{hours(c.total_running_hours)}</span> },
+    { id: 'loaded', header: 'Loaded', hideBelow: 'lg', cell: c => <span className="tabular">{hours(c.total_loaded_hours)}</span> },
+    { id: 'next', header: 'Next service', hideBelow: 'md', cell: c => <span className="tabular">{nextService(c)}</span> },
+    { id: 'today', header: 'Reading', cell: todayBadge },
+  ];
+
+  const card = (c: Compressor) => (
+    <ZoomLink zoomId={`compressors:unit:${c.id}`} className="h-full">
+      <RecordCard
+        eyebrow={c.equipment_code || undefined}
+        title={c.name.trim()}
+        subtitle={[c.model, c.location].filter(Boolean).join(' · ') || 'Compressor'}
+        openLabel={`Open ${c.name.trim()}`}
+        onOpen={() => setOpenId(c.id)}
+        status={<><StatusBadge tone={STATUS_META[c.status]?.tone ?? 'neutral'}>{STATUS_META[c.status]?.label ?? c.status}</StatusBadge>{todayBadge(c)}</>}
+        facts={[
+          { label: 'Running', value: <span className="tabular">{hours(c.total_running_hours)}</span> },
+          { label: 'Loaded', value: <span className="tabular">{hours(c.total_loaded_hours)}</span> },
+          { label: 'Next service', value: <span className="tabular">{nextService(c)}</span> },
+        ]}
+      />
+    </ZoomLink>
+  );
 
   return (
-    <div className="relative isolate flex min-h-[calc(100dvh-140px)] flex-col gap-6">
-      {/* Header: the place, the day, the one primary action */}
+    <div className="flex flex-col gap-4">
       <PageHeader
         title="Compressors"
+        description={register.loaded ? `${compressors.length} ${compressors.length === 1 ? 'compressor' : 'compressors'} tracked — readings for ${dayLabel(date).toLowerCase()}.` : 'Tracked compressors and their daily meter readings.'}
         actions={(
           <>
             <Input type="date" aria-label="Reading date" className="w-40" value={date} onChange={e => e.target.value && setDate(e.target.value)} />
             {!isToday && <Button onClick={() => setDate(localDateString(new Date()))}>Today</Button>}
-            {compressors.length > 0 && <DownloadButton data={registerRows(compressors, recorded)} columns={REGISTER_COLUMNS} filename={exportFilename('Compressor_Register')} title="Compressor register" subtitle={`Readings for ${dayLabel(date)}`} />}
-            <Button asChild variant="primary"><Link href="/equipment"><Icon name="plus" size="sm" />Add in Equipment register</Link></Button>
+            {compressors.length > 0 && <DownloadButton data={registerRows(compressors, todayIds)} columns={REGISTER_COLUMNS} filename={exportFilename('Compressor_Register')} title="Compressor register" subtitle={`Readings for ${dayLabel(date)}`} />}
+            <Button variant="primary" icon="plus" disabled={!register.loaded} onClick={() => setAdding(true)}>Add compressor</Button>
           </>
         )}
       />
 
-      {/* Today, as one quiet row of figures (the app's shared chips). The status chips filter the floor. */}
-      <MetricGrid compact>
-        <MetricTile compact label="Units" value={register.loaded ? compressors.length : undefined} selected={statusF === ALL} onClick={() => setStatusF(ALL)} loading={!register.loaded && register.loading} />
-        {(['running', 'standby', 'maintenance'] as const).map(k => (
-          <MetricTile key={k} compact label={STATUS_META[k].label} tone={k === 'running' ? 'success' : k === 'maintenance' ? 'warning' : 'default'}
-            value={register.loaded ? compressors.filter(c => c.status === k).length : undefined}
-            selected={statusF === k} onClick={() => setStatusF(statusF === k ? ALL : k)} loading={!register.loaded && register.loading} />
-        ))}
-      </MetricGrid>
+      {d.services.loaded && dueSoon.length > 0 && (
+        <section aria-label="Services due soon" className="rounded-card border border-line-subtle bg-surface-raised px-4 py-3">
+          <h2 className="font-sans text-caption font-medium text-ink-muted">Services due within 30 days</h2>
+          <ul className="mt-1 divide-y divide-line-subtle">
+            {dueSoon.slice(0, 6).map(s => (
+              <li key={s.compressor_id}>
+                <button type="button" onClick={() => setOpenId(s.compressor_id)} className="flex w-full items-baseline justify-between gap-3 py-1.5 text-left focus-ring">
+                  <span className="min-w-0 truncate font-sans text-body-sm text-ink">{s.compressor_name.trim()}</span>
+                  <span className="shrink-0 font-sans text-caption tabular" style={{ color: s.urgency === 'critical' || s.urgency === 'high' ? 'var(--mo-danger)' : 'var(--mo-ink-muted)' }}>
+                    {s.service_interval} h service in {s.hours_remaining.toFixed(0)} h
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          {dueSoon.length > 6 && <p className="pt-1 font-sans text-caption text-ink-muted">And {dueSoon.length - 6} more — open a compressor to see its service.</p>}
+        </section>
+      )}
+      {d.services.error && (
+        <p className="font-sans text-caption" style={{ color: 'var(--mo-warning)' }} role="status">
+          Upcoming services could not be loaded. <button type="button" className="underline underline-offset-2" onClick={() => void d.refresh()}>Retry</button>
+        </p>
+      )}
 
-      {/* View switch: the floor is the job; the rest are references */}
-      <nav aria-label="Compressor views" className="flex flex-wrap items-center justify-between gap-3">
-        {/* Scrolls sideways within its own width on a narrow screen rather than widening the page. */}
-        <Segmented<View>
-          label="Compressor views"
-          value={view}
-          onValueChange={setView}
-          options={([['floor', 'Floor'], ['month', 'Month'], ['services', 'Services'], ['analytics', 'Analytics'], ['fleet', 'Fleet']] as const).map(([value, label]) => ({ value, label }))}
-        />
-        {(view === 'floor' || view === 'month') && (
-          <div className="flex flex-wrap items-center gap-2">
-            <Select className="w-44" aria-label="Location" value={location} onValueChange={setLocation} options={[{ value: ALL, label: 'All locations' }, ...locations.map(l => ({ value: l, label: l }))]} />
-            {view === 'floor' && <div className="flex rounded-control border border-line-subtle p-0.5" role="group" aria-label="Layout">
-              <IconButton icon="grid-view" size="sm" label="Pods" variant={layout === 'pods' ? 'outline' : 'ghost'} aria-pressed={layout === 'pods'} onClick={() => setLayout('pods')} />
-              <IconButton icon="table-view" size="sm" label="List" variant={layout === 'list' ? 'outline' : 'ghost'} aria-pressed={layout === 'list'} onClick={() => setLayout('list')} />
-            </div>}
-          </div>
-        )}
-      </nav>
-
-      <Presence visible fadeOnly swapKey={view}>
-        <div>
-          {view === 'floor' && (
-            <div className="flex flex-col gap-5">
-              <ServiceRunway items={dueSoon} onOpen={setOpenId} />
-              <DataRegion
-                status={status}
-                subject="compressors"
-                error={register.error}
-                onRetry={() => d.refresh()}
-                empty={compressors.length
-                  ? <EmptyState icon="search" title="No compressors match" description="Try another location or status." action={<Button onClick={() => { setLocation(ALL); setStatusF(ALL); }}>Show all</Button>} />
-                  : <EmptyState icon="compressor" title="No compressors registered" description="Compressors are added in the Equipment register (category Compressors) and appear here." action={<Button asChild variant="primary"><Link href="/equipment"><Icon name="plus" size="sm" />Add in Equipment register</Link></Button>} />}
-              >
-                {layout === 'pods'
-                  ? <UnitGrid shown={shown} recorded={recorded} justSaved={justSaved} kicks={kicks} calmKey={`${location}|${statusF}`} onOpen={setOpenId} />
-                  : <UnitList rows={shown} recorded={recorded} onOpen={setOpenId} />}
-              </DataRegion>
-            </div>
-          )}
-          {view === 'month' && (
-            <MonthView
-              compressors={shown}
-              history={previous.history}
-              loading={previous.loading}
-              year={ym.y} month={ym.m}
-              today={localDateString(new Date())}
-              onMonth={(y, m) => setYm({ y, m })}
-              onOpenDay={(id, day) => { setDate(day); setOpenId(id); }}
-              onOpenUnit={showUnit}
-            />
-          )}
-          {view === 'unit' && (() => {
-            const u = compressors.find(x => x.id === unitId);
-            return u ? (
-              <UnitView compressor={u} history={previous.history[u.id] ?? []} loading={previous.loading} today={localDateString(new Date())}
-                onBack={() => setView('floor')} onOpenDay={day => { setDate(day); setOpenId(u.id); }} />
-            ) : null;
-          })()}
-          {view === 'services' && <div><ServicesTab services={d.services} compressors={compressors} registerLoaded={register.loaded} onRetry={() => d.refresh()} /></div>}
-          {view === 'analytics' && <div><AnalyticsTab metrics={d.metrics} trends={d.trends} comparison={d.comparison} period={d.period} onPeriod={d.setPeriod} metric={d.metric} onMetric={d.setMetric} onRetry={() => d.refresh()} /></div>}
-          {view === 'fleet' && <div><ManagementTab summary={d.summary} onRetry={() => d.refresh()} /></div>}
-        </div>
-      </Presence>
-
-      <UnitDrawer
-        compressor={open}
-        previous={open ? previous.byId[open.id] : undefined}
-        previousUnavailable={open ? previous.failed.includes(open.id) : false}
-        previousLoading={previous.loading}
-        dateLabel={dayLabel(date)}
-        recordedToday={open ? recorded.has(open.id) : false}
-        zoomId={open ? `compressors:unit:${open.id}` : undefined}
-        onClose={() => setOpenId(null)}
-        onSave={async (id, v) => { await d.saveReading(id, v); setJustSaved(id); kick(id); signal('saved'); }}
-        onStatus={async (id, st) => { await d.changeStatus(id, st); kick(id); signal('status'); }}
-        onHistory={showUnit}
-      />
-    </div>
-  );
-}
-
-/** The dense view: one row per unit. */
-function UnitList({ rows, recorded, onOpen }: { rows: Compressor[]; recorded: Set<number>; onOpen: (id: number) => void }) {
-  return (
-    <div className={`${s.slab} overflow-hidden`}>
-      <ul className="divide-y divide-line-subtle">
-        {rows.map(c => {
-          const life = serviceLife(c.total_running_hours);
-          return (
-            <li key={c.id} style={{ ['--accent' as string]: statusAccent(c.status) }}>
-              <button type="button" onClick={() => onOpen(c.id)} className="grid w-full grid-cols-[auto_1fr_auto] items-center gap-4 px-4 py-3 text-left transition-colors hover:bg-surface-subtle focus-visible:bg-surface-subtle focus-visible:outline-none sm:grid-cols-[auto_1.4fr_1fr_1fr_auto]">
-                <span className={s.lamp} data-state={c.status} />
-                <span className="min-w-0"><span className="block truncate font-sans text-body font-medium text-ink">{c.name}</span><span className="block truncate font-sans text-caption text-ink-muted">{c.location}</span></span>
-                <span className="hidden font-sans text-body tabular text-ink sm:block">{hours(c.total_running_hours)}</span>
-                <span className="hidden font-sans text-caption text-ink-muted sm:block">{life.next ? `${life.next} h in ${life.hoursLeft?.toFixed(0)} h` : 'All passed'}</span>
-                <span className="font-sans text-caption font-medium" style={{ color: recorded.has(c.id) ? 'var(--mo-success)' : 'var(--mo-ink-muted)' }}>{recorded.has(c.id) ? 'Recorded' : 'Reading due'}</span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
-  );
-}
-
-/**
- * Services coming up, nearest first, as one slim strip. Folded (the default, remembered in this browser) it is a single
- * line: the next service and how many fall within a week and within 30 days. Open, it is a small aligned list: name, a thin
- * bar, hours to go and the service it is heading for. Six rows show; the rest are one click away.
- */
-function ServiceRunway({ items, onOpen }: { items: { c: Compressor; life: ReturnType<typeof serviceLife> }[]; onOpen: (id: number) => void }) {
-  const [open, setOpen] = useState(false);
-  const [all, setAll] = useState(false);
-  // Browser storage is only readable after mount.
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- reading it during render would differ from the server render
-    try { if (window.localStorage.getItem(RUNWAY_KEY) === '1') setOpen(true); } catch { /* storage unavailable: stays folded */ }
-  }, []);
-  const toggle = (next: boolean) => {
-    setOpen(next);
-    try { window.localStorage.setItem(RUNWAY_KEY, next ? '1' : '0'); } catch { /* the choice lasts this visit */ }
-  };
-  const first = items[0];
-  const week = items.filter(x => x.life.urgent).length;
-  const month = items.filter(x => (x.life.daysLeft ?? Infinity) <= 30).length;
-  const shown = all ? items : items.slice(0, 6);
-  return (
-    <section aria-label="Service runway" className={`${s.slab} px-4 py-2`} data-still="">
-      <Disclosure
-        open={open}
-        onOpenChange={toggle}
-        buttonClassName="w-full rounded-control py-1 text-left"
-        label={(
-          <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1">
-            <span className="font-sans text-body-sm font-medium text-ink">Services</span>
-            <span className="min-w-0 flex-1 truncate font-sans text-caption text-ink-muted">
-              {first ? <>Next: <span className="text-ink">{first.c.name.trim()}</span> in {first.life.hoursLeft?.toFixed(0)} h</> : 'No planned services ahead'}
-            </span>
-            <span className="font-sans text-caption tabular" style={{ color: week ? 'var(--mo-danger)' : 'var(--mo-ink-muted)' }}>{week} within a week</span>
-            <span className="font-sans text-caption tabular text-ink-muted">{month} within 30 days</span>
-          </span>
-        )}
+      <Toolbar
+        filtered={filtered} onClear={clearFilters} activeCount={(tokens.length ? 1 : 0) + (statusF !== ALL ? 1 : 0)}
+        trailing={<ViewToggle value={view} onValueChange={setView} options={VIEW_CARDS_TABLE} />}
       >
-        <div>
-            <ul className="mt-1 divide-y divide-line-subtle border-t border-line-subtle">
-              {shown.map(({ c, life }) => (
-                <li key={c.id} style={{ ['--accent' as string]: life.tone }}>
-                  <button type="button" onClick={() => onOpen(c.id)}
-                    className="grid w-full grid-cols-[minmax(0,1fr)_5rem] items-center gap-x-4 gap-y-1 px-1 py-1.5 text-left hover:bg-surface-subtle focus-ring sm:grid-cols-[minmax(0,11rem)_1fr_5rem_6.5rem]">
-                    <span className="truncate font-sans text-caption text-ink">{c.name.trim()}</span>
-                    <span className={`${s.runway} order-last col-span-2 sm:order-none sm:col-span-1`} aria-hidden="true" style={{ height: 4 }}><span className={s.runwayFill} style={{ display: 'block', width: `${Math.max(3, life.fraction * 100)}%`, boxShadow: 'none' }} /></span>
-                    <span className="text-right font-sans text-caption tabular" style={{ color: life.urgent ? 'var(--mo-danger)' : 'var(--mo-ink)' }}>{life.hoursLeft?.toFixed(0)} h</span>
-                    <span className="hidden text-right font-sans text-caption tabular text-ink-muted sm:block">to {life.next} h</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-            <div className="flex items-center justify-between pt-1.5">
-              {items.length > 6
-                ? <button type="button" onClick={() => setAll(a => !a)} className="rounded-xs font-sans text-caption text-ink-muted underline-offset-2 hover:text-ink hover:underline focus-ring">{all ? 'Show fewer' : `Show all ${items.length}`}</button>
-                : <span />}
-              <DownloadButton data={servicesFromRegister(items.map(x => x.c))} columns={SERVICES_COLUMNS} filename={exportFilename('Compressor_Upcoming_Services')} title="Upcoming compressor services" />
-            </div>
+        <SearchField value={search} onValueChange={setSearch} placeholder="Search compressors" wrapperClassName="min-w-48 max-w-sm flex-1 max-md:max-w-none max-md:basis-full" />
+        <Segmented<string>
+          label="Status"
+          value={statusF}
+          onValueChange={setStatusF}
+          options={[{ value: ALL, label: 'All' }, ...STATUS_KEYS.map(k => ({ value: k, label: STATUS_META[k].label }))]}
+        />
+      </Toolbar>
+
+      <DataRegion
+        status={status} subject="compressors" skeletonRows={4} error={register.error} onRetry={() => void d.refresh()}
+        empty={filtered
+          ? <EmptyState icon="search" title="No compressors match" description="Try a different search or status." action={<Button onClick={clearFilters}>Clear filters</Button>} />
+          : <EmptyState icon="compressor" title="No compressors tracked yet" description="Add a unit from the Equipment register to start tracking its meter readings and services." action={<Button variant="primary" icon="plus" onClick={() => setAdding(true)}>Add compressor</Button>} />}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="font-sans text-caption text-ink-muted" role="status">
+            {tokens.length ? `${shown.length} ${shown.length === 1 ? 'result' : 'results'} for “${search.trim()}”` : `${shown.length} ${shown.length === 1 ? 'compressor' : 'compressors'}${shown.length !== compressors.length ? ` of ${compressors.length}` : ''}`}
+            {d.today.loaded && <> · {todayIds.size} of {compressors.length} recorded for {dayLabel(date).toLowerCase()}</>}
+            <UpdatedCaption at={register.updatedAt} />
+          </p>
         </div>
-      </Disclosure>
-    </section>
+        {view === 'cards' ? (
+          <MotionList as="ul" calmKey={calmKey} className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-label="Compressors">
+            {shown.map(c => <MotionListItem as="li" key={c.id} className="relative">{card(c)}</MotionListItem>)}
+          </MotionList>
+        ) : (
+          <DataTable caption="Compressors" rows={shown} columns={COLUMNS} getRowId={c => String(c.id)} onRowActivate={c => setOpenId(c.id)} stillKey={calmKey} />
+        )}
+      </DataRegion>
+
+      <CompressorDrawer
+        compressor={open}
+        date={date}
+        dateLabel={dayLabel(date)}
+        recordedToday={open ? todayIds.has(open.id) : false}
+        onClose={() => setOpenId(null)}
+        onLoadHistory={d.loadHistory}
+        onSave={d.saveReading}
+        onStatus={d.changeStatus}
+        onService={d.completeService}
+        onUpdateTracking={d.updateTracking}
+        onRemove={remove}
+      />
+      {adding && (
+        <AddCompressorDialog
+          open={adding}
+          trackedEquipmentIds={trackedEquipmentIds}
+          onOpenChange={o => { if (!o) setAdding(false); }}
+          onAdd={async input => { await d.addCompressor(input); toast.success('Compressor added to tracking.'); }}
+        />
+      )}
+    </div>
   );
 }
 
-export default function CompressorFloorPage() {
-  return <AppShell migrated><CompressorFloor /></AppShell>;
+export default function CompressorsPage() {
+  return <AppShell migrated><CompressorsRegister /></AppShell>;
 }
