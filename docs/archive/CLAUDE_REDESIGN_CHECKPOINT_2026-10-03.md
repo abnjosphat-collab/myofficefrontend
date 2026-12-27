@@ -1,4 +1,4 @@
-> Long-form narrative log. The current summary and next steps are in [CURRENT_HANDOFF.md](./CURRENT_HANDOFF.md).
+> Long-form narrative log. The current summary and next steps are in [CURRENT_HANDOFF.md](../CURRENT_HANDOFF.md).
 
 # MyOffice redesign — checkpoint, 3 October 2026
 
@@ -447,7 +447,7 @@ re-coloured with stable ids, worker served with a build stamp.
 at least 44 px, tapping a destination navigates and closes it, tapping the overlay closes it. It first failed (rows 40 px,
 collapsed spotlight 28 px); fixed with `pointer-coarse:min-h-11` / `min-w-11` in `Nav.tsx` and `ShellSidebar.tsx`. Now passes.
 **Remaining differences from /tools:** intentional MyOffice labels/modules; notification and feedback popovers exist only here.
-**Not verified:** real devices, installed standalone windows. Details: [PWA_UPDATES.md](./PWA_UPDATES.md), [CURRENT_HANDOFF.md](./CURRENT_HANDOFF.md).
+**Not verified:** real devices, installed standalone windows. Details: [PWA_UPDATES.md](../PWA_UPDATES.md), [CURRENT_HANDOFF.md](../CURRENT_HANDOFF.md).
 
 ## Milestone: `/near_miss` migrated (3 Oct 2026)
 

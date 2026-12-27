@@ -20,7 +20,7 @@ const WEIGHTS: Record<IconContextWeight, IconWeight> = {
 export const ICON_SIZE = { xs: 14, sm: 16, md: 18, lg: 20, xl: 24 } as const;
 export type IconSize = keyof typeof ICON_SIZE;
 
-type Common = {
+export type IconCommonProps = {
   size?: IconSize | number;
   weight?: IconContextWeight;
   className?: string;
@@ -35,7 +35,7 @@ function resolveSize(size: IconSize | number | undefined): number {
 }
 
 /** Render a semantic icon: `<Icon name="edit" />`. */
-export function Icon({ name, size, weight = 'control', className, style, label }: Common & { name: IconMeaning }) {
+export function Icon({ name, size, weight = 'control', className, style, label }: IconCommonProps & { name: IconMeaning }) {
   return renderGlyph(ICON_BY_MEANING[name], { size, weight, className, style, label });
 }
 
@@ -45,11 +45,11 @@ export function isIconMeaning(value: unknown): value is IconMeaning {
 }
 
 /** Render an arbitrary glyph component (from glyphs.ts) with the same weight policy. */
-export function Glyph({ as, size, weight = 'control', className, style, label }: Common & { as: ElementType }) {
+export function Glyph({ as, size, weight = 'control', className, style, label }: IconCommonProps & { as: ElementType }) {
   return renderGlyph(as, { size, weight, className, style, label });
 }
 
-function renderGlyph(component: ElementType, { size, weight, className, style, label }: Common) {
+function renderGlyph(component: ElementType, { size, weight, className, style, label }: IconCommonProps) {
   return createElement(component, {
     size: resolveSize(size),
     weight: WEIGHTS[weight ?? 'control'],

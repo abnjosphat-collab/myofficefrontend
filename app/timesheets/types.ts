@@ -40,6 +40,8 @@ export interface TimesheetEntry {
   _auto?: 'leave' | 'overtime' | 'both' | 'holiday';
   /** Rebuilt from source modules on each merge; never persisted or drag-copied. */
   _moduleApproval?: ModuleApprovalSummary;
+  /** Roster standby period identity from the shift assignment; rebuilt on each merge, never persisted. */
+  _standbyPeriodId?: string;
 }
 
 /** Minimal shape pulled from the Leaves page's records — only what's needed to project an
@@ -73,10 +75,10 @@ export interface HourTotals {
   /** Module / row-stored overtime at 1.5× (excludes normal excess over 208). */
   ot15Module?: number;
   ot20: number; night: number; standbyBonus: number;
-  /** Roster shift 18:00–06:00 hours (`rosterNightAllowanceHours` in calcTotals.ts) — not callout OT. */
+  /** Rostered 18:00–06:00 hours plus qualifying extension overtime (`rosterNightAllowanceHours` in calcTotals.ts) — never callout/breakdown OT. */
   nightAllowanceBonus: number;
-  /** Uncapped sum of normal (regular) hours for the period — includes leave-as-8h via
-   *  regular_hours, excludes double-time days (weekend/holiday worked → 2.0× column). */
+  /** Uncapped sum of normal (regular) hours for the period — includes leave-as-8h via regular_hours
+   *  and worked-holiday normal shift hours (also paid at 2.0×); excludes worked weekends (2.0× only). */
   actual: number;
   /** Normal hours above {@link NEC_REG_CAP} before module OT — subset of ot15, for display. */
   excess?: number;

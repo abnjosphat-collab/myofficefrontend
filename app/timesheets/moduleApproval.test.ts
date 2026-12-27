@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { mergeEffectiveTimesheets } from './mergeEffectiveTimesheets';
-import { buildEarlyMorningOtDatesForEmployee, calcEmployeeTotals, rosterNightAllowanceHours } from './calcTotals';
+import { buildNightExtensionByDate, calcEmployeeTotals, rosterNightAllowanceHours } from './calcTotals';
 import type { ApprovedOvertimeRecord, TimesheetEntry } from './types';
 import { applyNormalHoursFill, isFillProtectedTarget } from './fillEntry';
 
@@ -39,22 +39,22 @@ describe('source module approval projection', () => {
 
 describe('night roster vs callout', () => {
   it('does not award night allowance for Roy-style pre-dawn breakdown callouts', () => {
-    const callout = { ...ot, start_time: '02:30', end_time: '07:00', hours: 4.5, reason: 'Loco fault finding' };
+    const callout = { ...ot, start_time: '02:30', end_time: '07:00', hours: 4.5, reason: 'Loco fault finding breakdown' };
     const [row] = mergeEffectiveTimesheets({ ...input, approvedOvertime: [callout] });
-    const dates = buildEarlyMorningOtDatesForEmployee('C1', [callout]);
-    expect(dates.size).toBe(0);
+    const byDate = buildNightExtensionByDate('C1', [callout]);
+    expect(Object.keys(byDate)).toHaveLength(0);
     expect(row.overtime_hours).toBe(4.5);
-    expect(calcEmployeeTotals('10', [row], { earlyMorningOtDates: dates }).nightAllowanceBonus).toBe(0);
+    expect(calcEmployeeTotals('10', [row], { nightExtensionByDate: byDate }).nightAllowanceBonus).toBe(0);
   });
 
-  it('pays no night allowance for an explicitly recorded night-shift OT tail with missing roster clocks', () => {
+  it('pays no night allowance for an OT tail with missing roster clocks (no roster evidence)', () => {
     const tail = { ...ot, start_time: '04:00', end_time: '06:00', reason: 'Night Shift' };
     const [row] = mergeEffectiveTimesheets({ ...input, approvedOvertime: [tail] });
-    expect(row.nightshift_hours ?? 0).toBe(0); // an early-morning OT tail is paid as overtime, not as night allowance
-    expect(buildEarlyMorningOtDatesForEmployee('C1', [tail]).has(base.date)).toBe(true);
+    expect(row.nightshift_hours ?? 0).toBe(0); // without a rostered night shift there is nothing to extend
+    expect(buildNightExtensionByDate('C1', [tail])[base.date]).toEqual([{ startMin: 1680, endMin: 1800 }]);
   });
 
   it('keeps a roster starting at 03:00 at three night hours instead of inferring twelve', () => {
-    expect(rosterNightAllowanceHours({ ...base, start_time: '03:00', end_time: '13:00' }, { earlyMorningModuleOt: true })).toBe(3);
+    expect(rosterNightAllowanceHours({ ...base, start_time: '03:00', end_time: '13:00' }, { nightExtensionIntervals: [{ startMin: 1680, endMin: 1800 }] })).toBe(3);
   });
 });

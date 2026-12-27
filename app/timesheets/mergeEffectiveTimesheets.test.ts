@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { calcEmployeeTotals } from './calcTotals';
+import { buildNightExtensionByDate, calcEmployeeTotals } from './calcTotals';
 import { approvedOvertimeHours, mergeEffectiveTimesheets } from './mergeEffectiveTimesheets';
 import type { ApprovedOvertimeRecord, TimesheetEntry } from './types';
 import type { ShiftAssignment } from '@/app/shifts/types';
@@ -167,10 +167,15 @@ describe('mergeEffectiveTimesheets — overtime vs standby', () => {
       statusLabel,
     });
     expect(merged[0].overtime_hours).toBe(2);
-    expect(merged[0].nightshift_hours).toBe(10); // night allowance is the shift's 18:00-04:00 only; the 04:00-06:00 OT is paid as overtime
+    // Confirmed rule: the 04:00–06:00 overtime extends the rostered 18:00–04:00 night shift, so the
+    // allowance covers the whole 18:00–06:00 window (and the OT is still paid as overtime too).
+    expect(merged[0].nightshift_hours).toBe(12);
     expect(calcEmployeeTotals('10', merged, {
-      earlyMorningOtDates: new Set(['2026-08-17']),
-    }).nightAllowanceBonus).toBe(10);
+      nightExtensionByDate: buildNightExtensionByDate('C1', [{
+        id: 701, employee_id: 'C1', overtime_type: 'regular', date: '2026-08-17', status: 'approved',
+        start_time: '04:00', end_time: '06:00', hours: undefined,
+      }], '10'),
+    }).nightAllowanceBonus).toBe(12);
   });
 
   it('matches module OT when mine number casing differs (c1 vs C0001)', () => {

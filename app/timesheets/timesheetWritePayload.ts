@@ -10,6 +10,7 @@ export function timesheetWritePayload(
     id: _id,
     _auto: _autoFlag,
     _moduleApproval: _moduleApproval,
+    _standbyPeriodId: _standbyPeriodId,
     ...rest
   } = synced as TimesheetEntry;
   return {

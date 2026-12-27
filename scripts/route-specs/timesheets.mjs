@@ -191,21 +191,24 @@ const spec = {
 
     // period notes belong to their period (edited inside their dialog)
     const notesDlg = page.getByRole('dialog', { name: 'Period notes' });
-    await page.getByRole('button', { name: 'Period notes' }).click();
+    await page.getByRole('button', { name: 'More' }).click();
+    await page.getByRole('menuitem', { name: 'Period notes' }).click();
     await notesDlg.waitFor({ timeout: 5000 });
     await notesDlg.getByRole('textbox', { name: /^Ann Alpha/ }).fill('Covering for Bob');
     await page.keyboard.press('Escape');
     await notesDlg.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
     await page.getByRole('button', { name: 'Previous period', exact: true }).click();
     await page.waitForTimeout(500);
-    await page.getByRole('button', { name: 'Period notes' }).click();
+    await page.getByRole('button', { name: 'More' }).click();
+    await page.getByRole('menuitem', { name: 'Period notes' }).click();
     await notesDlg.waitFor({ timeout: 5000 });
     check((await notesDlg.getByRole('textbox', { name: /^Ann Alpha/ }).inputValue().catch(() => '')) === '', 'the next period starts without the last period\'s notes');
     await page.keyboard.press('Escape');
     await notesDlg.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
     await page.getByRole('button', { name: 'Next period', exact: true }).click();
     await page.waitForTimeout(500);
-    await page.getByRole('button', { name: 'Period notes' }).click();
+    await page.getByRole('button', { name: 'More' }).click();
+    await page.getByRole('menuitem', { name: 'Period notes' }).click();
     await notesDlg.waitFor({ timeout: 5000 });
     check((await notesDlg.getByRole('textbox', { name: /^Ann Alpha/ }).inputValue().catch(() => '')) === 'Covering for Bob', 'and the note is still there when you come back');
     await page.keyboard.press('Escape');

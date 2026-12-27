@@ -1,5 +1,9 @@
 # Overtime reliability - 17 November 2026
 
+> Historical evidence, archived 2026-12-27. This is the canonical copy; the
+> backend copy is a pointer stub. Durable decisions from this investigation
+> live in the maintained guides, not here.
+
 Owner authorized release on 17 November 2026. Branch `fix/overtime-reliability-20261117`; publishing in progress, not yet certified live. Backend fixes published as `38d23de`, with the CI-required dnspython patch in `883fb6b`. Original checkouts and unrelated Training edits preserved. No migration or operational write performed.
 
 ## Changes
@@ -26,4 +30,4 @@ Next.js rejected pre-existing helper exports from 12 page modules and the budget
 
 ## Release
 
-Local verification complete; owner release approval received under [ENGINEERING_PROCESS.md](./ENGINEERING_PROCESS.md). Deploy backward-compatible backend first, then preview and production frontend; verify deployed commits, provider font download/build and signed-in behaviour. No production test payroll records. Rollback: scoped code revert; no data rollback needed.
+Local verification complete; owner release approval received under [ENGINEERING_PROCESS.md](../ENGINEERING_PROCESS.md). Deploy backward-compatible backend first, then preview and production frontend; verify deployed commits, provider font download/build and signed-in behaviour. No production test payroll records. Rollback: scoped code revert; no data rollback needed.

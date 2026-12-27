@@ -9,7 +9,7 @@ import { CountBadge } from '../primitives/Badge';
 import { Tooltip } from '../overlays/Tooltip';
 
 /** A semantic meaning, or a glyph component supplied by data (for example a module list). */
-type NavIconSource = IconMeaning | ElementType;
+export type NavIconSource = IconMeaning | ElementType;
 
 /**
  * Navigation glyph: 18 px, outline (stroke), in a 26 px box. Destinations read in the lighter "navigation" weight

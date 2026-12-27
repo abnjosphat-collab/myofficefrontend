@@ -1,5 +1,8 @@
 # Testing (frontend repo)
 
+**Scope:** frontend repo commands and suites only. Backend testing lives in
+`docs/TESTING.md` in the backend repo (`approve-backend`).
+
 MyOffice has **two independent test suites** (frontend + backend). Both are fast, need no live server, database, or Redis, and mock external services.
 
 ## This repo (Vitest)

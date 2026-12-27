@@ -1,6 +1,6 @@
 # Design system migration — inventory & phases
 
-**Purpose:** Track ERP-wide UI consistency work. Visual reference: the Tools workspace (`/tools`) — near-white/mineral-green, stationary cards, calm motion. Colour rules: [`COLOR_HARMONY.md`](COLOR_HARMONY.md). Canonical tokens: `components/shared/design-system/tools-theme.css` (`--mo-*`); see the design-system README for the theme + appearance contracts.
+**Purpose:** Track ERP-wide UI consistency work. Visual reference: the Tools workspace (`/tools`) — near-white/mineral-green, stationary cards, calm motion. Colour rules: [`COLOR_HARMONY.md`](../COLOR_HARMONY.md). Canonical tokens: `components/shared/design-system/tools-theme.css` (`--mo-*`); see the design-system README for the theme + appearance contracts.
 
 ## Reference tile chain (Tools standard — supersedes the old glowing homepage tiles)
 
@@ -25,7 +25,7 @@ List pages should prefer **`RecordCard`** + **`GroupSection`** + **`PageHero`** 
 
 ## Legacy `.oz-*` (globals.css)
 
-CSS utilities remain in [`app/globals.css`](../app/globals.css) until unused. **TS/TSX class usage (Sep 2026):**
+CSS utilities remain in [`app/globals.css`](../../app/globals.css) until unused. **TS/TSX class usage (Sep 2026):**
 
 | File | Status |
 |------|--------|

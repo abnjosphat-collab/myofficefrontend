@@ -21,9 +21,9 @@ describe('necDayBuckets', () => {
     });
   });
 
-  it('puts every hour of a double-time day at 2.0×', () => {
+  it('worked holiday: normal hours stay in Normal and every worked hour is at 2.0×', () => {
     expect(necDayBuckets(day({ date: '2026-09-19', status: 'holiday', regular_hours: 8, holiday_overtime_hours: 4 }))).toMatchObject({
-      normal: 0, ot15Module: 0, ot20: 12,
+      normal: 8, ot15Module: 0, ot20: 12,
     });
   });
 
@@ -37,8 +37,15 @@ describe('necDayBuckets', () => {
     expect(necDayBuckets(day({ date: '2026-09-17', regular_hours: 8, start_time: '18:00', end_time: '06:00' })).nightAllowance).toBe(12);
   });
 
-  it('keeps stored night hours above the allowance as excess', () => {
-    expect(necDayBuckets(day({ date: '2026-09-17', regular_hours: 8, start_time: '18:00', end_time: '06:00', nightshift_hours: 14 })).nightExcess).toBe(2);
+  it('stored night hours above a times-computed allowance are not excess (no double charge)', () => {
+    expect(necDayBuckets(day({ date: '2026-09-17', regular_hours: 8, start_time: '18:00', end_time: '06:00', nightshift_hours: 14 })).nightExcess).toBe(0);
+  });
+
+  it('extends the allowance with qualifying overtime intervals and keeps legacy excess only without roster times', () => {
+    const rosterDay = day({ date: '2026-09-17', regular_hours: 10, start_time: '18:00', end_time: '04:00' });
+    expect(necDayBuckets(rosterDay, { nightExtensionIntervals: [{ startMin: 1680, endMin: 1800 }] }).nightAllowance).toBe(12);
+    const legacyDay = day({ date: '2026-09-17', regular_hours: 8, nightshift_hours: 14, nightshift_allowance: false });
+    expect(necDayBuckets(legacyDay)).toMatchObject({ nightAllowance: 0, nightExcess: 14 });
   });
 
   it('passes the standby flag through', () => {

@@ -54,16 +54,13 @@ describe('calcEmployeeTotals — filtering', () => {
   });
 });
 
-describe('calcEmployeeTotals — double-time statuses (holiday/weekend) do not double-count', () => {
-  it('moves regular_hours into ot20 instead of leaving it in reg too (the double-counting bug)', () => {
-    // A worked-holiday day: 8 regular_hours + 2 overtime_hours, status 'holiday'.
-    // The bug this guards against: reg keeps the 8h AND ot20 also gets it, inflating
-    // Actual. The fix subtracts regular_hours back out of reg when the status is
-    // double-time, so it only ever appears once, in ot20.
+describe('calcEmployeeTotals — double-time statuses (holiday/weekend)', () => {
+  it('worked holiday: normal shift hours stay in Normal/Actual AND every worked hour is at 2.0x (confirmed rule)', () => {
+    // A worked-holiday day: 8 regular_hours + 2 overtime_hours, status 'holiday' → 8 in Normal/Actual, 10 at 2.0x.
     const t = calcEmployeeTotals('1', [entry({ regular_hours: 8, overtime_hours: 2, status: 'holiday' })]);
-    expect(t.reg).toBe(0);
+    expect(t.reg).toBe(8);
     expect(t.ot20).toBe(10); // 8 (regular_hours) + 2 (overtime_hours) + 0 (holiday_overtime_hours)
-    expect(t.actual).toBe(0); // reg, post-208-cap
+    expect(t.actual).toBe(8);
   });
 
   it('applies the same rule for weekend status', () => {
@@ -102,6 +99,25 @@ describe('calcEmployeeTotals — standby allowance (flat 8h per contiguous run)'
       entry({ date: '2026-08-12', standby_allowance: true }),
     ];
     expect(calcEmployeeTotals('1', timesheets).standbyBonus).toBe(16);
+  });
+
+  it('a calendar gap with no saved row breaks the run (distinct periods earn 8h each)', () => {
+    const timesheets = [
+      entry({ date: '2026-08-10', standby_allowance: true }),
+      entry({ date: '2026-08-12', standby_allowance: true }), // 11th has no row at all
+    ];
+    expect(calcEmployeeTotals('1', timesheets).standbyBonus).toBe(16);
+  });
+
+  it('adjacent explicitly separate roster periods earn 8h each; one continuous period earns 8h total', () => {
+    const separate = [
+      entry({ date: '2026-08-10', standby_allowance: true, _standbyPeriodId: 'roster:9:2026-08-10:2026-08-11' }),
+      entry({ date: '2026-08-11', standby_allowance: true, _standbyPeriodId: 'roster:9:2026-08-10:2026-08-11' }),
+      entry({ date: '2026-08-12', standby_allowance: true, _standbyPeriodId: 'roster:9:2026-08-12:2026-08-13' }),
+    ];
+    expect(calcEmployeeTotals('1', separate).standbyBonus).toBe(16);
+    const continuous = separate.map(e => ({ ...e, _standbyPeriodId: 'roster:9:2026-08-10:2026-08-13' }));
+    expect(calcEmployeeTotals('1', continuous).standbyBonus).toBe(8);
   });
 });
 
@@ -169,7 +185,7 @@ describe('calcEmployeeTotals — night shift allowance (actual hours, not a flat
     expect(t.nightAllowanceBonus).toBe(12);
   });
 
-  it('does not extend night allowance with module OT after the shift end (10h shift + 2h OT stays 10h night; the OT is paid as overtime)', () => {
+  it('does not extend night allowance from row overtime hours alone (no qualifying OT record: 10h shift + 2h row OT stays 10h)', () => {
     const t = calcEmployeeTotals('1', [entry({
       start_time: '18:00',
       end_time: '04:00',
@@ -180,15 +196,24 @@ describe('calcEmployeeTotals — night shift allowance (actual hours, not a flat
     expect(t.nightAllowanceBonus).toBe(10);
   });
 
-  it('ignores moduleOt15ByDate for night allowance (the module OT is paid as overtime)', () => {
+  it('extends the allowance with qualifying overtime that extends the rostered night shift (18:00–04:00 + 04:00–06:00 OT = 12h)', () => {
+    const base = entry({ start_time: '18:00', end_time: '04:00', regular_hours: 10, overtime_hours: 2, nightshift_hours: 0 });
+    // 04:00–06:00 on the payroll axis is 28:00–30:00 → minutes 1680–1800.
+    expect(calcEmployeeTotals('1', [base], { nightExtensionByDate: { '2026-08-10': [{ startMin: 1680, endMin: 1800 }] } }).nightAllowanceBonus).toBe(12);
+    // Overlapping extension time counts once: OT 03:00–06:00 (1620–1800) overlapping the roster tail is still 12h, not 15h.
+    expect(calcEmployeeTotals('1', [base], { nightExtensionByDate: { '2026-08-10': [{ startMin: 1620, endMin: 1800 }] } }).nightAllowanceBonus).toBe(12);
+    // An overlap starting before the roster ends also extends, clipped at the 06:00 window end: OT 03:30–06:30.
+    expect(calcEmployeeTotals('1', [base], { nightExtensionByDate: { '2026-08-10': [{ startMin: 1650, endMin: 1830 }] } }).nightAllowanceBonus).toBe(12);
+    // A gap after the roster end breaks extension: OT starting 05:00 does not extend a shift that ended 04:00.
+    expect(calcEmployeeTotals('1', [base], { nightExtensionByDate: { '2026-08-10': [{ startMin: 1740, endMin: 1920 }] } }).nightAllowanceBonus).toBe(10);
+  });
+
+  it('legacy stored night hours above a times-computed allowance never charge twice', () => {
     const t = calcEmployeeTotals('1', [entry({
-      start_time: '18:00',
-      end_time: '04:00',
-      regular_hours: 10,
-      overtime_hours: 0,
-      nightshift_hours: 0,
-    })], { moduleOt15ByDate: { '2026-08-10': 2 } });
-    expect(t.nightAllowanceBonus).toBe(10);
+      start_time: '18:00', end_time: '06:00', regular_hours: 12, nightshift_hours: 14, nightshift_allowance: true,
+    })]);
+    expect(t.nightAllowanceBonus).toBe(12);
+    expect(t.night).toBe(0);
   });
 
   it('counts 12h night when regular_hours includes post-shift OT but end_time still 04:00', () => {
@@ -202,7 +227,7 @@ describe('calcEmployeeTotals — night shift allowance (actual hours, not a flat
     expect(t.nightAllowanceBonus).toBe(12);
   });
 
-  it('gives a day shift no night allowance even when module OT starts before 06:00', () => {
+  it('gives a day shift no night allowance even when extension-candidate overtime starts before 06:00 (no roster evidence)', () => {
     const t = calcEmployeeTotals('1', [entry({
       date: '2026-09-10',
       start_time: '07:00',
@@ -210,8 +235,13 @@ describe('calcEmployeeTotals — night shift allowance (actual hours, not a flat
       regular_hours: 10,
       overtime_hours: 2,
       nightshift_hours: 0,
-    })], { earlyMorningOtDates: new Set(['2026-09-10']) });
+    })], { nightExtensionByDate: { '2026-09-10': [{ startMin: 1680, endMin: 1800 }] } });
     expect(t.nightAllowanceBonus).toBe(0);
+  });
+
+  it('counts a 03:00–06:00 roster at three night hours', () => {
+    const t = calcEmployeeTotals('1', [entry({ start_time: '03:00', end_time: '06:00', regular_hours: 3, nightshift_hours: 0 })]);
+    expect(t.nightAllowanceBonus).toBe(3);
   });
 });
 

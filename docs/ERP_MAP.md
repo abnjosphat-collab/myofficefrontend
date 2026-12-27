@@ -1,6 +1,8 @@
 # ERP map — modules, functions, duplication and gaps (27 Dec 2026 scan)
 
 Full-ERP scan (frontend routes, backend routers, tests) done 27 Dec 2026.
+Source revisions: frontend `6c69852fc0` (`origin/main`), backend
+`cf6f942fbe` (`origin/main`). Snapshot — re-scan before relying on counts.
 Counts: 72 frontend pages (`app/**/page.tsx`), 70 backend router files,
 8 sidebar categories / 55 modules, 67 route specs. CrudRouter files show
 zero route decorators in grep but expose GET/POST/PATCH/DELETE
