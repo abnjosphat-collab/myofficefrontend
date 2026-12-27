@@ -13,10 +13,14 @@ function load(buildId = 'build-1') {
   const skipWaiting = vi.fn();
   const claim = vi.fn().mockResolvedValue(undefined);
   const fetchMock = vi.fn();
+  const showNotification = vi.fn().mockResolvedValue(undefined);
+  const openWindow = vi.fn().mockResolvedValue(undefined);
+  const matchAll = vi.fn().mockResolvedValue([]);
   const sandbox: Record<string, unknown> = {
     self: {
       addEventListener: (type: string, handler: Handler) => { handlers[type] = handler; },
-      skipWaiting, clients: { claim }, location: { origin: 'https://app.test' },
+      skipWaiting, clients: { claim, matchAll, openWindow }, location: { origin: 'https://app.test' },
+      registration: { showNotification },
     },
     caches: {
       keys: () => Promise.resolve(['myoffice-shell-v2', 'myoffice-icons-v3', 'other']),
@@ -28,7 +32,7 @@ function load(buildId = 'build-1') {
     URL, Response, JSON, Promise,
   };
   vm.runInNewContext(buildServiceWorkerSource(buildId), sandbox);
-  return { handlers, cachePut, cacheDelete, skipWaiting, claim, fetchMock };
+  return { handlers, cachePut, cacheDelete, skipWaiting, claim, fetchMock, showNotification, openWindow, matchAll };
 }
 
 const fetchEvent = (url: string, over: Record<string, unknown> = {}) => {
@@ -95,6 +99,44 @@ describe('service worker source', () => {
     await Promise.resolve();
     expect(fetchMock).toHaveBeenCalled();
     expect(cachePut).toHaveBeenCalled();
+  });
+
+  it('shows a notification from a push payload, with safe defaults', async () => {
+    const { handlers, showNotification } = load();
+    let pending: Promise<unknown> = Promise.resolve();
+    handlers.push({
+      data: { json: () => ({ title: 'Task reminder', body: 'Check winder', url: '/tasks-events', tag: 'reminder-9' }) },
+      waitUntil: (p: Promise<unknown>) => { pending = p; },
+    });
+    await pending;
+    expect(showNotification).toHaveBeenCalledWith('Task reminder', expect.objectContaining({
+      body: 'Check winder', tag: 'reminder-9', data: { url: '/tasks-events' },
+    }));
+  });
+
+  it('still shows the generic reminder for a malformed push payload', async () => {
+    const { handlers, showNotification } = load();
+    let pending: Promise<unknown> = Promise.resolve();
+    handlers.push({
+      data: { json: () => { throw new Error('not json'); } },
+      waitUntil: (p: Promise<unknown>) => { pending = p; },
+    });
+    await pending;
+    expect(showNotification).toHaveBeenCalledWith('MyOffice reminder', expect.objectContaining({ body: 'A task reminder is due.' }));
+  });
+
+  it('opens the payload path on notification click when no tab is open', async () => {
+    const { handlers, openWindow, matchAll } = load();
+    matchAll.mockResolvedValue([]);
+    const close = vi.fn();
+    let pending: Promise<unknown> = Promise.resolve();
+    handlers.notificationclick({
+      notification: { close, data: { url: '/tasks-events' } },
+      waitUntil: (p: Promise<unknown>) => { pending = p; },
+    });
+    await pending;
+    expect(close).toHaveBeenCalled();
+    expect(openWindow).toHaveBeenCalledWith('/tasks-events');
   });
 
   it('falls back to the cache for an icon only when the network fails', async () => {

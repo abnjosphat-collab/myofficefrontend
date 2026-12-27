@@ -123,16 +123,11 @@ function ManageDialog({ user, caller, onClose, onChanged }: { user: UserProfile 
     if (!q || !user) return;
     setBusy('link'); setError(null);
     try {
-      // The register search matches one name part at a time, so search the
-      // first and last typed words and merge (deduped by record id).
+      // One tokenized call: the register search matches every typed word
+      // against the name parts, so a full name in either order works.
       type EmpHit = { id: string; first_name: string; last_name: string; designation: string | null };
-      const words = [...new Set(q.split(/\s+/).filter(Boolean))];
-      const batches = await Promise.all(words.map(word =>
-        api.get<EmpHit[]>(`/api/employees/search/${encodeURIComponent(word)}?search_by=name`).catch(() => [] as EmpHit[]),
-      ));
-      const merged = new Map<string, EmpHit>();
-      for (const batch of batches) for (const hit of Array.isArray(batch) ? batch : []) merged.set(hit.id, hit);
-      setEmpResults([...merged.values()].slice(0, 8));
+      const found = await api.get<EmpHit[]>(`/api/employees/search/${encodeURIComponent(q)}?search_by=name`);
+      setEmpResults(Array.isArray(found) ? found.slice(0, 8) : []);
       setEmpSearched(true);
     } catch (e) {
       setError((e as Error).message);

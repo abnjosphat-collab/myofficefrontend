@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { AppShell } from '@/components/app-shell';
-import { Button, DataRegion, EmptyState, MetricGrid, MetricTile, Notice, PageHeader, StatusBadge, Tabs, TabsContent, TabsList, TabsTrigger, deriveDataStatus, isTransientStatus, useConfirm, usePersistentState, ExportButton, LoadingPulse, EXPORT_CHECK_MS, useActionFeedback } from '@/components/ui-system';
+import { Button, DataRegion, EmptyState, MetricGrid, MetricTile, Notice, PageHeader, SearchField, StatusBadge, Tabs, TabsContent, TabsList, TabsTrigger, deriveDataStatus, isTransientStatus, useConfirm, usePersistentState, ExportButton, LoadingPulse, EXPORT_CHECK_MS, useActionFeedback } from '@/components/ui-system';
 import { fmtDate } from '@/components/shared/utils';
 import { api } from '@/lib/apiClient';
 import { useApiList } from '@/lib/useApiList';
@@ -33,6 +33,12 @@ function QuotationsContent() {
   const fresh = useMemo(() => blankDraft(new Date()), []);
   const draft = stored ?? fresh;
   const [tab, setTab] = useState('edit');
+  const [savedSearch, setSavedSearch] = useState('');
+  const filteredSaved = useMemo(() => {
+    const tokens = savedSearch.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    if (tokens.length === 0) return saved;
+    return saved.filter(s => tokens.every(tok => [s.id, clientLabel(s.draft.client), s.savedBy ?? ''].some(v => (v ?? '').toLowerCase().includes(tok))));
+  }, [saved, savedSearch]);
   const fb = useActionFeedback(EXPORT_CHECK_MS);
   const [blocked, setBlocked] = useState<string[]>([]);
   const update = (patch: Partial<Draft>) => { setStored({ ...draft, ...patch }); setBlocked([]); };
@@ -144,8 +150,10 @@ function QuotationsContent() {
             empty={<EmptyState icon="archive" title="Nothing saved yet" description="Choose Save to keep a copy of this quotation for everyone to open later." action={<Button icon="save" onClick={save}>Save this quotation</Button>} />}
           >
             <Section title="Saved quotations" description="Shared: everyone who signs in sees these.">
+              <SearchField value={savedSearch} onValueChange={setSavedSearch} placeholder="Search by number, client or saved by" wrapperClassName="mb-3 max-w-md" />
+              {filteredSaved.length === 0 && <p className="py-3 font-sans text-body-sm text-ink-muted">No saved quotations match that search.</p>}
               <ul className="flex flex-col divide-y divide-line-subtle" aria-label="Saved quotations">
-                {saved.map(s => (
+                {filteredSaved.map(s => (
                   <li key={s.id} className="flex flex-wrap items-center gap-3 py-3">
                       <div className="min-w-0 flex-1"><p className="font-sans text-label font-semibold text-ink [overflow-wrap:anywhere]">{s.id} <span className="font-normal text-ink-muted">{clientLabel(s.draft.client)}</span></p><p className="font-sans text-caption text-ink-muted">Saved {s.savedAt ? fmtDate(s.savedAt) : ''}{s.savedBy ? ` by ${s.savedBy}` : ''}, {usedLines(s.draft).length} {usedLines(s.draft).length === 1 ? 'line' : 'lines'}</p></div>
                       <StatusBadge tone="neutral">{money(totalsOf(s.draft).total, s.draft.currency)}</StatusBadge>

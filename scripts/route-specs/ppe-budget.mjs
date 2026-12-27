@@ -45,6 +45,31 @@ const spec = {
     check(await page.getByRole('table', { name: 'Allocations' }).getByText('Dust masks').isVisible(), 'settings lists its allocation lines');
     check(await page.getByLabel('Dust masks per person per month').isVisible(), 'per-person-per-month rates are editable');
 
+    // Supplier price-list import: a real .xlsx read in the browser fills the
+    // matching line's unit price (unsaved until Save, like every edit here).
+    const ExcelJS = (await import('exceljs')).default;
+    const makePrices = async rows => {
+      const wb = new ExcelJS.Workbook();
+      wb.addWorksheet('Prices').addRows(rows);
+      return wb.xlsx.writeBuffer();
+    };
+    const priceFile = page.getByLabel('Supplier price list file');
+    await priceFile.setInputFiles({
+      name: 'prices.xlsx',
+      mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      buffer: await makePrices([['Item', 'Unit Price (USD)'], ['Dust masks', 3.25], ['No Such Item', 9]]),
+    });
+    await page.getByText('1 unit price imported. Press Save to keep it.').waitFor({ timeout: 8000 });
+    check((await page.getByLabel('Dust masks unit price').inputValue()) === '3.25', 'the imported price lands in the Dust masks line');
+    // A list matching nothing is refused by name and changes nothing.
+    await priceFile.setInputFiles({
+      name: 'nomatch.xlsx',
+      mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      buffer: await makePrices([['Item', 'Price'], ['No Such Item', 9]]),
+    });
+    await page.getByText(/none matched a budget line name/).waitFor({ timeout: 8000 });
+    check((await page.getByLabel('Dust masks unit price').inputValue()) === '3.25', 'a zero-match import leaves prices unchanged');
+
     await page.getByRole('tab', { name: 'Monthly detail' }).click();
     check(await page.getByRole('heading', { name: 'Month by month' }).isVisible(), 'monthly detail shows the month grid');
     check(await page.getByRole('button', { name: 'Download' }).isVisible(), 'the budget offers its downloads');

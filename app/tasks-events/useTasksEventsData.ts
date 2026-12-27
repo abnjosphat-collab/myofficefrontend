@@ -6,13 +6,13 @@
 import { api } from '@/lib/apiClient';
 import { retryTransient } from '@/lib/transientRetry';
 import { useApiList } from '@/lib/useApiList';
-import type { TaskComment, TaskEvent, TaskEventFormData } from './types';
+import type { TaskComment, TaskEvent, TaskEventPayload } from './types';
 
 /** The board's list; mount it only once the caller is known to be a manager. */
 export const useTasksEvents = () => useApiList<TaskEvent>('/api/tasks-events');
 
-export const createTaskEvent = (data: TaskEventFormData) => api.post<TaskEvent>('/api/tasks-events', data);
-export const updateTaskEvent = (id: number, data: Partial<TaskEventFormData>) => api.patch<TaskEvent>(`/api/tasks-events/${id}`, data);
+export const createTaskEvent = (data: TaskEventPayload) => api.post<TaskEvent>('/api/tasks-events', data);
+export const updateTaskEvent = (id: number, data: Partial<TaskEventPayload>) => api.patch<TaskEvent>(`/api/tasks-events/${id}`, data);
 export const deleteTaskEvent = async (id: number) => { await api.delete(`/api/tasks-events/${id}`); };
 export const completeTaskEvent = (id: number, completedBy: string) => api.patch<TaskEvent>(`/api/tasks-events/${id}`, { status: 'completed', completed_by: completedBy, completed_at: new Date().toISOString() });
 export const reopenTaskEvent = (id: number) => api.patch<TaskEvent>(`/api/tasks-events/${id}`, { status: 'pending', completed_by: null, completed_at: null });

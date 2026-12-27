@@ -7,6 +7,9 @@ import type { Category } from '@/components/app-shell/modules';
 const push = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
 
+const get = vi.fn();
+vi.mock('@/lib/apiClient', () => ({ api: { get: (...args: unknown[]) => get(...args) } }));
+
 const trackSearch = vi.fn();
 vi.mock('@/lib/usage', () => ({
   trackModuleOpen: vi.fn(),
@@ -33,7 +36,7 @@ function setup(value = '', onValueChange: (next: string) => void = () => {}) {
   return { user, field: screen.getByRole('combobox', { name: 'Search MyOffice' }) };
 }
 
-beforeEach(() => { push.mockClear(); trackSearch.mockClear(); });
+beforeEach(() => { push.mockClear(); trackSearch.mockClear(); get.mockReset(); get.mockRejectedValue(new Error('offline')); });
 
 describe('HomeSearch', () => {
   it('suggests matching modules as you type', async () => {
@@ -95,6 +98,19 @@ describe('HomeSearch', () => {
     const { container } = render(<HomeSearch value="" onValueChange={() => {}} visibleCategories={categories} />);
     expect(screen.getByPlaceholderText(/Search modules and actions/)).toBeInTheDocument();
     expect(container.querySelector('.typewriter-caret')).toBeNull();
+  });
+
+  it('shows people from the entity search and navigates to the register', async () => {
+    get.mockResolvedValue({
+      people: [{ id: 4, label: 'Josphat Dandira', sublabel: 'C1165 · Clerk', department: 'Engineering' }],
+      equipment: [], documents: [],
+    });
+    const onValueChange = vi.fn();
+    const { user, field } = setup('Josphat Dandira', onValueChange);
+    await user.click(field);
+    const option = await screen.findByRole('option', { name: /Josphat Dandira/ });
+    await user.click(option);
+    expect(push).toHaveBeenCalledWith('/employees?department=Engineering&q=Josphat%20Dandira');
   });
 
   it('adds no animated guide text while typing', () => {

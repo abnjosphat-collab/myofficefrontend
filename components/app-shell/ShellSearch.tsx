@@ -6,16 +6,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { DestinationSearch, type DestinationResult } from '@/components/ui-system';
 import { clearSearchHistory, getSearchHistory, trackSearch } from '@/lib/usage';
-import { api } from '@/lib/apiClient';
+import { personHref, useGlobalSearch } from '@/lib/useGlobalSearch';
 import { scoreModule, searchWords } from '@/lib/moduleSearch';
 import { QUICK_ACTIONS, SEARCH_ACTIONS, SEARCH_PAGES, type Category, type Module } from './modules';
 
 type ModuleResult = DestinationResult & { href?: string; recentQuery?: string };
 
-/** One entity group from GET /api/search (owner Q1 phase 2). */
-type EntityHit = { id: string | number; label: string; sublabel: string };
-type SearchGroups = { people: EntityHit[]; equipment: EntityHit[]; documents: EntityHit[] };
-const EMPTY_GROUPS: SearchGroups = { people: [], equipment: [], documents: [] };
+const EMPTY_GROUPS = { people: [], equipment: [], documents: [] };
 
 const toResult = (module: Module, kind: string): ModuleResult => ({
   id: module.href,
@@ -38,23 +35,9 @@ export function ShellSearch({ value, onValueChange, visibleCategories, focusSign
   const [history, setHistory] = useState<string[]>([]);
   useEffect(() => { if (focusSignal > 0) inputRef.current?.focus(); }, [focusSignal]);
 
-  // Entity groups (phase 2): debounced, aborted on change, additive only -
-  // a failed lookup leaves the static module search fully working.
-  const [entities, setEntities] = useState<SearchGroups>(EMPTY_GROUPS);
-  const [entityLoading, setEntityLoading] = useState(false);
-  useEffect(() => {
-    const q = value.trim();
-    if (q.length < 2) return;
-    const controller = new AbortController();
-    const timer = setTimeout(() => {
-      setEntityLoading(true);
-      api.get<SearchGroups>('/api/search?q=' + encodeURIComponent(q), { signal: controller.signal })
-        .then(groups => setEntities(groups))
-        .catch(() => { /* static search still works without entities */ })
-        .finally(() => { if (!controller.signal.aborted) setEntityLoading(false); });
-    }, 300);
-    return () => { clearTimeout(timer); controller.abort(); };
-  }, [value]);
+  // Entity groups (phase 2): the shared hook debounces, aborts on change and
+  // clears stale hits on failure; the static module search works regardless.
+  const { groups: entities, loading: entityLoading } = useGlobalSearch(value);
 
   const matches = useMemo<ModuleResult[]>(() => {
     const words = searchWords(value);
@@ -80,7 +63,7 @@ export function ShellSearch({ value, onValueChange, visibleCategories, focusSign
 
   const activeGroups = value.trim().length < 2 ? EMPTY_GROUPS : entities;
   const entityMatches = useMemo<ModuleResult[]>(() => [
-    ...activeGroups.people.map(p => ({ id: 'person:' + p.id, href: '/employees?q=' + encodeURIComponent(p.label), kind: 'Person', title: p.label, subtitle: p.sublabel || undefined, icon: 'user' as const })),
+    ...activeGroups.people.map(p => ({ id: 'person:' + p.id, href: personHref(p), kind: 'Person', title: p.label, subtitle: p.sublabel || undefined, icon: 'user' as const })),
     ...activeGroups.equipment.map(e => ({ id: 'equipment:' + e.id, href: '/equipment?q=' + encodeURIComponent(e.label), kind: 'Equipment', title: e.label, subtitle: e.sublabel || undefined, icon: 'equipment' as const })),
     ...activeGroups.documents.map(d => ({ id: 'document:' + d.id, href: '/documents?q=' + encodeURIComponent(d.label), kind: 'Document', title: d.label, subtitle: d.sublabel || undefined, icon: 'folder' as const })),
   ], [activeGroups]);

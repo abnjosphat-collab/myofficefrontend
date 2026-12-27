@@ -11,6 +11,7 @@ import { useRouter } from 'next/navigation';
 import { DestinationSearch, type DestinationResult } from '@/components/ui-system';
 import { clearSearchHistory, getSearchHistory, trackSearch } from '@/lib/usage';
 import { rankModules, rankQuickActions, searchWords } from '@/lib/moduleSearch';
+import { personHref, useGlobalSearch } from '@/lib/useGlobalSearch';
 import { ALL_MODULES_BY_HREF, QUICK_ACTIONS, type Category, type Module, type QuickAction } from '@/components/app-shell/modules';
 
 type HomeResult = DestinationResult & { href?: string; recentQuery?: string };
@@ -52,6 +53,17 @@ export function HomeSearch({ value, onValueChange, visibleCategories }: {
     return [...modules, ...actions];
   }, [value, visibleCategories]);
 
+  // People, equipment and documents too (the same shared fetch the sidebar
+  // search uses) — a name typed here now shows its person here, not only in
+  // the sidebar dropdown.
+  const { groups, loading } = useGlobalSearch(value);
+  const entityMatches = useMemo<HomeResult[]>(() => [
+    ...groups.people.map(p => ({ id: 'person:' + p.id, href: personHref(p), kind: 'Person', title: p.label, subtitle: p.sublabel || undefined, icon: 'user' as const })),
+    ...groups.equipment.map(e => ({ id: 'equipment:' + e.id, href: '/equipment?q=' + encodeURIComponent(e.label), kind: 'Equipment', title: e.label, subtitle: e.sublabel || undefined, icon: 'equipment' as const })),
+    ...groups.documents.map(d => ({ id: 'document:' + d.id, href: '/documents?q=' + encodeURIComponent(d.label), kind: 'Document', title: d.label, subtitle: d.sublabel || undefined, icon: 'folder' as const })),
+  ], [groups]);
+  const allResults = [...matches, ...entityMatches].slice(0, 14);
+
   const recent = useMemo<HomeResult[]>(
     () => history.map(query => ({ id: `recent:${query}`, kind: 'Recent', title: query, icon: 'history' as const, recentQuery: query })),
     [history],
@@ -64,20 +76,21 @@ export function HomeSearch({ value, onValueChange, visibleCategories }: {
       onValueChange(result.recentQuery);
       return;
     }
-    if (value.trim()) trackSearch(value, matches.length);
+    if (value.trim()) trackSearch(value, allResults.length);
     if (result.href) router.push(result.href);
     onValueChange('');
-  }, [matches.length, onValueChange, router, value]);
+  }, [allResults.length, onValueChange, router, value]);
 
   return (
     <div className="relative mx-auto w-full max-w-2xl" onFocusCapture={refreshHistory}>
       <DestinationSearch
         label="Search MyOffice"
         placeholder="Search modules and actions — try “leave”"
-        hint="Searches module names, descriptions, tags and quick actions."
+        hint="Searches modules, pages, actions, people, equipment and documents."
         value={value}
         onValueChange={onValueChange}
-        results={matches}
+        loading={loading && value.trim().length >= 2}
+        results={allResults}
         idleResults={recent}
         onClearIdle={() => { clearSearchHistory(); refreshHistory(); }}
         onChoose={choose}

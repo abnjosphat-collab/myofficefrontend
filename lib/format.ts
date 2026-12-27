@@ -113,6 +113,21 @@ export function timeAgo(value?: string | number | Date | null): string {
   return `${days} day${days === 1 ? '' : 's'}`;
 }
 
+/** Money in the app's one style: rand as "R1,234.56" (en-US grouping, hand-written
+ * because Intl renders ZAR as "ZAR"). USD keeps "$"; other currencies prefix the code.
+ * Pages with their own currency choice (quotations) keep their own formatter. */
+export function formatCurrency(n: number, currency = 'ZAR', fractionDigits = 2): string {
+  const symbol = currency === 'USD' ? '$' : currency === 'ZAR' ? 'R' : `${currency} `;
+  return `${symbol}${(n || 0).toLocaleString('en-US', { minimumFractionDigits: fractionDigits, maximumFractionDigits: fractionDigits })}`;
+}
+
+/** Money compactly: R1.2M / R34K / R900. */
+export function formatCurrencyShort(n: number): string {
+  if (n >= 1_000_000) return `R${(n / 1_000_000).toFixed(1)}M`;
+  if (n >= 1_000) return `R${(n / 1_000).toFixed(1)}K`;
+  return `R${n.toFixed(0)}`;
+}
+
 /** A file size in the largest sensible unit: 1536 -> "1.5 KB". */
 export function formatFileSize(bytes: number): string {
   if (!bytes || bytes < 0) return '0 B';

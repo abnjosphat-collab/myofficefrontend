@@ -7,7 +7,7 @@ import { toast } from 'sonner';
 import { AppShell } from '@/components/app-shell';
 import { useAuth } from '@/lib/auth-context';
 import { SuggestField } from '@/components/shared/SuggestField';
-import { Button, DataRegion, DataTable, EmptyState, Field, FormDialog, Input, MetricGrid, MetricTile, PageHeader, RowActions, Segmented, StatusBadge, Tag, Toolbar, ZoomLink, deriveDataStatus, isTransientStatus, sortRows, useConfirm, type Column, type SortState, type Tone, BulkBar, useBulkSelection, rowId } from '@/components/ui-system';
+import { Button, DataRegion, DataTable, EmptyState, Field, FormDialog, Input, MetricGrid, MetricTile, PageHeader, RowActions, SearchField, Segmented, StatusBadge, Tag, Toolbar, ZoomLink, deriveDataStatus, isTransientStatus, sortRows, useConfirm, type Column, type SortState, type Tone, BulkBar, useBulkSelection, rowId } from '@/components/ui-system';
 import { api } from '@/lib/apiClient';
 import { useApiList } from '@/lib/useApiList';
 import { daysUntil } from '@/lib/dates';
@@ -122,6 +122,7 @@ function ComplianceRegisterContent() {
     list.commitItems(prev => prev.filter(item => item.id !== id));
   };
   const refetch = () => { void list.refetch(); };
+  const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<Status | 'all'>('all');
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<ComplianceItem | null>(null);
@@ -135,9 +136,14 @@ function ComplianceRegisterContent() {
 
   // A failed request must never read as "nothing registered": the list hook reports
   // loaded/error/errorStatus itself, and DataRegion derives the honest state.
-  const displayed = useMemo(() => (filter === 'all' ? records : records.filter(i => i.status === filter)), [records, filter]);
+  const displayed = useMemo(() => {
+    const tokens = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    return records
+      .filter(i => filter === 'all' || i.status === filter)
+      .filter(i => tokens.length === 0 || tokens.every(tok => [i.equipment_name, i.inspection_type, i.regulatory_body, i.certificate_no, i.responsible].some(v => (v ?? '').toLowerCase().includes(tok))));
+  }, [records, filter, search]);
   const rows = useMemo(() => sortRows(displayed, sort, sortValue), [displayed, sort]);
-  const listCalm = JSON.stringify([filter, sort]);
+  const listCalm = JSON.stringify([filter, sort, search]);
   const counts = { current: records.filter(i => i.status === 'current').length, due_soon: records.filter(i => i.status === 'due_soon').length, overdue: records.filter(i => i.status === 'overdue').length };
   const status = deriveDataStatus({ loaded, loading, error, errorStatus, count: displayed.length, transient: isTransientStatus(errorStatus) });
   const pending = loading && !loaded;
@@ -185,6 +191,7 @@ function ComplianceRegisterContent() {
           />
         )}
       >
+        <SearchField value={search} onValueChange={setSearch} placeholder="Search equipment, certificate, body or responsible" wrapperClassName="min-w-56 max-w-md flex-1 max-md:max-w-none max-md:basis-full" />
         <Segmented label="Status" value={filter} onValueChange={setFilter} options={FILTERS} />
       </Toolbar>
 
@@ -198,7 +205,9 @@ function ComplianceRegisterContent() {
         subject="compliance items"
         error={error}
         onRetry={() => refetch()}
-        empty={filter !== 'all'
+        empty={search.trim() !== ''
+          ? <EmptyState icon="search" title="No items match that search" description="Try a different equipment, certificate or body." action={<Button onClick={() => setSearch('')}>Clear search</Button>} />
+          : filter !== 'all'
           ? <EmptyState icon="search" title={`No ${STATUS_META[filter as Status].label.toLowerCase()} items`} description="Choose a different status to see other items." action={<Button onClick={() => setFilter('all')}>Show all</Button>} />
           : scope ? <EmptyState icon="compliance" title={`No ${scope} items registered yet`} description="Add the first certificate or inspection to start tracking expiry dates." action={<ZoomLink zoomId="compliance-register:new" className="inline-block"><Button variant="primary" icon="plus" onClick={() => setAdding(true)}>Add item</Button></ZoomLink>} /> : <EmptyState icon="compliance" title="Nothing registered yet" description="Add the first certificate or inspection to start tracking expiry dates." action={<ZoomLink zoomId="compliance-register:new" className="inline-block"><Button variant="primary" icon="plus" onClick={() => setAdding(true)}>Add item</Button></ZoomLink>} />}
       >

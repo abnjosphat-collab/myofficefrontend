@@ -56,6 +56,12 @@ describe('filter, sort, summarise', () => {
     expect(ids({ show: 'archived' })).toEqual([3]);
     expect(ids({ show: 'all' })).toEqual([1, 2, 3]);
   });
+  it('finds a full name in either order, token by token', () => {
+    expect(ids({ search: 'Amy Two' })).toEqual([2]);
+    expect(ids({ search: 'Two Amy' })).toEqual([2]);
+    expect(ids({ search: 'amy electrical' })).toEqual([2]);
+    expect(ids({ search: 'amy zed' })).toEqual([]);
+  });
   it('filters by search, type, class and section', () => {
     expect(ids({ search: 'amy' })).toEqual([2]);
     expect(ids({ search: 'c10' })).toEqual([1]);

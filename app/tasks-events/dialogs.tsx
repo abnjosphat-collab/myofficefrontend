@@ -7,15 +7,15 @@ import { Button, Dialog, Field, FormDialog, Input, Notice, Select, StatusBadge, 
 import { fmtDate, fmtDateTime } from '@/components/shared/utils';
 import { PeoplePicker } from './PeoplePicker';
 import { addComment, listComments } from './useTasksEventsData';
-import { PRIORITIES, TASK_TYPES, type TaskComment, type TaskEvent, type TaskEventFormData } from './types';
-import { PRIORITY_TONE, TYPE_TONE, fromLocalInput, isOverdue, reminderState, toLocalInput } from './meta';
+import { PRIORITIES, TASK_TYPES, type TaskComment, type TaskEvent, type TaskEventFormData, type TaskEventPayload } from './types';
+import { PRIORITY_TONE, TYPE_TONE, buildTaskPayload, isOverdue, reminderState, toLocalInput } from './meta';
 import { dialogKey, useResetOnOpen } from '@/lib/useResetOnOpen';
 
 const blank = (): TaskEventFormData => ({ title: '', description: '', task_type: 'Task', event_date: '', due_date: '', reminder_at: '', responsible_people: [], priority: 'Medium' });
 const fromItem = (i: TaskEvent): TaskEventFormData => ({ title: i.title, description: i.description || '', task_type: i.task_type, event_date: i.event_date || '', due_date: i.due_date || '', reminder_at: toLocalInput(i.reminder_at), responsible_people: i.responsible_people || [], priority: i.priority });
 
 export function ItemFormDialog({ open, item, onOpenChange, onSave, zoomId }: {
-  open: boolean; item: TaskEvent | null; onOpenChange: (open: boolean) => void; onSave: (id: number | null, data: TaskEventFormData) => Promise<void>; zoomId?: string;
+  open: boolean; item: TaskEvent | null; onOpenChange: (open: boolean) => void; onSave: (id: number | null, data: TaskEventPayload) => Promise<void>; zoomId?: string;
 }) {
   const [form, setForm] = useState<TaskEventFormData>(blank);
   const [touched, setTouched] = useState(false);
@@ -26,8 +26,9 @@ export function ItemFormDialog({ open, item, onOpenChange, onSave, zoomId }: {
   const submit = async () => {
     setTouched(true);
     if (noTitle) return false;
-    const reminderAt = form.reminder_at ? fromLocalInput(form.reminder_at) : null;
-    await onSave(item?.id ?? null, { ...form, title: form.title.trim(), reminder_at: reminderAt });
+    const payload = buildTaskPayload(form);
+    const reminderAt = payload.reminder_at;
+    await onSave(item?.id ?? null, payload);
     // Ask once, from this click, so the alarm can also raise a browser notification.
     if (reminderAt && typeof Notification !== 'undefined' && Notification.permission === 'default') {
       void Notification.requestPermission().catch(() => undefined);

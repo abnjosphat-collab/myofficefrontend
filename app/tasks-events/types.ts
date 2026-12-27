@@ -31,6 +31,20 @@ export interface TaskEventFormData {
   priority: string;
 }
 
+/** What save actually sends: blank optional fields are null, never ''. The
+ * DATE/TIMESTAMPTZ columns reject '' (Postgres 22P02), which used to surface
+ * as a generic "Creating item failed" 500. Built by buildTaskPayload (meta.ts). */
+export interface TaskEventPayload {
+  title: string;
+  description: string | null;
+  task_type: string;
+  event_date: string | null;
+  due_date: string | null;
+  reminder_at: string | null;
+  responsible_people: string[];
+  priority: string;
+}
+
 export interface TaskComment {
   id: number;
   task_id: number;
