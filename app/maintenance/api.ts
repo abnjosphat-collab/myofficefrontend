@@ -2,7 +2,7 @@
 // between the maintenance page and its extracted modal components.
 import { api, ApiError } from '@/lib/apiClient';
 import type { Breakdown } from '../breakdowns/types';
-import type { MeasuresPayload, WorkOrder, MaintenanceSchedule } from './types';
+import type { ArtisanEntry, MeasuresPayload, WorkOrder, MaintenanceSchedule } from './types';
 
 // The database is the only source of truth. These calls used to fall back to
 // localStorage and return { success: true } on failure, so a work order that
@@ -58,6 +58,22 @@ export async function recordBreakdownForWorkOrder(id: string | number): Promise<
 
 export async function deleteWorkOrder(id: string): Promise<void> {
   await api.delete(`/api/maintenance/work-orders/${id}`);
+}
+
+/** Every artisan's entry on one job, oldest first. Throws on failure. */
+export async function fetchArtisanEntries(workOrderId: string | number): Promise<ArtisanEntry[]> {
+  return api.get<ArtisanEntry[]>(`/api/maintenance/work-orders/${workOrderId}/artisan-entries`);
+}
+
+export interface NewArtisanEntry {
+  artisan_name: string; work_done: string;
+  cause_of_failure?: string; time_work_started?: string; time_work_finished?: string;
+  entry_date?: string; artisan_sign?: string;
+}
+
+/** Append one artisan's entry to a job. Append-only on the server: it overwrites nothing. Throws on failure. */
+export async function addArtisanEntry(workOrderId: string | number, entry: NewArtisanEntry): Promise<ArtisanEntry> {
+  return api.post<ArtisanEntry>(`/api/maintenance/work-orders/${workOrderId}/artisan-entries`, entry);
 }
 /** The seven maintenance measures as the server counts them (M5), with drill-down ids. Throws on failure. */
 export async function fetchMeasures(days = 90, weeks = 12): Promise<MeasuresPayload> {

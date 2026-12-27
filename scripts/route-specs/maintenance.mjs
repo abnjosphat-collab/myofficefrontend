@@ -64,7 +64,11 @@ const spec = {
     'DELETE /api/maintenance/work-orders/1': {}, 'DELETE /api/maintenance/work-orders/2': {}, 'DELETE /api/maintenance/work-orders/3': {}, 'DELETE /api/maintenance/work-orders/5': {},
     '/api/schedules': request => (request.method() === 'POST' ? { id: 77, ...request.postDataJSON() } : SCHEDULES),
     'PATCH /api/schedules/1': () => (failPause ? { __status: 500, body: { detail: 'Pause failed (fixture)' } } : {}),
-    '/api/maintenance/work-orders/2/breakdown': request => {
+    '/api/maintenance/work-orders/2/artisan-entries': request => (request.method() === 'POST'
+  ? { id: 901, work_order_id: 2, ...request.postDataJSON() }
+  : [{ id: 41, work_order_id: 2, artisan_name: 'Alex Smith', work_done: 'Stripped the bearing housing.', time_work_started: '08:00', time_work_finished: '09:30', entry_date: '2026-12-15' }]),
+'/api/maintenance/work-orders/1/artisan-entries': [],
+'/api/maintenance/work-orders/2/breakdown': request => {
       if (request.method() === 'POST') {
         wo2breakdown = wo2shell();
         return { work_order_id: 2, breakdown: wo2breakdown, already_linked: false };
@@ -191,6 +195,9 @@ const spec = {
     const td = dialog('Work order WO-00002');
     await td.waitFor({ timeout: 5000 });
     check(await page.locator('[data-zoom-panel="maintenance:order:2"]').getAttribute('data-zoom-mode') === 'zoom', 'a table row grows into the same detail as the card');
+    await page.waitForTimeout(600); // let the zoom settle: an Escape mid-animation is dropped
+    await page.keyboard.press('Escape'); // first Escape closes the name suggestions the entry form opens on focus
+    await page.waitForTimeout(400);
     await page.keyboard.press('Escape');
     await td.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
     await page.getByRole('button', { name: 'Card view' }).click();
@@ -200,7 +207,7 @@ const spec = {
     const d = dialog('Work order WO-00002');
     await d.waitFor({ timeout: 5000 });
     check(await page.locator('[data-zoom-panel="maintenance:order:2"]').getAttribute('data-zoom-mode') === 'zoom', 'the card grows into its detail');
-    check(await d.getByRole('heading', { name: 'Work request' }).isVisible() && await d.getByRole('heading', { name: 'Artisan report' }).isVisible() && await d.getByRole('heading', { name: 'Foreman sign-off' }).isVisible(), 'the detail stacks request, artisan report and sign-off in one panel');
+    check(await d.getByRole('heading', { name: 'Work request' }).isVisible() && await d.getByRole('heading', { name: 'Artisan entries' }).isVisible() && await d.getByRole('heading', { name: 'Artisan report' }).isVisible() && await d.getByRole('heading', { name: 'Foreman sign-off' }).isVisible(), 'the detail stacks request, artisan entries, artisan report and sign-off in one panel');
     await d.getByRole('button', { name: 'Done', exact: true }).click();
     const qcd = dialog('Done: WO-00002');
     await qcd.waitFor({ timeout: 5000 });
@@ -226,6 +233,21 @@ const spec = {
     check(!!recCall, 'recording downtime posts to the breakdown endpoint for that job');
     check(await d.getByText('2h').first().isVisible(), 'the recorded downtime shows in the request step');
     check(await d.getByRole('link', { name: 'Open breakdown' }).getAttribute('href') === '/breakdowns?open=31', 'the downtime opens across in Breakdowns');
+    // artisan entries: the earlier entry is listed, and adding mine appends without touching the report
+    check(await d.getByText('Stripped the bearing housing.').isVisible(), 'a previous artisan entry shows on the job');
+    await d.getByLabel('What I did').fill('Fitted the new bearing and greased it.');
+    await d.getByLabel('Work started').fill('10:00');
+    await d.getByLabel('Work finished').fill('11:15');
+    await d.getByRole('button', { name: 'Add my entry' }).click();
+    // Poll for the recorded POST: the typed textarea already matches the text wait, so it cannot pace this.
+    let entryCall;
+    for (let i = 0; i < 50 && !entryCall; i++) {
+      await page.waitForTimeout(100);
+      entryCall = calls.filter(c => c.method === 'POST' && c.pathname === '/api/maintenance/work-orders/2/artisan-entries').pop();
+    }
+    check(!!entryCall?.body?.work_done?.includes('Fitted the new bearing') && entryCall?.body?.time_work_started === '10:00' && typeof entryCall?.body?.artisan_name === 'string' && entryCall.body.artisan_name.trim() !== '', 'adding an entry posts the work, the times and the artisan name', JSON.stringify(entryCall?.body ?? null).slice(0, 180));
+    await d.getByText('Fitted the new bearing and greased it.').waitFor({ timeout: 5000 }).catch(() => {});
+    check(await d.getByText('Fitted the new bearing and greased it.').isVisible() && await d.getByText('Stripped the bearing housing.').isVisible(), 'the new entry joins the list beside the earlier one');
     await page.waitForTimeout(450); await shot(page, 'detail@1440');
     // removing the only spare must really remove it (an emptied list used to be left out of the save)
     await d.getByRole('button', { name: 'Remove Bearing 6204' }).click();
