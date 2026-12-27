@@ -23,10 +23,12 @@ export function attachFillPointerDrag(opts: {
   onPreview: (drag: FillDragState) => void;
   onCommit: (drag: FillDragState) => void;
   onCancel: () => void;
+  /** A press-and-release that did not become a drag: the caller offers the Fill-range dialog (touch/keyboard equivalent). */
+  onTap?: () => void;
 }): () => void {
   const {
     empId, sourceDayIndex, pointerId, captureEl, startClientX, startClientY, scrollEl,
-    onPreview, onCommit, onCancel,
+    onPreview, onCommit, onCancel, onTap,
   } = opts;
 
   let drag: FillDragState = { empId, sourceDayIndex, endDayIndex: sourceDayIndex };
@@ -70,14 +72,17 @@ export function attachFillPointerDrag(opts: {
     onPreview(drag);
   };
 
-  const finish = (commit: boolean) => {
+  const finish = (kind: 'commit' | 'tap' | 'cancel') => {
     stopScroll();
     window.removeEventListener('pointermove', onPointerMove);
     window.removeEventListener('pointerup', onPointerUp);
-    window.removeEventListener('pointercancel', onPointerUp);
+    window.removeEventListener('pointercancel', onPointerCancel);
     try { captureEl.releasePointerCapture(pointerId); } catch { /* already released */ }
-    if (commit && movedPx >= FILL_DRAG_THRESHOLD_PX && drag.endDayIndex !== drag.sourceDayIndex) {
+    if (kind === 'commit' && movedPx >= FILL_DRAG_THRESHOLD_PX && drag.endDayIndex !== drag.sourceDayIndex) {
       onCommit(drag);
+    } else if (kind === 'commit' && movedPx < FILL_DRAG_THRESHOLD_PX) {
+      // Released without becoming a drag: a tap on the handle, which offers the range dialog.
+      onTap?.();
     } else {
       onCancel();
     }
@@ -91,16 +96,21 @@ export function attachFillPointerDrag(opts: {
 
   const onPointerUp = (e: PointerEvent) => {
     if (e.pointerId !== pointerId) return;
-    finish(true);
+    finish('commit');
+  };
+
+  const onPointerCancel = (e: PointerEvent) => {
+    if (e.pointerId !== pointerId) return;
+    finish('cancel');
   };
 
   try { captureEl.setPointerCapture(pointerId); } catch { /* ignore */ }
 
   window.addEventListener('pointermove', onPointerMove);
   window.addEventListener('pointerup', onPointerUp);
-  window.addEventListener('pointercancel', onPointerUp);
+  window.addEventListener('pointercancel', onPointerCancel);
   move(startClientX, startClientY);
   onPreview(drag);
 
-  return () => finish(false);
+  return () => finish('cancel');
 }

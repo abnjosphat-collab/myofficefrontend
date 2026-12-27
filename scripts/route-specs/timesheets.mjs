@@ -1,6 +1,7 @@
-// /timesheets: the NEC roster grid, leave and overtime laid over entered days, entering a day, quick add and remove, bulk entry,
-// fill across days from the keyboard, the register-only roster (no copy, no add-by-hand, the unclassified named), per-period notes,
-// the person dialog (one period as day cards or a quick-view table), downloads, and honest failure.
+// /timesheets: the NEC roster grid, leave and overtime laid over entered days, entering a day in the side panel, quick add and
+// remove, bulk entry, fill across days (keyboard and tap-to-choose range), Next missing day, the register-only roster (no copy,
+// no add-by-hand, the unclassified named), per-period notes, the person view on the same page (day cards or a quick-view table),
+// downloads, and honest failure.
 // Mock shapes mirror the real routers.
 const pad = n => String(n).padStart(2, '0');
 const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -55,8 +56,28 @@ const spec = {
     check(/Leave/.test(await cellOf('Bob Beta', w2).textContent()) && /8/.test(await cellOf('Bob Beta', w2).textContent()), 'approved leave is laid over the grid as 8 hours of leave');
     check(await cellOf('Ann Alpha', w1).getByText('Pending').isVisible(), 'pending overtime is shown with its status in words');
     check(/10/.test(await cellOf('Ann Alpha', w0).textContent()), 'an entered day shows its hours');
-    check(await page.getByText(/Payable [\d.]+h · \d+ of \d+ days filled/).isVisible(), 'the control row carries the payable headline and fill progress');
+    check(!(await page.getByText(/days filled/).isVisible().catch(() => false)), 'the roster header carries no payable or days-filled headline');
     await shot(page, 'grid@1440');
+
+    // Next missing day jumps to the first arrived working day with no entry, naming the person and date, and opens its editor
+    {
+      const covered = new Set([`1:${D(w0)}`, `1:${D(w1)}`, `1:${D(w4)}`, `2:${D(w2)}`, `2:${D(w3)}`]);
+      const todayStr = iso(new Date());
+      const missingInOrder = EMP.slice(0, 3).flatMap(e => weekdays.map(x => ({ e, i: x.i }))).filter(({ e, i }) => D(i) <= todayStr && !covered.has(`${e.id}:${D(i)}`));
+      if (missingInOrder.length > 0) {
+        const first = missingInOrder[0];
+        await page.getByRole('button', { name: 'Next missing day' }).click();
+        const panel = page.getByRole('region', { name: 'Timesheet entry' });
+        await panel.waitFor({ timeout: 5000 });
+        check(await page.getByText(`Next missing: ${first.e.first_name} ${first.e.last_name},`).isVisible(), 'next missing names the person and date');
+        check(await panel.getByText(first.e.first_name).first().isVisible(), 'next missing opens that person\'s day', `${first.e.first_name} ${D(first.i)}`);
+        await panel.getByRole('button', { name: 'Close day editor' }).click();
+        await panel.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
+      } else {
+        await page.getByRole('button', { name: 'Next missing day' }).click();
+        check(await page.getByText(/No missing working days/).isVisible(), 'with every arrived day covered, next missing says so');
+      }
+    }
 
     // NEC only: no roster toggle, and salaried people are never listed
     check(!(await page.getByRole('button', { name: 'Salaried', exact: true }).isVisible().catch(() => false)), 'there is no salaried roster to switch to');
@@ -77,7 +98,7 @@ const spec = {
 
     // enter a day
     await cellOf('Bob Beta', w0).click();
-    const dlg = page.getByRole('dialog', { name: 'Timesheet entry' });
+    const dlg = page.getByRole('region', { name: 'Timesheet entry' });
     await dlg.waitFor({ timeout: 5000 });
     check(await dlg.getByRole('button', { name: /^Standard shift, 07:00 to/ }).isVisible(), 'the day opens with its standard shift offered first');
     check(!(await dlg.getByText('Callout overtime').isVisible().catch(() => false)), 'a day without callouts shows no callout section');
@@ -98,9 +119,21 @@ const spec = {
     const offPost = calls.filter(c => (c.method === 'POST' || c.method === 'PATCH') && c.pathname.startsWith('/api/timesheets')).pop();
     check(offPost?.body.status === 'off' && offPost.body.regular_hours === 0, 'saving Off sends a zero-hour off entry', JSON.stringify(offPost?.body).slice(0, 120));
 
+    // Save and next moves to this person's next missing day without closing
+    await cellOf('Cy Gamma', w0).click();
+    const nextPanel = page.getByRole('region', { name: 'Timesheet entry' });
+    await nextPanel.waitFor({ timeout: 5000 });
+    await nextPanel.getByRole('button', { name: 'Save and next' }).click();
+    await page.waitForTimeout(600);
+    const snPost = calls.filter(c => c.method === 'POST' && c.pathname === '/api/timesheets').pop();
+    check(snPost?.body.employee_id === 3 && snPost.body.date === D(w0), 'Save and next writes the day it started from', JSON.stringify(snPost?.body).slice(0, 120));
+    check(await nextPanel.getByText('Cy Gamma').first().isVisible().catch(() => false) || await page.getByText(/No more missing working days for Cy/).isVisible().catch(() => false), 'Save and next lands on the next missing day (or says there is none)');
+    await nextPanel.getByRole('button', { name: 'Close day editor' }).click().catch(() => {});
+    await nextPanel.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
+
     // stored callouts show read-only and are kept on save
     await cellOf('Ann Alpha', w4).click();
-    const co = page.getByRole('dialog', { name: 'Timesheet entry' });
+    const co = page.getByRole('region', { name: 'Timesheet entry' });
     await co.waitFor({ timeout: 5000 });
     check(!(await co.getByLabel('Callout hours').isVisible().catch(() => false)), 'a day with callouts offers no callout inputs');
     check(await co.getByText('2.50h', { exact: true }).isVisible(), 'stored callout hours show read-only');
@@ -131,8 +164,31 @@ const spec = {
     const after = calls.filter(c => (c.method === 'POST' || c.method === 'PATCH') && c.pathname.startsWith('/api/timesheets')).length;
     check(after - before === 2, 'filling two days writes two entries', String(after - before));
 
-    // one bulk assign action in the header; rows and the selection bar stay contextual
-    check(await page.getByRole('button', { name: 'Bulk assign shifts' }).count() === 1, 'bulk assign is named once, in the header');
+    // tap (not drag) on a fill handle offers the range dialog; only missing days are written, entered/derived days are kept
+    {
+      const grip = page.getByRole('row').filter({ hasText: 'Ann Alpha' }).getByRole('button', { name: `Fill from ${D(w0)}` });
+      await grip.click({ force: true });
+      const range = page.getByRole('dialog', { name: 'Fill days for Ann Alpha' });
+      await range.waitFor({ timeout: 5000 });
+      await range.getByLabel('Fill through').click();
+      const dayNum = `${days[w2].getDate()} `;
+      const opts = page.getByRole('option');
+      await opts.first().waitFor({ timeout: 5000 });
+      for (let i = 0; i < await opts.count(); i++) {
+        if ((await opts.nth(i).textContent())?.includes(dayNum)) { await opts.nth(i).click(); break; }
+      }
+      check(await range.getByText(/to fill/).isVisible(), 'the range dialog summarises the plan before applying');
+      const rangeBefore = calls.filter(c => c.method === 'POST' && c.pathname === '/api/timesheets').length;
+      await range.getByRole('button', { name: 'Fill missing days' }).click();
+      await page.waitForTimeout(700);
+      const rangePosts = calls.filter(c => c.method === 'POST' && c.pathname === '/api/timesheets').slice(rangeBefore);
+      check(rangePosts.every(c => c.body.date !== D(w1)), 'a derived day in the range is kept, not overwritten');
+      check(rangePosts.some(c => c.body.date === D(w2) && c.body.employee_id === 1), 'the missing day in the range is filled', JSON.stringify(rangePosts.map(c => c.body.date)));
+      check(await page.getByText(/Filled \d+ day/).first().isVisible().catch(() => false), 'the range fill can be undone from its toast');
+    }
+
+    // one bulk assign action on the page; rows and the selection bar stay contextual
+    check(await page.getByRole('button', { name: 'Bulk assign shifts' }).count() === 1, 'bulk assign is named once');
     check(await grid.getByRole('button', { name: /^Assign shifts for/ }).first().isVisible(), 'each row keeps its assign shortcut');
     check(!(await page.getByText('Entering the same shift for many people?').isVisible().catch(() => false)), 'no hint notice repeats the bulk action');
     await grid.getByRole('checkbox', { name: /Select Ann Alpha/ }).check();
@@ -170,17 +226,17 @@ const spec = {
     const wd = weekdays.length;
     check((await applyBtn.textContent()).includes(String(wd)), `one entry for each weekday for the one person selected (${wd})`, await applyBtn.textContent());
     check(await bulk.getByText(`${wd} entries = 1 person × ${wd} days`).isVisible(), 'the footer explains the count as people × days');
-    const bulkBefore = calls.filter(c => c.method === 'POST' && c.pathname === '/api/timesheets').length;
+    const bulkBefore = calls.filter(c => (c.method === 'POST' || c.method === 'PATCH') && c.pathname.startsWith('/api/timesheets')).length;
     await applyBtn.click();
     await page.waitForTimeout(900);
-    const bulkAfter = calls.filter(c => c.method === 'POST' && c.pathname === '/api/timesheets').length;
+    const bulkAfter = calls.filter(c => (c.method === 'POST' || c.method === 'PATCH') && c.pathname.startsWith('/api/timesheets')).length;
     check(bulkAfter - bulkBefore >= wd - 1, 'applying writes the entries (days that already exist are updated)', String(bulkAfter - bulkBefore));
     await bulk.getByRole('button', { name: 'Done' }).click();
     await bulk.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
 
-    // the single-day dialog points at bulk too
+    // the single-day panel points at bulk too
     await cellOf('Cy Gamma', w3).click();
-    const entryDlg = page.getByRole('dialog', { name: 'Timesheet entry' });
+    const entryDlg = page.getByRole('region', { name: 'Timesheet entry' });
     await entryDlg.waitFor({ timeout: 5000 });
     await entryDlg.getByRole('button', { name: 'Assign shifts in bulk instead' }).click();
     const linkBulk = page.getByRole('dialog', { name: 'Bulk assign or clear shifts' });
@@ -235,17 +291,23 @@ const spec = {
     await page.keyboard.press('Escape');
     await imp.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
 
-    // opening a person shows one period on the shared timesheet shells
+    // opening a person switches the same page to their view on the shared timesheet shells; Crew switches back
     await grid.getByRole('button', { name: "Open Ann Alpha's period" }).click();
-    const per = page.getByRole('dialog', { name: 'Ann Alpha' });
-    await per.waitFor({ timeout: 5000 });
-    check(await per.getByRole('table', { name: "Ann Alpha's days" }).isVisible(), 'their days open as a quick-view table');
-    await per.getByRole('tab', { name: 'Day cards' }).click();
-    check(await per.getByRole('article').first().isVisible(), 'and as day cards');
+    const perTable = page.getByRole('table', { name: "Ann Alpha's days" });
+    await perTable.waitFor({ timeout: 5000 });
+    check(await perTable.isVisible(), 'their days open as a quick-view table in the person view');
+    await page.getByRole('tab', { name: 'Day cards' }).click();
+    check(await page.getByRole('article').first().isVisible(), 'and as day cards');
     await shot(page, 'person@1440');
-    await page.keyboard.press('Escape');
-    await per.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
+    // the day editor opens beside the person view, not stacked over a dialog
+    await page.getByRole('tab', { name: 'Quick view' }).click();
+    await perTable.getByRole('button', { name: /Edit|Add an entry/ }).first().click();
+    const besidePanel = page.getByRole('region', { name: 'Timesheet entry' });
+    check(await besidePanel.isVisible().catch(() => false), 'the editor opens beside the person view');
+    await besidePanel.getByRole('button', { name: 'Close day editor' }).click().catch(() => {});
+    await page.getByRole('button', { name: 'Crew', exact: true }).click();
     await grid.waitFor({ timeout: 5000 });
+    check(await grid.isVisible(), 'Crew switches back to the roster grid');
 
     // a refused background refresh says so and keeps the grid it already has (silent once, stated twice; a server outage is retried automatically instead)
     refuseEmployees = true;

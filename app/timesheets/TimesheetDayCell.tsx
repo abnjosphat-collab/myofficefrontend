@@ -56,7 +56,7 @@ export function TimesheetDayCell({
     <td className={cn('border-b border-r border-line-subtle p-0.5 text-center', weekend && 'bg-surface-subtle', fillPreview && (fillBlocked ? '!bg-warning-soft' : '!bg-action-soft'))}>
       <div className="group/cell relative" data-fill-cell data-emp-id={emp.id} data-day-index={dayIndex} data-fill-source={fillSource ? 'true' : undefined}>
         <button
-          type="button" title={entry ? entryCellTitle(entry) : holiday ? `${holiday}: add an entry` : isToday ? 'Add an entry for today' : 'Add an entry'}
+          type="button" data-cell-key={`${emp.id}:${dateKey}`} title={entry ? entryCellTitle(entry) : holiday ? `${holiday}: add an entry` : isToday ? 'Add an entry for today' : 'Add an entry'}
           aria-label={entry ? `${emp.name}, ${dateKey}: ${entryCellTitle(entry)}` : `${emp.name}, ${dateKey}: no entry. Add one`}
           onClick={() => { if (Date.now() < suppressCellClickUntil.current) return; onCellClick(emp, day, entry); }}
           className={cn('focus-ring flex min-h-14 w-full flex-col items-center justify-center gap-0.5 rounded-cell border px-1 py-1 font-sans text-caption tabular transition-colors',
@@ -76,7 +76,7 @@ export function TimesheetDayCell({
         </button>
         {entry?._auto && !entry._moduleApproval && <span title="Derived entry: click to review" className="pointer-events-none absolute left-1 top-1 size-2 rounded-full bg-action" aria-hidden />}
         <div
-          role="button" tabIndex={0} title="Drag across days to fill normal hours or Off. Overtime is not copied. From the keyboard: Enter, then the arrow keys, then Enter." aria-label={`Fill from ${dateKey}`}
+          role="button" tabIndex={0} title="Drag across days to fill missing days with normal hours or Off, or tap to choose a range. Entered and leave days are kept; overtime is not copied. From the keyboard: Enter, then the arrow keys, then Enter." aria-label={`Fill from ${dateKey}`}
           onPointerDown={startFillPointer} onKeyDown={startFillKey}
           className={cn('absolute -bottom-1 -right-1 z-10 inline-flex size-6 cursor-ew-resize touch-manipulation items-center justify-center rounded-full focus-ring [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/cell:opacity-100 [@media(hover:hover)]:group-focus-within/cell:opacity-100')}
         ><span aria-hidden className="size-2 rounded-full bg-action shadow-card transition-transform duration-[var(--mo-duration-base)] group-hover/cell:scale-125" /></div>
