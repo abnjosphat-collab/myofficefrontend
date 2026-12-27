@@ -1,0 +1,5 @@
+{
+  "backend_repo": "abnjosphat-collab/myofficebackend",
+  "backend_revision": "bad0bdb18634543be94ba1967e9db88a1b7bcf1b",
+  "note": "Backend revision the NEC contract harness (app/timesheets/necContract.test.ts) was verified against. The pin must contain scripts/contract_export.py. Bump this pin deliberately when the backend NEC response surface changes; .github/workflows/contract.yml checks this revision out beside the frontend."
+}

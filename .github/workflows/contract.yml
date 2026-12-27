@@ -1,0 +1,102 @@
+# NEC FE<->BE contract harness (F-8/F-5 from the architecture review).
+#
+# Runs app/timesheets/necContract.test.ts against the REAL backend routes at the
+# revision pinned in scripts/contract/counterpart.json: the backend serves the
+# shared synthetic fixture (scripts/contract/fixture.json) through its real
+# routers/serializers (scripts/contract_export.py in that repo), and the
+# frontend test decodes the responses through the real mappers, merge, totals
+# and Excel export builder, then compares hand-derived totals and evaluates the
+# workbook's Actual / OT 1.5x formulas from the sheet's own inputs.
+#
+# When this runs: on pushes/PRs to main that touch the contract surface
+# (timesheets module, export utils, the fixture, or this workflow), and on
+# manual dispatch. Backend-side changes are covered by the backend repo's own
+# tests/test_contract_shapes.py in its CI; bump the counterpart pin here when a
+# backend change intentionally alters the NEC response shapes.
+#
+# Prerequisite (one-time, not expressible in this file): checking out the
+# backend repo from this workflow needs a token with read access to it. Add a
+# repository secret named CONTRACT_BE_TOKEN (fine-grained PAT, Backend repo:
+# Contents read-only). Until it exists this workflow passes with a warning and
+# skips the harness — locally the harness still runs against a sibling backend
+# checkout (see the test file's header). No production credentials are used:
+# the backend runs on its in-memory fixture fake.
+name: NEC contract
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'app/timesheets/**'
+      - 'lib/exportUtils.ts'
+      - 'lib/zimHolidays.ts'
+      - 'scripts/contract/**'
+      - '.github/workflows/contract.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'app/timesheets/**'
+      - 'lib/exportUtils.ts'
+      - 'lib/zimHolidays.ts'
+      - 'scripts/contract/**'
+      - '.github/workflows/contract.yml'
+  workflow_dispatch:
+
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      # No pip cache: this repo has no requirements.txt/pyproject.toml of its own
+      # (the backend's appears only after the pinned checkout below), so
+      # setup-python's cache lookup fails the job before it can start.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Read backend counterpart pin
+        id: pin
+        run: |
+          PIN=$(node -e "const p=require('./scripts/contract/counterpart.json'); console.log(p.backend_repo + ' ' + p.backend_revision)")
+          echo "repo=${PIN%% *}" >> "$GITHUB_OUTPUT"
+          echo "ref=${PIN##* }" >> "$GITHUB_OUTPUT"
+          if [ -n "${{ secrets.CONTRACT_BE_TOKEN }}" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::CONTRACT_BE_TOKEN secret not set — skipping the NEC contract harness. Add a read-only PAT for the backend repo to enable it (see this workflow's header)."
+          fi
+
+      - name: Check out pinned backend
+        if: steps.pin.outputs.enabled == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ steps.pin.outputs.repo }}
+          ref: ${{ steps.pin.outputs.ref }}
+          path: approve-backend-contract
+          token: ${{ secrets.CONTRACT_BE_TOKEN }}
+
+      - name: Verify holiday parity fixtures match (F-7)
+        if: steps.pin.outputs.enabled == 'true'
+        run: diff -u lib/zimHolidays.fixture.json approve-backend-contract/tests/fixtures/zim_holidays_parity.json
+
+      - name: Install backend dependencies
+        if: steps.pin.outputs.enabled == 'true'
+        run: pip install -r approve-backend-contract/requirements.txt
+
+      - name: Install frontend dependencies
+        if: steps.pin.outputs.enabled == 'true'
+        run: npm ci
+
+      - name: Run NEC contract harness
+        if: steps.pin.outputs.enabled == 'true'
+        env:
+          NEC_CONTRACT_BE_DIR: ${{ github.workspace }}/approve-backend-contract
+          NEC_CONTRACT_PYTHON: python
+        run: npx vitest run app/timesheets/necContract.test.ts

@@ -1,26 +1,37 @@
 import { toLocalISODate } from '@/lib/dates';
 
-/** Count one filled cell per roster employee and working date, matching the denominator. */
+// Intent (F-7): a "timesheet completion weekday" is Mon–Fri INCLUDING public holidays.
+// That is deliberately different from a leave working day (lib/calcLeaveDays.ts), which
+// excludes holidays: a holiday cell still needs a decision (worked, paid credit, off),
+// so it belongs in the completion denominator and can be the next missing day.
+
+/** Mon–Fri, public holidays included — the timesheet completion rule (not leave). */
+export function isTimesheetCompletionWeekday(dateStr: string): boolean {
+  const dow = new Date(`${dateStr}T00:00:00`).getDay();
+  return dow >= 1 && dow <= 5;
+}
+
+/** Count one filled cell per roster employee and completion weekday, matching the denominator. */
 export function countPeriodCompletion(
   employeeIds: string[],
   days: Date[],
   entries: { employee_id: number | string; date: string }[],
 ) {
   const roster = new Set(employeeIds.map(String));
-  const workingDates = new Set(days.filter(day => day.getDay() !== 0 && day.getDay() !== 6).map(toLocalISODate));
+  const workingDates = new Set(days.filter(day => { const dow = day.getDay(); return dow >= 1 && dow <= 5; }).map(toLocalISODate));
   const filled = new Set(entries
     .filter(entry => roster.has(String(entry.employee_id)) && workingDates.has(entry.date))
     .map(entry => `${entry.employee_id}:${entry.date}`)).size;
   return { filled, possible: roster.size * workingDates.size };
 }
 
-/** A day is missing when it is a working day (Mon–Fri, matching the completion denominator), it has arrived
+/** A day is missing when it is a timesheet completion weekday (Mon–Fri including public holidays,
+ *  matching the completion denominator — NOT a leave working day), it has arrived
  *  (not a future date), and it has no effective entry. Off, Absent and derived Leave/Overtime days all have
  *  entries, so they are covered and remain distinguishable from genuinely missing days. */
 export function isMissingWorkingDay(dateStr: string, todayStr: string, hasEntry: boolean): boolean {
   if (hasEntry) return false;
-  const dow = new Date(`${dateStr}T00:00:00`).getDay();
-  return dow >= 1 && dow <= 5 && dateStr <= todayStr;
+  return isTimesheetCompletionWeekday(dateStr) && dateStr <= todayStr;
 }
 
 export interface MissingTarget {

@@ -25,7 +25,7 @@ describe('saveEntry concurrency', () => {
     expect(api.update).toHaveBeenCalledWith(9, expect.objectContaining({ expected_updated_at: 't0' }));
   });
 
-  it('create sends no expectation', async () => {
+  it('legacy caller without an opened entry sends no expectation', async () => {
     vi.mocked(api.create).mockResolvedValue(ts(1, '2026-10-20'));
     const { result } = setup([]);
     await result.current.saveEntry('1', new Date(2026, 9, 20), entry);
@@ -38,6 +38,30 @@ describe('saveEntry concurrency', () => {
     const { result } = setup([ts(1, '2026-10-20')]);
     await result.current.saveEntry('1', new Date(2026, 9, 20), entry);
     expect(vi.mocked(api.update).mock.calls[0][1]).not.toHaveProperty('expected_updated_at');
+  });
+
+  it('editor save sends the OPEN-time expectation, not the refreshed state (F-4)', async () => {
+    vi.mocked(api.update).mockResolvedValue(ts(1, '2026-10-20', { updated_at: 't2' }));
+    // State was refreshed after the editor opened (row now at t2); the snapshot is t1.
+    const { result } = setup([ts(1, '2026-10-20', { updated_at: 't2' })]);
+    await result.current.saveEntry('1', new Date(2026, 9, 20), entry, ts(1, '2026-10-20', { updated_at: 't1' }));
+    expect(api.update).toHaveBeenCalledWith(9, expect.objectContaining({ expected_updated_at: 't1' }));
+  });
+
+  it('editor save on a day opened empty expects no saved row yet (F-4)', async () => {
+    vi.mocked(api.create).mockResolvedValue(ts(1, '2026-10-20'));
+    // Even if a refresh meanwhile loaded a row for the day, the open-time expectation stands.
+    const { result } = setup([ts(1, '2026-10-20', { updated_at: 't9' })]);
+    await result.current.saveEntry('1', new Date(2026, 9, 20), entry, null);
+    expect(api.update).not.toHaveBeenCalled();
+    expect(vi.mocked(api.create).mock.calls[0][0]).toMatchObject({ expected_updated_at: null });
+  });
+
+  it('editor save on a derived day also expects no saved row yet (F-4)', async () => {
+    vi.mocked(api.create).mockResolvedValue(ts(1, '2026-10-20'));
+    const { result } = setup([]);
+    await result.current.saveEntry('1', new Date(2026, 9, 20), entry, ts(1, '2026-10-20', { id: undefined, _auto: 'leave' }));
+    expect(vi.mocked(api.create).mock.calls[0][0]).toMatchObject({ expected_updated_at: null });
   });
 });
 

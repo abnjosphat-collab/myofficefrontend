@@ -2,6 +2,8 @@
 // and NEC timesheets: a sticky date column, zebra rows, an expander column wherever a row carries a breakdown,
 // and a totals foot. The shell owns the layout; the caller owns every cell, the breakdown content and the foot
 // figures (NEC feet come from calcEmployeeTotals, never from summing the rows).
+// Cells are position:relative on purpose: caller content includes sr-only (absolutely positioned) spans, and
+// in a static cell their overflow propagates to the root scroller, widening the page past the viewport (F-1).
 'use client';
 
 import { useState, type ReactNode, type Ref } from 'react';
@@ -115,7 +117,7 @@ export function DayTable({ caption, regionLabel, columns, rows, footerLabel, foo
                       {cell}
                     </th>
                   ) : (
-                    <td key={n} className={cn('px-2', columns[n]?.compact ? 'py-1' : 'py-1.5', columns[n]?.align === 'center' ? 'text-center' : 'text-left', r.cellClassNames?.[n])}>
+                    <td key={n} className={cn('relative px-2', columns[n]?.compact ? 'py-1' : 'py-1.5', columns[n]?.align === 'center' ? 'text-center' : 'text-left', r.cellClassNames?.[n])}>
                       {cell}
                     </td>
                   )))}
@@ -138,7 +140,7 @@ export function DayTable({ caption, regionLabel, columns, rows, footerLabel, foo
                 </tr>,
                 open && r.detail && (
                   <tr key={`${r.key}-detail`} id={r.detail.id} className="border-b border-line bg-surface-subtle/60">
-                    <td colSpan={colCount}>{r.detail.content}</td>
+                    <td colSpan={colCount} className="relative">{r.detail.content}</td>
                   </tr>
                 ),
               ]);
@@ -147,15 +149,15 @@ export function DayTable({ caption, regionLabel, columns, rows, footerLabel, foo
           <tfoot>
             {footnote && (
               <tr className="border-t border-line bg-surface-muted">
-                <td colSpan={colCount} className="px-2 py-1.5 font-sans text-body-sm text-warning">{footnote}</td>
+                <td colSpan={colCount} className="relative px-2 py-1.5 font-sans text-body-sm text-warning">{footnote}</td>
               </tr>
             )}
             <tr className="border-t-2 border-line bg-surface-muted font-semibold">
               <th scope="row" colSpan={footerLabelSpan} className="sticky left-0 z-20 bg-surface-muted px-2 py-2 text-left font-sans text-body-sm text-ink">{footerLabel}</th>
               {footerCells.map((c, n) => (
-                <td key={n} colSpan={c.colSpan} title={c.title} className="px-2 py-2 text-center font-sans text-body-sm tabular text-ink">{c.content}</td>
+                <td key={n} colSpan={c.colSpan} title={c.title} className="relative px-2 py-2 text-center font-sans text-body-sm tabular text-ink">{c.content}</td>
               ))}
-              {hasDetails && <td>{footerFiller ?? <span className="sr-only">No total</span>}</td>}
+              {hasDetails && <td className="relative">{footerFiller ?? <span className="sr-only">No total</span>}</td>}
             </tr>
           </tfoot>
         </table>

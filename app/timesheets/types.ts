@@ -31,8 +31,9 @@ export interface TimesheetEntry {
   status: StatusKey; notes?: string; overtime_periods?: OvertimePeriodData[];
   callout_overtime_hours?: number; callout_count?: number;
   updated_at?: string;
-  /** Sent back on an edit as the updated_at the row was loaded with, so a save from a stale copy is refused. */
-  expected_updated_at?: string;
+  /** Sent back on a save as the updated_at the row had when the editor OPENED, so a stale
+   *  copy is refused (409). Null on create means "no saved row existed at open" (F-4). */
+  expected_updated_at?: string | null;
   /** Client-side only — this cell was derived from approved leave/overtime (or, for
    *  'holiday', an un-touched Zimbabwe public holiday auto-credited 8h), not saved by a
    *  person. No `id`, so it isn't in the DB yet: clicking it opens the editor pre-filled,
@@ -48,6 +49,9 @@ export interface TimesheetEntry {
  *  approved leave onto the timesheet grid. */
 export interface ApprovedLeaveRecord {
   id?: number;
+  /** Stable register link stamped by the backend beside the mine number (null on rows
+   *  predating it, or when the number was ambiguous at stamp time). Preferred over the code. */
+  employee_db_id?: number | string | null;
   employee_id: string; leave_type: string; start_date: string; end_date: string; status: string;
   reason?: string;
   /** Set only on lieu leave transferred from the Overtime module (take-as-leave): the OT record it pays off. */

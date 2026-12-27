@@ -1,7 +1,7 @@
 // app/artisan-timesheets/artisanLogic.ts — the rules behind the artisan timesheet page that need no screen: who counts as an artisan,
 // turning a saved record into the draft being edited and back into the payload, starting a month (a saved one, or a blank one filled
 // from approved leave, overtime and standby), whether the draft has unsaved changes, and what stops a save. Pure, so each is tested.
-import type { ShiftAssignment } from '@/app/shifts/types';
+import type { ShiftAssignment } from '@/lib/shiftTypes';
 import type { ApprovedLeaveRecord, ApprovedOvertimeRecord } from '@/app/timesheets/types';
 import { autoPopulateMonthRows } from './autoPopulate';
 import { dayStatusLabel, isLeaveDayStatus } from './dayStatus';

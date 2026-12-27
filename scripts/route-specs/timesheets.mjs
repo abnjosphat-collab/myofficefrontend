@@ -27,7 +27,7 @@ const EMP = [
 const entry = (id, employee_id, date, over = {}) => ({ id, employee_id, date, status: 'work', start_time: '07:00', end_time: '17:00', regular_hours: 10, overtime_hours: 0, holiday_overtime_hours: 0, nightshift_hours: 0, standby_allowance: false, nightshift_allowance: false, total_hours: 10, notes: '', overtime_periods: [], callout_overtime_hours: 0, callout_count: 0, ...over });
 const CURRENT = [entry(501, 1, D(w0)), entry(502, 1, D(w4), { callout_overtime_hours: 2.5, callout_count: 2 })];
 const PREVIOUS = [entry(700, 1, iso(new Date(prevStart.getFullYear(), prevStart.getMonth(), prevStart.getDate() + w0))), entry(701, 1, iso(new Date(prevStart.getFullYear(), prevStart.getMonth(), prevStart.getDate() + w1)))];
-let created = 0; let refuseEmployees = false;
+let created = 0; let refuseEmployees = false; let concurrentRow = null;
 
 const spec = {
   route: '/timesheets',
@@ -35,9 +35,13 @@ const spec = {
   data: {
     '/api/employees': () => (refuseEmployees ? { __status: 403, body: { detail: 'Not allowed (fixture)' } } : EMP),
     '/api/timesheets': request => {
-      if (request.method() === 'POST') return { id: 900 + (created += 1), ...request.postDataJSON() };
+      if (request.method() === 'POST') {
+        const body = request.postDataJSON();
+        if (body.expected_updated_at === null && concurrentRow && body.employee_id === concurrentRow.employee_id && body.date === concurrentRow.date) return { __status: 409, body: { detail: 'Someone else filled this day since you opened it. Reload to see their entry, then make yours again.' } };
+        return { id: 900 + (created += 1), ...body };
+      }
       const q = new URL(request.url()).searchParams;
-      return q.get('start_date') === iso(prevStart) ? PREVIOUS : CURRENT;
+      return q.get('start_date') === iso(prevStart) ? PREVIOUS : concurrentRow ? [...CURRENT, concurrentRow] : CURRENT;
     },
     'PATCH /api/timesheets/501': request => ({ ...CURRENT[0], ...request.postDataJSON() }),
     'PATCH /api/timesheets/502': request => ({ ...CURRENT[1], ...request.postDataJSON() }),
@@ -94,6 +98,7 @@ const spec = {
     check(await page.getByText(/Eve Epsilon/).first().isVisible(), 'the notice names Eve Epsilon');
     await page.getByRole('button', { name: 'Dismiss the employment-type notice' }).click();
     check(!(await page.getByText('1 person has no employment type').isVisible().catch(() => false)), 'the notice dismisses');
+    check(!(await page.getByText(/could not be matched to Personnel/).isVisible().catch(() => false)), 'fully matched module records raise no unmatched-records notice (F-6)');
     await shot(page, 'roster-register@1440');
 
     // enter a day
@@ -312,6 +317,21 @@ const spec = {
     await grid.waitFor({ timeout: 5000 });
     check(await grid.isVisible(), 'Crew switches back to the roster grid');
 
+    // F-4: a day opened empty, then filled by someone else meanwhile — saving must be
+    // refused with the conflict reason (draft intact), not silently overwrite it.
+    await cellOf('Ann Alpha', w2).click();
+    const stalePanel = page.getByRole('region', { name: 'Timesheet entry' });
+    await stalePanel.getByRole('button', { name: 'Save entry' }).waitFor({ timeout: 8000 });
+    concurrentRow = entry(901, 1, D(w2), { regular_hours: 4, total_hours: 4, updated_at: '2026-12-13T09:00:00Z' });
+    await stalePanel.getByRole('button', { name: 'Save entry' }).click();
+    await stalePanel.getByText(/filled this day since you opened it/).waitFor({ timeout: 8000 });
+    check(await stalePanel.getByText(/filled this day since you opened it/).isVisible(), 'a stale save on a meanwhile-filled day is refused with the reason');
+    check(await stalePanel.getByRole('button', { name: 'Save entry' }).isVisible(), 'the draft stays open after the refusal');
+    const stalePost = [...calls].reverse().find(c => c.method === 'POST' && c.pathname === '/api/timesheets');
+    check(!!stalePost && 'expected_updated_at' in (stalePost.body || {}) && stalePost.body.expected_updated_at === null, 'the save carried the open-time expectation (null: day was empty at open)');
+    concurrentRow = null;
+    await stalePanel.getByRole('button', { name: 'Close day editor' }).click();
+
     // a refused background refresh says so and keeps the grid it already has (silent once, stated twice; a server outage is retried automatically instead)
     refuseEmployees = true;
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
@@ -331,6 +351,35 @@ const spec = {
     await page.getByRole('button', { name: 'Try again' }).click();
     await page.waitForTimeout(800);
     check(!(await page.getByText('The roster is unavailable').isVisible().catch(() => false)), 'Try again clears it');
+  },
+  // F-1 regression: at 390px the person Quick view table must scroll inside its own
+  // region, never widen the page. The narrow default is day cards, so open the
+  // table explicitly rather than only testing the default view.
+  async mobile(page, { check, shot }) {
+    // Narrow opens on the person list with an Employee selector; pick Ann explicitly,
+    // then choose the Quick view table (the narrow default tab is day cards).
+    const empBox = page.getByRole('combobox', { name: 'Employee' });
+    if (await empBox.isVisible().catch(() => false)) {
+      await empBox.click();
+      await page.getByRole('option', { name: /Ann Alpha/ }).click();
+    } else {
+      await page.getByRole('button', { name: "Open Ann Alpha's period" }).click();
+    }
+    await page.getByRole('tab', { name: 'Quick view' }).click();
+    const table = page.getByRole('table', { name: "Ann Alpha's days" });
+    await table.waitFor({ timeout: 5000 });
+    check(await table.isVisible(), 'the Quick view table opens at 390px');
+    const m = await page.evaluate(() => {
+      const region = document.querySelector('table')?.closest('[role="region"]');
+      return {
+        overflowPx: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        regionScroll: region ? region.scrollWidth : 0,
+        regionClient: region ? region.clientWidth : 0,
+      };
+    });
+    check(m.overflowPx <= 0, 'opening the person table at 390px does not widen the page', `${m.overflowPx}px`);
+    check(m.regionScroll > m.regionClient, 'the table itself scrolls inside its region at 390px', JSON.stringify(m));
+    await shot(page, 'person-table@390');
   },
   empty: { data: { '/api/employees': [] }, text: 'No employees on this roster' },
 };

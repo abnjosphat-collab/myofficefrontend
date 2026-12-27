@@ -1,17 +1,19 @@
 // Merges saved timesheet rows with approved leave, approved overtime (Overtime module),
 // shift-roster standby flags, and ZW public-holiday gaps. Overtime hours use the same
 // calc as the Overtime page; standby is a separate flat allowance (see calcTotals.ts).
-import { calcHours as calcOvertimeHours } from '@/app/overtime/calcOvertime';
-import { computeDayStatus } from '@/app/shifts/calcShifts';
-import type { ShiftAssignment } from '@/app/shifts/types';
+import { calcHours as calcOvertimeHours } from '@/lib/calcHours';
+import { computeDayStatus } from '@/lib/calcShifts';
+import type { ShiftAssignment } from '@/lib/shiftTypes';
 import { zimHolidayName } from '@/lib/zimHolidays';
 import { nightExtensionIntervalFor, syncRosterNightFields, type NightInterval } from './calcTotals';
 import { normalizeTimesheetEmployeeCode, timesheetEmployeeCodesMatch } from './employeeCode';
 import { addModuleApproval, moduleRecordIncluded } from './moduleApproval';
 import { isTransferredLieuLeave, type ApprovedLeaveRecord, type ApprovedOvertimeRecord, type StatusKey, type TimesheetEntry } from './types';
 
-function resolveDbEmployeeId(humanCode: string, employeeIdByHuman: Map<string, string>): string | undefined {
+function resolveDbEmployeeId(humanCode: string, employeeIdByHuman: Map<string, string>, ambiguousCodes?: ReadonlySet<string>): string | undefined {
   const norm = normalizeTimesheetEmployeeCode(humanCode);
+  // A mine number shared by two register rows cannot join safely (F-6): stay unresolved.
+  if (!norm || ambiguousCodes?.has(norm)) return undefined;
   return employeeIdByHuman.get(norm) ?? employeeIdByHuman.get(humanCode.trim());
 }
 
@@ -62,6 +64,11 @@ export interface MergeEffectiveTimesheetsInput {
   employeeIdByHuman: Map<string, string>;
   leaveTypeToStatus: Record<string, StatusKey>;
   statusLabel: (status: StatusKey) => string;
+  /** Normalized mine numbers shared by two register rows; code-based joins stay unresolved (F-6). */
+  ambiguousHumanCodes?: ReadonlySet<string>;
+  /** Out-param: counts of included module records that could not be matched to Personnel and
+   *  were therefore left off the timesheet (F-6). Counts only — never identifiers. */
+  unresolvedModuleRecords?: { leaves: number; overtime: number; standby: number };
 }
 
 /** Is an overtime window (start to end) inside a shift's own times? Overnight on either side is handled; no shift times means it is not inside. */
@@ -78,7 +85,9 @@ export function mergeEffectiveTimesheets(input: MergeEffectiveTimesheetsInput): 
   const {
     timesheets, approvedLeaves, approvedOvertime, shiftAssignments,
     dayStrs, rosterIds, employeeIdByHuman, leaveTypeToStatus, statusLabel,
+    ambiguousHumanCodes, unresolvedModuleRecords: unresolved,
   } = input;
+  const registerIds = new Set(employeeIdByHuman.values());
 
   const merged = new Map<string, TimesheetEntry>();
   timesheets.forEach(({ _moduleApproval: _oldApproval, ...ts }) => merged.set(`${ts.employee_id}:${ts.date}`, ts));
@@ -94,10 +103,14 @@ export function mergeEffectiveTimesheets(input: MergeEffectiveTimesheetsInput): 
       if (seenLeaveIds.has(lv.id)) return;
       seenLeaveIds.add(lv.id);
     }
-    const dbId = resolveDbEmployeeId(lv.employee_id, employeeIdByHuman);
-    if (!dbId || !rosterIdSet.has(dbId)) return;
     const status = leaveTypeToStatus[lv.leave_type];
     if (!status) return;
+    // Stable link first (F-6 follow-up), mine number as the historical fallback.
+    const byDbId = lv.employee_db_id != null;
+    const dbId = byDbId ? String(lv.employee_db_id) : resolveDbEmployeeId(lv.employee_id, employeeIdByHuman, ambiguousHumanCodes);
+    if (!dbId) { if (unresolved) unresolved.leaves += 1; return; }
+    if (byDbId && !registerIds.has(dbId) && !rosterIdSet.has(dbId)) { if (unresolved) unresolved.leaves += 1; return; }
+    if (!rosterIdSet.has(dbId)) return;
     dayStrs.forEach(ds => {
       if (ds < lv.start_date || ds > lv.end_date) return;
       const key = `${dbId}:${ds}`;
@@ -137,8 +150,12 @@ export function mergeEffectiveTimesheets(input: MergeEffectiveTimesheetsInput): 
       if (seenOvertimeIds.has(ot.id)) return;
       seenOvertimeIds.add(ot.id);
     }
-    const dbId = ot.employee_db_id != null ? String(ot.employee_db_id) : resolveDbEmployeeId(ot.employee_id, employeeIdByHuman);
-    if (!dbId || !rosterIdSet.has(dbId) || !dayStrSet.has(ot.date)) return;
+    const byDbId = ot.employee_db_id != null;
+    const dbId = byDbId ? String(ot.employee_db_id) : resolveDbEmployeeId(ot.employee_id, employeeIdByHuman, ambiguousHumanCodes);
+    if (!dbId) { if (unresolved && dayStrSet.has(ot.date)) unresolved.overtime += 1; return; }
+    // A stored database link to nobody in the register is stale, not a silent non-roster skip.
+    if (byDbId && !registerIds.has(dbId) && !rosterIdSet.has(dbId) && dayStrSet.has(ot.date)) { if (unresolved) unresolved.overtime += 1; }
+    if (!rosterIdSet.has(dbId) || !dayStrSet.has(ot.date)) return;
     const bucket = OT_TYPE_TO_BUCKET[ot.overtime_type];
     if (!bucket) return;
     const hours = approvedOvertimeHours(ot);
@@ -247,6 +264,16 @@ export function mergeEffectiveTimesheets(input: MergeEffectiveTimesheetsInput): 
     });
   });
 
+  // Roster assignments naming nobody in the register cannot join (F-6); count them once each.
+  // Assignments for register people outside this roster (e.g. salaried) are ordinary, not counted.
+  if (unresolved) {
+    shiftAssignments.forEach(a => {
+      if (a.is_active === false) return;
+      const norm = normalizeTimesheetEmployeeCode(a.employee_id || '');
+      if (norm && !ambiguousHumanCodes?.has(norm) && !employeeIdByHuman.has(norm)) unresolved.standby += 1;
+    });
+  }
+
   // Night-extension candidates by employee:date (deduped by record id). Roster evidence and
   // abutment are applied per entry in rosterNightAllowanceHours; callout/breakdown/emergency
   // records never become candidates (nightExtensionIntervalFor).
@@ -256,7 +283,7 @@ export function mergeEffectiveTimesheets(input: MergeEffectiveTimesheetsInput): 
     if (!moduleRecordIncluded(ot.status)) return;
     const iv = nightExtensionIntervalFor(ot);
     if (!iv) return;
-    const dbId = ot.employee_db_id != null ? String(ot.employee_db_id) : resolveDbEmployeeId(ot.employee_id, employeeIdByHuman);
+    const dbId = ot.employee_db_id != null ? String(ot.employee_db_id) : resolveDbEmployeeId(ot.employee_id, employeeIdByHuman, ambiguousHumanCodes);
     if (!dbId || !rosterIdSet.has(dbId) || !dayStrSet.has(ot.date)) return;
     if (ot.id != null) {
       if (seenExtensionIds.has(ot.id)) return;

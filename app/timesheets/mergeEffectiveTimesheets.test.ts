@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { buildNightExtensionByDate, calcEmployeeTotals } from './calcTotals';
-import { approvedOvertimeHours, mergeEffectiveTimesheets } from './mergeEffectiveTimesheets';
+import { approvedOvertimeHours, mergeEffectiveTimesheets, type MergeEffectiveTimesheetsInput } from './mergeEffectiveTimesheets';
 import type { ApprovedOvertimeRecord, TimesheetEntry } from './types';
-import type { ShiftAssignment } from '@/app/shifts/types';
+import type { ShiftAssignment } from '@/lib/shiftTypes';
 
 const statusLabel = (s: string) => s;
 
@@ -246,6 +246,15 @@ describe('mergeEffectiveTimesheets – worked public holiday', () => {
     expect(merged.find(e => e.date === '2026-09-15')?.holiday_overtime_hours).toBe(12);
     expect(merged.find(e => e.date === '2026-09-16')?.holiday_overtime_hours).toBe(0);
   });
+
+  it('credits a blank statutory holiday as paid holiday (F-7 timesheet credit rule)', () => {
+    const merged = mergeEffectiveTimesheets({
+      ...base, dayStrs: ['2026-09-15'], rosterIds: ['10'], timesheets: [],
+    });
+    expect(merged).toHaveLength(1);
+    expect(merged[0]).toMatchObject({ status: 'holiday_paid', regular_hours: 8, _auto: 'holiday' });
+    expect(calcEmployeeTotals('10', merged).actual).toBe(8);
+  });
 });
 
 describe('mergeEffectiveTimesheets - all holiday hours go to 2.0x', () => {
@@ -315,5 +324,117 @@ describe('mergeEffectiveTimesheets - transferred lieu leave', () => {
     });
     expect(merged).toHaveLength(1);
     expect(merged[0]).toMatchObject({ status: 'leave', regular_hours: 8 });
+  });
+});
+
+describe('mergeEffectiveTimesheets — identity joins (F-6)', () => {
+  const day = '2026-08-18';
+  const base: MergeEffectiveTimesheetsInput = {
+    timesheets: [],
+    approvedLeaves: [],
+    approvedOvertime: [],
+    shiftAssignments: [],
+    dayStrs: [day],
+    rosterIds: ['10'],
+    employeeIdByHuman: new Map([['C0001', '10'], ['C0002', '11']]),
+    leaveTypeToStatus: { annual: 'leave' },
+    statusLabel,
+  };
+  const run = (over: Partial<MergeEffectiveTimesheetsInput>) => {
+    const unresolved = { leaves: 0, overtime: 0, standby: 0 };
+    const merged = mergeEffectiveTimesheets({ ...base, ...over, unresolvedModuleRecords: unresolved });
+    return { merged, unresolved };
+  };
+  const leave = (employee_id: string) => ({ employee_id, leave_type: 'annual', start_date: day, end_date: day, status: 'approved' });
+
+  it('a stale leave code is left off and counted, never silently dropped', () => {
+    const { merged, unresolved } = run({ approvedLeaves: [leave('C9999')] });
+    expect(merged).toHaveLength(0);
+    expect(unresolved).toEqual({ leaves: 1, overtime: 0, standby: 0 });
+  });
+
+  it('leave joins on its stamped database id even when its mine number is stale', () => {
+    const lv = { ...leave('C9999'), employee_db_id: 10 };
+    const { merged, unresolved } = run({ approvedLeaves: [lv] });
+    expect(merged).toHaveLength(1);
+    expect(unresolved.leaves).toBe(0);
+  });
+
+  it('leave whose stamped database id points at nobody is counted, with no code fallback', () => {
+    const lv = { ...leave('C0001'), employee_db_id: 999 };
+    const { merged, unresolved } = run({ approvedLeaves: [lv] });
+    expect(merged).toHaveLength(0);
+    expect(unresolved.leaves).toBe(1);
+  });
+
+  it('leave for a register person outside the roster is ordinary, not unresolved', () => {
+    const { merged, unresolved } = run({ approvedLeaves: [leave('C0002')] });
+    expect(merged).toHaveLength(0);
+    expect(unresolved.leaves).toBe(0);
+  });
+
+  it('overtime joins on the stable database id even when its mine number is stale', () => {
+    const ot: ApprovedOvertimeRecord = {
+      id: 7, employee_id: 'C9999', employee_db_id: 10, overtime_type: 'regular', date: day, status: 'approved', hours: 3,
+    };
+    const { merged, unresolved } = run({ approvedOvertime: [ot] });
+    expect(merged).toHaveLength(1);
+    expect(merged[0].overtime_hours).toBe(3);
+    expect(unresolved.overtime).toBe(0);
+  });
+
+  it('code-only overtime with a stale code is left off and counted', () => {
+    const ot: ApprovedOvertimeRecord = {
+      id: 8, employee_id: 'C9999', overtime_type: 'regular', date: day, status: 'approved', hours: 3,
+    };
+    const { merged, unresolved } = run({ approvedOvertime: [ot] });
+    expect(merged).toHaveLength(0);
+    expect(unresolved.overtime).toBe(1);
+  });
+
+  it('overtime whose database link points at nobody in the register is counted', () => {
+    const ot: ApprovedOvertimeRecord = {
+      id: 9, employee_id: 'C0001', employee_db_id: 999, overtime_type: 'regular', date: day, status: 'approved', hours: 3,
+    };
+    const { merged, unresolved } = run({ approvedOvertime: [ot] });
+    expect(merged).toHaveLength(0);
+    expect(unresolved.overtime).toBe(1);
+  });
+
+  it('an ambiguous mine number never joins by code, so leave cannot land on the wrong person', () => {
+    const { merged, unresolved } = run({
+      approvedLeaves: [leave('C0001')],
+      ambiguousHumanCodes: new Set(['C0001']),
+    });
+    expect(merged).toHaveLength(0);
+    expect(unresolved.leaves).toBe(1);
+  });
+
+  it('the stable database id still joins overtime when the mine number is ambiguous', () => {
+    const ot: ApprovedOvertimeRecord = {
+      id: 10, employee_id: 'C0001', employee_db_id: 10, overtime_type: 'regular', date: day, status: 'approved', hours: 2,
+    };
+    const { merged, unresolved } = run({ approvedOvertime: [ot], ambiguousHumanCodes: new Set(['C0001']) });
+    expect(merged).toHaveLength(1);
+    expect(merged[0].overtime_hours).toBe(2);
+    expect(unresolved.overtime).toBe(0);
+  });
+
+  it('a roster assignment naming nobody in the register is counted once', () => {
+    const assignment: ShiftAssignment = {
+      id: 3, employee_id: 'C9999', employee_name: 'Ghost', shift_type: 'standby',
+      on_days: 0, off_days: 0, cycle_start_date: '2026-08-01', is_active: true,
+    };
+    const { unresolved } = run({ shiftAssignments: [assignment] });
+    expect(unresolved.standby).toBe(1);
+  });
+
+  it('a roster assignment for a register person outside the roster is not counted', () => {
+    const assignment: ShiftAssignment = {
+      id: 4, employee_id: 'C0002', employee_name: 'Salaried', shift_type: 'standby',
+      on_days: 0, off_days: 0, cycle_start_date: '2026-08-01', is_active: true,
+    };
+    const { unresolved } = run({ shiftAssignments: [assignment] });
+    expect(unresolved.standby).toBe(0);
   });
 });

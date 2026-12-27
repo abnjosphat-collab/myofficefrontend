@@ -20,9 +20,25 @@ const withoutId = (e: TimesheetEntry): Entry => { const copy = { ...e }; delete 
 export function useTimesheetEditing({ timesheets, setTimesheets, effectiveTimesheets }: {
   timesheets: TimesheetEntry[]; setTimesheets: React.Dispatch<React.SetStateAction<TimesheetEntry[]>>; effectiveTimesheets: TimesheetEntry[];
 }) {
-  const saveEntry = async (empId: string, date: Date, data: Entry) => {
+  // `openedEntry` is the snapshot the editor was seeded from (F-4): a saved row
+  // (PATCH with its open-time updated_at), a derived row or null for a day that was
+  // empty at open (POST expecting no saved row yet — the server refuses with 409 if
+  // one appeared meanwhile, instead of the old unchecked upsert overwriting it).
+  // Omitting it keeps the legacy load-time-state behaviour for non-editor callers.
+  const saveEntry = async (empId: string, date: Date, data: Entry, openedEntry?: TimesheetEntry | null) => {
     const ds = fmtDate(date);
     const payload = timesheetWritePayload(data);
+    if (openedEntry?.id) {
+      const openedId = openedEntry.id;
+      const updated = await api.update(openedId, { ...payload, ...(openedEntry.updated_at ? { expected_updated_at: openedEntry.updated_at } : {}) });
+      setTimesheets(prev => prev.map(ts => (ts.id === openedId ? { ...ts, ...updated } : ts)));
+      return;
+    }
+    if (openedEntry !== undefined) {
+      const created = await api.create({ ...payload, expected_updated_at: null });
+      setTimesheets(prev => [...prev, created]);
+      return;
+    }
     const existing = timesheets.find(ts => String(ts.employee_id) === String(empId) && ts.date === ds);
     if (existing?.id) {
       // On an edit, send back the updated_at this row was loaded with: the server refuses the save if someone changed it since.
