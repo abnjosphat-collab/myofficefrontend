@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { serviceLife, statusAccent } from './floorLogic';
+import { serviceLife } from './floorLogic';
 
 describe('serviceLife', () => {
   it('measures the way from the last interval passed to the next one', () => {
@@ -24,10 +24,3 @@ describe('serviceLife', () => {
   });
 });
 
-describe('statusAccent', () => {
-  it('gives each status its own colour and an unknown one a neutral', () => {
-    expect(statusAccent('running')).toBe('var(--mo-success)');
-    expect(statusAccent('maintenance')).toBe('var(--mo-warning)');
-    expect(statusAccent('mystery')).toBe('var(--mo-neutral)');
-  });
-});

@@ -1,103 +1,101 @@
-import { act, renderHook, waitFor } from '@testing-library/react';
+// app/compressors/useCompressorsData.test.tsx — the rebuilt hook: previousOf picks the reading before the
+// chosen day (or the starting meter), today's recorded set comes from the one date call, an invalid reading
+// is refused before anything is posted, and a valid one posts the cumulative totals for the chosen day.
+import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { api, ApiError } from '@/lib/apiClient';
-import { useCompressorsData } from './useCompressorsData';
+import type { Compressor, ReadingRow } from './types';
 
-vi.mock('@/lib/apiClient', async () => {
-  class ApiError extends Error { status: number; constructor(m: string, s: number) { super(m); this.status = s; } }
-  return { ApiError, api: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), blob: vi.fn() } };
+const get = vi.fn(); const post = vi.fn(); const patch = vi.fn(); const put = vi.fn(); const del = vi.fn();
+vi.mock('@/lib/apiClient', () => ({ api: {
+  get: (...a: unknown[]) => get(...a), post: (...a: unknown[]) => post(...a),
+  patch: (...a: unknown[]) => patch(...a), put: (...a: unknown[]) => put(...a), delete: (...a: unknown[]) => del(...a),
+} }));
+
+const hoisted = vi.hoisted(() => ({ items: [] as Compressor[] }));
+vi.mock('@/lib/useApiList', () => ({ useApiList: () => ({
+  items: hoisted.items, loaded: true, loading: false, error: null, errorStatus: null,
+  refetch: vi.fn(async () => {}), updatedAt: null,
+}) }));
+
+import { previousOf, useCompressorsData } from './useCompressorsData';
+
+const unit: Compressor = {
+  id: 1, name: 'Compressor One', model: 'GA37', capacity: '37 kW', location: 'Main Plant', status: 'running',
+  total_running_hours: 990, total_loaded_hours: 700, initial_total_running: 100, initial_total_loaded: 60,
+};
+const rows: ReadingRow[] = [
+  { date: '2026-12-10', total_running_hours: 900, total_loaded_hours: 600 },
+  { date: '2026-12-14', total_running_hours: 980, total_loaded_hours: 695 },
+  { date: '2026-12-16', total_running_hours: 995, total_loaded_hours: 702 },
+];
+
+beforeEach(() => {
+  get.mockReset(); post.mockReset(); patch.mockReset(); put.mockReset(); del.mockReset();
+  hoisted.items = [unit];
+  get.mockImplementation(async (path: string) => {
+    if (path.startsWith('/api/compressors/service-due')) return [];
+    if (path.startsWith('/api/compressors/readings/date/')) return { data: [{ compressor_id: 1, date: '2026-12-16', total_running_hours: 995, total_loaded_hours: 702 }] };
+    if (path.startsWith('/api/compressors/readings/1/detailed')) return { data: [rows[1], rows[0]] }; // unsorted on purpose
+    throw new Error(`unexpected GET ${path}`);
+  });
+  post.mockResolvedValue({});
 });
 
-const compressor = { id: 1, name: 'Audit compressor', model: 'AC-100', capacity: '100 CFM', location: 'Main Plant', status: 'running', total_running_hours: 1200, total_loaded_hours: 900, initial_total_running: 1000, initial_total_loaded: 750 };
-const STATS = { total_compressors: 1, total_running_hours: 1200, avg_efficiency: 75, upcoming_services: 0, urgent_alerts: 0, active_compressors: 1 };
+const flush = async () => { await act(async () => {}); };
 
-function install(overrides: Record<string, () => unknown> = {}) {
-  vi.mocked(api.get).mockImplementation((async (path: string) => {
-    for (const [needle, fn] of Object.entries(overrides)) if (path.includes(needle)) return fn();
-    if (path.endsWith('/api/compressors/compressors')) return [compressor];
-    if (path.includes('/readings/')) return { data: [{ date: '2026-09-27', total_running_hours: 1190, total_loaded_hours: 890 }] };
-    if (path.endsWith('/stats')) return STATS;
-    if (path.endsWith('/service-due')) return [];
-    if (path.includes('/performance-metrics')) return [];
-    if (path.includes('/analytics/trends')) return { success: true, data: [], message: '', has_data: false };
-    if (path.includes('/analytics/comparison')) return { success: true, data: [], message: '', count: 0 };
-    if (path.includes('/management/summary')) return {};
-    return [];
-  }) as never);
-}
+describe('previousOf', () => {
+  it('picks the last reading before the chosen day', () => {
+    expect(previousOf(rows, '2026-12-16', unit)).toEqual({ total_running_hours: 980, total_loaded_hours: 695, date: '2026-12-14' });
+  });
+  it('falls back to the starting meter when there is no earlier reading', () => {
+    expect(previousOf(rows, '2026-12-09', unit)).toEqual({ total_running_hours: 100, total_loaded_hours: 60, date: 'Initial' });
+    expect(previousOf([], '2026-12-16', unit).total_running_hours).toBe(100);
+  });
+});
 
-describe('compressor data', () => {
-  beforeEach(() => vi.resetAllMocks());
-
-  it('marks an initial register failure unavailable instead of empty', async () => {
-    install({ '/api/compressors/compressors': () => { throw new ApiError('Service unavailable', 403); } });
-    const { result } = renderHook(() => useCompressorsData('2026-09-28'));
-    await waitFor(() => expect(result.current.register.loading).toBe(false));
-    expect(result.current.register.loaded).toBe(false);
-    expect(result.current.compressors).toEqual([]);
-    expect(result.current.register.error).toBe('Service unavailable');
+describe('useCompressorsData', () => {
+  it('derives today\u2019s recorded set from the date call', async () => {
+    const { result } = renderHook(() => useCompressorsData('2026-12-16'));
+    await flush();
+    expect(result.current.todayIds.has(1)).toBe(true);
+    expect(result.current.today.loaded).toBe(true);
   });
 
-  it('keeps loaded compressors when a refresh fails', async () => {
-    let fail = false;
-    install({ '/api/compressors/compressors': () => { if (fail) throw new ApiError('Refresh rejected', 409); return [compressor]; } });
-    const { result } = renderHook(() => useCompressorsData('2026-09-28'));
-    await waitFor(() => expect(result.current.register.loaded).toBe(true));
-    fail = true;
-    await act(async () => { await result.current.refresh(); });
-    expect(result.current.compressors[0]?.name).toBe('Audit compressor');
-    expect(result.current.register.error).toBe('Refresh rejected');
+  it('loads one unit\u2019s history oldest first', async () => {
+    const { result } = renderHook(() => useCompressorsData('2026-12-16'));
+    await flush();
+    let history: ReadingRow[] = [];
+    await act(async () => { history = await result.current.loadHistory(1); });
+    expect(history.map(r => r.date)).toEqual(['2026-12-10', '2026-12-14']);
   });
 
-  it('reports a failed analytics section as an error, not as no data', async () => {
-    install({ '/performance-metrics': () => { throw new ApiError('Metrics are down', 500); } });
-    const { result } = renderHook(() => useCompressorsData('2026-09-28'));
-    await waitFor(() => expect(result.current.metrics.loading).toBe(false));
-    expect(result.current.metrics.error).toBe('Metrics are down');
-    expect(result.current.metrics.loaded).toBe(false);
+  it('refuses a reading below the previous total before posting', async () => {
+    const { result } = renderHook(() => useCompressorsData('2026-12-16'));
+    await flush();
+    await expect(result.current.saveReading(1, { total_running_hours: 980, total_loaded_hours: 695, date: '2026-12-14' },
+      { running: 970, loaded: 690, pressure: 0, temperature: 0, notes: '' })).rejects.toThrow('Cannot be below the previous total of 980.0 h.');
+    expect(post).not.toHaveBeenCalled();
   });
 
-  it('takes the previous reading from before the chosen day, and reloads when the day changes', async () => {
-    install();
-    const { result, rerender } = renderHook(({ day }) => useCompressorsData(day), { initialProps: { day: '2026-09-28' } });
-    await waitFor(() => expect(result.current.previous.byId[1]?.total_running_hours).toBe(1190));
-    rerender({ day: '2026-09-27' }); // the only reading is now not before the chosen day: falls back to the initial totals
-    await waitFor(() => expect(result.current.previous.byId[1]?.date).toBe('Initial'));
-    expect(result.current.previous.byId[1]?.total_running_hours).toBe(1000);
+  it('posts the cumulative totals for the chosen day', async () => {
+    const { result } = renderHook(() => useCompressorsData('2026-12-16'));
+    await flush();
+    await act(async () => {
+      await result.current.saveReading(1, { total_running_hours: 980, total_loaded_hours: 695, date: '2026-12-14' },
+        { running: 995, loaded: 702, pressure: 7, temperature: 65, notes: 'ok' });
+    });
+    expect(post).toHaveBeenCalledWith('/api/compressors/daily-entries/cumulative', {
+      compressor_id: 1, date: '2026-12-16', current_total_running: 995, current_total_loaded: 702,
+      pressure: 7, temperature: 65, notes: 'ok',
+    });
   });
 
-  it('lists a compressor whose history failed to load instead of treating it as having none', async () => {
-    install({ '/readings/': () => { throw new ApiError('boom', 500); } });
-    const { result } = renderHook(() => useCompressorsData('2026-09-28'));
-    await waitFor(() => expect(result.current.previous.failed).toEqual([1]));
-    expect(result.current.previous.byId[1]).toBeUndefined();
-  });
-
-  it('refuses a reading that is below the previous total, without calling the server', async () => {
-    install();
-    const { result } = renderHook(() => useCompressorsData('2026-09-28'));
-    await waitFor(() => expect(result.current.previous.byId[1]).toBeDefined());
-    await expect(result.current.saveReading(1, { running: 1100, loaded: 890, pressure: 0, temperature: 0, notes: '' })).rejects.toThrow(/previous total/);
-    expect(api.post).not.toHaveBeenCalled();
-  });
-
-  it('records a service at the actual meter and never rewrites the running hours', async () => {
-    install();
-    vi.mocked(api.post).mockResolvedValue({});
-    const { result } = renderHook(() => useCompressorsData('2026-09-28'));
-    await waitFor(() => expect(result.current.register.loaded).toBe(true));
-    await result.current.completeService(1, 1000); // meter sits at 1200 h: the service was done late
-    const posts = vi.mocked(api.post).mock.calls;
-    expect(posts).toHaveLength(1);
-    expect(posts[0][0]).toBe('/api/compressors/service-records');
-    expect(posts[0][1]).toMatchObject({ service_type: '1000 Hour Service', running_hours_at_service: 1200 });
-  });
-
-  it('reports a service that could not be recorded', async () => {
-    install();
-    vi.mocked(api.post).mockRejectedValue(new ApiError('DB down', 500));
-    const { result } = renderHook(() => useCompressorsData('2026-09-28'));
-    await waitFor(() => expect(result.current.register.loaded).toBe(true));
-    await expect(result.current.completeService(1, 1000)).rejects.toThrow(/DB down/);
+  it('adds a tracked compressor from a register unit and removes on request', async () => {
+    const { result } = renderHook(() => useCompressorsData('2026-12-16'));
+    await flush();
+    await act(async () => { await result.current.addCompressor({ equipment_id: 21, status: 'standby', initial_total_running: 120, initial_total_loaded: 80 }); });
+    expect(post).toHaveBeenCalledWith('/api/compressors/compressors', { equipment_id: 21, status: 'standby', initial_total_running: 120, initial_total_loaded: 80 });
+    await act(async () => { await result.current.removeCompressor(1); });
+    expect(del).toHaveBeenCalledWith('/api/compressors/compressors/1');
   });
 });

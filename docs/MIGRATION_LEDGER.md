@@ -33,7 +33,7 @@
 | `/cmms/scheduled-work-orders` | Migrated | Yes | No | Yes, 2026-12-25 | CMMS category: eMaint scheduled PM templates, asset matched from description, assignments linked by work order wording. |
 | `/competency` | Migrated | Yes | No | Yes, 2026-12-17 | Skill matrix; saves use the real employee_id (data bug fixed); department filter removed (no data). |
 | `/compliance-register` | Migrated | Yes | No | Yes, 2026-12-17 | Register with status tiles as filters; add dialog. |
-| `/compressors` | Migrated | Yes | 6 | Yes, 2026-12-17 | The redesigned floor (3D backdrop with flat cards, figure strip as filter, side panel per unit, week and month views, services, analytics, fleet; Excel and PDF downloads) replaced the earlier page on 2026-10-10. Compressors come from the Equipment register; service completion belongs to Maintenance. Reduced-motion users get a still page. |
+| `/compressors` | Migrated | Yes | 4 | Yes, 2026-12-17 | Register rebuild (2026-12-16): one register page (search, status filter, cards/table, services-due strip) with a detail drawer for the daily reading, status, service recording and removal; add-from-Equipment-register dialog. Replaces the 2026-10-10 floor with its five views. Compressors come from the Equipment register. |
 | `/condition-monitoring` | Migrated | Yes | No | Yes, 2026-12-17 | Readings register; a reading of 0 is stored as 0. |
 | `/contractors` | Migrated | Yes | No | Yes, 2026-12-17 | Cards by trade, table, details dialog, add flow; failed create keeps input. |
 | `/dev/motion` | Migrated | Yes | 1 | Yes, 2026-12-17 | Motion gallery (B3): every motion piece and matrix row with a simulated reduce-motion switch. Signed-in admin only via lib/roles.ts; never in the nav. |
