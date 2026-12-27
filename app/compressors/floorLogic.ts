@@ -1,11 +1,6 @@
-// app/compressors/floorLogic.ts — the small calculations the floor shows: a status's accent and how far a
-// compressor has run towards its next planned service.
+// app/compressors/floorLogic.ts — how far a compressor has run towards its next planned service.
+// (Named for the old floor page; the register rebuild kept the calculation, not the floor.)
 import { SERVICE_INTERVALS, calculateNextService } from './calcCompressors';
-
-const ACCENT: Record<string, string> = {
-  running: 'var(--mo-success)', standby: 'var(--mo-info)', maintenance: 'var(--mo-warning)', offline: 'var(--mo-neutral)',
-};
-export const statusAccent = (status: string) => ACCENT[status] ?? 'var(--mo-neutral)';
 
 export interface ServiceLife {
   /** The next planned service interval, or null when every interval has passed. */
