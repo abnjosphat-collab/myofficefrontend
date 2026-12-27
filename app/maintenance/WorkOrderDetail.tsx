@@ -12,6 +12,7 @@ import { fmtDate } from '@/components/shared/utils';
 import { minutesToDisplay } from '../breakdowns/calcBreakdowns';
 import { downtimeOf, repairOf } from '../breakdowns/breakdownLogic';
 import { statusMeta as breakdownStatusMeta } from '../breakdowns/breakdownMeta';
+import { ArtisanEntries } from './ArtisanEntries';
 import { ArtisanReportForm } from './ArtisanReportForm';
 import { ForemanSignoff } from './ForemanSignoff';
 import { recordBreakdownForWorkOrder } from './api';
@@ -99,6 +100,11 @@ export function WorkOrderDetail({ order, onClose, onEdit, onDelete, onSaved, onD
                 </FactSection>
               </div>
             )}
+          </FactSection>
+
+          <FactSection title="Artisan entries">
+            {/* Each artisan adds their own entry; remounts per work order so one job's entries never show on another. */}
+            <ArtisanEntries key={w.id} order={w} />
           </FactSection>
 
           <FactSection title="Artisan report">

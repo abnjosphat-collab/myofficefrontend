@@ -11,6 +11,20 @@ export type Discipline = 'Mechanical' | 'Electrical';
 export type Trade = 'Fitter' | 'Boilermaker' | 'Rigger' | 'Plumber' | 'Carpenter';
 
 export interface SpareItem { id: string; name: string; quantity: number; unit_cost: number; }
+
+/** One artisan's own account of the work they did on a job (append-only; see docs/work-order-artisan-entries-2026-12-16.md). */
+export interface ArtisanEntry {
+  id: string | number;
+  work_order_id: string | number;
+  artisan_name: string;
+  work_done: string;
+  cause_of_failure?: string | null;
+  time_work_started?: string | null;
+  time_work_finished?: string | null;
+  entry_date?: string | null;
+  artisan_sign?: string | null;
+  created_at?: string;
+}
 export type SpareRegisterItem = SpareLookup;
 
 export interface MaintenanceSchedule {

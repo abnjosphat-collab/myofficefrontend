@@ -10,9 +10,9 @@ import { Button, EmptyState, Fact, FactList, LoadingPulse, Notice } from '@/comp
 import { fmtDate } from '@/components/shared/utils';
 import { minutesToDisplay } from '../../breakdowns/calcBreakdowns';
 import { downtimeOf, repairOf } from '../../breakdowns/breakdownLogic';
-import { fetchWorkOrderById } from '../api';
+import { fetchArtisanEntries, fetchWorkOrderById } from '../api';
 import { classificationLabel, priorityMeta, statusMeta } from '../meta';
-import type { WorkOrder } from '../types';
+import type { ArtisanEntry, WorkOrder } from '../types';
 import { useLinkedBreakdown } from '../useMaintenanceData';
 
 /** One work order, fetched once; null when the server has no such record. Exported for tests. */
@@ -39,9 +39,25 @@ function SignImage({ src, label }: { src: string; label: string }) {
   return <img src={src} alt={label} className="h-10 max-w-[9rem] rounded-xs border border-line bg-white object-contain" />;
 }
 
+/** A job's artisan entries for the card; null while loading, 'failed' when the server could not answer. */
+function usePrintArtisanEntries(id: string | undefined) {
+  const [state, setState] = useState<{ key: string; entries: ArtisanEntry[] | 'failed' }>({ key: '', entries: [] });
+  useEffect(() => {
+    if (!id) return;
+    let current = true;
+    fetchArtisanEntries(id).then(
+      entries => { if (current) setState({ key: id, entries }); },
+      () => { if (current) setState({ key: id, entries: 'failed' }); },
+    );
+    return () => { current = false; };
+  }, [id]);
+  return state.key === id ? state.entries : [];
+}
+
 export function PrintJobCardView({ workOrderId }: { workOrderId: string }) {
   const { order: w, loading, failed, gone, refetch } = usePrintWorkOrder(workOrderId);
   const linked = useLinkedBreakdown(w?.id, w?.classification === 'breakdown');
+  const entries = usePrintArtisanEntries(w?.id);
   const [printing, setPrinting] = useState(false);
   if (loading) {
     return (
@@ -137,6 +153,31 @@ export function PrintJobCardView({ workOrderId }: { workOrderId: string }) {
             </div>
           )}
         </section>
+        {(entries === 'failed' || (Array.isArray(entries) && entries.length > 0)) && (
+          <section aria-labelledby="jc-entries">
+            <h2 id="jc-entries" className="mb-2 font-display text-section font-semibold text-ink">Artisan entries</h2>
+            {entries === 'failed' ? (
+              <p className="font-sans text-body-sm text-ink-muted">The artisan entries could not be loaded.</p>
+            ) : (
+              <ul className="flex flex-col gap-2">
+                {(entries as ArtisanEntry[]).map(e => (
+                  <li key={String(e.id)} className="font-sans text-body-sm">
+                    <p>
+                      <span className="font-semibold">{e.artisan_name}</span>
+                      {e.entry_date && <span className="text-ink-muted"> · {fmtDate(e.entry_date)}</span>}
+                      {(e.time_work_started || e.time_work_finished) && (
+                        <span className="text-ink-muted"> · {e.time_work_started && e.time_work_finished ? `${e.time_work_started}–${e.time_work_finished}` : (e.time_work_started || e.time_work_finished)}</span>
+                      )}
+                    </p>
+                    <p className="whitespace-pre-wrap">{e.work_done}</p>
+                    {e.cause_of_failure && <p className="text-ink-muted">Cause: {e.cause_of_failure}</p>}
+                    {e.artisan_sign?.startsWith('data:image') && <SignImage src={e.artisan_sign} label={`Signature of ${e.artisan_name}`} />}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
         <section aria-labelledby="jc-foreman">
           <h2 id="jc-foreman" className="mb-2 font-display text-section font-semibold text-ink">Foreman sign-off</h2>
           <FactList>
