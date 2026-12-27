@@ -239,9 +239,14 @@ const spec = {
     await d.getByLabel('Work started').fill('10:00');
     await d.getByLabel('Work finished').fill('11:15');
     await d.getByRole('button', { name: 'Add my entry' }).click();
+    // Poll for the recorded POST: the typed textarea already matches the text wait, so it cannot pace this.
+    let entryCall;
+    for (let i = 0; i < 50 && !entryCall; i++) {
+      await page.waitForTimeout(100);
+      entryCall = calls.filter(c => c.method === 'POST' && c.pathname === '/api/maintenance/work-orders/2/artisan-entries').pop();
+    }
+    check(!!entryCall?.body?.work_done?.includes('Fitted the new bearing') && entryCall?.body?.time_work_started === '10:00' && typeof entryCall?.body?.artisan_name === 'string' && entryCall.body.artisan_name.trim() !== '', 'adding an entry posts the work, the times and the artisan name', JSON.stringify(entryCall?.body ?? null).slice(0, 180));
     await d.getByText('Fitted the new bearing and greased it.').waitFor({ timeout: 5000 }).catch(() => {});
-    const entryCall = calls.filter(c => c.method === 'POST' && c.pathname === '/api/maintenance/work-orders/2/artisan-entries').pop();
-    check(!!entryCall?.body?.work_done?.includes('Fitted the new bearing') && entryCall?.body?.time_work_started === '10:00' && typeof entryCall?.body?.artisan_name === 'string' && entryCall.body.artisan_name.trim() !== '', 'adding an entry posts the work, the times and the artisan name', JSON.stringify(entryCall?.body).slice(0, 180));
     check(await d.getByText('Fitted the new bearing and greased it.').isVisible() && await d.getByText('Stripped the bearing housing.').isVisible(), 'the new entry joins the list beside the earlier one');
     await page.waitForTimeout(450); await shot(page, 'detail@1440');
     // removing the only spare must really remove it (an emptied list used to be left out of the save)
