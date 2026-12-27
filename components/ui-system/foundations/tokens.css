@@ -81,8 +81,8 @@
 
   /* ── Geometry ───────────────────────────────────────────────────────────── */
   --mo-radius-xs: 4px;
-  --mo-radius-cell: 2px; /* data-grid cells (timesheet roster): crisp, ledger-like */
-  --mo-radius-grid: 4px; /* data-grid containers: matches xs, named for the use */
+  --mo-radius-cell: 6px; /* data-grid cells (timesheet roster): modest shared radius, consistent insets */
+  --mo-radius-grid: 8px; /* data-grid containers: one step above the cells they hold */
   --mo-radius-control: 7px;
   --mo-radius-pill: 999px;
   --mo-radius-card: 12px;

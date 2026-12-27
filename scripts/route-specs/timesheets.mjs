@@ -197,7 +197,7 @@ const spec = {
     const selBulk = page.getByRole('dialog', { name: 'Bulk assign or clear shifts' });
     await selBulk.waitFor({ timeout: 5000 });
     check(await selBulk.getByText('Ann Alpha').isVisible(), 'the bar opens the dialog with the ticked person');
-    await selBulk.getByRole('button', { name: 'Done' }).click();
+    await page.keyboard.press('Escape');
     await selBulk.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
     await page.getByRole('button', { name: 'Clear selection' }).click();
 
@@ -206,8 +206,9 @@ const spec = {
     const bulk = page.getByRole('dialog', { name: 'Bulk assign or clear shifts' });
     await bulk.waitFor({ timeout: 5000 });
     check(await bulk.getByText(/People \(\d+ selected\)/).isVisible(), 'the dialog opens on the people already in scope');
-    check(await bulk.getByText('What to enter').isVisible(), 'what-to-enter sits beside the people');
-    check(await bulk.getByText('Days').first().isVisible(), 'the days sit beside them, no scrolling past steps');
+    check(await bulk.getByRole('heading', { name: 'Shift', exact: true }).isVisible(), 'the shift choice follows people and days');
+    check(await bulk.getByText('Days').first().isVisible(), 'the days follow the people in one column');
+    check(!(await bulk.getByText('Start time').first().isVisible().catch(() => false)), 'custom times stay hidden until Same times is chosen');
     await bulk.getByRole('button', { name: "Standard shift for each person's role" }).click();
     check(await bulk.getByText('1 person × 10 h').isVisible(), 'the role choice shows the live shift summary');
     await bulk.getByRole('button', { name: 'Same times for everyone' }).click();
@@ -231,7 +232,7 @@ const spec = {
     await page.waitForTimeout(900);
     const bulkAfter = calls.filter(c => (c.method === 'POST' || c.method === 'PATCH') && c.pathname.startsWith('/api/timesheets')).length;
     check(bulkAfter - bulkBefore >= wd - 1, 'applying writes the entries (days that already exist are updated)', String(bulkAfter - bulkBefore));
-    await bulk.getByRole('button', { name: 'Done' }).click();
+    await page.keyboard.press('Escape');
     await bulk.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
 
     // the single-day panel points at bulk too
@@ -242,7 +243,7 @@ const spec = {
     const linkBulk = page.getByRole('dialog', { name: 'Bulk assign or clear shifts' });
     await linkBulk.waitFor({ timeout: 5000 });
     check(await linkBulk.getByText('Cy Gamma').isVisible(), 'the entry link opens bulk for that person');
-    await linkBulk.getByRole('button', { name: 'Done' }).click();
+    await page.keyboard.press('Escape');
     await linkBulk.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
 
     // period notes belong to their period (edited inside their dialog)
