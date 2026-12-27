@@ -100,9 +100,11 @@ const spec = {
     await cellOf('Bob Beta', w0).click();
     const dlg = page.getByRole('region', { name: 'Timesheet entry' });
     await dlg.waitFor({ timeout: 5000 });
-    check(await dlg.getByRole('button', { name: /^Standard shift, 07:00 to/ }).isVisible(), 'the day opens with its standard shift offered first');
+    check(await dlg.getByRole('button', { name: 'Standard shift', exact: true }).getAttribute('aria-pressed') === 'true', 'the day opens with its standard shift selected');
     check(!(await dlg.getByText('Callout overtime').isVisible().catch(() => false)), 'a day without callouts shows no callout section');
     await shot(page, 'entry@1440');
+    const startBox = await dlg.getByLabel('Start time').boundingBox();
+    check(!!startBox && startBox.width > 160, 'shift times have room to render in the panel (no clipped values)', startBox ? `${Math.round(startBox.width)}px` : 'no box');
     await dlg.getByRole('button', { name: 'Save entry' }).click();
     await dlg.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
     const post = calls.filter(c => c.method === 'POST' && c.pathname === '/api/timesheets').pop();
@@ -111,7 +113,7 @@ const spec = {
     // Off is one tap, no dropdown hunt
     await cellOf('Bob Beta', w0).click();
     await dlg.waitFor({ timeout: 5000 });
-    await dlg.getByRole('button', { name: 'Off, no hours' }).click();
+    await dlg.getByRole('button', { name: 'Off', exact: true }).click();
     await dlg.getByText('0.00h', { exact: true }).waitFor({ timeout: 3000 });
     check(await dlg.getByText('0.00h', { exact: true }).isVisible(), 'Off zeroes the day at once');
     await dlg.getByRole('button', { name: 'Save entry' }).click();
