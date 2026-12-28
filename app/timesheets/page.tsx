@@ -21,6 +21,8 @@ import { normalizeTimesheetEmployeeCode } from './employeeCode';
 import { EntryEditor } from './EntryEditor';
 import { mergeEffectiveTimesheets } from './mergeEffectiveTimesheets';
 import { NecPersonView } from './NecPersonView';
+import { NeedsReviewPanel } from './NeedsReviewPanel';
+import { buildReviewFindings } from './needsReview';
 import { NecScanImportPanel } from './necImport/NecScanImportPanel';
 import { TimesheetGrid } from './TimesheetGrid';
 import { LEAVE_TYPE_TO_STATUS, RETIRED_ROSTER_KEYS, fmtDate, defaultPeriodMonth, fmtPeriod, getDays, getNECPeriod, missingEmploymentType, necRosterIds, notesKeyFor, statusMeta } from './timesheetMeta';
@@ -52,6 +54,7 @@ function TimesheetsContent() {
   const [sortBy, setSortBy] = useState<'name' | 'dept'>('name');
   const [editCell, setEditCell] = useState<EditCell | null>(null);
   const [showDownload, setShowDownload] = useState(false);
+  const [showReview, setShowReview] = useState(false);
   const [showImport, setShowImport] = useState(false);
   const [bulkOpen, setBulkOpen] = useState<{ anchor: Employee; dates?: string[]; ids?: string[] } | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
@@ -127,6 +130,7 @@ function TimesheetsContent() {
   }, [effectiveTimesheets, periodDateStrs, allEmployees, approvedOvertime, ambiguousHumanCodes]);
 
   const entryKeys = useMemo(() => new Set(effectiveTimesheets.map(ts => `${ts.employee_id}:${ts.date}`)), [effectiveTimesheets]);
+  const reviewCount = useMemo(() => buildReviewFindings({ employeeIds: rosterEmployees.map(e => e.id), days, saved: timesheets, effective: effectiveTimesheets, todayStr }).length, [rosterEmployees, days, timesheets, effectiveTimesheets, todayStr]);
   const selectedPerson = rosterEmployees.find(e => e.id === personId) ?? rosterEmployees[0] ?? null;
 
   const switchView = (next: 'crew' | 'person') => {
@@ -273,6 +277,7 @@ function TimesheetsContent() {
           </Toolbar>
           <div className="flex flex-wrap items-center gap-3">
             <Button variant="secondary" disabled={unavailable || rosterEmployees.length === 0} onClick={goNextMissing}>Next missing day</Button>
+            <Button variant="secondary" icon="flag" disabled={unavailable || rosterEmployees.length === 0} onClick={() => setShowReview(true)}>Needs review ({reviewCount})</Button>
             <span role="status" aria-live="polite" className="font-sans text-caption text-ink-muted">{missingNote ?? 'Jumps to the next working day with no entry.'}</span>
             <span className="flex-1" />
             <Button variant="primary" icon="calendar" title="Fill or clear shifts for many people and days at once" disabled={unavailable || rosterEmployees.length === 0} onClick={() => setBulkOpen({ anchor: rosterEmployees[0] })}>Bulk assign shifts</Button>
@@ -334,6 +339,9 @@ function TimesheetsContent() {
         />
       )}
       {showDownload && <DownloadDialog key={downloadPreset ? `preset-${downloadPreset.scope}-${downloadPreset.empId}` : 'default'} employees={rosterEmployees} timesheets={effectiveTimesheets} approvedOvertime={approvedOvertime} getHourTotals={getHourTotals} period={activePeriod} ambiguousHumanCodes={ambiguousHumanCodes} initialScope={downloadPreset?.scope} initialEmpId={downloadPreset?.empId} onClose={() => setShowDownload(false)} />}
+      <NeedsReviewPanel open={showReview} onOpenChange={setShowReview} employees={rosterEmployees} days={days} saved={timesheets} effective={effectiveTimesheets} todayStr={todayStr}
+        onOpenDay={(employeeId, dateStr) => { const emp = rosterEmployees.find(e => e.id === employeeId); const day = days.find(d => fmtDate(d) === dateStr); if (emp && day) openEditor(emp, day, effectiveTimesheets.find(ts => String(ts.employee_id) === employeeId && ts.date === dateStr)); }}
+        onApply={entries => edit.bulkSave(entries)} />
       <Dialog open={showNotes} onOpenChange={o => { if (!o) setShowNotes(false); }} size="lg" title="Period notes" description="Context for each person in this period. Kept in this browser only.">
         <PeriodNotes key={notesKeyFor(activePeriod)} storageKey={notesKeyFor(activePeriod)} people={rosterEmployees} />
       </Dialog>

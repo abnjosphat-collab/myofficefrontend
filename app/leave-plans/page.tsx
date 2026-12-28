@@ -12,6 +12,7 @@ import {
   deriveDataStatus, isTransientStatus, useConfirm,
 } from '@/components/ui-system';
 import { todayLocal } from '@/lib/dates';
+import { getZimHolidays } from '@/lib/zimHolidays';
 import { formatDate } from '@/lib/format';
 import { dialogKey, useResetOnOpen } from '@/lib/useResetOnOpen';
 import { entryBar, monthBounds, shiftMonth, type MonthBounds } from './calcLeavePlans';
@@ -233,6 +234,7 @@ function LeavePlansContent() {
                     {entries.map(e => (
                       <li key={`${e.source}-${e.id ?? e.leave_id}`} className="flex flex-wrap items-center gap-x-2 gap-y-1 font-sans text-body-sm text-ink">
                         <StatusBadge tone={SOURCE_TONES[e.source]}>{SOURCE_LABELS[e.source]}</StatusBadge>
+                        {(() => { const y = Number(e.date_from.slice(0, 4)); const hol = [...getZimHolidays(y), ...getZimHolidays(y + 1)].find(h => h.date >= e.date_from && h.date <= e.date_to); return hol ? <span title={`${hol.name} on ${formatDate(hol.date)} — check cover for that day`}><StatusBadge tone="warning">Includes {hol.name}</StatusBadge></span> : null; })()}
                         <span>
                           {e.leave_type} · {formatDate(e.date_from)} to {formatDate(e.date_to)}
                           {e.relieving_officer ? ` · relieving: ${e.relieving_officer}` : ''}

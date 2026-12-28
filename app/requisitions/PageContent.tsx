@@ -18,6 +18,7 @@ import { formatDate } from '@/lib/format';
 import { formatCurrency } from '@/components/shared/utils';
 import type { Requisition, RequisitionItem } from './types';
 import { apiCreate, apiDelete, apiUpdate, useRequisitionsData } from './useRequisitionsData';
+import { SageReferences } from './SageReferences';
 import { itemTotal } from './calcRequisitions';
 import { exportStatusColor, priorityTone, statusTone } from '@/lib/status';
 import { useConfirmDelete } from '@/lib/useConfirmDelete';
@@ -298,8 +299,17 @@ function RequisitionsContent() {
       </Toolbar>
 
       <BulkBar {...bulk.bar} actions={<><DownloadButton size="sm" label="Download selected" data={bulk.chosen} columns={EXPORT_COLUMNS} filename={exportFilename('Purchase_Requisitions')} title="Purchase Requisitions" statusColumn="status" statusColor={(_v, row) => exportStatusColor(String(row.status))} /><Button size="sm" variant="danger" icon="delete" pending={deleting} onClick={removeMany}>Delete selected</Button></>} />
+      <Tabs value={tab} onValueChange={setTab}>
+        <TabsList aria-label="Requisition views">
+          <TabsTrigger value="records" icon="requisition">Requisitions</TabsTrigger>
+          <TabsTrigger value="sage" icon="copy">Sage references</TabsTrigger>
+          <TabsTrigger value="analytics" icon="analytics">Analytics</TabsTrigger>
+        </TabsList>
+        <TabsContent value="sage" className="mt-5">
+          <SageReferences />
+        </TabsContent>
       <DataRegion
-        status={status}
+        status={tab === 'sage' ? 'ready' : status}
         subject="requisitions"
         error={error}
         onRetry={() => refetch()}
@@ -307,11 +317,6 @@ function RequisitionsContent() {
           ? <EmptyState icon="search" title="No requisitions match" description="Try a different search or filter." action={<Button onClick={clearFilters}>Clear filters</Button>} />
           : scope ? <EmptyState icon="requisition" title={`No ${scope} requisitions yet`} description="Create the first purchase requisition." action={<ZoomLink zoomId="requisitions:new" className="inline-block"><Button variant="primary" icon="plus" onClick={() => openEditor()}>New requisition</Button></ZoomLink>} /> : <EmptyState icon="requisition" title="No requisitions yet" description="Create the first purchase requisition." action={<ZoomLink zoomId="requisitions:new" className="inline-block"><Button variant="primary" icon="plus" onClick={() => openEditor()}>New requisition</Button></ZoomLink>} />}
       >
-        <Tabs value={tab} onValueChange={setTab}>
-          <TabsList aria-label="Requisition views">
-            <TabsTrigger value="records" icon="requisition">Requisitions</TabsTrigger>
-            <TabsTrigger value="analytics" icon="analytics">Analytics</TabsTrigger>
-          </TabsList>
           <TabsContent value="records" className="mt-5 flex flex-col gap-3">
             <p className="font-sans text-caption text-ink-muted">{filtered.length} {filtered.length === 1 ? 'requisition' : 'requisitions'}{filtered.length !== reqs.length ? ` of ${reqs.length}` : ''}<UpdatedCaption at={updatedAt} /></p>
             <DataTable {...bulk.table} rowSelectLabel={r => `Select requisition ${r.requisitionNumber}`}
@@ -346,8 +351,8 @@ function RequisitionsContent() {
               </dl>
             </ChartPanel>
           </TabsContent>
-        </Tabs>
       </DataRegion>
+      </Tabs>
 
       <DetailDialog req={viewing} onClose={() => setViewing(null)} onEdit={openEditor} onDelete={remove} />
       <ReqDialog req={editing} open={dialogOpen} onOpenChange={setDialogOpen} onSaved={() => refetch()} />

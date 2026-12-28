@@ -14,6 +14,7 @@ import { fmtDate, fmtDateTime } from '@/components/shared/utils';
 import { typeOf } from './leaveTypes';
 import { daysText, statusMeta } from './leaveMeta';
 import { RecordHistory } from '@/components/shared/RecordHistory';
+import { printTable } from '@/app/documents/viewer/printing';
 import type { Leave } from './types';
 
 export function LeaveDetails({ leave, onClose, onEdit, onDelete, onStatus, initialAction }: {
@@ -47,6 +48,16 @@ export function LeaveDetails({ leave, onClose, onEdit, onDelete, onStatus, initi
         title={leave ? `Leave request #${leave.id}` : 'Leave request'} description={leave ? `${leave.employee_name}, ${type?.name}` : undefined} zoomId={desktop && leave ? `leaves:rec:${leave.id}` : undefined}
         footer={leave && (
           <DetailActions onDelete={() => onDelete(leave)} onEdit={() => onEdit(leave)}>
+            <Button variant="secondary" icon="print" onClick={() => {
+              const sig = (n: 1 | 2 | 3) => { const by = leave[`sig_level_${n}_by` as keyof Leave] as string | null | undefined; const at = leave[`sig_level_${n}_at` as keyof Leave] as string | null | undefined; return by ? `${by}${at ? `, ${fmtDateTime(at)}` : ''}` : '________________________'; };
+              void printTable([
+                ['Field', 'Detail'],
+                ['Name', leave.employee_name], ['Employee ID', leave.employee_id], ['Position', leave.position], ['Department', leave.department ?? ''],
+                ['Leave type', type?.name ?? leave.leave_type], ['Start date', fmtDate(leave.start_date)], ['End date', fmtDate(leave.end_date)],
+                ['Duration', daysText(leave.total_days)], ['Status', leave.status], ['Reason', leave.reason || ''],
+                ['Foreman signature', sig(1)], ['Section Head signature', sig(2)], ['HOD signature', sig(3)],
+              ], `Leave request #${leave.id}`, `${leave.employee_name} · printed from MyOffice Leaves`);
+            }}>Print</Button>
             <Menu>
               <MenuTrigger asChild><Button variant="primary" iconAfter="chevron-down">Update status</Button></MenuTrigger>
               <MenuContent>

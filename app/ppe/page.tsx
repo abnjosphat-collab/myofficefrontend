@@ -37,6 +37,7 @@ import { addableInWindow, addableSoon, buildBasket, coveredRecordIds, excludedRe
 import { NO_TYPE_FILTER, loadTypeFilter, matchesTypeFilter, saveTypeFilter, typeOptions, type TypeFilter } from './ppeTypes';
 import { typeName } from './ppeMeta';
 import { SummaryView } from './SummaryView';
+import { DueLookup } from './DueLookup';
 import { BudgetView } from './budget/BudgetView';
 import { applyMatrixAll, applyMatrixType, correctPPEIssue, createPPERecord, deletePPERecord, postPPEEvent, setMatrixInterval, setPPEStatus, toEventBody, updatePPERecord, usePPEEvents, usePPEMatrix, usePPERecords, usePPERequirements, useRosterRows, type PPECorrectionRequest } from './usePPEData';
 import { PPECorrectionDialog, type PPECorrectionTarget } from './PPECorrectionDialog';
@@ -68,7 +69,7 @@ function PPEContent() {
   const [tab, setTab] = useState('employees');
   const [viewMode, setViewMode] = useViewPreference('ppe', VIEW_CARDS_TABLE);
   const [f, setF] = useState<EmployeeFilters>(NO_EMPLOYEE_FILTERS);
-  const { scope, isAtLeast, department: accountDepartment } = useAuth();
+  const { scope, isAtLeast, department: accountDepartment, user } = useAuth();
   const [form, setForm] = useState<{ record: PPERecord | null; prefill: PPERecord | null; employee: EmployeeWithPPE | null; fulfils: string | null } | null>(null);
   const [holderId, setHolderId] = useState<string | null>(null);
   const [itemId, setItemId] = useState<string | null>(null);
@@ -374,6 +375,7 @@ function PPEContent() {
         <TabsList aria-label="PPE sections">
           <TabsTrigger value="employees" icon="employees">Employees</TabsTrigger>
           <TabsTrigger value="due" icon="overdue">Due items</TabsTrigger>
+<TabsTrigger value="lookup" icon="search">Due lookup</TabsTrigger>
           {miningView && <TabsTrigger value="log" icon="history">Issue log</TabsTrigger>}
         {miningView && <TabsTrigger value="gaps" icon="search">Gaps</TabsTrigger>}
           <TabsTrigger value="order" icon="cart" count={order.loaded ? basketView.lines.length : undefined}>To order</TabsTrigger>
@@ -431,6 +433,10 @@ function PPEContent() {
         <TabsContent value="due" className="mt-4 flex flex-col gap-3">
           {!scope && (<Toolbar><Select aria-label="Section" className="w-44" value={f.section} onValueChange={v => set({ section: v })} options={[{ value: ALL, label: 'All sections' }, ...dueSections.map(([s, n]) => ({ value: s, label: `${s} (${n})` }))]} /></Toolbar>)}
           {recs.loaded ? <DueItems records={sectionRecords} counts={{ overdue: scoped.overdue, soon: scoped.soon }} actions={actions} onBulkNotRequired={bulkNotRequired} onAddToOrder={addToOrder} sectionActive={scope ? true : f.section !== ALL} scopeName={scope ?? null} typeFilter={typeFilter} typeOptions={typeOpts} onTypeFilterChange={patchTypeFilter} /> : (recs.error ? <p className="font-sans text-body-sm text-ink-muted">The PPE records could not be loaded; see the Employees tab.</p> : <LoadingPulse compact label="Loading PPE records" />)}
+        </TabsContent>
+
+        <TabsContent value="lookup" className="mt-4">
+          {recs.loaded ? <DueLookup holders={inSection} myName={user?.user_metadata?.full_name ?? user?.email?.split('@')[0]} /> : (recs.error ? <p className="font-sans text-body-sm text-ink-muted">The PPE records could not be loaded; see the Employees tab.</p> : <LoadingPulse compact label="Loading PPE records" />)}
         </TabsContent>
 
         {miningView && (

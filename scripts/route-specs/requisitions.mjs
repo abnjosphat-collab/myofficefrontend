@@ -9,6 +9,10 @@ const REQS = [
     requisition_items: [{ description: 'Bearing', cost_per_unit: 300, quantity: 1, reason: 'Planned' }] },
   { id: 3, date: iso(-30), requester: 'Cat Gamma', section: 'Mechanical', required_for: 'Conveyor 2', priority: 'Medium', status: 'Weird', requisition_number: 'REQ-003', notes: '', line_number: 3, requisition_items: [] },
 ];
+let sageRows = [
+  { id: 1, requester_employee_db_id: 1, requester_employee_id: 'E1', requester_name: 'Ann Alpha', requester_section: 'Electrical', items_text: 'Cable glands', sage_number: '009876', signed: false, created_at: '2026-12-20T07:00:00', updated_at: '2026-12-20T07:00:00' },
+  { id: 2, requester_employee_db_id: 1, requester_employee_id: 'E1', requester_name: 'Ann Alpha', requester_section: 'Electrical', items_text: 'Bolts', sage_number: 'SAGE-1', signed: true, created_at: '2026-12-21T07:00:00', updated_at: '2026-12-21T07:00:00' },
+];
 const spec = {
   route: '/requisitions',
   h1: 'Requisitions',
@@ -18,6 +22,20 @@ const spec = {
     'DELETE /api/requisitions/2': {},
     '/api/employees': [{ id: 1, employee_id: 'E1', first_name: 'Ann', last_name: 'Alpha', department: 'Electrical' }],
     '/api/equipment': [{ id: 1, name: 'Pump 1', location: 'Electrical' }, { id: 2, name: 'Conveyor 2', location: 'Mechanical' }],
+    '/api/requisitions/sage-references': request => {
+      if (request.method() === 'POST') {
+        const b = request.postDataJSON?.() ?? {};
+        const created = { id: 3, requester_employee_db_id: b.requester_employee_db_id ?? 1, requester_employee_id: 'E1', requester_name: 'Ann Alpha', requester_section: 'Electrical', items_text: b.items_text ?? '', sage_number: b.sage_number ?? '', signed: !!b.signed, created_at: '2026-12-28T07:00:00', updated_at: '2026-12-28T07:00:00' };
+        sageRows = [...sageRows, created];
+        return created;
+      }
+      return sageRows;
+    },
+    'PATCH /api/requisitions/sage-references/1': (request) => {
+      const b = request.postDataJSON?.() ?? {};
+      sageRows = sageRows.map(r => (r.id === 1 ? { ...r, signed: b.signed ?? r.signed } : r));
+      return sageRows.find(r => r.id === 1);
+    },
   },
   async ready(page, calls, { check, shot }) {
     const table = page.getByRole('table', { name: 'Purchase requisitions' });
@@ -64,6 +82,16 @@ const spec = {
     await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
     await page.waitForTimeout(700);
     check(calls.some(c => c.method === 'DELETE' && c.pathname === '/api/requisitions/2'), 'confirming sends the delete');
+
+    await page.getByRole('tab', { name: 'Sage references' }).click();
+    await page.getByText('009876').waitFor({ timeout: 5000 }).catch(() => {});
+    check(await page.getByText('009876').isVisible(), 'Sage references tab lists the exact number, leading zeros kept');
+    check(await page.getByText('Cable glands').isVisible() && await page.getByRole('button', { name: 'Mark signed' }).isVisible(), 'the unsigned reference shows its items and marker');
+    await shot(page, 'sage@1440');
+    await page.getByRole('button', { name: 'Mark signed' }).click();
+    await page.waitForTimeout(500);
+    check(calls.some(c => c.method === 'PATCH' && c.pathname === '/api/requisitions/sage-references/1'), 'marking signed sends the PATCH');
+    await page.getByRole('tab', { name: 'Requisitions' }).click();
   },
   create: {
     open: 'New requisition', dialog: 'New purchase requisition', path: '/api/requisitions', submit: 'Create requisition',

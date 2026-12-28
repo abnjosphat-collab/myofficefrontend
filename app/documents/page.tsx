@@ -20,6 +20,8 @@ import { LocationHeader } from './LocationHeader';
 import { SearchBar } from './SearchBar';
 import { SetupBanner } from './SetupBanner';
 import { UploadDialog } from './UploadDialog';
+import { FormsToPrint } from './FormsToPrint';
+import { CompletionWorks } from './CompletionWorks';
 import { NO_FILTERS, buildTree, flattenTree, fromRow, isNarrowed, previewKind, printRoute, searchPath } from './documentLogic';
 import { buildRegisterBuffer, collectRegisterRows, failedRangeText } from './exportRegister';
 import type { DocFilters, DocFolder, DocumentFile, Place } from './types';
@@ -63,6 +65,7 @@ function DocumentsContent() {
   const [editing, setEditing] = useState<DocumentFile | null>(null);
   const [tagging, setTagging] = useState<TagsSubject | null>(null);
   const [treeOpen, setTreeOpen] = useState(false);
+const [cowOpen, setCowOpen] = useState(false);
   const [outcome, setOutcome] = useState<BulkOutcome | null>(null);
   const [uploading, setUploading] = useState(false);
   const [dropped, setDropped] = useState<File[]>([]);
@@ -205,6 +208,9 @@ function DocumentsContent() {
         description={scope ? `Find, preview and print any document. — showing ${scope} only.` : 'Find, preview and print any document.'}
         actions={(
           <>
+            <FormsToPrint files={items} onOpen={open} />
+            <Button icon="check" onClick={() => setCowOpen(true)}>Completion of works</Button>
+            <CompletionWorks open={cowOpen} onOpenChange={setCowOpen} />
             <Button icon="folder-add" disabled={!overview.overview} onClick={() => setFolderTarget({ mode: 'create', parentId: place.kind === 'folder' ? place.id : null })}>New folder</Button>
             <ZoomLink zoomId="documents:new-upload" className="inline-block"><Button variant="primary" icon="upload" disabled={!overview.overview} onClick={() => { setDropped([]); setUploading(true); }}>Upload</Button></ZoomLink>
           </>

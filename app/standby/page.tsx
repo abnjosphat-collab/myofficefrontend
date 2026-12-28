@@ -20,6 +20,7 @@ import { useApiList } from '@/lib/useApiList';
 import { todayLocal } from '@/lib/dates';
 import type { LeaveRecord } from '@/app/shifts/types';
 import { CoverDialog } from './CoverDialog';
+import { HolidayCoverage } from './HolidayCoverPanel';
 import { DutyDialog } from './DutyDialog';
 import { MonthBoard } from './MonthBoard';
 import { RotationDialog } from './RotationDialog';
@@ -171,6 +172,7 @@ function StandbyContent() {
           <TabsTrigger value="rotations" icon="sync">Rotations</TabsTrigger>
           <TabsTrigger value="duty" icon="shield">Duty officials</TabsTrigger>
           <TabsTrigger value="covers" icon="swap">Covers</TabsTrigger>
+          <TabsTrigger value="holiday" icon="flag">Holiday cover</TabsTrigger>
         </TabsList>
 
         <TabsContent value="week" className="mt-4 flex flex-col gap-4">
@@ -241,6 +243,13 @@ function StandbyContent() {
                 rowActions={r => <span className="inline-flex gap-1"><Button size="sm" onClick={() => { setEditingDuty(r); setDutyOpen(true); }}>Edit</Button><IconButton icon="delete" size="sm" variant="ghost" label={`Remove ${r.employee_name} as duty official`} onClick={() => removeDuty(r)} /></span>} />
             </DataRegion>
           </section>
+        </TabsContent>
+
+        <TabsContent value="holiday" className="mt-4 flex flex-col gap-4">
+          <HolidayCoverage
+            rotations={rotations.items} dutyRotations={dutyRotations.items} dutyEntries={duty.items}
+            covers={covers.items} leaves={leaves.items} employees={employees}
+          />
         </TabsContent>
 
         <TabsContent value="covers" className="mt-4 flex flex-col gap-4">

@@ -13,7 +13,7 @@ import {
   Eye, Folder, AlertOctagon,
   ClipboardList, ClipboardPlus, Plus, User, Gauge,
   Sun, Receipt, Settings, Award, Truck, Radar,
-  FileCheck, LayoutDashboard,
+  FileCheck, LayoutDashboard, IdentificationCard,
   ListTodo, BookOpen, History, FlaskConical, Car, Sparkles,
 } from '@/components/ui-system';
 import type { UserRole } from '@/lib/supabase';
@@ -75,6 +75,14 @@ export const CATEGORIES: Category[] = [
     ],
   },
   {
+    id: 'annoyances', title: 'Annoyances', description: 'Small daily interruptions, handled in one place',
+    icon: ClipboardPlus,
+    modules: [
+      { icon: ClipboardPlus,  title: 'Requisitions', description: 'Purchase & supply requests, with Sage references', href: '/requisitions', tags: ['Procurement', 'Sage'], badge: '7' },
+      { icon: IdentificationCard, title: 'Visitor gate passes', description: 'Visitor passes: prepare, print, sign and file', href: '/visitor-passes', tags: ['Visitors', 'Gate', 'Access'] },
+    ],
+  },
+  {
     id: 'manager-tools', title: 'Manager Tools', description: 'Planning and progress tracking for managers',
     icon: ListTodo, minRole: 'manager',
     modules: [
@@ -90,7 +98,6 @@ export const CATEGORIES: Category[] = [
       { icon: AlertTriangle,  title: 'Breakdowns',   description: 'Log equipment breakdowns',    href: '/breakdowns',   tags: ['Failures'], badge: '4', metrics: [{ label: 'Critical', value: '2' }, { label: 'MTTR', value: '4.2h' }] },
       { icon: PackageOpen,    title: 'Spares',       description: 'Spare parts inventory',       href: '/spares',       tags: ['Parts'], badge: '89', metrics: [{ label: 'Available', value: '342' }, { label: 'On Order', value: '56' }] },
       { icon: Fan,            title: 'Compressors',  description: 'Monitor compressor health',  href: '/compressors',  tags: ['Equipment'], badge: '6', metrics: [{ label: 'Running', value: '4' }, { label: 'Efficiency', value: '87%' }] },
-      { icon: ClipboardPlus,  title: 'Requisitions', description: 'Purchase & supply requests', href: '/requisitions', tags: ['Procurement'], badge: '7' },
       { icon: Wrench,         title: 'Third Party Services', description: 'Contractor jobs through the PR/PO/GRV approval circuit', href: '/services', tags: ['Services', 'Invoices', 'Contractors'], badge: '34' },
       { icon: Radar,          title: 'Condition Monitoring', description: 'Oil, vibration & thermography', href: '/condition-monitoring', tags: ['Predictive'] },
       { icon: TrendingUp,     title: 'Reliability',      description: 'MTBF / MTTR metrics', href: '/reliability', tags: ['Metrics'] },

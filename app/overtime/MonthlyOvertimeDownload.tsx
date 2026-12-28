@@ -11,7 +11,8 @@ import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { Button, IconButton, Input, Segmented } from '@/components/ui-system';
 import { buildMonthlyOvertimeSummary, defaultMonthKey, monthlyCycleForEmploymentType, monthlyOvertimePeriod, shiftMonthKey, type MonthlyOvertimeCycle, type MonthlyOvertimePerson } from './monthlyOvertime';
-import { downloadMonthlyOvertimeExcel, downloadMonthlyOvertimePdf } from './exportMonthlyOvertime';
+import { buildMonthlyOvertimePdf, downloadMonthlyOvertimeExcel, downloadMonthlyOvertimePdf } from './exportMonthlyOvertime';
+import { printPdf } from '@/app/documents/viewer/printing';
 import { fetchOT } from './useOvertimeData';
 import type { OTRecord } from './types';
 
@@ -58,6 +59,19 @@ export function MonthlyOvertimeDownload({ person, records, loadedFrom, loadedTo 
     return fetchOT(20000, `/api/overtime?start_date=${period.from}&end_date=${period.to}`);
   };
 
+  const print = async () => {
+    if (!period || busy) return;
+    setBusy('pdf');
+    try {
+      const rows = await loadRows();
+      const summary = buildMonthlyOvertimeSummary(rows, person, period);
+      const doc = await buildMonthlyOvertimePdf(summary);
+      await printPdf(doc.output('blob'));
+    } catch (e) {
+      toast.error(`Monthly overtime print failed: ${e instanceof Error ? e.message : 'the print could not be prepared.'}`);
+    } finally { setBusy(null); }
+  };
+
   const download = async (format: DownloadFormat) => {
     if (!period || busy) return;
     setBusy(format);
@@ -98,6 +112,9 @@ export function MonthlyOvertimeDownload({ person, records, loadedFrom, loadedTo 
         {period ? period.label : 'Pick a month'}
       </span>
       <span className="ml-auto flex gap-2">
+        <Button size="sm" variant="secondary" icon="print" pending={busy === 'pdf'} disabled={!period || busy !== null} onClick={() => void print()}>
+          Print · this person
+        </Button>
         <Button size="sm" variant="secondary" icon="pdf" pending={busy === 'pdf'} disabled={!period || busy !== null} onClick={() => void download('pdf')}>
           PDF · this person
         </Button>

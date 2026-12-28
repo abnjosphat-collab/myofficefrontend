@@ -61,6 +61,8 @@ const spec = {
     '/api/rotation-covers': COVERS,
     '/api/leaves': LEAVES,
     '/api/employees': EMPLOYEES,
+    '/api/holiday-coverage': [],
+    '/api/timesheets': [],
   },
   async ready(page, calls, { check, shot }) {
     // the week board names this stint's holder, crew and contact actions
@@ -146,6 +148,11 @@ const spec = {
     check(await ctable.getByRole('row').count() === 2, 'the covers table lists the cover');
     check(await ctable.getByText(/holding in place of Ann Alpha/).isVisible(), 'the cover names who holds for whom');
     await shot(page, 'covers@1440');
+
+    // holiday cover tab: date + section drive the scheduled/actual facts
+    await page.getByRole('tab', { name: 'Holiday cover' }).click();
+    check(await page.getByText(/Confirming records the staffing plan only/).isVisible(), 'holiday cover states that confirming creates no hours');
+    await shot(page, 'holiday@1440');
   },
   create: {
     open: 'New rotation', dialog: 'New standby rotation', path: '/api/standby-rotations', submit: 'Create rotation',

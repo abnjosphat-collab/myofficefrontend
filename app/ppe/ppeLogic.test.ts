@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { indexRegister, matchToRegister } from '@/lib/registerMatch';
-import { NO_DUE_FILTERS, NO_EMPLOYEE_FILTERS, countBulkIssueDupes, dueItems, expiryFor, filterEmployees, formProblems, groupByEmployee, nearestDue, renewalTarget, sectionCounts, sizeCounts, standing, summarise, trailingBonusCount } from './ppeLogic';
+import { NO_DUE_FILTERS, NO_EMPLOYEE_FILTERS, countBulkIssueDupes, dueItems, dueLookupRows, expiryFor, filterEmployees, formProblems, groupByEmployee, nearestDue, renewalTarget, sectionCounts, sectionDueRows, sizeCounts, standing, summarise, trailingBonusCount } from './ppeLogic';
 import { enrichPPERecords } from './calcPPE';
 import { conditionMeta, statusMeta, typeName } from './ppeMeta';
 import { todayLocal, addMonths } from '@/lib/dates';
@@ -34,6 +34,20 @@ describe('nearestDue', () => {
   });
   it('reports soon within 30 days', () => {
     expect(nearestDue(holder([rec({ expiry_date: day(12) })]))?.standing).toBe('soon');
+  });
+});
+
+describe('due lookup and section printout', () => {
+  const holder = (records: PPERecord[]) => ({ employee_id: 'C1', employee_name: 'Ann Alpha', position: '', section: 'Mechanical', records });
+  it('lists active items soonest first with no-expiry items last', () => {
+    const rows = dueLookupRows(holder([rec({ id: '1', expiry_date: null }), rec({ id: '2', expiry_date: day(90) }), rec({ id: '3', expiry_date: day(-2) }), rec({ id: '4', status: 'returned', expiry_date: day(1) })]));
+    expect(rows.map(r => r.record.id)).toEqual(['3', '2', '1']);
+    expect(rows[0].standing).toBe('overdue');
+  });
+  it('section rows include overdue and the chosen range only', () => {
+    const all = [rec({ id: '1', expiry_date: day(-5) }), rec({ id: '2', expiry_date: day(20) }), rec({ id: '3', expiry_date: day(45) }), rec({ id: '4', expiry_date: null }), rec({ id: '5', status: 'archived', expiry_date: day(1) })];
+    expect(sectionDueRows(all, 30, day(0)).map(r => r.id)).toEqual(['1', '2']);
+    expect(sectionDueRows(all, 60, day(0)).map(r => r.id)).toEqual(['1', '2', '3']);
   });
 });
 

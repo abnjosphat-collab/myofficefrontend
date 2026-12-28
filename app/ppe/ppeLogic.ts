@@ -16,6 +16,29 @@ export function standing(r: Pick<PPERecord, 'status' | 'expiry_date'>): Standing
 }
 export const STANDING_LABEL: Record<Standing, string> = { overdue: 'Overdue', soon: 'Expiring soon', ok: 'In date', none: '' };
 
+/** Due-lookup rows for one person: every active issued item with its exact next
+ * due date (stored expiry is authoritative), soonest first, items with no
+ * scheduled expiry last. This is the self-service answer to "when is my PPE
+ * due?" — it reads only records the viewer is already scoped to see. */
+export function dueLookupRows(holder: Pick<EmployeeWithPPE, 'records'>): { record: PPERecord; standing: Standing }[] {
+  return holder.records
+    .filter(r => r.status === 'active')
+    .map(record => ({ record, standing: standing(record) }))
+    .sort((a, b) => (a.record.expiry_date ?? '9999-12-31').localeCompare(b.record.expiry_date ?? '9999-12-31'));
+}
+
+/** Section printout rows: active items overdue or due within `withinDays` of
+ * today, soonest first. The printout carries the print date and the chosen
+ * range so a pinned sheet can be judged at a glance. */
+export function sectionDueRows(records: PPERecord[], withinDays: number, todayISO: string): PPERecord[] {
+  const horizon = new Date(`${todayISO}T12:00:00`);
+  horizon.setDate(horizon.getDate() + withinDays);
+  const horizonISO = `${horizon.getFullYear()}-${String(horizon.getMonth() + 1).padStart(2, '0')}-${String(horizon.getDate()).padStart(2, '0')}`;
+  return records
+    .filter(r => r.status === 'active' && r.expiry_date && r.expiry_date <= horizonISO)
+    .sort((a, b) => (a.expiry_date ?? '').localeCompare(b.expiry_date ?? ''));
+}
+
 const norm = (v?: string) => (v ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
 
 /** One entry per person on the register, each with the records stamped with their number; a register person with no PPE

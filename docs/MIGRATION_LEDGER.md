@@ -4,7 +4,7 @@
 > "Browser verified" comes only from [`migration-verification.json`](./migration-verification.json), which is edited
 > by hand after a page has actually been rendered and inspected. See [CURRENT_HANDOFF.md](./CURRENT_HANDOFF.md).
 
-**72 routes.** Migrated: 63. Legacy page body on the new shell: 0. Redirects: 4. Own chrome: 5. Browser verified: 72.
+**73 routes.** Migrated: 63. Legacy page body on the new shell: 1. Redirects: 4. Own chrome: 5. Browser verified: 72.
 
 | Column | Meaning |
 |---|---|
@@ -78,12 +78,13 @@
 | `/sop-library` | Migrated | Yes | No | Yes, 2026-12-17 | Cards, viewer drawer with revision history, create/edit dialog, archive. |
 | `/spares` | Migrated | Yes | 3 | Yes, 2026-12-17 | Register pattern with a requisition drawer. Cards are flat (the old page grouped only the current page by category). |
 | `/spares/import` | Migrated | Yes | 2 | Yes, 2026-12-17 | Workflow page in three steps. The payload now carries only what the file says (see the handoff: the old payload reset stock on hand on update). |
-| `/standby` | Migrated | Yes | 4 | Yes, 2026-12-17 | Standby module: weekly board and month calendar over standby_rotations and duty_rotations with crew, call/WhatsApp actions, covers holding in place of absent members, leave warnings, and duty overrides from duty_roster. |
+| `/standby` | Migrated | Yes | 5 | Yes, 2026-12-17 | Standby module: weekly board and month calendar over standby_rotations and duty_rotations with crew, call/WhatsApp actions, covers holding in place of absent members, leave warnings, and duty overrides from duty_roster. |
 | `/tasks-events` | Migrated | Yes | 1 | Yes, 2026-12-17 | Manager-only board. The list is only requested once the caller is a manager; a failed load or comment load is stated, never empty. |
-| `/timesheets` | Migrated | Yes | 20 | Yes, 2026-12-17 | NEC Timesheets on the shared timesheet shells: Roster grid plus a Person tab (day cards / quick-view table) reusing the artisan components; payroll rules (calcTotals), merging, fill and write rules and exports unchanged with their tests green. Oct 2026: register-only roster, ledger grid, bulk cues + reworked bulk dialog. |
+| `/timesheets` | Migrated | Yes | 21 | Yes, 2026-12-17 | NEC Timesheets on the shared timesheet shells: Roster grid plus a Person tab (day cards / quick-view table) reusing the artisan components; payroll rules (calcTotals), merging, fill and write rules and exports unchanged with their tests green. Oct 2026: register-only roster, ledger grid, bulk cues + reworked bulk dialog. |
 | `/tools` | Own chrome | Yes | 35 | Yes, 2026-12-17 | Tools & Equipment workspace (its own layout; the visual standard) |
 | `/training` | Migrated | Yes | 2 | Yes, 2026-12-18 | Register, refreshers, analytics, add/edit/delete. |
 | `/usage-analyzer` | Migrated | Yes | No | Yes, 2026-12-17 | Local and all-users sources; charts and heatmaps have text alternatives. |
 | `/vehicles` | Migrated | Yes | 1 | Yes, 2026-12-17 | Experimental B1: fleet cards with km/hours countdown bars and plain-word service states; record reading/service, service intervals. |
 | `/vfl` | Migrated | Yes | 2 | Yes, 2026-12-17 | Cards and table, status tiles as filters, behaviour filter, detail dialog with inline status change (optimistic, reverted with the reason on failure), add/edit/delete; records with a bad time, missing technique or unrecognised section render. The form is one scrolling dialog (tabs dropped); the Status field shows only when editing because a new observation is always saved as submitted (it was previously shown on create and ignored). Safe/Unsafe/Actions tiles became a behaviour filter with counts and a count line. |
+| `/visitor-passes` | Legacy body | Yes | No | Not checked |  |
 | `/work_stoppage` | Migrated | Yes | 1 | Yes, 2026-12-17 | Cards and table, tiles for action status, detail dialog listing corrective actions, add/edit/delete; failed save keeps input; a record with an unrecognised section renders instead of crashing. The form is one scrolling dialog (the Details/Action plan/Summary tabs were dropped so validation errors are never hidden on another tab); progress shows above the action list. Inline row expansion and Expand/Collapse all dropped. |
