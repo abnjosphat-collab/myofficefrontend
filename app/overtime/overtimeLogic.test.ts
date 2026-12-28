@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EmployeeLookup } from '@/hooks/useLookups';
-import { NO_FILTERS, countDuplicates, defaultReportingWeek, filterRecords, findDuplicate, isFiltered, lastCompletedWeek, monthOptions, msUntilNextReportingWeek, normalizeSection, recordHours, similarRecords, summarise, summarisePerson, tally, timeSpan, weeklyView } from './overtimeLogic';
+import { NO_FILTERS, bulkOutcomeSummary, countDuplicates, defaultReportingWeek, filterRecords, findDuplicate, isFiltered, lastCompletedWeek, monthOptions, msUntilNextReportingWeek, normalizeSection, recordHours, similarRecords, summarise, summarisePerson, tally, timeSpan, weeklyView } from './overtimeLogic';
 import { payoutMeta, planningMeta, statusMeta, typeMeta } from './overtimeMeta';
 import type { OTRecord } from './types';
 
@@ -229,5 +229,22 @@ describe('weekly overtime report employee exclusions', () => {
     expect(view.totals.all).toBe(3);
     expect(view.people.flatMap(person => person.instances.map(instance => instance.id))).toEqual([1]);
     expect(view.excluded).toBe(0);
+  });
+});
+
+describe('bulkOutcomeSummary', () => {
+  it('reads the mixed headline outcome', () => {
+    expect(bulkOutcomeSummary({ saved: 3, already_saved: 4 })).toBe('3 saved · 4 already saved');
+    expect(bulkOutcomeSummary({ saved: 3, already_saved: 4, needs_review: 1 })).toBe('3 saved · 4 already saved · 1 needs review');
+  });
+
+  it('still says 0 saved when a repeat submit finds everything already saved', () => {
+    expect(bulkOutcomeSummary({ saved: 0, already_saved: 7 })).toBe('0 saved · 7 already saved');
+  });
+
+  it('omits zero parts and names failures and unconfirmed saves', () => {
+    expect(bulkOutcomeSummary({ saved: 1, failed: 1 })).toBe('1 saved · 1 not saved');
+    expect(bulkOutcomeSummary({ uncertain: 2 })).toBe('2 could not confirm');
+    expect(bulkOutcomeSummary({})).toBe('Nothing saved');
   });
 });

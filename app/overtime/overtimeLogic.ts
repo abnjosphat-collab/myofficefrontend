@@ -121,6 +121,20 @@ export function findDuplicate(records: OTRecord[], slot: { employee_id: string; 
 }
 export const countDuplicates = (records: OTRecord[], employeeIds: string[], date: string, start: string, end?: string) => employeeIds.filter(id => findDuplicate(records, { employee_id: id, date, start_time: start, end_time: end })).length;
 
+/** The one-line bulk outcome, e.g. "3 saved · 4 already saved · 1 needs review". Zero parts are
+ * omitted, except that an all-already-saved batch still says "0 saved" so the repeat submit
+ * reads as the success it is. */
+export function bulkOutcomeSummary(counts: { saved?: number; already_saved?: number; needs_review?: number; failed?: number; uncertain?: number }): string {
+  const parts: string[] = [];
+  if (counts.saved) parts.push(`${counts.saved} saved`);
+  else if (counts.already_saved) parts.push('0 saved');
+  if (counts.already_saved) parts.push(`${counts.already_saved} already saved`);
+  if (counts.needs_review) parts.push(`${counts.needs_review} needs review`);
+  if (counts.failed) parts.push(`${counts.failed} not saved`);
+  if (counts.uncertain) parts.push(`${counts.uncertain} could not confirm`);
+  return parts.join(' · ') || 'Nothing saved';
+}
+
 // ── Insights tallies (client-side, instant) ───────────────────────────────────────────────────────────────
 const KNOWN_SECTIONS = ['Mechanical', 'Electrical', 'Civil', 'Instrumentation'];
 /** Section names arrive in mixed case; the same real section must always land in one bucket. */

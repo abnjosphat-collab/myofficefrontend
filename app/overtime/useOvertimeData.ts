@@ -66,6 +66,42 @@ export async function createOT(body: Record<string, unknown>): Promise<OTRecord>
   // uncertain POST automatically: it may have committed already.
   return api.post<OTRecord>('/api/overtime', body);
 }
+
+export type BulkOTOutcomeKind = 'saved' | 'already_saved' | 'needs_review' | 'failed' | 'uncertain';
+
+export interface BulkOTExisting {
+  id: number;
+  employee_name?: string;
+  date?: string;
+  start_time?: string | null;
+  end_time?: string | null;
+  hours?: number | null;
+  status?: string;
+  overtime_type?: string;
+}
+
+export interface BulkOTOutcome {
+  ref: string;
+  employee_name: string;
+  outcome: BulkOTOutcomeKind;
+  record?: OTRecord | null;
+  /** The existing request behind an already-saved/needs-review outcome; null when it is outside the caller's scope. */
+  existing?: BulkOTExisting | null;
+  reason?: string | null;
+}
+
+export interface BulkOTCreateResult {
+  outcomes: BulkOTOutcome[];
+  counts: Record<BulkOTOutcomeKind, number>;
+}
+
+/** One reconciling submit for a whole crew: the server saves only the missing valid
+ * requests, reports matching existing ones as already saved, and returns genuine
+ * conflicts for review. A transport failure here leaves the whole batch uncertain —
+ * never auto-retry; the caller keeps the selection and the next submit reconciles. */
+export async function createBulkOT(body: Record<string, unknown>): Promise<BulkOTCreateResult> {
+  return api.post<BulkOTCreateResult>('/api/overtime/bulk-create', body);
+}
 export async function updateOT(id: number | string, body: object): Promise<OTRecord> {
   return api.patch<OTRecord>(`/api/overtime/${id}`, body);
 }

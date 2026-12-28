@@ -40,6 +40,15 @@ const spec = {
     '/api/overtime': request => (request.method() === 'POST'
       ? (refuseFor && request.postData()?.includes(refuseFor) ? { __status: 422, body: { detail: 'Position is required (fixture)' } } : { id: 99, ...request.postDataJSON() })
       : RECORDS),
+    'POST /api/overtime/bulk-create': request => {
+      const body = request.postDataJSON();
+      const outcomes = body.people.map((p, i) => (refuseFor && p.employee_name === refuseFor)
+        ? { ref: p.ref, employee_name: p.employee_name, outcome: 'failed', record: null, existing: null, reason: 'Position is required (fixture)' }
+        : { ref: p.ref, employee_name: p.employee_name, outcome: 'saved', record: { id: 90 + i, employee_id: p.employee_id, employee_name: p.employee_name, position: p.position, department: p.department, overtime_type: body.overtime_type, date: body.date, start_time: body.start_time ?? null, end_time: body.end_time ?? null, hours: body.hours ?? null, reason: body.reason ?? '', status: 'pending' }, existing: null, reason: null });
+      const counts = { saved: 0, already_saved: 0, needs_review: 0, failed: 0, uncertain: 0 };
+      outcomes.forEach(o => { counts[o.outcome] += 1; });
+      return { outcomes, counts };
+    },
     'PATCH /api/overtime/2': request => (failSave ? { __status: 403, body: { detail: 'Manager role required (fixture)' } } : { ...RECORDS[1], ...request.postDataJSON() }),
     'DELETE /api/overtime/4': { __status: 403, body: { detail: 'Manager role required (fixture)' } },
     'DELETE /api/overtime/3': {},
@@ -218,7 +227,7 @@ const spec = {
     await shot(page, 'lieu-taken@1440');
     await page.keyboard.press('Escape');
 
-    // bulk entry: one refused person stays with the reason, the saved one leaves the list
+    // bulk entry: one reconciling submit; the refused person stays with the reason, the saved one leaves the list
     await page.getByRole('button', { name: 'Overtime for several people' }).click();
     const bk = dialog('Overtime for several people');
     await bk.waitFor({ timeout: 5000 });
@@ -229,8 +238,8 @@ const spec = {
     await bk.getByLabel('Date').fill(local(-1)); // yesterday: today's default 17:00-20:00 may still be in the future
     refuseFor = 'Fay Zeta';
     await bk.getByRole('button', { name: 'Submit 2 requests' }).click();
-    await bk.getByText(/1 submitted, 1 not saved/).waitFor({ timeout: 8000 }).catch(() => {});
-    check(await bk.getByText(/Fay Zeta: Position is required \(fixture\)/).isVisible() && await bk.getByRole('button', { name: 'Submit 1 request' }).isVisible(), 'a refused person is named with the reason and only they stay for a retry');
+    await bk.getByText(/1 saved · 1 not saved/).waitFor({ timeout: 8000 }).catch(() => {});
+    check(await bk.getByText(/Fay Zeta — not saved: Position is required \(fixture\)/).isVisible() && await bk.getByRole('button', { name: 'Submit 1 request' }).isVisible(), 'the bulk summary is compact and the refused person is named with the reason, only they stay for a retry');
     await shot(page, 'bulk-error@1440');
     refuseFor = null;
     await bk.getByRole('button', { name: 'Cancel' }).click();
