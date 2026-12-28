@@ -169,6 +169,12 @@
       "scope": "Route spec (week board with sequences-until-restart, covers and leave warnings, month calendar, rotations/duty/covers tabs, create/empty/failed states) plus unit tests for the rotation math, boards and dialogs. Browser-verified 17 Dec 2026: route spec ALL CHECKS PASSED on a local production build; week-board screenshots inspected at 1440 and 390 px; no browser errors or horizontal scroll at 820/844/1180 px.",
       "note": "Standby module: weekly board and month calendar over standby_rotations and duty_rotations with crew, call/WhatsApp actions, covers holding in place of absent members, leave warnings, and duty overrides from duty_roster."
     },
+    "/staff-requisitions": {
+      "status": "verified",
+      "date": "2026-12-28",
+      "scope": "Rendered with a fixture session and mocked API at 1440 and 390 px (screenshots inspected, including the capture form and register row states); ready, empty and failed-load-with-retry states; open request with separate budget and requested sections; issue gate refused without a justification; recording a paper sign-off (name locks after save); G.M. decision recorded and preserved across reload; new draft saved with a generated SRF reference. Route spec ALL CHECKS PASSED on a local production build; no browser errors or horizontal scroll at 390/820/844/1180 px. Print output verified separately: the A4 reproduction renders one page with both tables, the justification, all four signature rows and the G.M. tick boxes. Local only — hosted migration not yet applied, so no live data.",
+      "note": "Staff requisitions (Annoyances): vacant-position requests on controlled form BMS-SDS-HRM/SOP-01/FRM-01 Rev 01. MyOffice reference SRF-YYYY-NNNN is the individual request. Drafts may hold unknowns; issuing requires date, department, one complete requested line and justification. Paper sign-offs are recorded (name, signed date, scan in Documents), never generated; recorded sign-off fields and the G.M. decision lock. Print is a MyOffice reproduction marked draft for template review until the approved blank template is reused."
+    },
     "/near_miss": {
       "status": "verified",
       "date": "2026-12-17",

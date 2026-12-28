@@ -80,6 +80,7 @@ export const CATEGORIES: Category[] = [
     modules: [
       { icon: ClipboardPlus,  title: 'Requisitions', description: 'Purchase & supply requests, with Sage references', href: '/requisitions', tags: ['Procurement', 'Sage'], badge: '7' },
       { icon: IdentificationCard, title: 'Visitor gate passes', description: 'Visitor passes: prepare, print, sign and file', href: '/visitor-passes', tags: ['Visitors', 'Gate', 'Access'] },
+      { icon: IdentificationCard, title: 'Staff requisitions', description: 'Staffing requests: budget, vacant positions, justification and sign-off', href: '/staff-requisitions', tags: ['Staffing', 'Vacancies', 'HR'] },
     ],
   },
   {

@@ -4,7 +4,7 @@
 > "Browser verified" comes only from [`migration-verification.json`](./migration-verification.json), which is edited
 > by hand after a page has actually been rendered and inspected. See [CURRENT_HANDOFF.md](./CURRENT_HANDOFF.md).
 
-**73 routes.** Migrated: 63. Legacy page body on the new shell: 1. Redirects: 4. Own chrome: 5. Browser verified: 72.
+**74 routes.** Migrated: 64. Legacy page body on the new shell: 1. Redirects: 4. Own chrome: 5. Browser verified: 73.
 
 | Column | Meaning |
 |---|---|
@@ -78,6 +78,7 @@
 | `/sop-library` | Migrated | Yes | No | Yes, 2026-12-17 | Cards, viewer drawer with revision history, create/edit dialog, archive. |
 | `/spares` | Migrated | Yes | 3 | Yes, 2026-12-17 | Register pattern with a requisition drawer. Cards are flat (the old page grouped only the current page by category). |
 | `/spares/import` | Migrated | Yes | 2 | Yes, 2026-12-17 | Workflow page in three steps. The payload now carries only what the file says (see the handoff: the old payload reset stock on hand on update). |
+| `/staff-requisitions` | Migrated | Yes | 2 | Yes, 2026-12-28 | Staff requisitions (Annoyances): vacant-position requests on controlled form BMS-SDS-HRM/SOP-01/FRM-01 Rev 01. MyOffice reference SRF-YYYY-NNNN is the individual request. Drafts may hold unknowns; issuing requires date, department, one complete requested line and justification. Paper sign-offs are recorded (name, signed date, scan in Documents), never generated; recorded sign-off fields and the G.M. decision lock. Print is a MyOffice reproduction marked draft for template review until the approved blank template is reused. |
 | `/standby` | Migrated | Yes | 5 | Yes, 2026-12-17 | Standby module: weekly board and month calendar over standby_rotations and duty_rotations with crew, call/WhatsApp actions, covers holding in place of absent members, leave warnings, and duty overrides from duty_roster. |
 | `/tasks-events` | Migrated | Yes | 1 | Yes, 2026-12-17 | Manager-only board. The list is only requested once the caller is a manager; a failed load or comment load is stated, never empty. |
 | `/timesheets` | Migrated | Yes | 21 | Yes, 2026-12-17 | NEC Timesheets on the shared timesheet shells: Roster grid plus a Person tab (day cards / quick-view table) reusing the artisan components; payroll rules (calcTotals), merging, fill and write rules and exports unchanged with their tests green. Oct 2026: register-only roster, ledger grid, bulk cues + reworked bulk dialog. |
