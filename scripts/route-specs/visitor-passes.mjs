@@ -35,6 +35,14 @@ const spec = {
     await page.getByRole('button', { name: 'Issue for signatures' }).click();
     await page.getByText('Issued — awaiting signatures').waitFor({ timeout: 5000 }).catch(() => {});
     check(await page.getByText('Issued — awaiting signatures').isVisible(), 'issuing moves the pass to awaiting signatures');
+    await page.getByRole('button', { name: 'File signed copy' }).click();
+    await page.getByLabel('Signed copy file name').fill('VP-2026-0001 signed.pdf');
+    await page.getByRole('button', { name: 'File it' }).click();
+    await page.getByRole('button', { name: 'Close pass' }).waitFor({ timeout: 5000 }).catch(() => {});
+    check(await page.getByRole('button', { name: 'Close pass' }).isVisible(), 'filing the signed copy offers closing the pass');
+    await page.getByRole('button', { name: 'Close pass' }).click();
+    await page.getByRole('button', { name: 'Close pass' }).waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
+    check(await page.getByRole('button', { name: 'New revision' }).isVisible(), 'a closed pass can be revised as a new pass, not edited');
   },
 };
 

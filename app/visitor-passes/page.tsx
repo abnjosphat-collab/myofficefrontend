@@ -1,9 +1,9 @@
 // app/visitor-passes/page.tsx — visitor gate passes (Annoyances). The paper
 // pass becomes a register entry: prepare a draft, issue it for signatures
 // (printed here, marked as a local layout until the site approves its official
-// gate-pass template), then file the signed copy in Documents and match it by
-// the pass reference printed on the paper. An issued pass is preserved;
-// a revision is a new linked pass.
+// gate-pass template), file the signed copy in Documents matched by the pass
+// reference printed on the paper, then close the pass. Issued and filed
+// passes are preserved; a revision is a new linked pass.
 'use client';
 
 import { useMemo, useState } from 'react';
@@ -16,7 +16,7 @@ import { todayLocal } from '@/lib/dates';
 import { printTable } from '@/app/documents/viewer/printing';
 import type { EmployeeLookup } from '@/hooks/useLookups';
 
-type PassStatus = 'draft' | 'issued' | 'signed_filed';
+type PassStatus = 'draft' | 'issued' | 'signed_filed' | 'closed';
 interface VisitorPass {
   id: string; passRef: string; visitorName: string; visitorCompany: string;
   hostDbId: number; hostName: string; hostEmployeeId: string; hostSection: string;
@@ -34,7 +34,7 @@ const fromBackend = (d: Record<string, unknown>): VisitorPass => ({
   updatedAt: String(d.updated_at ?? ''),
 });
 
-const STATUS_LABEL: Record<PassStatus, string> = { draft: 'Draft', issued: 'Issued — awaiting signatures', signed_filed: 'Signed copy filed' };
+const STATUS_LABEL: Record<PassStatus, string> = { draft: 'Draft', issued: 'Issued — awaiting signatures', signed_filed: 'Signed copy filed', closed: 'Closed' };
 
 type PassForm = { visitorName: string; visitorCompany: string; host: EmployeeLookup | null; hostName: string; purpose: string; visitDate: string; timeIn: string; timeOut: string };
 const emptyForm = (): PassForm => ({ visitorName: '', visitorCompany: '', host: null, hostName: '', purpose: '', visitDate: todayLocal(), timeIn: '', timeOut: '' });
@@ -64,7 +64,7 @@ function PassDialog({ record, open, onOpenChange, onSaved }: { record?: VisitorP
     } else {
       await api.post('/api/visitor-passes', {
         visitor_name: form.visitorName.trim(), visitor_company: form.visitorCompany.trim(), host_employee_db_id: hostId,
-        purpose: form.purpose.trim(), visit_date: form.visitDate, time_in: form.timeIn.trim(),
+        purpose: form.purpose.trim(), visit_date: form.visitDate, time_in: form.timeIn.trim(), time_out: form.timeOut.trim(),
       });
       toast.success('Draft gate pass prepared.');
     }
@@ -115,7 +115,7 @@ export default function VisitorPassesPage() {
   const printPass = (p: VisitorPass) => void printTable([
     ['Visitor gate pass', p.passRef],
     ['Visitor', p.visitorName], ['Company', p.visitorCompany || '—'],
-    ['Host', `${p.hostName}${p.hostEmployeeId ? ` (${p.hostEmployeeId})` : ''}`],
+    ['Host', `${p.hostName}${p.hostEmployeeId ? ` (${p.hostEmployeeId})` : ''}`], ['Host section', p.hostSection || '—'],
     ['Purpose', p.purpose || '—'], ['Visit date', formatDate(p.visitDate)], ['Time in', p.timeIn || '—'], ['Time out', p.timeOut || '—'],
     ['Visitor signature', '________________________'], ['Host signature', '________________________'], ['Security / gate signature', '________________________'],
   ], `Visitor gate pass ${p.passRef}`, 'Local layout — use the approved site gate-pass template when it is issued. Return the signed copy for filing in Documents.');
@@ -127,7 +127,7 @@ export default function VisitorPassesPage() {
         <SearchField value={search} onValueChange={setSearch} placeholder="Search reference, visitor, company or host" wrapperClassName="min-w-56 max-w-sm flex-1 max-md:max-w-none max-md:basis-full" />
         <div className="flex gap-1" role="group" aria-label="Status filter">
           <Button size="sm" variant={filter === 'all' ? 'primary' : 'secondary'} aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>All</Button>
-          {(['draft', 'issued', 'signed_filed'] as const).map(s => (
+          {(['draft', 'issued', 'signed_filed', 'closed'] as const).map(s => (
             <Button key={s} size="sm" variant={filter === s ? 'primary' : 'secondary'} aria-pressed={filter === s} onClick={() => setFilter(s)}>{STATUS_LABEL[s].split(' —')[0]}</Button>
           ))}
         </div>
@@ -144,16 +144,17 @@ export default function VisitorPassesPage() {
                   <StatusBadge tone={p.status === 'signed_filed' ? 'success' : p.status === 'issued' ? 'warning' : 'neutral'}>{STATUS_LABEL[p.status]}</StatusBadge>
                   {p.revisionOf && <StatusBadge tone="info">Revision</StatusBadge>}
                 </div>
-                <p className="font-sans text-caption text-ink-muted">Host {p.hostName}{p.hostEmployeeId ? ` (${p.hostEmployeeId})` : ''} · {formatDate(p.visitDate)}{p.timeIn ? ` · in ${p.timeIn}` : ''}{p.timeOut ? ` · out ${p.timeOut}` : ''}{p.purpose ? ` · ${p.purpose}` : ''}{p.signedCopyRef ? ` · Signed copy: ${p.signedCopyRef}` : ''}</p>
+                <p className="font-sans text-caption text-ink-muted">Host {p.hostName}{p.hostEmployeeId ? ` (${p.hostEmployeeId})` : ''}{p.hostSection ? ` · ${p.hostSection}` : ''} · {formatDate(p.visitDate)}{p.timeIn ? ` · in ${p.timeIn}` : ''}{p.timeOut ? ` · out ${p.timeOut}` : ''}{p.purpose ? ` · ${p.purpose}` : ''}{p.signedCopyRef ? ` · Signed copy: ${p.signedCopyRef}` : ''}</p>
                 <div className="flex flex-wrap gap-1">
                   {p.status === 'draft' && <Button size="sm" variant="primary" disabled={busyId !== null} onClick={() => void act(p, { status: 'issued' }, 'Pass issued. Print it for signatures.')}>Issue for signatures</Button>}
-                  {p.status !== 'signed_filed' && <Button size="sm" variant="secondary" icon="print" onClick={() => printPass(p)}>Print pass</Button>}
+                  <Button size="sm" variant="secondary" icon="print" onClick={() => printPass(p)}>Print pass</Button>
                   {p.status === 'issued' && <Button size="sm" variant="secondary" onClick={() => { setFilingFor(p); setCopyRef(p.signedCopyRef); }}>File signed copy</Button>}
-                  {p.status !== 'signed_filed' && <Button size="sm" variant="ghost" icon="edit" onClick={() => { setEditing(p); setDialogOpen(true); }}>Edit</Button>}
-                  {p.status === 'signed_filed' && (
+                  {p.status === 'signed_filed' && <Button size="sm" variant="primary" disabled={busyId !== null} pending={busyId === p.id} onClick={() => void act(p, { status: 'closed' }, 'Gate pass closed.')}>Close pass</Button>}
+                  {p.status === 'draft' && <Button size="sm" variant="ghost" icon="edit" onClick={() => { setEditing(p); setDialogOpen(true); }}>Edit</Button>}
+                  {p.status !== 'draft' && (
                     <Button size="sm" variant="secondary" disabled={busyId !== null} onClick={() => {
                       setBusyId(p.id);
-                      void api.post('/api/visitor-passes', { visitor_name: p.visitorName, visitor_company: p.visitorCompany, host_employee_db_id: p.hostDbId, purpose: p.purpose, visit_date: p.visitDate.slice(0, 10), time_in: p.timeIn, revision_of: Number(p.id) })
+                      void api.post('/api/visitor-passes', { visitor_name: p.visitorName, visitor_company: p.visitorCompany, host_employee_db_id: p.hostDbId, purpose: p.purpose, visit_date: p.visitDate.slice(0, 10), time_in: p.timeIn, time_out: p.timeOut, revision_of: Number(p.id) })
                         .then(() => { toast.success('Revision prepared as a new draft.'); return list.refetch(); })
                         .catch((e: unknown) => toast.error(e instanceof Error ? e.message : 'The revision could not be prepared.'))
                         .finally(() => setBusyId(null));
