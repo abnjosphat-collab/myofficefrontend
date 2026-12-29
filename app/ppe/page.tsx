@@ -66,7 +66,10 @@ function PPEContent() {
   // The Issue Log reads the durable event history; it only exists for Mining, so Engineering makes no new request.
   const events = usePPEEvents(miningView ? 'Mining' : undefined, miningView);
   const order = useOrderList(dept.param);
-  const [tab, setTab] = useState('employees');
+  const searchParams = useSearchParams();
+  // Home dashboard tiles deep-link here: ?view=due&standing=soon|overdue opens Due items on that screen. Read once, like ?person= below.
+  const [tab, setTab] = useState(() => (searchParams.get('view') === 'due' ? 'due' : 'employees'));
+  const [dueStanding] = useState<'soon' | 'overdue'>(() => (searchParams.get('standing') === 'soon' ? 'soon' : 'overdue'));
   const [viewMode, setViewMode] = useViewPreference('ppe', VIEW_CARDS_TABLE);
   const [f, setF] = useState<EmployeeFilters>(NO_EMPLOYEE_FILTERS);
   const { scope, isAtLeast, department: accountDepartment, user } = useAuth();
@@ -115,8 +118,7 @@ function PPEContent() {
   }), [visibleByType, basketRegister, covered, shutOut, thisWeek, nextWeek, today]);
   // ?person= from a Personnel link: the matching card is ringed and scrolled to, once, without opening it.
   // Read once (a later navigation keeps its own URL); an unknown or filtered-out number is silently ignored.
-  const params = useSearchParams();
-  const [personParam] = useState(() => (params.get('person') || '').trim());
+  const [personParam] = useState(() => (searchParams.get('person') || '').trim());
   const personTarget = useMemo(() => (personParam ? holders.find(h => normalizeEmployeeId(h.employee_id) === normalizeEmployeeId(personParam)) ?? null : null), [holders, personParam]);
   const personRef = useRef<HTMLLIElement | null>(null);
   const personScrolled = useRef(false);
@@ -432,7 +434,7 @@ function PPEContent() {
 
         <TabsContent value="due" className="mt-4 flex flex-col gap-3">
           {!scope && (<Toolbar><Select aria-label="Section" className="w-44" value={f.section} onValueChange={v => set({ section: v })} options={[{ value: ALL, label: 'All sections' }, ...dueSections.map(([s, n]) => ({ value: s, label: `${s} (${n})` }))]} /></Toolbar>)}
-          {recs.loaded ? <DueItems records={sectionRecords} counts={{ overdue: scoped.overdue, soon: scoped.soon }} actions={actions} onBulkNotRequired={bulkNotRequired} onAddToOrder={addToOrder} sectionActive={scope ? true : f.section !== ALL} scopeName={scope ?? null} typeFilter={typeFilter} typeOptions={typeOpts} onTypeFilterChange={patchTypeFilter} /> : (recs.error ? <p className="font-sans text-body-sm text-ink-muted">The PPE records could not be loaded; see the Employees tab.</p> : <LoadingPulse compact label="Loading PPE records" />)}
+          {recs.loaded ? <DueItems records={sectionRecords} initialMode={dueStanding} counts={{ overdue: scoped.overdue, soon: scoped.soon }} actions={actions} onBulkNotRequired={bulkNotRequired} onAddToOrder={addToOrder} sectionActive={scope ? true : f.section !== ALL} scopeName={scope ?? null} typeFilter={typeFilter} typeOptions={typeOpts} onTypeFilterChange={patchTypeFilter} /> : (recs.error ? <p className="font-sans text-body-sm text-ink-muted">The PPE records could not be loaded; see the Employees tab.</p> : <LoadingPulse compact label="Loading PPE records" />)}
         </TabsContent>
 
         <TabsContent value="lookup" className="mt-4">
