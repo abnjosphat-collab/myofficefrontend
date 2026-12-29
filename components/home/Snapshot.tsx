@@ -21,8 +21,8 @@ export function Snapshot({ stats, loading }: { stats: DashboardStats; loading: b
     );
   }
   items.push(
-    { label: 'PPE due', icon: 'ppe', href: '/ppe', value: stats.ppeDue === null ? null : String(stats.ppeDue), hint: 'Already expired', attention: (stats.ppeDue ?? 0) > 0 },
-    { label: 'PPE near due', icon: 'due-soon', href: '/ppe', value: stats.ppeNearDue === null ? null : String(stats.ppeNearDue), hint: 'Due within 30 days', attention: (stats.ppeNearDue ?? 0) > 0 },
+    { label: 'PPE due', icon: 'ppe', href: '/ppe?view=due&standing=overdue', value: stats.ppeDue === null ? null : String(stats.ppeDue), hint: 'Already expired', attention: (stats.ppeDue ?? 0) > 0 },
+    { label: 'PPE near due', icon: 'due-soon', href: '/ppe?view=due&standing=soon', value: stats.ppeNearDue === null ? null : String(stats.ppeNearDue), hint: 'Due within 30 days', attention: (stats.ppeNearDue ?? 0) > 0 },
   );
   return (
     <section aria-labelledby="snapshot-heading" className="flex flex-col gap-3">
