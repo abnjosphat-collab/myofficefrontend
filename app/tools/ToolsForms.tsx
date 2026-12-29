@@ -4,7 +4,7 @@
 'use client';
 
 import { useContext, useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import { asString, Button, Checkbox, Combobox, Field, FieldGroup, Icon, Input, Notice, readStored, Segmented, Select, storeValue, Tag, Textarea, useRefusedSubmit } from '@/components/ui-system';
+import { asString, Button, Checkbox, Combobox, Field, FieldGroup, Icon, Input, Notice, readStored, SearchField, Segmented, Select, storeValue, Tag, Textarea, useRefusedSubmit } from '@/components/ui-system';
 import { CATEGORIES, DEPARTMENTS, TRADE_SECTIONS, defaultEquipmentKind, departmentOf, employeeLabel, equipmentTypesForCategory, type ActionKind, type Employee, type EquipmentKind, type Movement, type Tool, type Evidence } from './prototype';
 import type { InspectionType } from './complianceTypes';
 import { INSPECTION_LABELS } from './ToolsCompliance';
@@ -119,6 +119,11 @@ export function MovementForm({ kind, initialTool, initialEmployee, tools, employ
   const [pieceStatus, setPieceStatus] = useState<Record<string, 'present' | 'missing' | 'damaged'>>({});
   const anyMemberDamaged = setMembers.some(m => (memberConditions[m.id] || 'Good') !== 'Good');
   const setPieces = tool?.setTypeId ? tool.pieces ?? [] : [];
+  // Finding one piece in a large kit (228 sockets) must not mean scrolling every control: the search narrows
+  // what is shown only — statuses already set, and the present/Good defaults for pieces not shown, still submit.
+  const [pieceSearch, setPieceSearch] = useState('');
+  const pieceQuery = pieceSearch.trim().toLowerCase();
+  const visiblePieces = pieceQuery ? setPieces.filter(piece => `${piece.pieceNumber ?? ''} ${piece.name} ${piece.size ?? ''}`.toLowerCase().includes(pieceQuery)) : setPieces;
   const anyPieceUnfit = setPieces.some(piece => (pieceConditions[piece.id] ?? piece.condition ?? 'Good') !== 'Good' || (pieceStatus[piece.id] ?? piece.status ?? 'present') !== 'present');
   const toolBlocked = tool !== undefined && !availableForAction(tool);
   // A greyed-out tool cannot be picked, but naming it in the search (exactly, or closely enough to match just one)
@@ -273,7 +278,9 @@ export function MovementForm({ kind, initialTool, initialEmployee, tools, employ
       )}
       {kind === 'return' && setPieces.length > 0 && (
         <FieldGroup label="Condition of each piece">
-          {setPieces.map(piece => (
+          <SearchField value={pieceSearch} onValueChange={setPieceSearch} placeholder="Find a piece by number, name or size" wrapperClassName="mb-2" />
+          {visiblePieces.length === 0 && <p className="font-sans text-body-sm text-ink-muted">No piece matches “{pieceSearch.trim()}”.</p>}
+          {visiblePieces.map(piece => (
             <Field key={piece.id} label={`${piece.pieceNumber ?? piece.id} · ${piece.name}`}>
               <Segmented label={`Condition of ${piece.pieceNumber ?? piece.name}`} value={pieceConditions[piece.id] || 'Good'} onValueChange={value => setPieceConditions(current => ({ ...current, [piece.id]: value }))} options={['Good', 'Damaged', 'Missing parts'].map(c => ({ value: c, label: c }))} />
               <Segmented label={`Status of ${piece.pieceNumber ?? piece.name}`} value={pieceStatus[piece.id] || 'present'} onValueChange={value => setPieceStatus(current => ({ ...current, [piece.id]: value as 'present' | 'missing' | 'damaged' }))} options={[{ value: 'present', label: 'Present' }, { value: 'missing', label: 'Missing' }, { value: 'damaged', label: 'Damaged' }]} />

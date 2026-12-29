@@ -17,11 +17,13 @@ import type { PPERecord } from './types';
 const ALL = 'all';
 export const toOrderEntry = (r: PPERecord): OrderListEntry => ({ record_id: String(r.id), employee_id: r.employee_id, employee_name: r.employee_name, ppe_type: r.ppe_type, item_name: r.item_name, size: r.size, expiry_date: r.expiry_date, added_at: new Date().toISOString() });
 
-export function DueItems({ records, counts, actions, onBulkNotRequired, onAddToOrder, sectionActive, scopeName, typeFilter, typeOptions, onTypeFilterChange }: {
-  records: PPERecord[]; counts: { overdue: number; soon: number }; actions: ItemActions; onBulkNotRequired: (ids: string[]) => Promise<void>; onAddToOrder: (entries: OrderListEntry[]) => void; sectionActive: boolean; scopeName?: string | null;
+export function DueItems({ records, initialMode = 'overdue', counts, actions, onBulkNotRequired, onAddToOrder, sectionActive, scopeName, typeFilter, typeOptions, onTypeFilterChange }: {
+  records: PPERecord[]; /** Screen the deep link asks for (Home's PPE near due tile); user can still switch. */
+  initialMode?: DueMode;
+  counts: { overdue: number; soon: number }; actions: ItemActions; onBulkNotRequired: (ids: string[]) => Promise<void>; onAddToOrder: (entries: OrderListEntry[]) => void; sectionActive: boolean; scopeName?: string | null;
   typeFilter: TypeFilter; typeOptions: FilterOption[]; onTypeFilterChange: (patch: Partial<TypeFilter>) => void;
 }) {
-  const [mode, setMode] = useState<DueMode>('overdue');
+  const [mode, setMode] = useState<DueMode>(initialMode);
   const [f, setF] = useState<DueFilters>(NO_DUE_FILTERS);
 
   const [busy, setBusy] = useState(false);

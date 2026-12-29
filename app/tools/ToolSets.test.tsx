@@ -73,4 +73,25 @@ describe('Tool sets', () => {
       pieceStatus: { p1: 'present', p2: 'missing' },
     });
   });
+  it('finds one missing socket in a 228-piece kit by searching the piece list, and submits once', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn();
+    const pieces = Array.from({ length: 228 }, (_, i) => ({
+      id: `p${i + 1}`, lineNo: i + 1, pieceNumber: `SET-228/${String(i + 1).padStart(3, '0')}`,
+      name: i + 1 === 228 ? 'Socket 17mm' : 'Hex bit 4mm', condition: 'Good', status: 'present' as const,
+    }));
+    const set = {
+      ...SEED_TOOLS[0], id: 'SET-228', status: 'issued' as const, holder: PEOPLE[0],
+      setTypeId: 'type-228', setTypeTitle: '228-piece socket set', pieces,
+    };
+    render(<MovementForm kind="return" initialTool={set} tools={[set]} employees={placeholderPeople} addFiles={() => []} onSave={onSave} onCancel={() => {}} />);
+    await user.type(screen.getByPlaceholderText('Find a piece by number, name or size'), '17mm');
+    expect(screen.queryByRole('group', { name: 'Status of SET-228/001' })).toBeNull();
+    await user.click(within(screen.getByRole('group', { name: 'Status of SET-228/228' })).getByRole('button', { name: 'Missing' }));
+    await fillSuggestField(user, 'Return location', LOCATIONS[0]);
+    fireEvent.change(screen.getByLabelText('Required notes'), { target: { value: '17mm socket missing; holder informed' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Record a return' }));
+    expect(onSave).toHaveBeenCalledOnce();
+    expect(onSave.mock.calls[0][0]).toMatchObject({ pieceStatus: { p1: 'present', p228: 'missing' } });
+  });
 });
