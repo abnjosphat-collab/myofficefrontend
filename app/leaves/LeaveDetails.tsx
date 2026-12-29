@@ -8,13 +8,12 @@ import { toast } from 'sonner';
 import { Drawer, BottomSheet, Button, Menu, MenuContent, MenuItem, MenuTrigger, StatusBadge, Fact, FactList, FactSection, DetailActions, useMediaQuery, DESKTOP_QUERY } from '@/components/ui-system';
 import { ApprovalGate } from '@/components/shared/ApprovalGate';
 import { SignatureChain } from '@/components/shared/SignatureChain';
-import { SIGNATURE_LEVEL_NAMES, canSignNextLevel, nextSignatureLevel, signActionLabel } from '@/components/shared/signatureLevels';
+import { SIGNATURE_LEVEL_NAMES, canReject, canSignNextLevel, nextSignatureLevel, signActionLabel } from '@/components/shared/signatureLevels';
 import { useAuth } from '@/lib/auth-context';
 import { fmtDate, fmtDateTime } from '@/components/shared/utils';
 import { typeOf } from './leaveTypes';
 import { daysText, statusMeta } from './leaveMeta';
 import { RecordHistory } from '@/components/shared/RecordHistory';
-import { printTable } from '@/app/documents/viewer/printing';
 import type { Leave } from './types';
 
 export function LeaveDetails({ leave, onClose, onEdit, onDelete, onStatus, initialAction }: {
@@ -24,7 +23,7 @@ export function LeaveDetails({ leave, onClose, onEdit, onDelete, onStatus, initi
   /** Deep-link entry: open the approve/reject gate once for the given leave. */
   initialAction?: 'approved' | 'rejected' | null;
 }) {
-  const { signableLevels } = useAuth();
+  const { signableLevels, profile } = useAuth();
   const [pending, setPending] = useState<'approved' | 'rejected' | null>(null);
   // Deep-link entry, one shot per leave: adjusted during render (the
   // documented pattern for state derived from props), so closing the gate
@@ -48,21 +47,11 @@ export function LeaveDetails({ leave, onClose, onEdit, onDelete, onStatus, initi
         title={leave ? `Leave request #${leave.id}` : 'Leave request'} description={leave ? `${leave.employee_name}, ${type?.name}` : undefined} zoomId={desktop && leave ? `leaves:rec:${leave.id}` : undefined}
         footer={leave && (
           <DetailActions onDelete={() => onDelete(leave)} onEdit={() => onEdit(leave)}>
-            <Button variant="secondary" icon="print" onClick={() => {
-              const sig = (n: 1 | 2 | 3) => { const by = leave[`sig_level_${n}_by` as keyof Leave] as string | null | undefined; const at = leave[`sig_level_${n}_at` as keyof Leave] as string | null | undefined; return by ? `${by}${at ? `, ${fmtDateTime(at)}` : ''}` : '________________________'; };
-              void printTable([
-                ['Field', 'Detail'],
-                ['Name', leave.employee_name], ['Employee ID', leave.employee_id], ['Position', leave.position], ['Department', leave.department ?? ''],
-                ['Leave type', type?.name ?? leave.leave_type], ['Start date', fmtDate(leave.start_date)], ['End date', fmtDate(leave.end_date)],
-                ['Duration', daysText(leave.total_days)], ['Status', leave.status], ['Reason', leave.reason || ''],
-                ['Foreman signature', sig(1)], ['Section Head signature', sig(2)], ['HOD signature', sig(3)],
-              ], `Leave request #${leave.id}`, `${leave.employee_name} · printed from MyOffice Leaves`);
-            }}>Print</Button>
             <Menu>
               <MenuTrigger asChild><Button variant="primary" iconAfter="chevron-down">Update status</Button></MenuTrigger>
               <MenuContent>
                 {leave.status !== 'approved' && canSignNextLevel(leave, signableLevels) && <MenuItem icon="success" onSelect={() => setPending('approved')}>{signActionLabel(leave)}</MenuItem>}
-                {leave.status !== 'rejected' && <MenuItem icon="close" tone="danger" onSelect={() => setPending('rejected')}>Reject</MenuItem>}
+                {leave.status !== 'rejected' && canReject(signableLevels, profile?.role) && <MenuItem icon="close" tone="danger" onSelect={() => setPending('rejected')}>Reject</MenuItem>}
                 {leave.status !== 'pending' && <MenuItem icon="undo" onSelect={() => { void onStatus(leave, 'pending').catch(e => toast.error(e instanceof Error ? e.message : 'The request could not be set back to pending.')); }}>Mark pending</MenuItem>}
               </MenuContent>
             </Menu>
@@ -105,7 +94,7 @@ export function LeaveDetails({ leave, onClose, onEdit, onDelete, onStatus, initi
               : 'Reject leave request'}
             description={`${leave.employee_name}, ${type?.name}, ${daysText(leave.total_days)}`}
             actionLabel={pending === 'approved' ? signActionLabel(leave) : 'Sign and reject'}
-            requiredRole={pending === 'approved' ? undefined : 'manager'} variant={pending === 'approved' ? 'approve' : 'reject'} preferSavedSignature={pending === 'approved'}
+            variant={pending === 'approved' ? 'approve' : 'reject'} preferSavedSignature={pending === 'approved'}
             onConfirm={async sig => { await onStatus(leave, pending, pending === 'approved' ? sig.dataUrl : undefined); setPending(null); }}
             onCancel={() => setPending(null)}
           />

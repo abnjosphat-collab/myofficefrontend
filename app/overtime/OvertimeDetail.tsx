@@ -10,7 +10,7 @@ import { payoutMeta, planningMeta, statusMeta, typeMeta } from './overtimeMeta';
 import { recordHours, timeSpan } from './overtimeLogic';
 import { RecordHistory } from '@/components/shared/RecordHistory';
 import { SignatureChain } from '@/components/shared/SignatureChain';
-import { canSignNextLevel, signActionLabel } from '@/components/shared/signatureLevels';
+import { canReject, canSignNextLevel, signActionLabel } from '@/components/shared/signatureLevels';
 import { useAuth } from '@/lib/auth-context';
 import type { OTRecord } from './types';
 import type { TakenLieuLeave } from './useOvertimeData';
@@ -18,7 +18,7 @@ import type { TakenLieuLeave } from './useOvertimeData';
 export function OvertimeDetail({ record, takenLeave, onClose, onEdit, onDelete, onApprove, onReject, onTakeAsLeave, onCancelRequest }: {
   record: OTRecord | null; takenLeave?: TakenLieuLeave | null; onClose: () => void; onEdit: (r: OTRecord) => void; onDelete: (r: OTRecord) => void; onApprove: (r: OTRecord) => void; onReject: (r: OTRecord) => void; onTakeAsLeave?: (r: OTRecord) => void; /** Withdraws a pending or approved request without deleting it: it stays in the history as cancelled and no longer counts. */ onCancelRequest?: (r: OTRecord) => void;
 }) {
-  const { signableLevels } = useAuth();
+  const { signableLevels, profile } = useAuth();
   const r = record;
   const canSign = r ? canSignNextLevel(r, signableLevels) : false;
   const hours = r ? recordHours(r) : 0;
@@ -37,7 +37,7 @@ export function OvertimeDetail({ record, takenLeave, onClose, onEdit, onDelete, 
       footer={r && (
         <DetailActions onDelete={() => onDelete(r)} onClose={onClose} onEdit={() => onEdit(r)}>
           {onCancelRequest && (r.status === 'pending' || r.status === 'approved') && <Button onClick={() => onCancelRequest(r)}>Cancel request</Button>}
-          {r.status === 'pending' && <><Button icon="close" onClick={() => onReject(r)}>Reject</Button>{canSign && <Button variant="primary" icon="success" onClick={() => onApprove(r)}>{signActionLabel(r)}</Button>}</>}
+          {r.status === 'pending' && <>{canReject(signableLevels, profile?.role) && <Button icon="close" onClick={() => onReject(r)}>Reject</Button>}{canSign && <Button variant="primary" icon="success" onClick={() => onApprove(r)}>{signActionLabel(r)}</Button>}</>}
           {r.status === 'rejected' && canSign && <Button variant="primary" icon="success" onClick={() => onApprove(r)}>{signActionLabel(r)}</Button>}
           {r.status === 'approved' && r.payout_method === 'lieu' && !takenLeave && r.employee_id && onTakeAsLeave && <Button variant="primary" icon="clock" onClick={() => onTakeAsLeave(r)}>Mark as leave taken</Button>}
         </DetailActions>
