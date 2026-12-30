@@ -34,7 +34,7 @@ export interface OrderLinePatch {
 }
 
 export interface OrderStampPatch {
-  ordered_at?: string; issued_at?: string; slip_id?: string; slipped_at?: string; issued_slip_id?: string; issued_slipped_at?: string;
+  ordered_at?: string; issued_at?: string; slip_id?: string; slipped_at?: string; issued_slip_id?: string; issued_slipped_at?: string; archived_at?: string; issued_archived_at?: string;
 }
 
 export interface FreeLineDraft {

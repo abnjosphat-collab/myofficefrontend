@@ -64,11 +64,13 @@ describe('BudgetView', () => {
     await user.click(screen.getByRole('tab', { name: /Settings/ }));
     const allocations = await screen.findByRole('table', { name: 'Allocations' });
     expect(within(allocations).getByText('Dust masks')).toBeInTheDocument();
+    // The save controls live with the settings they save.
+    expect(screen.getByRole('button', { name: 'Saved' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('tab', { name: /Monthly detail/ }));
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Month by month' })).toBeInTheDocument());
     expect(screen.getByRole('button', { name: 'Download' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Saved' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Saved' })).not.toBeInTheDocument();
   });
 
   it('recalculates every total when what one person needs per month is adjusted', async () => {

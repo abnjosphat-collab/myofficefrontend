@@ -214,14 +214,6 @@ export function BudgetView({ people, records, matrix, canManage }: {
         <div className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center gap-3">
             <Select aria-label="Budget year" className="w-32" value={String(year)} onValueChange={v => { void changeYear(Number(v)); }} options={yearOptions.map(y => ({ value: String(y), label: String(y) }))} />
-            {canManage && (
-              <>
-                <Button variant="primary" icon="success" pending={saving} disabled={!dirty} onClick={() => { void save(); }}>
-                  {saving ? 'Saving…' : dirty ? 'Save' : 'Saved'}
-                </Button>
-                <Button variant="ghost" icon="reset" disabled={!defaults} onClick={() => { if (defaults) patch(defaults); }}>Reset to defaults</Button>
-              </>
-            )}
             <ExportButton
               label="Download" pending={downloading}
               items={[
@@ -229,7 +221,6 @@ export function BudgetView({ people, records, matrix, canManage }: {
                 { label: 'PDF', icon: 'pdf', onSelect: () => { void download('pdf'); } },
               ]}
             />
-            {dirty && <span className="font-sans text-caption text-ink-muted" role="status">Unsaved changes</span>}
           </div>
 
           <MetricGrid>
@@ -249,6 +240,37 @@ export function BudgetView({ people, records, matrix, canManage }: {
 
             <TabsContent value="forecast" className="mt-4 flex flex-col gap-4">
               <ForecastTables year={year} provisionalCount={useProvisional ? settings.provisional.count : 0} rows={forecastRows} months={monthRows} sections={forecastSections} totalCost={totalCost} totalQty={totalQty} />
+              <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+                <Card padding="lg" className="flex flex-col gap-3">
+                  <h2 className="font-sans text-title font-semibold text-ink">Gaps</h2>
+                  {result.gaps.length === 0 ? (
+                    <p className="font-sans text-body-sm text-ink-muted">Everyone holds what most of their job title holds.</p>
+                  ) : (
+                    <ul className="flex max-h-64 flex-col gap-1 overflow-y-auto">
+                      {result.gaps.map(g => (
+                        <li key={`${g.person}:${g.type}`} className="font-sans text-body-sm text-ink">
+                          {g.personName} <span className="text-ink-muted">· {g.title} · missing {g.type}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </Card>
+
+                <Card padding="lg" className="flex flex-col gap-3">
+                  <h2 className="font-sans text-title font-semibold text-ink">Assumptions</h2>
+                  <ul className="flex flex-col gap-1.5">
+                    {result.assumptions.map((a, i) => (
+                      <li key={i} className="font-sans text-body-sm text-ink-muted">• {a}</li>
+                    ))}
+                  </ul>
+                </Card>
+              </div>
+
+              {result.unknownTypes.length > 0 && (
+                <Notice tone="warning" title="Types with no replacement interval" collapsible summary={<>{result.unknownTypes.length} {result.unknownTypes.length === 1 ? 'type' : 'types'}</>}>
+                  {result.unknownTypes.map(u => `${u.type} (${u.count})`).join(', ')} — listed here and never projected.
+                </Notice>
+              )}
             </TabsContent>
 
             <TabsContent value="charts" className="mt-4">
@@ -256,6 +278,15 @@ export function BudgetView({ people, records, matrix, canManage }: {
             </TabsContent>
 
             <TabsContent value="settings" className="mt-4 flex flex-col gap-4">
+          {canManage && (
+            <div className="flex flex-wrap items-center gap-3">
+              <Button variant="primary" icon="success" pending={saving} disabled={!dirty} onClick={() => { void save(); }}>
+                {saving ? 'Saving…' : dirty ? 'Save' : 'Saved'}
+              </Button>
+              <Button variant="ghost" icon="reset" disabled={!defaults} onClick={() => { if (defaults) patch(defaults); }}>Reset to defaults</Button>
+              {dirty && <span className="font-sans text-caption text-ink-muted" role="status">Unsaved changes</span>}
+            </div>
+          )}
           <Card padding="lg" className="flex flex-col gap-3">
             <div>
               <h2 className="font-sans text-title font-semibold text-ink">Allocations</h2>
@@ -326,7 +357,6 @@ export function BudgetView({ people, records, matrix, canManage }: {
             {canManage && <PriceImportForm onPrices={prices => patch({ ...settings, lines: prices })} lines={settings.lines} />}
           </Card>
 
-          <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
             <Card padding="lg" className="flex flex-col gap-3">
               <h2 className="font-sans text-title font-semibold text-ink">New starters</h2>
               {(['confirmed', 'provisional'] as const).map(group => (
@@ -355,37 +385,9 @@ export function BudgetView({ people, records, matrix, canManage }: {
               <Checkbox label="Show provisional starters in the headline totals" checked={settings.show_provisional} disabled={!canManage} onChange={e => patch({ ...settings, show_provisional: e.target.checked })} />
             </Card>
 
-            <Card padding="lg" className="flex flex-col gap-3">
-              <h2 className="font-sans text-title font-semibold text-ink">Gaps</h2>
-              {result.gaps.length === 0 ? (
-                <p className="font-sans text-body-sm text-ink-muted">Everyone holds what most of their job title holds.</p>
-              ) : (
-                <ul className="flex max-h-64 flex-col gap-1 overflow-y-auto">
-                  {result.gaps.map(g => (
-                    <li key={`${g.person}:${g.type}`} className="font-sans text-body-sm text-ink">
-                      {g.personName} <span className="text-ink-muted">· {g.title} · missing {g.type}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <Checkbox label="Add gaps in January" checked={settings.add_gaps_in_january} disabled={!canManage} onChange={e => patch({ ...settings, add_gaps_in_january: e.target.checked })} />
-            </Card>
+            <Checkbox label="Add gaps in January" checked={settings.add_gaps_in_january} disabled={!canManage} onChange={e => patch({ ...settings, add_gaps_in_january: e.target.checked })} />
 
-            <Card padding="lg" className="flex flex-col gap-3">
-              <h2 className="font-sans text-title font-semibold text-ink">Assumptions</h2>
-              <ul className="flex flex-col gap-1.5">
-                {result.assumptions.map((a, i) => (
-                  <li key={i} className="font-sans text-body-sm text-ink-muted">• {a}</li>
-                ))}
-              </ul>
-            </Card>
-          </div>
 
-          {result.unknownTypes.length > 0 && (
-            <Notice tone="warning" title="Types with no replacement interval" collapsible summary={<>{result.unknownTypes.length} {result.unknownTypes.length === 1 ? 'type' : 'types'}</>}>
-              {result.unknownTypes.map(u => `${u.type} (${u.count})`).join(', ')} — listed here and never projected.
-            </Notice>
-          )}
             </TabsContent>
 
             <TabsContent value="monthly" className="mt-4">

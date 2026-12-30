@@ -20,7 +20,6 @@ import { formatMineNumber } from '@/lib/registerMatch';
 import { normalizeSection } from '@/lib/sections';
 import { compareSections, enrichPPERecords, followUpGroups, normalizeEmployeeId, ppePersonKey, type OrderListEntry } from './calcPPE';
 import { DueItems } from './DueItems';
-import { RainsuitView } from './RainsuitView';
 import { IssueLogView } from './IssueLogView';
 import { GapsView } from './GapsView';
 import { MatrixDialog } from './MatrixDialog';
@@ -39,7 +38,7 @@ import { typeName } from './ppeMeta';
 import { SummaryView } from './SummaryView';
 import { DueLookup } from './DueLookup';
 import { BudgetView } from './budget/BudgetView';
-import { applyMatrixAll, applyMatrixType, correctPPEIssue, createPPERecord, deletePPERecord, postPPEEvent, setMatrixInterval, setPPEStatus, toEventBody, updatePPERecord, usePPEEvents, usePPEMatrix, usePPERecords, usePPERequirements, useRosterRows, type PPECorrectionRequest } from './usePPEData';
+import { applyMatrixAll, applyMatrixType, correctPPEIssue, createPPERecord, deletePPERecord, postPPEEvent, setMatrixInterval, setPPEStatus, toEventBody, updatePPERecord, usePPEEvents, usePPEMatrix, usePPERecords, useRosterRows, type PPECorrectionRequest } from './usePPEData';
 import { PPECorrectionDialog, type PPECorrectionTarget } from './PPECorrectionDialog';
 import { useOrderList } from './useOrderList';
 import type { EmployeeWithPPE, FormState, PPERecord } from './types';
@@ -61,8 +60,6 @@ function PPEContent() {
   // The matrix dialog edits the Mining policy when the Mining register is showing: a company save would recalculate
   // Engineering rows too, so the scope always follows the register on screen.
   const matrix = usePPEMatrix(miningView ? 'Mining' : undefined);
-  // The rainsuit register reads size requirements; it only exists for Engineering, so Mining makes no new request.
-  const requirements = usePPERequirements(miningView ? undefined : dept.param, !miningView);
   // The Issue Log reads the durable event history; it only exists for Mining, so Engineering makes no new request.
   const events = usePPEEvents(miningView ? 'Mining' : undefined, miningView);
   const order = useOrderList(dept.param);
@@ -164,7 +161,7 @@ function PPEContent() {
   const tile = { loading: recs.loading && !recs.loaded, unavailable: !recs.loaded && !recs.loading };
   const set = (patch: Partial<EmployeeFilters>) => setF(prev => ({ ...prev, ...patch }));
   const filtered = unmatchedOnly || f.view !== 'all' || f.section !== ALL || f.search !== '';
-  const reload = () => { void recs.refetch(); void events.refetch(); if (!miningView) void requirements.refetch(); };
+  const reload = () => { void recs.refetch(); void events.refetch(); };
   // Correcting a mistaken issue date goes through a correction event (supervisor + reason kept in the log);
   // the server enforces manager+, so the affordance is only shown there.
   const openCorrect = (record: PPERecord, target: PPECorrectionTarget) => setCorrecting({ record, target });
@@ -384,7 +381,6 @@ function PPEContent() {
           <TabsTrigger value="ordered" icon="task" count={order.loaded && stages.awaiting.length + stages.pool.length > 0 ? stages.awaiting.length + stages.pool.length : undefined}>Ordered</TabsTrigger>
           <TabsTrigger value="followups" count={order.loaded && followUpCount > 0 ? followUpCount : undefined} countTone="warning">Follow-ups</TabsTrigger>
           <TabsTrigger value="summary" icon="analytics">Summary</TabsTrigger>
-          {!miningView && <TabsTrigger value="rainsuit" icon="ppe">Rainsuits</TabsTrigger>}
           {!miningView && <TabsTrigger value="budget" icon="cost">Budget</TabsTrigger>}
         </TabsList>
 
@@ -476,6 +472,8 @@ function PPEContent() {
               onGenerateCollectionSlip={(slipId, recordIds) => order.stamp(recordIds, { slip_id: slipId, slipped_at: new Date().toISOString() })}
               onGenerateIssuedSlip={slipId => order.stamp(stages.pool.map(e => e.record_id), { issued_slip_id: slipId, issued_slipped_at: new Date().toISOString() })}
               onAdjustSlipDate={(kind, recordIds, whenIso) => order.stamp(recordIds, kind === 'collection' ? { slipped_at: whenIso } : { issued_slipped_at: whenIso })}
+              onArchiveSlip={(kind, recordIds) => order.stamp(recordIds, kind === 'collection' ? { archived_at: new Date().toISOString() } : { issued_archived_at: new Date().toISOString() })}
+              onUnarchiveSlip={(kind, recordIds) => order.stamp(recordIds, kind === 'collection' ? { archived_at: '' } : { issued_archived_at: '' })}
               onGoToOrder={() => setTab('order')}
             />
           </DataRegion>
@@ -489,13 +487,6 @@ function PPEContent() {
           </DataRegion>
         </TabsContent>
         <TabsContent value="summary" className="mt-4">{recs.loaded ? <SummaryView records={visibleRecords} employeeCount={visibleHolders.length} /> : (recs.error ? <p className="font-sans text-body-sm text-ink-muted">The PPE records could not be loaded; see the Employees tab.</p> : <LoadingPulse compact label="Loading PPE records" />)}</TabsContent>
-        {!miningView && (
-          <TabsContent value="rainsuit" className="mt-4">
-            {requirements.loaded ? <RainsuitView rows={requirements.items} directory={roster.items} /> : (requirements.error
-              ? <p className="font-sans text-body-sm text-ink-muted">The rainsuit requirements could not be loaded. <Button size="sm" icon="refresh" onClick={() => requirements.refetch()}>Try again</Button> {requirements.error}</p>
-              : <LoadingPulse compact label="Loading rainsuit requirements" />)}
-          </TabsContent>
-        )}
         <TabsContent value="budget" className="mt-4">
           {!miningView && (recs.loaded && roster.loaded ? (
             <BudgetView people={roster.items} records={recs.items} matrix={matrix.matrix} canManage={isAtLeast('manager')} />

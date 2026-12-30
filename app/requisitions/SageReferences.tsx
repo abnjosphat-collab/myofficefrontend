@@ -1,16 +1,15 @@
-// app/requisitions/SageReferences.tsx — the Sage references subtab: a small
+// app/requisitions/SageReferences.tsx — the Sage reference dialog and feed behind the unified
 // lookup register for requisition numbers already issued by Sage X3. Four
 // inputs only (requester, items/reason, Sage number, signed marker). The
 // signed marker is the clerk's observation, not a signature or a procurement
-// status. Existing requisitions are untouched by this tab.
+// status. Listed beside requisitions in the one unified register.
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { toast } from 'sonner';
-import { Button, Checkbox, DataRegion, EmptyState, Field, FormDialog, IconButton, Input, PersonPicker, SearchField, StatusBadge, Textarea, deriveDataStatus, isTransientStatus } from '@/components/ui-system';
+import { Checkbox, Field, FormDialog, Input, PersonPicker, Textarea } from '@/components/ui-system';
 import { api } from '@/lib/apiClient';
 import { useApiList } from '@/lib/useApiList';
-import { formatDate } from '@/lib/format';
 import type { EmployeeLookup } from '@/hooks/useLookups';
 
 export interface SageReference {
@@ -39,7 +38,7 @@ const fromBackend = (d: Record<string, unknown>): SageReference => ({
   updatedAt: String(d.updated_at ?? ''),
 });
 
-async function copyText(text: string, done: string) {
+export async function copyText(text: string, done: string) {
   try { await navigator.clipboard.writeText(text); toast.success(done); }
   catch { toast.error('Copy did not work in this browser. Select the number and copy it by hand.'); }
 }
@@ -47,7 +46,7 @@ async function copyText(text: string, done: string) {
 type SageForm = { person: EmployeeLookup | null; personName: string; itemsText: string; sageNumber: string; signed: boolean };
 const emptySageForm = (): SageForm => ({ person: null, personName: '', itemsText: '', sageNumber: '', signed: false });
 
-function SageDialog({ record, open, onOpenChange, onSaved }: { record?: SageReference; open: boolean; onOpenChange: (o: boolean) => void; onSaved: () => void }) {
+export function SageDialog({ record, open, onOpenChange, onSaved }: { record?: SageReference; open: boolean; onOpenChange: (o: boolean) => void; onSaved: () => void }) {
   const [form, setForm] = useState<SageForm>(emptySageForm);
   const [touched, setTouched] = useState(false);
   const [dupName, setDupName] = useState<string | null>(null);
@@ -99,71 +98,14 @@ function SageDialog({ record, open, onOpenChange, onSaved }: { record?: SageRefe
   );
 }
 
-export function SageReferences() {
-  const list = useApiList<Record<string, unknown>, SageReference>('/api/requisitions/sage-references', fromBackend);
-  const [search, setSearch] = useState('');
-  const [signedOnly, setSignedOnly] = useState<'all' | 'signed' | 'not'>('all');
-  const [editing, setEditing] = useState<SageReference | undefined>();
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [busyId, setBusyId] = useState<string | null>(null);
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return list.items.filter(r => (signedOnly === 'all' || (signedOnly === 'signed') === r.signed)
-      && (!q || r.requesterName.toLowerCase().includes(q) || r.requesterEmployeeId.toLowerCase().includes(q) || r.sageNumber.toLowerCase().includes(q) || r.itemsText.toLowerCase().includes(q)));
-  }, [list.items, search, signedOnly]);
 
-  const status = deriveDataStatus({ loaded: list.loaded, loading: list.loading, error: list.error, errorStatus: list.errorStatus, count: filtered.length, transient: isTransientStatus(list.errorStatus) });
+/** The WhatsApp-ready message for a Sage reference, shared by the register row's share action. */
+export function sageShareMessage(r: SageReference): string {
+  return `Hi ${r.requesterName}, your Sage requisition number for ${r.itemsText} is ${r.sageNumber}. ${r.signed ? 'It has been signed.' : 'It is not signed yet.'}`;
+}
 
-  const toggleSigned = async (r: SageReference) => {
-    setBusyId(r.id);
-    try {
-      await api.patch(`/api/requisitions/sage-references/${r.id}`, { signed: !r.signed, expected_updated_at: r.updatedAt || undefined });
-      toast.success(r.signed ? 'Marked as not signed.' : 'Marked as signed.');
-      await list.refetch();
-    } catch (e) { toast.error(e instanceof Error ? e.message : 'The signed marker could not be saved.'); }
-    finally { setBusyId(null); }
-  };
-
-  const share = (r: SageReference) => copyText(
-    `Hi ${r.requesterName}, your Sage requisition number for ${r.itemsText} is ${r.sageNumber}. ${r.signed ? 'It has been signed.' : 'It is not signed yet.'}`,
-    'Message copied. Paste it to the requester.',
-  );
-
-  return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <SearchField value={search} onValueChange={setSearch} placeholder="Search requester, number, Sage number or items" wrapperClassName="min-w-56 max-w-sm flex-1 max-md:max-w-none max-md:basis-full" />
-        <div className="flex gap-1" role="group" aria-label="Signed filter">
-          {([['all', 'All'], ['not', 'Not signed'], ['signed', 'Signed']] as const).map(([v, label]) => (
-            <Button key={v} size="sm" variant={signedOnly === v ? 'primary' : 'secondary'} aria-pressed={signedOnly === v} onClick={() => setSignedOnly(v)}>{label}</Button>
-          ))}
-        </div>
-        <span className="flex-1" />
-        <Button variant="primary" icon="plus" onClick={() => { setEditing(undefined); setDialogOpen(true); }}>New reference</Button>
-      </div>
-      <DataRegion status={status} subject="Sage references" error={list.error} onRetry={() => list.refetch()}
-        empty={<EmptyState icon="search" title={search || signedOnly !== 'all' ? 'No Sage references match' : 'No Sage references yet'} description={search || signedOnly !== 'all' ? 'Try a different search.' : 'Save the first Sage number so it can be found again.'} action={<Button variant="primary" icon="plus" onClick={() => { setEditing(undefined); setDialogOpen(true); }}>New reference</Button>} />}>
-        <ul className="flex flex-col divide-y divide-line rounded-card border border-line bg-surface">
-          {filtered.map(r => (
-            <li key={r.id} className="flex flex-col gap-2 p-3 sm:flex-row sm:items-center sm:gap-3">
-              <div className="min-w-0 flex-1">
-                <p className="font-sans text-body font-medium text-ink">{r.requesterName}{r.requesterEmployeeId && <span className="ml-2 text-ink-muted tabular">{r.requesterEmployeeId}</span>}</p>
-                <p className="truncate font-sans text-body-sm text-ink-muted" title={r.itemsText}>{r.itemsText}</p>
-                <p className="font-sans text-caption text-ink-muted">{formatDate(r.createdAt.slice(0, 10))}{r.requesterSection ? ` · ${r.requesterSection}` : ''}</p>
-              </div>
-              <button type="button" className="focus-ring shrink-0 rounded-control bg-surface-subtle px-3 py-2 text-left font-sans text-body font-semibold tabular text-ink" title="Copy the Sage number" onClick={() => void copyText(r.sageNumber, 'Sage number copied.')}>{r.sageNumber}</button>
-              <StatusBadge tone={r.signed ? 'success' : 'warning'}>{r.signed ? 'Signed' : 'Not signed'}</StatusBadge>
-              <div className="flex shrink-0 items-center gap-1">
-                <Button size="sm" variant="secondary" disabled={busyId === r.id} onClick={() => void toggleSigned(r)}>{r.signed ? 'Mark not signed' : 'Mark signed'}</Button>
-                <IconButton icon="submitted" variant="ghost" label={`Copy a message for ${r.requesterName}`} onClick={() => void share(r)} />
-                <IconButton icon="edit" variant="ghost" label={`Edit Sage reference ${r.sageNumber}`} onClick={() => { setEditing(r); setDialogOpen(true); }} />
-              </div>
-            </li>
-          ))}
-        </ul>
-      </DataRegion>
-      <SageDialog record={editing} open={dialogOpen} onOpenChange={setDialogOpen} onSaved={() => list.refetch()} />
-    </div>
-  );
+/** The Sage references feed for the unified Requisitions register. */
+export function useSageReferences() {
+  return useApiList<Record<string, unknown>, SageReference>('/api/requisitions/sage-references', fromBackend);
 }
