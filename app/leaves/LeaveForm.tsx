@@ -20,8 +20,8 @@ import { dialogKey, useResetOnOpen } from '@/lib/useResetOnOpen';
 const COMMON_REASONS = ['Annual leave', 'Sick leave', 'Family emergency', 'Medical appointment', 'Personal reasons', 'Bereavement', 'Study leave', 'Maternity leave', 'Paternity leave', 'Unpaid leave'];
 const TYPE_OPTIONS = Object.entries(LEAVE_TYPES).map(([value, t]) => ({ value, label: t.name }));
 type Form = Partial<Leave>;
-const blank = (): Form => ({ employee_id: '', employee_name: '', position: '', leave_type: 'annual', start_date: '', end_date: '', reason: defaultReasonFor('annual'), contact_number: '', emergency_contact: '', handover_to: '', department: '', manager_name: '', exclude_weekends_holidays: true });
-const fromLeave = (l: Leave): Form => ({ employee_id: l.employee_id, employee_name: l.employee_name, position: l.position || '', leave_type: l.leave_type || 'annual', start_date: l.start_date, end_date: l.end_date, reason: l.reason || '', contact_number: l.contact_number || '', emergency_contact: l.emergency_contact || '', handover_to: l.handover_to || '', department: l.department || '', manager_name: l.manager_name || '', exclude_weekends_holidays: l.exclude_weekends_holidays ?? false });
+const blank = (): Form => ({ employee_id: '', employee_name: '', position: '', leave_type: 'annual', start_date: '', end_date: '', reason: defaultReasonFor('annual'), contact_number: '', emergency_contact: '', handover_to: '', department: '', manager_name: '', exclude_weekends_holidays: false });
+const fromLeave = (l: Leave): Form => ({ employee_id: l.employee_id, employee_db_id: l.employee_db_id ?? null, employee_name: l.employee_name, position: l.position || '', leave_type: l.leave_type || 'annual', start_date: l.start_date, end_date: l.end_date, reason: l.reason || '', contact_number: l.contact_number || '', emergency_contact: l.emergency_contact || '', handover_to: l.handover_to || '', department: l.department || '', manager_name: l.manager_name || '', exclude_weekends_holidays: l.exclude_weekends_holidays ?? false });
 const nameOf = (e: EmployeeLookup) => (e.name as string) || e.full_name || `${e.first_name || ''} ${e.last_name || ''}`.trim() || `Employee ${e.id}`;
 
 export function LeaveForm({ open, leave, leaves, onOpenChange, onSave }: {
@@ -39,11 +39,13 @@ export function LeaveForm({ open, leave, leaves, onOpenChange, onSave }: {
 
   const pick = (e: EmployeeLookup | null) => {
     if (!e) return;
-    // Only a proper employee (mine) number is carried onto the leave; a register row without one
-    // leaves the ID blank (never the register row's internal id) and the save below refuses.
+    // A proper employee (mine) number is carried onto the leave; a register row without one
+    // yet keeps the ID blank and is identified by its stable register link (employee_db_id)
+    // instead — the row id is never stored as if it were a mine number.
     const properId = String(e.employee_id ?? '').trim();
+    const registerId = typeof e.id === 'number' ? e.id : /^\d+$/.test(String(e.id ?? '')) ? Number(e.id) : undefined;
     set({
-      employee_id: /^\.+$/.test(properId) ? '' : properId, employee_name: nameOf(e),
+      employee_id: /^\.+$/.test(properId) ? '' : properId, employee_db_id: registerId ?? null, employee_name: nameOf(e),
       position: normalizeDesignation(e.designation as string) || (e.designation as string) || '',
       contact_number: primaryContactPhone(e.phone as string) || '',
       manager_name: (e.supervisor as string) || (e.manager_name as string) || '', department: e.department || '',
@@ -53,15 +55,11 @@ export function LeaveForm({ open, leave, leaves, onOpenChange, onSave }: {
   const exclude = form.exclude_weekends_holidays ?? false;
   const counted = calcLeaveDays(form.start_date, form.end_date, { excludeWeekendsAndHolidays: exclude });
   const calendar = calcCalendarLeaveDays(form.start_date, form.end_date);
-  const overlap = useMemo(() => overlappingLeave(leaves, form.employee_id, form.start_date, form.end_date, leave?.id), [leaves, form.employee_id, form.start_date, form.end_date, leave?.id]);
+  const overlap = useMemo(() => overlappingLeave(leaves, form.employee_id, form.start_date, form.end_date, leave?.id, form.employee_db_id), [leaves, form.employee_id, form.employee_db_id, form.start_date, form.end_date, leave?.id]);
   // Contact feedback matches the server verdicts — malformed new input is
   // rejected with a field error naming the number.
   const phoneError = verifyPhoneField(form.contact_number).error;
-  const employeeError = !form.employee_name?.trim()
-    ? 'Choose the employee.'
-    : !form.employee_id?.trim()
-      ? 'This person has no employee number on the register yet.'
-      : undefined;
+  const employeeError = !form.employee_name?.trim() ? 'Choose the employee.' : undefined;
   const bad = {
     employee: !!employeeError, start: !form.start_date, end: !form.end_date,
     order: !!form.start_date && !!form.end_date && form.end_date < form.start_date,
@@ -95,7 +93,7 @@ export function LeaveForm({ open, leave, leaves, onOpenChange, onSave }: {
         {form.employee_name && (
           <dl className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-control bg-surface-subtle p-3 sm:grid-cols-4" aria-label="Employee details">
             {[['Employee ID', form.employee_id], ['Position', form.position], ['Department', form.department], ['Supervisor', form.manager_name]].map(([l, v]) => (
-              <div key={l}><dt className="font-sans text-caption text-ink-muted">{l}</dt><dd className="font-sans text-body-sm text-ink [overflow-wrap:anywhere]">{l === 'Employee ID' ? (v || '') : (v || <span className="italic text-ink-muted">Not recorded</span>)}</dd></div>
+              <div key={l}><dt className="font-sans text-caption text-ink-muted">{l}</dt><dd className="font-sans text-body-sm text-ink [overflow-wrap:anywhere]">{v || <span className="italic text-ink-muted">Not recorded</span>}</dd></div>
             ))}
           </dl>
         )}

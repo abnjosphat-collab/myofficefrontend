@@ -18,6 +18,8 @@ export interface EmployeeSearchResult {
 export interface Leave {
   id: string;
   employee_id: string;
+  /** Stable register link; the person's identity when no mine number has been issued yet (employee_id blank). */
+  employee_db_id?: number | null;
   employee_name: string;
   position: string;
   leave_type: string;

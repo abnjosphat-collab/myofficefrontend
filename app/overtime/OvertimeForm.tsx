@@ -33,6 +33,11 @@ export function blankForm(): OTForm {
   const holiday = overtimeDefaultsForPublicHoliday(base.date);
   return holiday ? { ...base, ...holiday } : base;
 }
+// Copy-for-another-employee: the same job, date, times and reason, with the person cleared
+// so whoever actually worked alongside picks from the register (position/phone follow the pick).
+const copyFromRecord = (r: OTRecord): OTForm => ({
+  ...fromRecord(r), employee_name: '', employee_id: '', employee_db_id: undefined, position: '', contact_number: '',
+});
 const fromRecord = (r: OTRecord): OTForm => ({
   employee_name: r.employee_name, employee_id: r.employee_id, employee_db_id: r.employee_db_id, position: r.position, department: r.department || '', cost_centre: overtimeCostCentre(r), overtime_type: r.overtime_type,
   // An old record with no classification stays unclassified: saving an unrelated edit must not stamp a guessed value on it.
@@ -46,17 +51,20 @@ function Choice({ label, children }: { label: string; children: React.ReactNode 
   return <div className="flex flex-col gap-1.5"><span className="font-sans text-label font-medium text-ink">{label}</span>{children}</div>;
 }
 
-export function OvertimeForm({ open, record, records, onOpenChange, onSave }: {
+export function OvertimeForm({ open, record, records, onOpenChange, onSave, copyFrom }: {
   open: boolean; record: OTRecord | null; records: OTRecord[]; onOpenChange: (open: boolean) => void; onSave: (payload: Record<string, unknown>, id?: number | string) => Promise<void>;
+  /** An existing entry to mirror for a different person who worked the same job: creates a NEW entry, never edits this one. */
+  copyFrom?: OTRecord | null;
 }) {
   const [form, setForm] = useState<OTForm>(blankForm);
   const [useHours, setUseHours] = useState(false);
   const [used, setUsed] = useState<SpareUsedEntry[]>([]);
   const [touched, setTouched] = useState(false);
-  useResetOnOpen(dialogKey(open, record?.id), () => {
-    setTouched(false); setForm(record ? fromRecord(record) : blankForm()); setUsed(record?.spares_used || []);
+  useResetOnOpen(dialogKey(open, copyFrom ? `copy-${copyFrom.id}` : record?.id), () => {
+    const source = record ?? copyFrom;
+    setTouched(false); setForm(record ? fromRecord(record) : copyFrom ? copyFromRecord(copyFrom) : blankForm()); setUsed(source?.spares_used || []);
     // A record with a stored hours value and no times was entered the fast way: reopen it that way.
-    setUseHours(!!record && !record.start_time && record.hours != null);
+    setUseHours(!!source && !source.start_time && source.hours != null);
   });
   const editing = !!record;
   const set = (patch: Partial<OTForm>) => setForm(f => ({ ...f, ...patch }));
@@ -94,7 +102,7 @@ export function OvertimeForm({ open, record, records, onOpenChange, onSave }: {
   };
 
   return (
-    <FormDialog open={open} onOpenChange={onOpenChange} size="lg" title={editing ? 'Edit overtime request' : 'New overtime request'} description={editing ? `${record.employee_name}, ${fmtDate(record.date)}` : 'Employee, date and time are required.'} submitLabel={editing ? 'Save changes' : 'Submit request'} onSubmit={submit} zoomId={editing ? undefined : 'overtime:new'}>
+    <FormDialog open={open} onOpenChange={onOpenChange} size="lg" title={editing ? 'Edit overtime request' : copyFrom ? 'Copy overtime for another employee' : 'New overtime request'} description={editing ? `${record.employee_name}, ${fmtDate(record.date)}` : copyFrom ? `Same job, date and time as ${copyFrom.employee_name} on ${fmtDate(copyFrom.date)} — choose the other person.` : 'Employee, date and time are required.'} submitLabel={editing ? 'Save changes' : 'Submit request'} onSubmit={submit} zoomId={editing || copyFrom ? undefined : 'overtime:new'}>
       <div className="flex flex-col gap-5">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Pick an employee" optional description="Fills the name, ID, position and phone." className="sm:col-span-2">

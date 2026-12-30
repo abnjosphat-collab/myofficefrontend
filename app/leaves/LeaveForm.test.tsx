@@ -46,19 +46,28 @@ describe('LeaveForm contact verdict', () => {
 });
 
 describe('LeaveForm employee number', () => {
-  it('shows a blank Employee ID and refuses the save when the register row has no proper number', async () => {
+  it('records leave for a person with no mine number yet, identified by the register link', async () => {
     const user = userEvent.setup();
     const onSave = vi.fn(async () => {});
-    const noNumber = { ...base, employee_id: '' };
+    const noNumber = { ...base, employee_id: '', employee_db_id: 42 };
     render(
       <ConfirmProvider>
         <LeaveForm open leave={noNumber} leaves={[base]} onOpenChange={() => {}} onSave={onSave} />
       </ConfirmProvider>,
     );
-    expect(screen.getByText('Employee ID').closest('div')?.querySelector('dd')?.textContent).toBe('');
+    expect(screen.getByText('Employee ID').closest('div')?.querySelector('dd')?.textContent).toBe('Not recorded');
     await user.click(screen.getByRole('button', { name: 'Update request' }));
-    expect(await screen.findByText('This person has no employee number on the register yet.')).toBeInTheDocument();
-    expect(onSave).not.toHaveBeenCalled();
+    expect(onSave).toHaveBeenCalledOnce();
+    expect(onSave).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ employee_id: '', employee_db_id: 42 }));
+  });
+
+  it('starts a new request with Count working days only unticked', () => {
+    render(
+      <ConfirmProvider>
+        <LeaveForm open leave={null} leaves={[]} onOpenChange={() => {}} onSave={async () => {}} />
+      </ConfirmProvider>,
+    );
+    expect(screen.getByRole('checkbox', { name: /Count working days only/ })).not.toBeChecked();
   });
 });
 

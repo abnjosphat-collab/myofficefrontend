@@ -64,7 +64,7 @@ function OvertimeContent() {
   const order: 'asc' | 'desc' = sort?.id === 'date' && sort.direction === 'asc' ? 'asc' : 'desc';
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(50);
-  const [formFor, setFormFor] = useState<{ record: OTRecord | null } | null>(null);
+  const [formFor, setFormFor] = useState<{ record: OTRecord | null; copyOf?: OTRecord | null } | null>(null);
   const [bulkOpen, setBulkOpen] = useState(false);
   const [bulkEditOpen, setBulkEditOpen] = useState(false);
   const [viewingId, setViewingId] = useState<string | null>(null);
@@ -435,9 +435,9 @@ function OvertimeContent() {
         </TabsContent>
       </Tabs>
 
-      <OvertimeDetail record={viewing} takenLeave={takenLeave} onClose={() => setViewingId(null)} onEdit={r => { setViewingId(null); setFormFor({ record: r }); }} onDelete={remove} onApprove={r => openGate('approve', [r])} onReject={r => openGate('reject', [r])} onTakeAsLeave={r => setTakeFor(r)} onCancelRequest={cancelRequest} />
+      <OvertimeDetail record={viewing} takenLeave={takenLeave} onClose={() => setViewingId(null)} onEdit={r => { setViewingId(null); setFormFor({ record: r }); }} onDelete={remove} onApprove={r => openGate('approve', [r])} onReject={r => openGate('reject', [r])} onTakeAsLeave={r => setTakeFor(r)} onCancelRequest={cancelRequest} onCopy={r => { setViewingId(null); setFormFor({ record: null, copyOf: r }); }} />
       <TakeLieuLeaveDialog record={takeFor} open={!!takeFor} onOpenChange={o => { if (!o) setTakeFor(null); }} onTaken={taken} />
-      <OvertimeForm open={!!formFor} record={formFor?.record ?? null} records={records} onOpenChange={o => { if (!o) setFormFor(null); }} onSave={save} />
+      <OvertimeForm open={!!formFor} record={formFor?.record ?? null} copyFrom={formFor?.copyOf ?? null} records={records} onOpenChange={o => { if (!o) setFormFor(null); }} onSave={save} />
       <BulkOvertimeForm open={bulkOpen} initial={people} records={records} onOpenChange={setBulkOpen} onCreated={(saved, unconfirmed) => {
         list.commitItems(prev => saved.reduce((all, row) => mergeConfirmedOT(all, row), prev));
         if (unconfirmed) void list.refetch();
