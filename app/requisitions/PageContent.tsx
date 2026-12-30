@@ -286,7 +286,7 @@ function RequisitionsContent() {
   const REGISTER_COLUMNS: Column<UnifiedRow>[] = [
     { id: 'requester', header: 'Requester', sortable: true, sticky: true, cell: r => r.kind === 'requisition'
       ? r.req.requester
-      : <span>{r.ref.requesterName}{r.ref.requesterEmployeeId && <span className="ml-2 tabular text-ink-muted">{r.ref.requesterEmployeeId}</span>}</span> },
+      : <span className="flex flex-col"><span>{r.ref.requesterName}{r.ref.requesterEmployeeId && <span className="ml-2 tabular text-ink-muted">{r.ref.requesterEmployeeId}</span>}</span><span className="max-w-64 truncate text-caption text-ink-muted" title={r.ref.itemsText}>{r.ref.itemsText}</span></span> },
     { id: 'date', header: 'Date and time', sortable: true, hideBelow: 'md', cell: r => {
       const when = r.kind === 'requisition' ? (r.req.createdAt || r.req.date) : r.ref.createdAt;
       return <span className="whitespace-nowrap tabular">{formatDate(when.slice(0, 10))}{when.length > 10 ? ` ${when.slice(11, 16)}` : ''}</span>;
