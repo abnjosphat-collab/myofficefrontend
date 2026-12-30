@@ -14,10 +14,35 @@ function setup(entries: OrderListEntry[]) {
   const props = {
     onIssue: vi.fn(), onMarkIssued: vi.fn(), onToggleFollowUp: vi.fn(), onUnorder: vi.fn(),
     onGenerateCollectionSlip: vi.fn(), onGenerateIssuedSlip: vi.fn(), onAdjustSlipDate: vi.fn(), onGoToOrder: vi.fn(),
+    onArchiveSlip: vi.fn(), onUnarchiveSlip: vi.fn(),
   };
   render(<ConfirmProvider><OrderedView entries={entries} {...props} /></ConfirmProvider>);
   return props;
 }
+
+describe('OrderedView slip archiving', () => {
+  const finished = () => entry('a', { slip_id: '1', slipped_at: '2026-12-21T08:00:00', issued_at: '2026-12-22' });
+
+  it('archives a fully issued collection slip after confirming', async () => {
+    const user = userEvent.setup();
+    const { onArchiveSlip } = setup([finished()]);
+    await user.click(screen.getByRole('button', { name: /^Archive$/ }));
+    await user.click(await screen.findByRole('button', { name: /^Archive slip$/ }));
+    expect(onArchiveSlip).toHaveBeenCalledWith('collection', ['a']);
+  });
+
+  it('keeps an archived slip out of the active list, printable and unarchivable from the archive', async () => {
+    const user = userEvent.setup();
+    const { onUnarchiveSlip } = setup([entry('a', { slip_id: '1', slipped_at: '2026-12-21T08:00:00', issued_at: '2026-12-22', archived_at: '2026-12-23T09:00:00' })]);
+    expect(screen.getByText(/Archived slips/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Archive$/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^View slip$/ })).toBeNull();
+    await user.click(screen.getByRole('button', { name: /Show archived slips/ }));
+    expect(screen.getByRole('button', { name: /^View slip$/ })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^Unarchive$/ }));
+    expect(onUnarchiveSlip).toHaveBeenCalledWith('collection', ['a']);
+  });
+});
 
 describe('OrderedView', () => {
   it('shows the empty state pointing back at To order', () => {

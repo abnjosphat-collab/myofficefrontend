@@ -162,6 +162,10 @@ export interface OrderListEntry {
   slipped_at?: string | null;
   issued_slip_id?: string | null;
   issued_slipped_at?: string | null;
+  /** When the line's finished collection slip was archived off the Ordered list; absent until archived. */
+  archived_at?: string | null;
+  /** When the line's issued slip was archived off the Ordered list; absent until archived. */
+  issued_archived_at?: string | null;
   /** Clerk flagged this line to chase whether the person actually got the item; cleared when stamped issued. */
   follow_up?: boolean;
 }

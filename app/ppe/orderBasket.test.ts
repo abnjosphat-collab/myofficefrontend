@@ -242,6 +242,23 @@ describe('orderStages', () => {
     expect(s.issuedSlips).toHaveLength(1);
     expect(s.issuedSlips[0].slipId).toBe('ISS-20261019-1');
     expect(s.issuedSlips[0].entries.map(e => e.record_id)).toEqual(['d']);
+    expect(s.archivedCollectionSlips).toEqual([]);
+    expect(s.archivedIssuedSlips).toEqual([]);
+  });
+
+  it('moves a fully archive-stamped slip out of the active lists, per slip kind', () => {
+    const entries = [
+      line('a', { ordered_at: '2026-10-18', slip_id: 'SLIP-1', slipped_at: '2026-10-19T08:00:00Z', issued_at: '2026-10-19', issued_slip_id: 'ISS-1', issued_slipped_at: '2026-10-19T09:00:00Z', archived_at: '2026-10-25T10:00:00Z', issued_archived_at: '2026-10-25T10:00:00Z' }),
+      line('b', { ordered_at: '2026-10-18', slip_id: 'SLIP-2', slipped_at: '2026-10-19T08:00:00Z', issued_at: '2026-10-19' }),
+      // A partly stamped collection slip stays active: archiving is whole-slip only.
+      line('c', { ordered_at: '2026-10-18', slip_id: 'SLIP-2', slipped_at: '2026-10-19T08:00:00Z', issued_at: '2026-10-19', archived_at: '2026-10-25T10:00:00Z' }),
+    ];
+    const s = orderStages(entries);
+    expect(s.collectionSlips.map(x => x.slipId)).toEqual(['SLIP-2']);
+    expect(s.issuedSlips).toEqual([]);
+    expect(s.archivedCollectionSlips.map(x => x.slipId)).toEqual(['SLIP-1']);
+    expect(s.archivedIssuedSlips.map(x => x.slipId)).toEqual(['ISS-1']);
+    expect(s.archivedCollectionSlips[0].entries.map(e => e.record_id)).toEqual(['a']);
   });
 
   it('numbers the next slips simply, continuing after every slip already issued', () => {

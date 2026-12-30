@@ -6,7 +6,7 @@ import { PersonNameInput } from '@/components/ui-system';
 import { toast } from 'sonner';
 import { AppShell } from '@/components/app-shell';
 import { useAuth } from '@/lib/auth-context';
-import { Button, ChartPanel, DataRegion, DataTable, Dialog, Distribution, EmptyState, Field, FormDialog, IconButton, Input, MetricGrid, MetricTile, PageHeader, SearchField, Select, StatusBadge, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, Toolbar, UpdatedCaption, deriveDataStatus, isTransientStatus, sortRows, type Column, type IconMeaning, type SortState, type Tone, FilterField, Fact, FactList, DetailActions, RowActions, ZoomLink, BulkBar, useBulkSelection, rowId } from '@/components/ui-system';
+import { Button, ChartPanel, DataRegion, DataTable, Dialog, Distribution, EmptyState, Field, FormDialog, IconButton, Input, MetricGrid, MetricTile, Notice, PageHeader, SearchField, Segmented, Select, StatusBadge, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, Toolbar, UpdatedCaption, deriveDataStatus, isTransientStatus, sortRows, type Column, type IconMeaning, type SortState, type Tone, FilterField, Fact, FactList, DetailActions, RowActions, ZoomLink, BulkBar, useBulkSelection } from '@/components/ui-system';
 import { useBulkDelete } from '@/lib/useBulkDelete';
 import { DownloadButton, type DLColumn } from '@/components/shared/DownloadButton';
 import { SuggestField } from '@/components/shared/SuggestField';
@@ -18,8 +18,9 @@ import { formatDate } from '@/lib/format';
 import { formatCurrency } from '@/components/shared/utils';
 import type { Requisition, RequisitionItem } from './types';
 import { apiCreate, apiDelete, apiUpdate, useRequisitionsData } from './useRequisitionsData';
-import { SageReferences } from './SageReferences';
-import { itemTotal } from './calcRequisitions';
+import { api } from '@/lib/apiClient';
+import { SageDialog, copyText, sageShareMessage, useSageReferences, type SageReference } from './SageReferences';
+import { itemTotal, unifiedRegisterRows, unifiedRowId, type RegisterKindFilter, type UnifiedRow } from './calcRequisitions';
 import { exportStatusColor, priorityTone, statusTone } from '@/lib/status';
 import { useConfirmDelete } from '@/lib/useConfirmDelete';
 import { SectionBadge } from '@/components/shared/SectionBadge';
@@ -195,7 +196,12 @@ function RequisitionsContent() {
   const confirmDelete = useConfirmDelete();
   const { scope } = useAuth();
   const { reqs, loading, loaded, error, errorStatus, updatedAt, refetch } = useRequisitionsData();
-  const [tab, setTab] = useState('records');
+  const sageList = useSageReferences();
+  const [tab, setTab] = useState('register');
+  const [kindF, setKindF] = useState<RegisterKindFilter>('all');
+  const [sageEditing, setSageEditing] = useState<SageReference | undefined>();
+  const [sageDialogOpen, setSageDialogOpen] = useState(false);
+  const [sageBusyId, setSageBusyId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [statusF, setStatusF] = useState(ALL);
   const [priorityF, setPriorityF] = useState(ALL);
@@ -215,51 +221,91 @@ function RequisitionsContent() {
       && (!dateFrom || r.date >= dateFrom) && (!dateTo || r.date <= dateTo)
       && (!q || r.requester.toLowerCase().includes(q) || r.requisitionNumber.toLowerCase().includes(q) || r.required_for.toLowerCase().includes(q) || r.items.some(i => i.description.toLowerCase().includes(q))));
   }, [reqs, statusF, priorityF, effSection, dateFrom, dateTo, search]);
-  const rows = useMemo(() => sortRows(filtered, sort, (r, id) => (id === 'cost' ? String(Math.round(itemTotal(r.items) * 100)).padStart(14, '0') : String(r[id as keyof Requisition] ?? '').toLowerCase())), [filtered, sort]);
-  const bulk = useBulkSelection(reqs, filtered, rowId);
+  const reqFiltersActive = statusF !== ALL || priorityF !== ALL || sectionF !== ALL || !!dateFrom || !!dateTo;
+  const unified = useMemo(() => unifiedRegisterRows(filtered, sageList.items, kindF, search, reqFiltersActive), [filtered, sageList.items, kindF, search, reqFiltersActive]);
+  const rows = useMemo(() => sortRows(unified, sort, (r, id) => {
+    if (id === 'kind') return r.kind;
+    if (id === 'number') return (r.kind === 'requisition' ? r.req.requisitionNumber : r.ref.sageNumber).toLowerCase();
+    if (id === 'requester') return (r.kind === 'requisition' ? r.req.requester : r.ref.requesterName).toLowerCase();
+    if (id === 'date') return r.kind === 'requisition' ? r.req.date : r.ref.createdAt.slice(0, 10);
+    if (id === 'state') return (r.kind === 'requisition' ? r.req.status : r.ref.signed ? 'Signed' : 'Not signed').toLowerCase();
+    if (id === 'value') return r.kind === 'requisition' ? String(Math.round(itemTotal(r.req.items) * 100)).padStart(14, '0') : '';
+    return '';
+  }), [unified, sort]);
+  const allUnified = useMemo<UnifiedRow[]>(() => [
+    ...reqs.map(req => ({ kind: 'requisition' as const, req })),
+    ...sageList.items.map(ref => ({ kind: 'sage' as const, ref })),
+  ], [reqs, sageList.items]);
+  const bulk = useBulkSelection(allUnified, unified, unifiedRowId);
   const { confirmBulkDelete, deleting } = useBulkDelete();
-  const removeMany = () => void confirmBulkDelete({
-    title: `Delete ${bulk.chosen.length} ${bulk.chosen.length === 1 ? 'requisition' : 'requisitions'}?`,
-    message: 'They go to Recently deleted, where a manager can put each one back exactly as it was.',
-    ids: bulk.chosen.map(r => r.id), run: id => apiDelete(String(id)), singular: 'requisition', plural: 'requisitions',
-    after: async () => { bulk.clear(); await refetch(); },
-  });
-  const listCalm = JSON.stringify([search, effSection, statusF, priorityF, dateFrom, dateTo, sort, tab]);
+  const chosenReqs = bulk.chosen.filter((r): r is Extract<UnifiedRow, { kind: 'requisition' }> => r.kind === 'requisition');
+  const removeMany = () => {
+    if (chosenReqs.length === 0) { toast.info('Select at least one requisition to delete. Sage references are deleted one by one.'); return; }
+    const sageChosen = bulk.chosen.length - chosenReqs.length;
+    void confirmBulkDelete({
+      title: `Delete ${chosenReqs.length} ${chosenReqs.length === 1 ? 'requisition' : 'requisitions'}?`,
+      message: `They go to Recently deleted, where a manager can put each one back exactly as it was.${sageChosen > 0 ? ` The ${sageChosen} selected Sage ${sageChosen === 1 ? 'reference is' : 'references are'} kept — delete those one by one.` : ''}`,
+      ids: chosenReqs.map(r => r.req.id), run: id => apiDelete(String(id)), singular: 'requisition', plural: 'requisitions',
+      after: async () => { bulk.clear(); await refetch(); },
+    });
+  };
+  const listCalm = JSON.stringify([search, effSection, statusF, priorityF, dateFrom, dateTo, sort, tab, kindF]);
   const sum = (list: Requisition[]) => list.reduce((s, r) => s + itemTotal(r.items), 0);
   const stats = useMemo(() => ({ total: filtered.length, value: sum(filtered), pending: filtered.filter(r => r.status === 'Pending').length, approved: filtered.filter(r => r.status === 'Approved').length, critical: filtered.filter(r => r.priority === 'Critical').length }), [filtered]);
   const byStatus = STATUSES.map(s => { const l = filtered.filter(r => r.status === s); return { id: s, status: s, count: l.length, value: sum(l) }; }).filter(r => r.count > 0);
   const byPriority = PRIORITIES.map(p => ({ name: p, value: filtered.filter(r => r.priority === p).length })).filter(r => r.value > 0);
   const bySection = SECTIONS.map(s => { const l = filtered.filter(r => r.section === s); return { name: s, value: l.length, cost: sum(l) }; });
 
-  const status = deriveDataStatus({ loaded, loading, error, errorStatus, count: filtered.length, transient: isTransientStatus(errorStatus) });
+  const status = deriveDataStatus({ loaded, loading, error, errorStatus, count: tab === 'analytics' ? filtered.length : unified.length, transient: isTransientStatus(errorStatus) });
   const pending = loading && !loaded;
   const unavailable = !loaded && !loading;
-  const hasFilters = !!search || statusF !== ALL || priorityF !== ALL || sectionF !== ALL || !!dateFrom || !!dateTo;
-  const clearFilters = () => { setSearch(''); setStatusF(ALL); setPriorityF(ALL); setSectionF(ALL); setDateFrom(''); setDateTo(''); };
+  const hasFilters = !!search || kindF !== 'all' || statusF !== ALL || priorityF !== ALL || sectionF !== ALL || !!dateFrom || !!dateTo;
+  const clearFilters = () => { setSearch(''); setKindF('all'); setStatusF(ALL); setPriorityF(ALL); setSectionF(ALL); setDateFrom(''); setDateTo(''); };
 
   const openEditor = (r?: Requisition) => { setViewing(null); setEditing(r); setDialogOpen(true); };
   const remove = async (r: Requisition) => {
     await confirmDelete({ title: `Delete requisition ${r.requisitionNumber}?`, message: 'This cannot be undone. Only managers can delete requisitions.', what: 'The requisition', run: async () => { await apiDelete(r.id); setViewing(null); }, done: 'Requisition deleted.', after: () => refetch() });
   };
+  const openSageEditor = (ref?: SageReference) => { setSageEditing(ref); setSageDialogOpen(true); };
+  const toggleSageSigned = async (ref: SageReference) => {
+    setSageBusyId(ref.id);
+    try {
+      await api.patch(`/api/requisitions/sage-references/${ref.id}`, { signed: !ref.signed, expected_updated_at: ref.updatedAt || undefined });
+      toast.success(ref.signed ? 'Marked as not signed.' : 'Marked as signed.');
+      await sageList.refetch();
+    } catch (e) { toast.error(e instanceof Error ? e.message : 'The signed marker could not be saved.'); }
+    finally { setSageBusyId(null); }
+  };
+  const removeSage = async (ref: SageReference) => {
+    await confirmDelete({ title: `Delete Sage reference ${ref.sageNumber}?`, message: 'This removes the saved Sage number from the register. The requisition in Sage itself is not touched.', what: 'The Sage reference', run: async () => { await api.delete(`/api/requisitions/sage-references/${ref.id}`); }, done: 'Sage reference deleted.', after: () => sageList.refetch() });
+  };
+  const activateRow = (r: UnifiedRow) => { if (r.kind === 'requisition') setViewing(r.req); else openSageEditor(r.ref); };
 
-  const COLUMNS: Column<Requisition>[] = [
-    { id: 'requisitionNumber', header: 'Req #', sortable: true, sticky: true, cell: r => <span className="whitespace-nowrap tabular">{r.requisitionNumber}<span className="ml-2 text-ink-muted">#{r.lineNumber}</span></span> },
-    { id: 'date', header: 'Date', sortable: true, hideBelow: 'md', cell: r => <span className="whitespace-nowrap tabular">{formatDate(r.date)}</span> },
-    { id: 'requester', header: 'Requester', sortable: true, cell: r => r.requester },
-    { id: 'section', header: 'Section', sortable: true, hideBelow: 'lg', cell: r => <SectionBadge section={r.section} /> },
-    { id: 'priority', header: 'Priority', sortable: true, hideBelow: 'md', cell: r => <PriorityTag priority={r.priority} /> },
-    { id: 'status', header: 'Status', sortable: true, cell: r => <StatusTag status={r.status} /> },
-    { id: 'cost', header: 'Cost', sortable: true, numeric: true, cell: r => formatCurrency(itemTotal(r.items)) },
+  const REGISTER_COLUMNS: Column<UnifiedRow>[] = [
+    { id: 'kind', header: 'Kind', sortable: true, cell: r => <StatusBadge tone={r.kind === 'requisition' ? 'info' : 'neutral'}>{r.kind === 'requisition' ? 'Requisition' : 'Sage reference'}</StatusBadge> },
+    { id: 'number', header: 'Number', sortable: true, sticky: true, cell: r => r.kind === 'requisition'
+      ? <span className="whitespace-nowrap tabular">{r.req.requisitionNumber}<span className="ml-2 text-ink-muted">#{r.req.lineNumber}</span></span>
+      : <button type="button" className="focus-ring shrink-0 rounded-control bg-surface-subtle px-3 py-2 text-left font-sans text-body font-semibold tabular text-ink" title="Copy the Sage number" onClick={() => void copyText(r.ref.sageNumber, 'Sage number copied.')}>{r.ref.sageNumber}</button> },
+    { id: 'date', header: 'Date', sortable: true, hideBelow: 'md', cell: r => <span className="whitespace-nowrap tabular">{formatDate((r.kind === 'requisition' ? r.req.date : r.ref.createdAt.slice(0, 10)))}</span> },
+    { id: 'requester', header: 'Requester', sortable: true, cell: r => r.kind === 'requisition' ? r.req.requester : r.ref.requesterName },
+    { id: 'detail', header: 'Detail', hideBelow: 'lg', cell: r => r.kind === 'requisition'
+      ? <span className="flex items-center gap-2"><SectionBadge section={r.req.section} /><PriorityTag priority={r.req.priority} /></span>
+      : <span className="block max-w-72 truncate" title={r.ref.itemsText}>{r.ref.itemsText}</span> },
+    { id: 'state', header: 'State', sortable: true, cell: r => r.kind === 'requisition'
+      ? <StatusTag status={r.req.status} />
+      : <StatusBadge tone={r.ref.signed ? 'success' : 'warning'}>{r.ref.signed ? 'Signed' : 'Not signed'}</StatusBadge> },
+    { id: 'value', header: 'Value', sortable: true, numeric: true, cell: r => r.kind === 'requisition' ? formatCurrency(itemTotal(r.req.items)) : <span className="text-ink-muted">—</span> },
   ];
 
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
         title="Requisitions"
-        description={scope ? `Raise, track and approve purchase requests. \u2014 showing ${scope} only.` : 'Raise, track and approve purchase requests.'}
+        description={scope ? `Purchase requests and the Sage numbers already issued for them. \u2014 showing ${scope} only.` : 'Purchase requests and the Sage numbers already issued for them.'}
         actions={(
           <>
             <ZoomLink zoomId="requisitions:new" className="inline-block"><Button variant="primary" icon="plus" disabled={unavailable} onClick={() => openEditor()}>New requisition</Button></ZoomLink>
+            <Button variant="secondary" icon="copy" disabled={!sageList.loaded} onClick={() => openSageEditor()}>New reference</Button>
           </>
         )}
       />
@@ -294,42 +340,53 @@ function RequisitionsContent() {
         )}
       >
         <SearchField value={search} onValueChange={setSearch} placeholder="Search requester, number, asset or item" wrapperClassName="min-w-56 max-w-sm flex-1 max-md:max-w-none max-md:basis-full" />
+        <Segmented<RegisterKindFilter> label="Kind" value={kindF} onValueChange={setKindF} options={[{ value: 'all', label: 'All' }, { value: 'requisition', label: 'Requisitions' }, { value: 'sage', label: 'Sage references' }]} />
         <Select className="w-40" aria-label="Filter by status" value={statusF} onValueChange={setStatusF} options={[{ value: ALL, label: 'All statuses' }, ...STATUSES.map(s => ({ value: s, label: s }))]} />
         <Select className="w-40" aria-label="Filter by priority" value={priorityF} onValueChange={setPriorityF} options={[{ value: ALL, label: 'All priorities' }, ...PRIORITIES.map(p => ({ value: p, label: p }))]} />
       </Toolbar>
 
-      <BulkBar {...bulk.bar} actions={<><DownloadButton size="sm" label="Download selected" data={bulk.chosen} columns={EXPORT_COLUMNS} filename={exportFilename('Purchase_Requisitions')} title="Purchase Requisitions" statusColumn="status" statusColor={(_v, row) => exportStatusColor(String(row.status))} /><Button size="sm" variant="danger" icon="delete" pending={deleting} onClick={removeMany}>Delete selected</Button></>} />
+      <BulkBar {...bulk.bar} actions={<><DownloadButton size="sm" label="Download selected" data={chosenReqs.map(r => r.req)} columns={EXPORT_COLUMNS} filename={exportFilename('Purchase_Requisitions')} title="Purchase Requisitions" statusColumn="status" statusColor={(_v, row) => exportStatusColor(String(row.status))} /><Button size="sm" variant="danger" icon="delete" pending={deleting} onClick={removeMany}>Delete selected</Button></>} />
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList aria-label="Requisition views">
-          <TabsTrigger value="records" icon="requisition">Requisitions</TabsTrigger>
-          <TabsTrigger value="sage" icon="copy">Sage references</TabsTrigger>
+          <TabsTrigger value="register" icon="requisition">Register</TabsTrigger>
           <TabsTrigger value="analytics" icon="analytics">Analytics</TabsTrigger>
         </TabsList>
-        <TabsContent value="sage" className="mt-5">
-          <SageReferences />
-        </TabsContent>
       <DataRegion
-        status={tab === 'sage' ? 'ready' : status}
+        status={status}
         subject="requisitions"
         error={error}
         onRetry={() => refetch()}
-        empty={hasFilters
+        empty={kindF === 'sage' && !hasFilters
+          ? <EmptyState icon="copy" title="No Sage references yet" description="Save the first Sage number so it can be found again." action={<Button variant="primary" icon="plus" onClick={() => openSageEditor()}>New reference</Button>} />
+          : hasFilters
           ? <EmptyState icon="search" title="No requisitions match" description="Try a different search or filter." action={<Button onClick={clearFilters}>Clear filters</Button>} />
           : scope ? <EmptyState icon="requisition" title={`No ${scope} requisitions yet`} description="Create the first purchase requisition." action={<ZoomLink zoomId="requisitions:new" className="inline-block"><Button variant="primary" icon="plus" onClick={() => openEditor()}>New requisition</Button></ZoomLink>} /> : <EmptyState icon="requisition" title="No requisitions yet" description="Create the first purchase requisition." action={<ZoomLink zoomId="requisitions:new" className="inline-block"><Button variant="primary" icon="plus" onClick={() => openEditor()}>New requisition</Button></ZoomLink>} />}
       >
-          <TabsContent value="records" className="mt-5 flex flex-col gap-3">
-            <p className="font-sans text-caption text-ink-muted">{filtered.length} {filtered.length === 1 ? 'requisition' : 'requisitions'}{filtered.length !== reqs.length ? ` of ${reqs.length}` : ''}<UpdatedCaption at={updatedAt} /></p>
-            <DataTable {...bulk.table} rowSelectLabel={r => `Select requisition ${r.requisitionNumber}`}
-              caption="Purchase requisitions"
+          <TabsContent value="register" className="mt-5 flex flex-col gap-3">
+            <p className="font-sans text-caption text-ink-muted">{filtered.length} {filtered.length === 1 ? 'requisition' : 'requisitions'}{filtered.length !== reqs.length ? ` of ${reqs.length}` : ''} · {unified.filter(r => r.kind === 'sage').length} Sage {unified.filter(r => r.kind === 'sage').length === 1 ? 'reference' : 'references'}<UpdatedCaption at={updatedAt} /></p>
+            {sageList.error && (
+              <Notice tone="warning" title="Sage references could not be loaded">
+                {sageList.error} <Button size="sm" icon="refresh" onClick={() => void sageList.refetch()}>Try again</Button>
+              </Notice>
+            )}
+            <DataTable {...bulk.table} rowSelectLabel={r => r.kind === 'requisition' ? `Select requisition ${r.req.requisitionNumber}` : `Select Sage reference ${r.ref.sageNumber}`}
+              caption="Requisitions and Sage references"
               stillKey={listCalm}
               rows={rows}
-              columns={COLUMNS}
-              getRowId={r => r.id}
+              columns={REGISTER_COLUMNS}
+              getRowId={unifiedRowId}
               sort={sort}
               onSortChange={setSort}
-              onRowActivate={setViewing}
-              rowActions={r => (
-                <RowActions subject={`requisition ${r.requisitionNumber}`} onEdit={() => openEditor(r)} onDelete={() => remove(r)} />
+              onRowActivate={activateRow}
+              rowActions={r => r.kind === 'requisition' ? (
+                <RowActions subject={`requisition ${r.req.requisitionNumber}`} onEdit={() => openEditor(r.req)} onDelete={() => remove(r.req)} />
+              ) : (
+                <span className="flex items-center gap-1">
+                  <Button size="sm" variant="secondary" disabled={sageBusyId === r.ref.id} onClick={() => void toggleSageSigned(r.ref)}>{r.ref.signed ? 'Mark not signed' : 'Mark signed'}</Button>
+                  <IconButton icon="submitted" variant="ghost" label={`Copy a message for ${r.ref.requesterName}`} onClick={() => void copyText(sageShareMessage(r.ref), 'Message copied. Paste it to the requester.')} />
+                  <IconButton icon="edit" variant="ghost" label={`Edit Sage reference ${r.ref.sageNumber}`} onClick={() => openSageEditor(r.ref)} />
+                  <IconButton icon="delete" variant="danger" label={`Delete Sage reference ${r.ref.sageNumber}`} onClick={() => void removeSage(r.ref)} />
+                </span>
               )}
             />
           </TabsContent>
@@ -356,6 +413,7 @@ function RequisitionsContent() {
 
       <DetailDialog req={viewing} onClose={() => setViewing(null)} onEdit={openEditor} onDelete={remove} />
       <ReqDialog req={editing} open={dialogOpen} onOpenChange={setDialogOpen} onSaved={() => refetch()} />
+      <SageDialog record={sageEditing} open={sageDialogOpen} onOpenChange={setSageDialogOpen} onSaved={() => sageList.refetch()} />
     </div>
   );
 }

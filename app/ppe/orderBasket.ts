@@ -147,7 +147,7 @@ export function buildBasket(records: PPERecord[], stored: OrderListEntry[], regi
  *  and unordered lines never appear. */
 export interface OrderSlip { slipId: string; slippedAt: string | null; entries: OrderListEntry[]; issuedCount: number; complete: boolean }
 export interface IssuedSlip { slipId: string; slippedAt: string | null; entries: OrderListEntry[] }
-export function orderStages(entries: readonly OrderListEntry[]): { awaiting: OrderListEntry[]; pool: OrderListEntry[]; collectionSlips: OrderSlip[]; issuedSlips: IssuedSlip[] } {
+export function orderStages(entries: readonly OrderListEntry[]): { awaiting: OrderListEntry[]; pool: OrderListEntry[]; collectionSlips: OrderSlip[]; issuedSlips: IssuedSlip[]; archivedCollectionSlips: OrderSlip[]; archivedIssuedSlips: IssuedSlip[] } {
   const awaiting: OrderListEntry[] = [];
   const pool: OrderListEntry[] = [];
   const bySlip = new Map<string, OrderListEntry[]>();
@@ -179,7 +179,16 @@ export function orderStages(entries: readonly OrderListEntry[]): { awaiting: Ord
     slippedAt: list.map(e => e.issued_slipped_at || '').sort().at(-1) || null,
     entries: list,
   })).sort((a, b) => (b.slippedAt || '').localeCompare(a.slippedAt || '') || b.slipId.localeCompare(a.slipId));
-  return { awaiting, pool, collectionSlips, issuedSlips };
+  // A slip is archived once every line on it carries the archive stamp; archived slips leave the active
+  // lists (freeing the page for new orders) and wait behind the archived toggle, still printable.
+  const archivedCollectionSlips = collectionSlips.filter(s => s.entries.length > 0 && s.entries.every(e => e.archived_at));
+  const archivedIssuedSlips = issuedSlips.filter(s => s.entries.length > 0 && s.entries.every(e => e.issued_archived_at));
+  return {
+    awaiting, pool,
+    collectionSlips: collectionSlips.filter(s => !archivedCollectionSlips.includes(s)),
+    issuedSlips: issuedSlips.filter(s => !archivedIssuedSlips.includes(s)),
+    archivedCollectionSlips, archivedIssuedSlips,
+  };
 }
 
 /** Simple slip numbers (owner, 22 Dec 2026): 1, 2, 3… across the whole history of that slip kind,

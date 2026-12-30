@@ -148,7 +148,7 @@ function SlipDateDialog({ target, onClose, onSave }: { target: SlipDateTarget; o
 
 type OpenDoc = { kind: 'collection' | 'issued'; id: string } | null;
 
-export function OrderedView({ entries, sections, onIssue, onMarkIssued, onToggleFollowUp, onUnorder, onGenerateCollectionSlip, onGenerateIssuedSlip, onAdjustSlipDate, onGoToOrder }: {
+export function OrderedView({ entries, sections, onIssue, onMarkIssued, onToggleFollowUp, onUnorder, onGenerateCollectionSlip, onGenerateIssuedSlip, onAdjustSlipDate, onArchiveSlip, onUnarchiveSlip, onGoToOrder }: {
   entries: OrderListEntry[];
   /** Current register section by normalised mine number (for the person headings). */
   sections?: Map<string, string>;
@@ -163,19 +163,24 @@ export function OrderedView({ entries, sections, onIssue, onMarkIssued, onToggle
   onGenerateIssuedSlip: (slipId: string) => void;
   /** Restamp one slip's date/time onto every line carrying it (owner adjustment after generation). */
   onAdjustSlipDate: (kind: 'collection' | 'issued', recordIds: string[], whenIso: string) => void;
+  /** Archive a finished slip (every line issued) off the active list; it stays printable from the archive. */
+  onArchiveSlip: (kind: 'collection' | 'issued', recordIds: string[]) => void;
+  /** Bring an archived slip back onto the active Slips list. */
+  onUnarchiveSlip: (kind: 'collection' | 'issued', recordIds: string[]) => void;
   onGoToOrder: () => void;
 }) {
   const confirm = useConfirm();
-  const { awaiting, pool, collectionSlips, issuedSlips } = useMemo(() => orderStages(entries), [entries]);
+  const { awaiting, pool, collectionSlips, issuedSlips, archivedCollectionSlips, archivedIssuedSlips } = useMemo(() => orderStages(entries), [entries]);
+  const [showArchived, setShowArchived] = useState(false);
   const awaitingGroups = useMemo(() => byPerson(awaiting, sections), [awaiting, sections]);
   const poolGroups = useMemo(() => byPerson(pool, sections), [pool, sections]);
   const [openDoc, setOpenDoc] = useState<OpenDoc>(null);
   const openEntries = !openDoc ? null : openDoc.kind === 'collection'
-    ? collectionSlips.find(s => s.slipId === openDoc.id)?.entries ?? null
-    : issuedSlips.find(s => s.slipId === openDoc.id)?.entries ?? null;
+    ? [...collectionSlips, ...archivedCollectionSlips].find(s => s.slipId === openDoc.id)?.entries ?? null
+    : [...issuedSlips, ...archivedIssuedSlips].find(s => s.slipId === openDoc.id)?.entries ?? null;
   const openWhen = !openDoc ? null : openDoc.kind === 'collection'
-    ? collectionSlips.find(s => s.slipId === openDoc.id)?.slippedAt ?? null
-    : issuedSlips.find(s => s.slipId === openDoc.id)?.slippedAt ?? null;
+    ? [...collectionSlips, ...archivedCollectionSlips].find(s => s.slipId === openDoc.id)?.slippedAt ?? null
+    : [...issuedSlips, ...archivedIssuedSlips].find(s => s.slipId === openDoc.id)?.slippedAt ?? null;
   const openSlips = collectionSlips.filter(s => !s.complete);
   const doneSlips = collectionSlips.filter(s => s.complete);
   const [adjusting, setAdjusting] = useState<SlipDateTarget | null>(null);
@@ -205,8 +210,12 @@ export function OrderedView({ entries, sections, onIssue, onMarkIssued, onToggle
     onGenerateIssuedSlip(slipId);
     setOpenDoc({ kind: 'issued', id: slipId });
   };
+  const archiveSlip = async (kind: 'collection' | 'issued', slipId: string, slipEntries: OrderListEntry[]) => {
+    if (!await confirm({ title: `Archive slip ${slipId}?`, message: `This ${kind} slip is fully issued, so it can leave the active list: ${qtyOf(slipEntries)} ${itemsWord(qtyOf(slipEntries))} for ${peopleCount(slipEntries)} ${peopleWord(peopleCount(slipEntries))} move${qtyOf(slipEntries) === 1 ? 's' : ''} behind the Archived slips toggle. It stays printable there, and unarchiving brings it back.`, confirmLabel: 'Archive slip' })) return;
+    onArchiveSlip(kind, slipEntries.map(e => e.record_id));
+  };
 
-  if (awaiting.length === 0 && pool.length === 0 && collectionSlips.length === 0 && issuedSlips.length === 0) {
+  if (awaiting.length === 0 && pool.length === 0 && collectionSlips.length === 0 && issuedSlips.length === 0 && archivedCollectionSlips.length === 0 && archivedIssuedSlips.length === 0) {
     return <EmptyState icon="cart" title="Nothing ordered yet" description="Mark lines ordered on the To order tab once they are actually placed. They appear here: generate a collection slip, take it to stores, then issue the items when they are found." action={<Button icon="cart" onClick={onGoToOrder}>Go to To order</Button>} />;
   }
 
@@ -305,16 +314,41 @@ export function OrderedView({ entries, sections, onIssue, onMarkIssued, onToggle
             {doneSlips.map(s => (
               <li key={`c-${s.slipId}`} className="flex flex-wrap items-center gap-x-3 py-2 font-sans text-body-sm">
                 <span className="font-semibold text-ink">{s.slipId}</span><span className="text-ink-muted">Collection · {s.slippedAt ? fmtDateTime(s.slippedAt) : ''} · {countsLabel(s.entries)} · fully issued</span>
-                <span className="min-w-0 flex-1" /><Button size="sm" variant="ghost" icon="calendar" onClick={() => openAdjust('collection', s.slipId, s.slippedAt, s.entries.map(e => e.record_id))}>Adjust date</Button><Button size="sm" variant="ghost" icon="file-text" onClick={() => setOpenDoc({ kind: 'collection', id: s.slipId })}>View slip</Button>
+                <span className="min-w-0 flex-1" /><Button size="sm" variant="ghost" icon="calendar" onClick={() => openAdjust('collection', s.slipId, s.slippedAt, s.entries.map(e => e.record_id))}>Adjust date</Button><Button size="sm" variant="ghost" icon="file-text" onClick={() => setOpenDoc({ kind: 'collection', id: s.slipId })}>View slip</Button><Button size="sm" variant="ghost" icon="archive" onClick={() => void archiveSlip('collection', s.slipId, s.entries)}>Archive</Button>
               </li>
             ))}
             {issuedSlips.map(s => (
               <li key={`i-${s.slipId}`} className="flex flex-wrap items-center gap-x-3 py-2 font-sans text-body-sm">
                 <span className="font-semibold text-ink">{s.slipId}</span><span className="text-ink-muted">Issued · {s.slippedAt ? fmtDateTime(s.slippedAt) : ''} · {countsLabel(s.entries)}</span>
-                <span className="min-w-0 flex-1" /><Button size="sm" variant="ghost" icon="calendar" onClick={() => openAdjust('issued', s.slipId, s.slippedAt, s.entries.map(e => e.record_id))}>Adjust date</Button><Button size="sm" variant="ghost" icon="file-text" onClick={() => setOpenDoc({ kind: 'issued', id: s.slipId })}>View slip</Button>
+                <span className="min-w-0 flex-1" /><Button size="sm" variant="ghost" icon="calendar" onClick={() => openAdjust('issued', s.slipId, s.slippedAt, s.entries.map(e => e.record_id))}>Adjust date</Button><Button size="sm" variant="ghost" icon="file-text" onClick={() => setOpenDoc({ kind: 'issued', id: s.slipId })}>View slip</Button><Button size="sm" variant="ghost" icon="archive" onClick={() => void archiveSlip('issued', s.slipId, s.entries)}>Archive</Button>
               </li>
             ))}
           </ul>
+        </section>
+      )}
+
+      {(archivedCollectionSlips.length > 0 || archivedIssuedSlips.length > 0) && (
+        <section aria-labelledby="archived-slips-h" className="flex flex-col gap-2 rounded-card border border-line bg-surface p-4 shadow-card">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="archived-slips-h" className="font-display text-title font-semibold text-ink">Archived slips <span className="font-sans text-body-sm font-normal text-ink-muted">{archivedCollectionSlips.length + archivedIssuedSlips.length} {(archivedCollectionSlips.length + archivedIssuedSlips.length) === 1 ? 'slip' : 'slips'}</span></h2>
+            <Button size="sm" variant="ghost" icon="archive" aria-pressed={showArchived} onClick={() => setShowArchived(v => !v)}>{showArchived ? 'Hide archived slips' : 'Show archived slips'}</Button>
+          </div>
+          {showArchived && (
+            <ul className="flex flex-col divide-y divide-line-subtle" aria-label="Archived slips">
+              {archivedCollectionSlips.map(s => (
+                <li key={`ac-${s.slipId}`} className="flex flex-wrap items-center gap-x-3 py-2 font-sans text-body-sm">
+                  <span className="font-semibold text-ink">{s.slipId}</span><span className="text-ink-muted">Collection · {s.slippedAt ? fmtDateTime(s.slippedAt) : ''} · {countsLabel(s.entries)} · fully issued · archived</span>
+                  <span className="min-w-0 flex-1" /><Button size="sm" variant="ghost" icon="file-text" onClick={() => setOpenDoc({ kind: 'collection', id: s.slipId })}>View slip</Button><Button size="sm" variant="ghost" icon="reset" onClick={() => onUnarchiveSlip('collection', s.entries.map(e => e.record_id))}>Unarchive</Button>
+                </li>
+              ))}
+              {archivedIssuedSlips.map(s => (
+                <li key={`ai-${s.slipId}`} className="flex flex-wrap items-center gap-x-3 py-2 font-sans text-body-sm">
+                  <span className="font-semibold text-ink">{s.slipId}</span><span className="text-ink-muted">Issued · {s.slippedAt ? fmtDateTime(s.slippedAt) : ''} · {countsLabel(s.entries)} · archived</span>
+                  <span className="min-w-0 flex-1" /><Button size="sm" variant="ghost" icon="file-text" onClick={() => setOpenDoc({ kind: 'issued', id: s.slipId })}>View slip</Button><Button size="sm" variant="ghost" icon="reset" onClick={() => onUnarchiveSlip('issued', s.entries.map(e => e.record_id))}>Unarchive</Button>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
       )}
 

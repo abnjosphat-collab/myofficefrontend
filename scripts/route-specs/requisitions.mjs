@@ -38,8 +38,8 @@ const spec = {
     },
   },
   async ready(page, calls, { check, shot }) {
-    const table = page.getByRole('table', { name: 'Purchase requisitions' });
-    check(await table.getByRole('row').count() === 4, 'header plus three requisitions (an unrecognised status does not crash the page)');
+    const table = page.getByRole('table', { name: 'Requisitions and Sage references' });
+    check(await table.getByRole('row').count() === 6, 'header plus three requisitions and two Sage references in one register (an unrecognised status does not crash the page)');
     check(await table.getByText('R291.00').isVisible() && await table.getByText('R300.00').isVisible(), 'costs are the sum of unit cost times quantity (2x120.50 + 5x10 = 291)');
     check(await page.getByText('R591.00').first().isVisible(), 'total value sums the filtered requisitions');
     check(await table.getByText('Critical', { exact: true }).isVisible() && await table.getByText('Pending', { exact: true }).isVisible(), 'priority and status are labelled badges');
@@ -51,7 +51,7 @@ const spec = {
     await page.getByRole('tab', { name: 'Analytics' }).click();
     check(await page.getByText(/By status: Pending 1 worth R291\.00/).count() === 1, 'analytics carry a text alternative with the values');
     await shot(page, 'analytics@1440');
-    await page.getByRole('tab', { name: 'Requisitions' }).click();
+    await page.getByRole('tab', { name: 'Register' }).click();
 
     await table.getByRole('row').nth(1).click();
     const detail = page.getByRole('dialog', { name: 'Requisition REQ-001' });
@@ -83,15 +83,14 @@ const spec = {
     await page.waitForTimeout(700);
     check(calls.some(c => c.method === 'DELETE' && c.pathname === '/api/requisitions/2'), 'confirming sends the delete');
 
-    await page.getByRole('tab', { name: 'Sage references' }).click();
     await page.getByText('009876').waitFor({ timeout: 5000 }).catch(() => {});
-    check(await page.getByText('009876').isVisible(), 'Sage references tab lists the exact number, leading zeros kept');
+    check(await page.getByText('009876').isVisible(), 'the register lists the Sage number exactly, leading zeros kept');
     check(await page.getByText('Cable glands').isVisible() && await page.getByRole('button', { name: 'Mark signed' }).isVisible(), 'the unsigned reference shows its items and marker');
     await shot(page, 'sage@1440');
     await page.getByRole('button', { name: 'Mark signed' }).click();
     await page.waitForTimeout(500);
     check(calls.some(c => c.method === 'PATCH' && c.pathname === '/api/requisitions/sage-references/1'), 'marking signed sends the PATCH');
-    await page.getByRole('tab', { name: 'Requisitions' }).click();
+    await page.getByRole('tab', { name: 'Register' }).click();
   },
   create: {
     open: 'New requisition', dialog: 'New purchase requisition', path: '/api/requisitions', submit: 'Create requisition',
@@ -100,7 +99,7 @@ const spec = {
     async kept(dialog) { return (await dialog.getByLabel(/^Requester/).inputValue()) === 'Dee Delta' && (await dialog.getByLabel(/^Description \(item 1\)/).inputValue()) === 'Filter element'; },
     body: b => b.requester === 'Dee Delta' && b.status === 'Draft' && /^REQ-/.test(b.requisition_number) && b.items.length === 1 && b.items[0].cost_per_unit === 45.5 && b.items[0].quantity === 1,
   },
-  empty: { data: { '/api/requisitions': [] }, text: 'No requisitions yet' },
-  failing: { paths: ['/api/requisitions'], text: 'Requisitions could not be loaded', notShown: ['No requisitions yet'], async recovered(page, { check }) { check(await page.getByRole('table', { name: 'Purchase requisitions' }).isVisible(), 'Try again loads the register'); } },
+  empty: { data: { '/api/requisitions': [], '/api/requisitions/sage-references': [] }, text: 'No requisitions yet' },
+  failing: { paths: ['/api/requisitions'], text: 'Requisitions could not be loaded', notShown: ['No requisitions yet'], async recovered(page, { check }) { check(await page.getByRole('table', { name: 'Requisitions and Sage references' }).isVisible(), 'Try again loads the register'); } },
 };
 export default spec;
