@@ -38,6 +38,24 @@ describe('OvertimeDetail notes', () => {
   });
 });
 
+describe('OvertimeDetail copy for another employee', () => {
+  it('offers copying the entry for a different person and passes the record through', async () => {
+    const { default: userEvent } = await import('@testing-library/user-event');
+    const user = userEvent.setup();
+    const onCopy = vi.fn();
+    const r = record();
+    render(<OvertimeDetail record={r} onCopy={onCopy} {...handlers()} />);
+    await user.click(screen.getByRole('button', { name: /Copy for another employee/ }));
+    expect(onCopy).toHaveBeenCalledOnce();
+    expect(onCopy).toHaveBeenCalledWith(r);
+  });
+
+  it('offers no copy action when the caller does not wire one', () => {
+    render(<OvertimeDetail record={record()} {...handlers()} />);
+    expect(screen.queryByRole('button', { name: /Copy for another employee/ })).toBeNull();
+  });
+});
+
 describe('OvertimeDetail lieu', () => {
   const lieu = (over: Partial<OTRecord> = {}) => record({ status: 'approved', payout_method: 'lieu', ...over });
   it('offers to mark untaken lieu leave, and says it is still to be taken', async () => {

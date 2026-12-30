@@ -67,7 +67,12 @@ export function summariseByEmployee(leaves: Leave[]): Array<{ id: string; name: 
 }
 
 /** Another active (not rejected) leave of the same person that overlaps these dates. The form refuses it and the server enforces the same rule (backend app/leave_conflicts.py), so a stale list on another laptop cannot get it through. */
-export function overlappingLeave(leaves: Leave[], employeeId: string | undefined, start: string | undefined, end: string | undefined, ignoreId?: string): Leave | undefined {
-  if (!employeeId || !start || !end) return undefined;
-  return leaves.find(l => l.id !== ignoreId && l.employee_id === employeeId && l.status !== 'rejected' && start <= l.end_date && end >= l.start_date);
+export function overlappingLeave(leaves: Leave[], employeeId: string | undefined, start: string | undefined, end: string | undefined, ignoreId?: string, employeeDbId?: number | null): Leave | undefined {
+  if (!start || !end) return undefined;
+  // Match by mine number when there is one; a person with no number yet matches by register link,
+  // so two different blank-number employees never warn against each other's leave.
+  const code = (employeeId ?? '').trim();
+  if (!code && employeeDbId == null) return undefined;
+  const samePerson = (l: Leave) => code ? l.employee_id === code : l.employee_db_id != null && String(l.employee_db_id) === String(employeeDbId);
+  return leaves.find(l => l.id !== ignoreId && samePerson(l) && l.status !== 'rejected' && start <= l.end_date && end >= l.start_date);
 }
