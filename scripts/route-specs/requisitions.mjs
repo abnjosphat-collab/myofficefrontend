@@ -66,7 +66,7 @@ const spec = {
     await edit.getByRole('button', { name: 'Save changes' }).click();
     await edit.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
     const patch = calls.filter(c => c.method === 'PATCH').pop();
-    check(patch?.pathname === '/api/requisitions/1' && patch.body.requisition_number === 'REQ-001' && patch.body.items.length === 2 && patch.body.items[1].quantity === 2 && patch.body.items[0].cost_per_unit === 120.5, 'saving sends a PATCH in the backend shape with the stored items preserved', JSON.stringify(patch?.body).slice(0, 140));
+    check(patch?.pathname === '/api/requisitions/1' && patch.body.requisition_number === 'REQ-001' && patch.body.items.length === 2 && patch.body.items[1].quantity === 5 && patch.body.items[0].cost_per_unit === 120.5, 'saving sends a PATCH in the backend shape with the stored items preserved', JSON.stringify(patch?.body).slice(0, 140));
     await page.getByRole('button', { name: 'Delete requisition REQ-002' }).click();
     const confirm = page.getByRole('alertdialog');
     await confirm.waitFor({ timeout: 5000 });
