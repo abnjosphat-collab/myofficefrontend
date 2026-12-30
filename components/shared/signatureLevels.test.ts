@@ -2,7 +2,7 @@
 // Foreman → Section Head → HOD chain, and the words the UI uses for it.
 import { describe, expect, it } from 'vitest';
 import {
-  canSignNextLevel, hasSignatureChain, nextSignatureLevel, signActionLabel, signedLevelCount,
+  canReject, canSignNextLevel, hasSignatureChain, nextSignatureLevel, signActionLabel, signedLevelCount,
   signedToast, signatureProgressNote, type SignatureLevelRecord,
 } from './signatureLevels';
 
@@ -57,6 +57,22 @@ describe('canSignNextLevel', () => {
     expect(canSignNextLevel(unsigned, [])).toBe(false);
     expect(canSignNextLevel(unsigned, undefined)).toBe(false);
     expect(canSignNextLevel(allSigned, [1, 2, 3])).toBe(false);
+  });
+});
+
+describe('canReject', () => {
+  it('allows designated signers at ordinary roles, and nobody undesignated', () => {
+    expect(canReject([1], 'manager')).toBe(true);
+    expect(canReject([1], 'user')).toBe(true);
+    expect(canReject([2], 'user')).toBe(true);
+    expect(canReject([], 'manager')).toBe(false);
+    expect(canReject(null, 'manager')).toBe(false);
+    expect(canReject(undefined, 'manager')).toBe(false);
+  });
+
+  it('never allows admin or super-admin accounts, however designated', () => {
+    expect(canReject([1, 2, 3], 'super_admin')).toBe(false);
+    expect(canReject([1, 2, 3], 'admin')).toBe(false);
   });
 });
 

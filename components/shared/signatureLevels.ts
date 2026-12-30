@@ -57,6 +57,14 @@ export function canSignNextLevel(rec: SignatureLevelRecord, levels: readonly num
   return next !== null && levels.includes(next);
 }
 
+/** May this account reject a request? Designated signers only (the server-reported
+ *  levels are non-empty — foremen and chargehands among them), and never admin or
+ *  super-admin accounts, however senior (owner, 29 Dec 2026). The server enforces
+ *  the same rule on submit; this only decides what the UI offers. */
+export function canReject(levels: readonly number[] | null | undefined, role?: string | null): boolean {
+  return !!levels?.length && role !== 'super_admin' && role !== 'admin';
+}
+
 /** Button/gate wording for signing the next level: "Sign Foreman signature",
  *  "Sign Section Head signature", "Sign HOD signature and approve". */
 export function signActionLabel(rec: SignatureLevelRecord): string {
