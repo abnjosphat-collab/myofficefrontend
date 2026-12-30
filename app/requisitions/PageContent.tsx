@@ -9,7 +9,6 @@ import { useAuth } from '@/lib/auth-context';
 import { Button, ChartPanel, DataRegion, DataTable, Dialog, Distribution, EmptyState, Field, FormDialog, IconButton, Input, MetricGrid, MetricTile, Notice, PageHeader, SearchField, Segmented, Select, StatusBadge, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, Toolbar, UpdatedCaption, deriveDataStatus, isTransientStatus, sortRows, type Column, type IconMeaning, type SortState, type Tone, FilterField, Fact, FactList, DetailActions, RowActions, ZoomLink, BulkBar, useBulkSelection } from '@/components/ui-system';
 import { useBulkDelete } from '@/lib/useBulkDelete';
 import { DownloadButton, type DLColumn } from '@/components/shared/DownloadButton';
-import { SuggestField } from '@/components/shared/SuggestField';
 import { useEmployees } from '@/hooks/useLookups';
 import { useApiList } from '@/lib/useApiList';
 import { todayLocal } from '@/lib/dates';
@@ -45,31 +44,13 @@ const PriorityTag = ({ priority }: { priority: Requisition['priority'] }) => { c
 
 /** The dialog's working copy: cost and qty stay typed text until the edge, so clearing a field leaves it empty instead of snapping. The server `RequisitionItem` keeps its numbers. */
 type RequisitionFormItem = { description: string; costPerUnit: string; quantity: string; reason: string };
-const newItem = (): RequisitionFormItem => ({ description: '', costPerUnit: '0', quantity: '1', reason: '' });
 const toFormItem = (i: RequisitionItem): RequisitionFormItem => ({ description: i.description, costPerUnit: String(i.costPerUnit), quantity: String(i.quantity), reason: i.reason });
-const formItemTotal = (items: RequisitionFormItem[]): number => items.reduce((s, i) => s + (parseFloat(i.costPerUnit) || 0) * (parseInt(i.quantity, 10) || 1), 0);
 type Form = { date: string; requester: string; section: Requisition['section']; required_for: string; priority: Requisition['priority']; status: Requisition['status']; requisitionNumber: string; items: RequisitionFormItem[]; notes: string };
 export const emptyForm = (): Form => ({
   date: todayLocal(), requester: '', section: 'Mechanical', required_for: '', priority: 'Medium', status: 'Draft',
-  requisitionNumber: `REQ-${Date.now().toString().slice(-6)}`, items: [newItem()], notes: '',
+  requisitionNumber: `REQ-${Date.now().toString().slice(-6)}`, items: [], notes: '',
 });
 
-function ItemFields({ item, index, count, touched, onChange, onRemove }: { item: RequisitionFormItem; index: number; count: number; touched: boolean; onChange: (i: number, p: Partial<RequisitionFormItem>) => void; onRemove: (i: number) => void }) {
-  const n = index + 1;
-  return (
-    <fieldset className="grid grid-cols-1 gap-3 rounded-card border border-line p-4 sm:grid-cols-6">
-      <legend className="px-1 font-sans text-label font-medium text-ink">Item {n}</legend>
-      <div className="sm:col-span-6"><Field label={`Description (item ${n})`} required error={touched && !item.description.trim() ? 'Describe the item.' : undefined}><SuggestField historyKey="item_description" placeholder="Item description" value={item.description} onChange={v => onChange(index, { description: v })} /></Field></div>
-      <div className="sm:col-span-2"><Field label={`Unit cost (item ${n})`} optional><Input type="number" min="0" step="0.01" inputMode="decimal" value={item.costPerUnit} onChange={e => onChange(index, { costPerUnit: e.target.value })} /></Field></div>
-      <div className="sm:col-span-1"><Field label={`Qty (item ${n})`} optional><Input type="number" min="1" inputMode="numeric" value={item.quantity} onChange={e => onChange(index, { quantity: e.target.value })} /></Field></div>
-      <div className="sm:col-span-2"><Field label={`Reason (item ${n})`} optional><SuggestField historyKey="requisition_item_reason" placeholder="Optional" value={item.reason} onChange={v => onChange(index, { reason: v })} /></Field></div>
-      <div className="flex items-end justify-between gap-2 sm:col-span-1 sm:justify-end">
-        <span className="font-sans text-caption tabular text-ink-muted sm:hidden">{formatCurrency((parseFloat(item.costPerUnit) || 0) * (parseInt(item.quantity, 10) || 1))}</span>
-        <IconButton icon="delete" variant="danger" label={`Remove item ${n}`} disabled={count <= 1} onClick={() => onRemove(index)} />
-      </div>
-    </fieldset>
-  );
-}
 
 export function ReqDialog({ req, open, onOpenChange, onSaved }: { req?: Requisition; open: boolean; onOpenChange: (open: boolean) => void; onSaved: () => void }) {
   const { scope } = useAuth();
@@ -79,19 +60,17 @@ export function ReqDialog({ req, open, onOpenChange, onSaved }: { req?: Requisit
   const [touched, setTouched] = useState(false);
   useResetOnOpen(dialogKey(open, req?.id), () => {
     setTouched(false);
-    setForm(req ? { date: req.date, requester: req.requester, section: req.section, required_for: req.required_for, priority: req.priority, status: req.status, requisitionNumber: req.requisitionNumber, items: req.items.length ? req.items.map(toFormItem) : [newItem()], notes: req.notes ?? '' } : { ...emptyForm(), ...(scope ? { section: scope as Requisition['section'] } : {}) });
+    setForm(req ? { date: req.date, requester: req.requester, section: req.section, required_for: req.required_for, priority: req.priority, status: req.status, requisitionNumber: req.requisitionNumber, items: req.items.map(toFormItem), notes: req.notes ?? '' } : { ...emptyForm(), ...(scope ? { section: scope as Requisition['section'] } : {}) });
   });
   const set = (p: Partial<Form>) => setForm(f => ({ ...f, ...p }));
   const people = useMemo(() => employees.map(e => ({ name: `${e.first_name} ${e.last_name}`.trim(), section: e.department })), [employees]);
   const assets = useMemo(() => equipment.items.filter(e => e.name).map(e => ({ name: String(e.name), section: String(e.location ?? e.department ?? e.category ?? '') })), [equipment.items]);
   const setRequester = (name: string) => { const m = people.find(p => p.name === name); set({ requester: name, ...(!scope && m && SECTIONS.includes(m.section as Requisition['section']) ? { section: m.section as Requisition['section'] } : {}) }); };
   const setRequiredFor = (value: string) => { const a = assets.find(x => x.name === value); set({ required_for: value, ...(!scope && a && SECTIONS.includes(a.section as Requisition['section']) ? { section: a.section as Requisition['section'] } : {}) }); };
-  const setItem = (i: number, p: Partial<RequisitionFormItem>) => set({ items: form.items.map((it, idx) => (idx === i ? { ...it, ...p } : it)) });
-  const total = formItemTotal(form.items);
 
   const submit = async () => {
     setTouched(true);
-    if (!form.requester.trim() || !form.date || form.items.some(i => !i.description.trim())) return false;
+    if (!form.requester.trim() || !form.date) return false;
     const payload = {
       date: form.date, requester: form.requester, section: form.section, required_for: form.required_for, priority: form.priority, status: form.status,
       requisition_number: form.requisitionNumber, notes: form.notes,
@@ -103,7 +82,7 @@ export function ReqDialog({ req, open, onOpenChange, onSaved }: { req?: Requisit
   };
 
   return (
-    <FormDialog open={open} onOpenChange={onOpenChange} title={req ? `Edit ${req.requisitionNumber}` : 'New purchase requisition'} description="Requester, date and at least one described item are required." submitLabel={req ? 'Save changes' : 'Create requisition'} onSubmit={submit} size="xl" zoomId={req ? undefined : 'requisitions:new'}>
+    <FormDialog open={open} onOpenChange={onOpenChange} title={req ? `Edit ${req.requisitionNumber}` : 'New purchase requisition'} description="Requester and date are required." submitLabel={req ? 'Save changes' : 'Create requisition'} onSubmit={submit} size="xl" zoomId={req ? undefined : 'requisitions:new'}>
       <div className="flex flex-col gap-5">
         <section aria-labelledby="rq-basic" className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <h3 id="rq-basic" className="font-display text-section font-semibold text-ink sm:col-span-3">Requisition</h3>
@@ -125,15 +104,6 @@ export function ReqDialog({ req, open, onOpenChange, onSaved }: { req?: Requisit
             </Field>
           </div>
           <Field label="Requisition number"><Input value={form.requisitionNumber} onChange={e => set({ requisitionNumber: e.target.value })} placeholder="For example, REQ-001" /></Field>
-        </section>
-
-        <section aria-labelledby="rq-items" className="flex flex-col gap-3">
-          <div className="flex items-center justify-between gap-3">
-            <h3 id="rq-items" className="font-display text-section font-semibold text-ink">Line items ({form.items.length})</h3>
-            <Button size="sm" icon="plus" onClick={() => set({ items: [...form.items, newItem()] })}>Add item</Button>
-          </div>
-          {form.items.map((it, i) => <ItemFields key={i} item={it} index={i} count={form.items.length} touched={touched} onChange={setItem} onRemove={idx => set({ items: form.items.filter((_, j) => j !== idx) })} />)}
-          <p className="text-right font-sans text-body text-ink">Total: <span className="font-semibold tabular">{formatCurrency(total)}</span></p>
         </section>
 
         <Field label="Notes" optional><Textarea rows={2} value={form.notes} onChange={e => set({ notes: e.target.value })} placeholder="Any additional notes" /></Field>
