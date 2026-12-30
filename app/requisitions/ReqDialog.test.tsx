@@ -13,7 +13,7 @@ vi.mock('@/lib/auth-context', () => ({
   useAuth: () => ({ scope: authState.scope }),
 }));
 
-import { apiCreate } from './useRequisitionsData';
+import { apiCreate, apiUpdate } from './useRequisitionsData';
 
 function setup(req?: Requisition) {
   const onSaved = vi.fn();
@@ -25,41 +25,35 @@ function setup(req?: Requisition) {
   return { onSaved };
 }
 
-describe('ReqDialog numbers', () => {
-  it('clearing qty and cost leaves them empty', () => {
-    setup();
-    const qty = screen.getByLabelText(/Qty \(item 1\)/);
-    fireEvent.change(qty, { target: { value: '' } });
-    expect(qty).toHaveValue(null);
-    const cost = screen.getByLabelText(/Unit cost \(item 1\)/);
-    fireEvent.change(cost, { target: { value: '' } });
-    expect(cost).toHaveValue(null);
-  });
-
-  it('submit saves the same numbers as before', async () => {
+describe('ReqDialog line items', () => {
+  it('records no line items: the section is gone and a new requisition saves with none', async () => {
     const user = userEvent.setup();
     vi.mocked(apiCreate).mockResolvedValue({} as never);
     setup();
+    expect(screen.queryByText(/Line items/)).toBeNull();
+    expect(screen.queryByLabelText(/Description \(item/)).toBeNull();
     fireEvent.change(screen.getByLabelText(/Requester/), { target: { value: 'Ann Alpha' } });
-    fireEvent.change(screen.getByLabelText(/Description \(item 1\)/), { target: { value: 'Bolt' } });
-    fireEvent.change(screen.getByLabelText(/Qty \(item 1\)/), { target: { value: '3' } });
-    fireEvent.change(screen.getByLabelText(/Unit cost \(item 1\)/), { target: { value: '12.5' } });
     await user.click(screen.getByRole('button', { name: 'Create requisition' }));
     expect(vi.mocked(apiCreate)).toHaveBeenCalledOnce();
-    expect((vi.mocked(apiCreate).mock.calls[0][0] as { items: unknown }).items).toEqual([
-      { description: 'Bolt', cost_per_unit: 12.5, quantity: 3, reason: '' },
-    ]);
+    expect((vi.mocked(apiCreate).mock.calls[0][0] as { items: unknown }).items).toEqual([]);
   });
 
-  it('an edit opens with the stored numbers as text', () => {
+  it('an edit preserves the stored items untouched', async () => {
+    const user = userEvent.setup();
+    vi.mocked(apiUpdate).mockResolvedValue({} as never);
     const req = {
       id: 'r1', requisitionNumber: 'REQ-1', date: '2026-10-10', requester: 'Ann', section: 'Mechanical',
       required_for: '', priority: 'Medium', status: 'Draft', notes: '',
       items: [{ description: 'Bolt', costPerUnit: 5, quantity: 2, reason: '' }],
     } as Requisition;
     setup(req);
-    expect(screen.getByLabelText(/Qty \(item 1\)/)).toHaveValue(2);
-    expect(screen.getByLabelText(/Unit cost \(item 1\)/)).toHaveValue(5);
+    expect(screen.queryByLabelText(/Description \(item/)).toBeNull();
+    fireEvent.change(screen.getByLabelText(/Requester/), { target: { value: 'Ann Alpha' } });
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(vi.mocked(apiUpdate)).toHaveBeenCalledOnce();
+    expect((vi.mocked(apiUpdate).mock.calls[0][1] as { items: unknown }).items).toEqual([
+      { description: 'Bolt', cost_per_unit: 5, quantity: 2, reason: '' },
+    ]);
   });
 });
 

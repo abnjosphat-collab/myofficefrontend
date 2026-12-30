@@ -62,17 +62,11 @@ const spec = {
     await detail.getByRole('button', { name: 'Edit' }).click();
     const edit = page.getByRole('dialog', { name: 'Edit REQ-001' });
     await edit.waitFor({ timeout: 5000 });
-    check((await edit.getByLabel(/^Description \(item 2\)/).inputValue()) === 'Gasket', 'edit dialog loads the items');
-    await edit.getByLabel(/^Description \(item 2\)/).fill('');
-    await edit.getByRole('button', { name: 'Save changes' }).click();
-    check(await edit.getByText('Describe the item.').isVisible(), 'a blank item description shows its error');
-    await edit.getByLabel(/^Description \(item 2\)/).fill('Gasket set');
-    await edit.getByLabel(/^Qty \(item 2\)/).fill('6');
-    check(await edit.getByText('R301.00').first().isVisible(), 'the form total updates as items change (2x120.50 + 6x10 = 301)');
+    check((await edit.getByLabel(/^Description \(item/).count()) === 0, 'edit dialog records no line items');
     await edit.getByRole('button', { name: 'Save changes' }).click();
     await edit.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
     const patch = calls.filter(c => c.method === 'PATCH').pop();
-    check(patch?.pathname === '/api/requisitions/1' && patch.body.requisition_number === 'REQ-001' && patch.body.items.length === 2 && patch.body.items[1].quantity === 6 && patch.body.items[0].cost_per_unit === 120.5, 'saving sends a PATCH in the backend shape with both items', JSON.stringify(patch?.body).slice(0, 140));
+    check(patch?.pathname === '/api/requisitions/1' && patch.body.requisition_number === 'REQ-001' && patch.body.items.length === 2 && patch.body.items[1].quantity === 5 && patch.body.items[0].cost_per_unit === 120.5, 'saving sends a PATCH in the backend shape with the stored items preserved', JSON.stringify(patch?.body).slice(0, 140));
     await page.getByRole('button', { name: 'Delete requisition REQ-002' }).click();
     const confirm = page.getByRole('alertdialog');
     await confirm.waitFor({ timeout: 5000 });
@@ -95,9 +89,9 @@ const spec = {
   create: {
     open: 'New requisition', dialog: 'New purchase requisition', path: '/api/requisitions', submit: 'Create requisition',
     requiredText: 'Enter the requester.',
-    async fill(dialog) { await dialog.getByLabel(/^Requester/).fill('Dee Delta'); await dialog.getByLabel(/^Description \(item 1\)/).fill('Filter element'); await dialog.getByLabel(/^Unit cost \(item 1\)/).fill('45.5'); },
-    async kept(dialog) { return (await dialog.getByLabel(/^Requester/).inputValue()) === 'Dee Delta' && (await dialog.getByLabel(/^Description \(item 1\)/).inputValue()) === 'Filter element'; },
-    body: b => b.requester === 'Dee Delta' && b.status === 'Draft' && /^REQ-/.test(b.requisition_number) && b.items.length === 1 && b.items[0].cost_per_unit === 45.5 && b.items[0].quantity === 1,
+    async fill(dialog) { await dialog.getByLabel(/^Requester/).fill('Dee Delta'); },
+    async kept(dialog) { return (await dialog.getByLabel(/^Requester/).inputValue()) === 'Dee Delta'; },
+    body: b => b.requester === 'Dee Delta' && b.status === 'Draft' && /^REQ-/.test(b.requisition_number) && b.items.length === 0,
   },
   empty: { data: { '/api/requisitions': [], '/api/requisitions/sage-references': [] }, text: 'No requisitions yet' },
   failing: { paths: ['/api/requisitions'], text: 'Requisitions could not be loaded', notShown: ['No requisitions yet'], async recovered(page, { check }) { check(await page.getByRole('table', { name: 'Requisitions and Sage references' }).isVisible(), 'Try again loads the register'); } },
