@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import { AppShell } from '@/components/app-shell';
 import { Button, DataRegion, DataTable, Distribution, EmptyState, IconButton, Input, MetricGrid, MetricTile, MotionList, MotionListItem, Notice, PageHeader, Panel, RecordCard, PersonAvatar, SearchField, Select, StatusBadge, Tabs, TabsContent, TabsList, TabsTrigger, Toolbar, UpdatedCaption, ViewToggle, VIEW_CARDS_TABLE, deriveDataStatus, isTransientStatus, useConfirm, useViewPreference, type Column, FilterField, LoadingPulse, RowActions, BulkBar, useBulkSelection, rowId, ZoomLink } from '@/components/ui-system';
 import { ApprovalGate, type SignatureResult } from '@/components/shared/ApprovalGate';
-import { SIGNATURE_LEVEL_NAMES, canSignNextLevel, nextSignatureLevel, signedToast, signatureProgressNote } from '@/components/shared/signatureLevels';
+import { SIGNATURE_LEVEL_NAMES, canReject, canSignNextLevel, nextSignatureLevel, signedToast, signatureProgressNote } from '@/components/shared/signatureLevels';
 import { downloadLeavesExcel } from './exportLeaves';
 import { fmtDate, fmtDateTime } from '@/components/shared/utils';
 import { todayLocal } from '@/lib/dates';
@@ -64,7 +64,7 @@ function LeavesContent() {
     if (s) setF(prev => ({ ...prev, status: s }));
   }, []);
   // Bell deep link (?open=<id>&sign=approve): land on the record, gate up for a signed-in user.
-  const { user, loading: authLoading, scope, signableLevels } = useAuth();
+  const { user, profile, loading: authLoading, scope, signableLevels } = useAuth();
   const [deepNotice, setDeepNotice] = useState<string | null>(null);
   const [deepSign, setDeepSign] = useState<'approved' | null>(null);
   useRecordDeepLink({
@@ -216,7 +216,7 @@ function LeavesContent() {
             <Select className="w-44" aria-label="Filter by leave type" value={f.type} onValueChange={v => set({ type: v })} options={[{ value: 'all', label: 'All leave types' }, ...Object.entries(LEAVE_TYPES).map(([k, t]) => ({ value: k, label: t.name }))]} />
           </Toolbar>
 
-          <BulkBar {...sel.bar} actions={<><span className="font-sans text-caption text-ink-muted">{selectedPending.length} pending{selectedApprovable.length > selectedPending.length ? ` · ${selectedApprovable.length - selectedPending.length} rejected` : ''}</span>{signableSelected && <Button size="sm" icon="success" onClick={() => setBulk('approved')}>Sign next level</Button>}<Button size="sm" icon="close" disabled={selectedPending.length === 0} onClick={() => setBulk('rejected')}>Reject</Button></>} />
+          <BulkBar {...sel.bar} actions={<><span className="font-sans text-caption text-ink-muted">{selectedPending.length} pending{selectedApprovable.length > selectedPending.length ? ` · ${selectedApprovable.length - selectedPending.length} rejected` : ''}</span>{signableSelected && <Button size="sm" icon="success" onClick={() => setBulk('approved')}>Sign next level</Button>}{canReject(signableLevels, profile?.role) && <Button size="sm" icon="close" disabled={selectedPending.length === 0} onClick={() => setBulk('rejected')}>Reject</Button>}</>} />
 
           <RegisterNotice count={unmatched.length} noun="leave request" only={unmatchedOnly} onToggle={() => setUnmatchedOnly(v => !v)} onDeleteAll={deletableUnmatched.length > 0 ? { count: deletableUnmatched.length, pending: deleting, run: removeUnmatched } : undefined} />
 
@@ -300,7 +300,7 @@ function LeavesContent() {
             ? `Sign next level on ${(selectedApprovable).length} leave ${(selectedApprovable).length === 1 ? 'request' : 'requests'}`
             : `Reject ${selectedPending.length} leave ${selectedPending.length === 1 ? 'request' : 'requests'}`}
           description={`${(bulk === 'approved' ? selectedApprovable : selectedPending).length} ${bulk === 'approved' ? 'signable' : 'pending'} ${(bulk === 'approved' ? selectedApprovable : selectedPending).length === 1 ? 'request' : 'requests'} selected${bulk === 'approved' ? ' — each signs at its next level' : ''}`}
-          actionLabel={bulk === 'approved' ? 'Sign all' : 'Sign and reject all'} requiredRole={bulk === 'approved' ? undefined : 'manager'}
+          actionLabel={bulk === 'approved' ? 'Sign all' : 'Sign and reject all'}
           variant={bulk === 'approved' ? 'approve' : 'reject'} preferSavedSignature={bulk === 'approved'}
           onConfirm={runBulk} onCancel={() => setBulk(null)}
         />

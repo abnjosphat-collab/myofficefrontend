@@ -107,11 +107,12 @@ describe('OvertimeDetail approval and cancel', () => {
     expect(screen.getByRole('button', { name: 'Sign HOD signature and approve' })).toBeInTheDocument();
   });
 
-  it('offers no sign action to an account that cannot sign the next level', () => {
+  it('offers no sign or reject action to an account that cannot sign the next level', () => {
+    // Rejecting belongs to designated signers too (owner, 29 Dec 2026): no levels, no Reject.
     mockLevels.value = [];
     render(<OvertimeDetail record={record({ status: 'pending' })} onClose={() => {}} onEdit={() => {}} onDelete={() => {}} onApprove={() => {}} onReject={() => {}} />);
     expect(screen.queryByRole('button', { name: /Sign .* signature/ })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Reject' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reject' })).toBeNull();
   });
 
   it('offers no sign action while the account levels are still loading', () => {
