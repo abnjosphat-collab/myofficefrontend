@@ -224,12 +224,12 @@ function RequisitionsContent() {
   const reqFiltersActive = statusF !== ALL || priorityF !== ALL || sectionF !== ALL || !!dateFrom || !!dateTo;
   const unified = useMemo(() => unifiedRegisterRows(filtered, sageList.items, kindF, search, reqFiltersActive), [filtered, sageList.items, kindF, search, reqFiltersActive]);
   const rows = useMemo(() => sortRows(unified, sort, (r, id) => {
-    if (id === 'kind') return r.kind;
     if (id === 'number') return (r.kind === 'requisition' ? r.req.requisitionNumber : r.ref.sageNumber).toLowerCase();
     if (id === 'requester') return (r.kind === 'requisition' ? r.req.requester : r.ref.requesterName).toLowerCase();
-    if (id === 'date') return r.kind === 'requisition' ? r.req.date : r.ref.createdAt.slice(0, 10);
+    if (id === 'date') return r.kind === 'requisition' ? (r.req.createdAt || r.req.date) : r.ref.createdAt;
     if (id === 'state') return (r.kind === 'requisition' ? r.req.status : r.ref.signed ? 'Signed' : 'Not signed').toLowerCase();
     if (id === 'value') return r.kind === 'requisition' ? String(Math.round(itemTotal(r.req.items) * 100)).padStart(14, '0') : '';
+    if (id === 'section') return (r.kind === 'requisition' ? r.req.section : r.ref.requesterSection).toLowerCase();
     return '';
   }), [unified, sort]);
   const allUnified = useMemo<UnifiedRow[]>(() => [
@@ -281,20 +281,26 @@ function RequisitionsContent() {
   };
   const activateRow = (r: UnifiedRow) => { if (r.kind === 'requisition') setViewing(r.req); else openSageEditor(r.ref); };
 
+  // One consistent format for both kinds (owner, 30 Dec 2026): Requester | Date and time | Req No | State | Value | Section.
+  // The kind rides as a small muted label under the number; requisitions also carry their priority under the status.
   const REGISTER_COLUMNS: Column<UnifiedRow>[] = [
-    { id: 'kind', header: 'Kind', sortable: true, cell: r => <StatusBadge tone={r.kind === 'requisition' ? 'info' : 'neutral'}>{r.kind === 'requisition' ? 'Requisition' : 'Sage reference'}</StatusBadge> },
-    { id: 'number', header: 'Number', sortable: true, sticky: true, cell: r => r.kind === 'requisition'
-      ? <span className="whitespace-nowrap tabular">{r.req.requisitionNumber}<span className="ml-2 text-ink-muted">#{r.req.lineNumber}</span></span>
-      : <button type="button" className="focus-ring shrink-0 rounded-control bg-surface-subtle px-3 py-2 text-left font-sans text-body font-semibold tabular text-ink" title="Copy the Sage number" onClick={() => void copyText(r.ref.sageNumber, 'Sage number copied.')}>{r.ref.sageNumber}</button> },
-    { id: 'date', header: 'Date', sortable: true, hideBelow: 'md', cell: r => <span className="whitespace-nowrap tabular">{formatDate((r.kind === 'requisition' ? r.req.date : r.ref.createdAt.slice(0, 10)))}</span> },
-    { id: 'requester', header: 'Requester', sortable: true, cell: r => r.kind === 'requisition' ? r.req.requester : r.ref.requesterName },
-    { id: 'detail', header: 'Detail', hideBelow: 'lg', cell: r => r.kind === 'requisition'
-      ? <span className="flex items-center gap-2"><SectionBadge section={r.req.section} /><PriorityTag priority={r.req.priority} /></span>
-      : <span className="block max-w-72 truncate" title={r.ref.itemsText}>{r.ref.itemsText}</span> },
+    { id: 'requester', header: 'Requester', sortable: true, sticky: true, cell: r => r.kind === 'requisition'
+      ? r.req.requester
+      : <span>{r.ref.requesterName}{r.ref.requesterEmployeeId && <span className="ml-2 tabular text-ink-muted">{r.ref.requesterEmployeeId}</span>}</span> },
+    { id: 'date', header: 'Date and time', sortable: true, hideBelow: 'md', cell: r => {
+      const when = r.kind === 'requisition' ? (r.req.createdAt || r.req.date) : r.ref.createdAt;
+      return <span className="whitespace-nowrap tabular">{formatDate(when.slice(0, 10))}{when.length > 10 ? ` ${when.slice(11, 16)}` : ''}</span>;
+    } },
+    { id: 'number', header: 'Req No', sortable: true, cell: r => r.kind === 'requisition'
+      ? <span className="flex flex-col items-start"><span className="whitespace-nowrap tabular">{r.req.requisitionNumber}<span className="ml-2 text-ink-muted">#{r.req.lineNumber}</span></span><span className="text-caption text-ink-muted">Requisition</span></span>
+      : <span className="flex flex-col items-start gap-0.5"><button type="button" className="focus-ring shrink-0 rounded-control bg-surface-subtle px-3 py-2 text-left font-sans text-body font-semibold tabular text-ink" title="Copy the Sage number" onClick={() => void copyText(r.ref.sageNumber, 'Sage number copied.')}>{r.ref.sageNumber}</button><span className="text-caption text-ink-muted">Sage reference</span></span> },
     { id: 'state', header: 'State', sortable: true, cell: r => r.kind === 'requisition'
-      ? <StatusTag status={r.req.status} />
+      ? <span className="flex flex-col items-start gap-1"><StatusTag status={r.req.status} /><PriorityTag priority={r.req.priority} /></span>
       : <StatusBadge tone={r.ref.signed ? 'success' : 'warning'}>{r.ref.signed ? 'Signed' : 'Not signed'}</StatusBadge> },
     { id: 'value', header: 'Value', sortable: true, numeric: true, cell: r => r.kind === 'requisition' ? formatCurrency(itemTotal(r.req.items)) : <span className="text-ink-muted">—</span> },
+    { id: 'section', header: 'Section', sortable: true, hideBelow: 'lg', cell: r => r.kind === 'requisition'
+      ? <SectionBadge section={r.req.section} />
+      : (SECTIONS as readonly string[]).includes(r.ref.requesterSection) ? <SectionBadge section={r.ref.requesterSection as (typeof SECTIONS)[number]} /> : <span>{r.ref.requesterSection || '—'}</span> },
   ];
 
   return (
