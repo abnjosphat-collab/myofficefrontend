@@ -99,7 +99,7 @@ const DASH_URLS = {
   workOrders: `${API_BASE}/api/maintenance/work-orders?limit=6`,
   breakdowns: `${API_BASE}/api/breakdowns/get-breakdowns?limit=6`,
   // Pending-approval counts. Same URLs the bell reads, so the shared shell
-  // cache answers both from one fetch. Asked only for manager+ (below).
+  // cache answers both from one fetch. Asked only for user+ (below).
   overtimePending: `${API_BASE}/api/overtime?status=pending`,
   leavePending: `${API_BASE}/api/leaves?status=pending`,
   // Server-counted PPE expiry figure — one small JSON answer, not the register.
@@ -131,8 +131,9 @@ function readDashboardSource(scope: string | null, source: keyof DashRaw, maxAge
 
 async function loadDashboardData(scope: string | null, approvalsAsked: boolean): Promise<DashRaw> {
   const read = (source: keyof DashRaw) => readDashboardSource(scope, source, PAGE_CACHE_MAX_AGE_MS);
-  // Approval queues are manager+ (the bell asks the same way); unasked reads
-  // as an empty answer here and is told apart by `approvalsAsked` in buildDash.
+  // Approval queues are asked at user+ (owner, 31 Dec 2026: the Overtime/Leave home cards
+  // show for every signed-in worker, not only managers); unasked reads as an empty answer
+  // here and is told apart by `approvalsAsked` in buildDash.
   const [workOrders, breakdowns, overtimePending, leavePending, ppeStats] = await Promise.all([
     read('workOrders'), read('breakdowns'),
     approvalsAsked ? read('overtimePending') : Promise.resolve<unknown>([]),
@@ -157,7 +158,7 @@ function buildDash(raw: DashRaw, approvalsAsked: boolean): DashboardLoadResult {
   const breakdowns = raw.breakdowns as BreakdownRow[] | { data?: BreakdownRow[] } | null;
 
   // Pending-approval counts are list lengths (the answers are already fetched
-  // for the bell); unasked (not manager+) stays null so the tile hides instead
+  // for the bell); unasked (below user) stays null so the tile hides instead
   // of implying an empty queue, and a failed answer is null = "No data".
   const pendingOvertime = approvalsAsked ? (Array.isArray(raw.overtimePending) ? raw.overtimePending.length : null) : null;
   const pendingLeave = approvalsAsked ? (Array.isArray(raw.leavePending) ? raw.leavePending.length : null) : null;
@@ -214,7 +215,7 @@ function buildDash(raw: DashRaw, approvalsAsked: boolean): DashboardLoadResult {
 export function useDashboardData() {
   const scope = useContext(ApiListScope);
   const { isAtLeast } = useAuth();
-  const approvalsAsked = isAtLeast('manager');
+  const approvalsAsked = isAtLeast('user');
   const [snapshot, setSnapshot] = useState<{ scope: string | null; raw: DashRaw } | null>(null);
   const raw = snapshot?.scope === scope ? snapshot.raw : null;
   const result = useMemo(() => raw ? buildDash(raw, approvalsAsked) : null, [raw, approvalsAsked]);

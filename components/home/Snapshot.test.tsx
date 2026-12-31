@@ -24,10 +24,15 @@ describe('Snapshot PPE tiles', () => {
   it('groups both PPE figures under one PPE card', () => {
     render(<Snapshot stats={stats({})} loading={false} />);
     expect(screen.getByText('PPE', { exact: true })).toBeInTheDocument();
-    const dueLi = screen.getByText('PPE due').closest('li');
-    const nearLi = screen.getByText('PPE near due').closest('li');
-    expect(dueLi).not.toBeNull();
-    expect(dueLi).toBe(nearLi);
+    // Both briefs are rows inside the one PPE card.
+    const ppeCard = screen.getByText('PPE', { exact: true }).closest('li');
+    expect(ppeCard).not.toBeNull();
+    expect(ppeCard?.contains(screen.getByText('PPE due').closest('a'))).toBe(true);
+    expect(ppeCard?.contains(screen.getByText('PPE near due').closest('a'))).toBe(true);
+    expect(ppeCard?.textContent).toContain('Already expired');
+    expect(ppeCard?.textContent).toContain('Due within 30 days');
+    expect(ppeCard?.textContent).toContain('3');
+    expect(ppeCard?.textContent).toContain('4');
   });
 
   it('keeps the approval tiles on their filtered lists, behind the manager gate', () => {

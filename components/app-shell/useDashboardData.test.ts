@@ -76,7 +76,7 @@ describe('useDashboardData approval and PPE figures', () => {
     expect(result.current.stats.ppeNearDue).toBe(2);
   });
 
-  it('does not ask the approval queues below manager', async () => {
+  it('does not ask the approval queues below user', async () => {
     authState.manager = false;
     const { result } = renderHook(() => useDashboardData());
     await waitFor(() => expect(result.current.loading).toBe(false));

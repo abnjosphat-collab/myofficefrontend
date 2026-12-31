@@ -1,7 +1,7 @@
 // components/home/Snapshot.tsx — "Operations today": the live queues that matter on arrival
 // (overtime and leave waiting for approval, PPE due and near due), in one panel rather than
-// separate cards. Each is a link into the module it comes from. Approval tiles appear only for
-// manager+ accounts (the figures behind them are manager-only); a figure the service did not
+// separate cards. Each is a link into the module it comes from. Approval tiles appear for
+// user+ accounts; a figure the service did not
 // answer shows "No data" (never zero), and a figure still loading shows a placeholder. Nothing
 // here is invented.
 'use client';
@@ -39,11 +39,26 @@ export function Snapshot({ stats, loading }: { stats: DashboardStats; loading: b
           <li key={i.label} className="bg-surface">{cell(i)}</li>
         ))}
         <li className="col-span-2 bg-surface" aria-label="PPE">
-          <div className="flex h-full flex-col">
-            <span className="flex items-center gap-2 px-4 pt-4 font-sans text-label font-medium text-ink-muted sm:px-5 sm:pt-5"><Icon name="ppe" size="sm" className="text-action" />PPE</span>
-            <div className="grid flex-1 grid-cols-2 divide-x divide-line-subtle">
-              {ppe.map(i => <div key={i.label} className="min-w-0">{cell(i, 'pt-2 sm:pt-2')}</div>)}
-            </div>
+          <div className="flex h-full flex-col gap-3 p-4 sm:p-5">
+            <span className="flex items-center gap-2 font-sans text-label font-medium text-ink-muted"><Icon name="ppe" size="sm" className="text-action" />PPE</span>
+            <ul className="flex flex-col divide-y divide-line-subtle">
+              {ppe.map(i => (
+                <li key={i.label}>
+                  <Link href={i.href} className="focus-ring group/stat flex items-center justify-between gap-3 py-2">
+                    <span className="flex min-w-0 flex-col">
+                      <span className="flex items-center gap-2 font-sans text-label font-medium text-ink-muted"><Icon name={i.icon} size="sm" className="text-action" />{i.label}</span>
+                      <span className="font-sans text-caption text-ink-muted">{i.hint ?? ' '}</span>
+                    </span>
+                    <span className="flex items-center gap-2">
+                      {loading ? <Skeleton className="h-8 w-12" /> : i.value === null
+                        ? <span className="font-sans text-body font-medium text-warning">No data</span>
+                        : <span className={cn('font-display text-metric tabular', i.attention ? 'text-warning' : 'text-ink')}>{i.value}</span>}
+                      <Icon name="chevron-right" size="xs" className="shrink-0 opacity-0 transition-opacity group-hover/stat:opacity-100 group-focus-visible/stat:opacity-100" />
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
           </div>
         </li>
       </ul>
