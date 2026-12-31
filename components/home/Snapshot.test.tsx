@@ -21,6 +21,15 @@ describe('Snapshot PPE tiles', () => {
     expect(hrefOf('PPE near due')).toBe('/ppe?view=due&standing=soon');
   });
 
+  it('groups both PPE figures under one PPE card', () => {
+    render(<Snapshot stats={stats({})} loading={false} />);
+    expect(screen.getByText('PPE', { exact: true })).toBeInTheDocument();
+    const dueLi = screen.getByText('PPE due').closest('li');
+    const nearLi = screen.getByText('PPE near due').closest('li');
+    expect(dueLi).not.toBeNull();
+    expect(dueLi).toBe(nearLi);
+  });
+
   it('keeps the approval tiles on their filtered lists, behind the manager gate', () => {
     render(<Snapshot stats={stats({})} loading={false} />);
     expect(hrefOf('Overtime waiting')).toBe('/overtime?status=pending');
