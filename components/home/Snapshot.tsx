@@ -1,7 +1,7 @@
 // components/home/Snapshot.tsx — "Operations today": the live queues that matter on arrival
 // (overtime and leave waiting for approval, PPE due and near due), in one panel rather than
 // separate cards. Each is a link into the module it comes from. Approval tiles appear for
-// user+ accounts; a figure the service did not
+// every signed-in account a profile has loaded for; a figure the service did not
 // answer shows "No data" (never zero), and a figure still loading shows a placeholder. Nothing
 // here is invented.
 'use client';
