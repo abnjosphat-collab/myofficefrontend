@@ -16,6 +16,9 @@ const rec = (id, over = {}) => ({ id: String(id), employee_id: 'C100', employee_
 const RECS = [rec(1), rec(2, { ppe_type: 'helmet', item_name: 'MSA V-Gard', size: '' })];
 const EMPLOYEES = [{ id: 101, employee_id: 'C100', first_name: 'Ann', last_name: 'Alpha', designation: 'Fitter', department: 'Engineering', section: 'Mechanical' }];
 
+// The Budget tab opens on next year's forecast, so seed the year it will actually ask for
+// (a fixed 2027 seed silently stopped matching every January).
+const BUDGET_YEAR = new Date().getFullYear() + 1;
 const spec = {
   route: '/ppe',
   h1: 'PPE',
@@ -25,11 +28,11 @@ const spec = {
     '/api/ppe/matrix': { safety_shoes: 12, helmet: 24 },
     '/api/employees/': EMPLOYEES,
     '/api/employees': EMPLOYEES,
-    '/api/ppe/budget/2027': {
-      year: 2027,
+    [`/api/ppe/budget/${BUDGET_YEAR}`]: {
+      year: BUDGET_YEAR,
       settings: BUDGET_SETTINGS,
       defaults: BUDGET_SETTINGS,
-      calendar: { year: 2027, months: [20, 20, 21, 22, 20, 22, 22, 20, 21, 21, 22, 22].map((working_days, i) => ({ month: i + 1, working_days, weeks: 4, holidays: [] })), total_working_days: 253, total_weeks: 52 },
+      calendar: { year: BUDGET_YEAR, months: [20, 20, 21, 22, 20, 22, 22, 20, 21, 21, 22, 22].map((working_days, i) => ({ month: i + 1, working_days, weeks: 4, holidays: [] })), total_working_days: 253, total_weeks: 52 },
       updated_at: null,
     },
   },

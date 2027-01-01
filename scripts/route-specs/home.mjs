@@ -12,9 +12,9 @@ const spec = {
   data: DATA,
   async ready(page, _calls, { check, shot }) {
     const tile = async label => (await page.locator('main').getByText(label, { exact: true }).first().locator('xpath=../../..').innerText()).replace(/\s+/g, ' ');
-    await page.getByText('PPE near due', { exact: true }).waitFor({ timeout: 5000 });
+    await page.getByText('Expiring soon', { exact: true }).waitFor({ timeout: 5000 });
     await page.waitForTimeout(800);
-    check(/\b2\b/.test(await tile('Overtime waiting')) && /\b1\b/.test(await tile('Leave waiting')) && /\b2\b/.test(await tile('PPE due')) && /\b3\b/.test(await tile('PPE near due')), 'overtime, leave, PPE due and PPE near-due figures come from the service');
+    check(/\b2\b/.test(await tile('Overtime waiting')) && /\b1\b/.test(await tile('Leave waiting')) && /\b2\b/.test(await tile('Expired')) && /\b3\b/.test(await tile('Expiring soon')), 'overtime, leave, expired and expiring-soon PPE figures come from the service');
     check(!(await page.getByText('Open breakdowns', { exact: true }).isVisible().catch(() => false)) && !(await page.getByText('Active work orders', { exact: true }).isVisible().catch(() => false)), 'breakdowns and work orders are no longer Operations today tiles');
     const body = await page.locator('main').innerText();
     check(!/All systems operational|FY2026|Your business, unified|\b156\b|1\.2k/.test(body), 'no invented status line, fiscal label, slogan or module metrics');

@@ -36,6 +36,9 @@ async function scenario(name, spec, data, run, viewport, storage = spec.storage)
   page.on('pageerror', error => problems.push(`pageerror: ${error.stack ?? error.message}`));
   page.on('console', message => { if (message.type() === 'error' && !/Failed to load resource/.test(message.text())) problems.push(`console: ${message.text().slice(0, 160)}`); });
   try {
+    // A spec may pin the browser clock (spec.clock): date-relative fixtures then stay in the
+    // past on any run day. shouldAdvanceTime keeps timers real; only "today" is pinned.
+    if (spec.clock) await page.clock.install({ time: new Date(spec.clock), shouldAdvanceTime: true });
     await page.goto(`${BASE}${spec.route}`, { waitUntil: 'networkidle', timeout: 90_000 }).catch(() => {});
     await page.waitForSelector('main h1', { timeout: 30_000 }).catch(() => {});
     await page.waitForTimeout(800);
