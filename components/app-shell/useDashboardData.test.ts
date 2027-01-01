@@ -8,16 +8,18 @@ import { createElement, type PropsWithChildren } from 'react';
 
 vi.mock('./fetchOrNull', () => ({ fetchOrNull: vi.fn() }));
 
-const authState = vi.hoisted(() => ({ manager: true }));
+const authState = vi.hoisted(() => ({ signedIn: true }));
 vi.mock('@/lib/auth-context', () => ({
-  useAuth: () => ({ isAtLeast: () => authState.manager }),
+  // The approval gate is now "profile loaded", not role-based: isAtLeast stays false here on
+  // purpose, so a passing run proves a viewer-level account still gets its tiles asked.
+  useAuth: () => ({ profile: authState.signedIn ? { id: 'u1', role: 'viewer' } : null, isAtLeast: () => false }),
 }));
 
 const fetchMock = vi.mocked(fetchOrNull);
 
 beforeEach(() => {
   vi.clearAllMocks();
-  authState.manager = true;
+  authState.signedIn = true;
   invalidateApiLists();
   fetchMock.mockImplementation((async (url: string) => {
     const u = String(url);
@@ -76,8 +78,19 @@ describe('useDashboardData approval and PPE figures', () => {
     expect(result.current.stats.ppeNearDue).toBe(2);
   });
 
-  it('does not ask the approval queues below user', async () => {
-    authState.manager = false;
+  it('asks the approval queues for a viewer-level signed-in account', async () => {
+    const { result } = renderHook(() => useDashboardData());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.stats.approvalsAsked).toBe(true);
+    expect(result.current.stats.pendingOvertime).toBe(2);
+    expect(result.current.stats.pendingLeave).toBe(1);
+    const asked = fetchMock.mock.calls.map(c => String(c[0]));
+    expect(asked.some(u => u.includes('/api/overtime?status=pending'))).toBe(true);
+    expect(asked.some(u => u.includes('/api/leaves?status=pending'))).toBe(true);
+  });
+
+  it('does not ask the approval queues before a profile has loaded', async () => {
+    authState.signedIn = false;
     const { result } = renderHook(() => useDashboardData());
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.stats.approvalsAsked).toBe(false);
