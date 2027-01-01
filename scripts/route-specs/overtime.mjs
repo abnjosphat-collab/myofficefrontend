@@ -1,9 +1,12 @@
 // /overtime: requests (cards, table, filters, month and employee scope), detail, create/edit/bulk, delete, the signature step,
 // insights (overview, analytics, patterns with the heatmap, causes) and the weekly summary. Mock shapes mirror the real router.
 const pad = n => String(n).padStart(2, '0');
-const local = offset => { const d = new Date(); d.setDate(d.getDate() + offset); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
-// The register defaults to the current month, so fixture dates must sit inside it on any run day.
-const inMonth = day => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(day)}`; };
+// The browser clock is pinned to this date (see `clock` below): the register defaults to the
+// current month and edit saves refuse future-dated entries, so run-relative fixtures broke
+// whenever the run day fell before a seeded day-of-month. Fixtures sit in frozen December 2026.
+const SPEC_TODAY = new Date(2026, 11, 20);
+const local = offset => { const d = new Date(SPEC_TODAY); d.setDate(d.getDate() + offset); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+const inMonth = day => `2026-12-${pad(day)}`;
 const row = (id, over = {}) => ({ id, employee_name: 'Jane Doe', employee_id: 'C1', position: 'Fitter', department: 'Mining', cost_centre: 'Engineering', overtime_type: 'regular', planning_status: 'planned', payout_method: 'cash', date: inMonth(2), start_time: '17:00', end_time: '20:00', hours: null, reason: 'Burnet daily checks', status: 'pending', contact_number: '', spares_used: [], created_at: `${inMonth(2)}T08:00:00Z`, ...over });
 const RECORDS = [
   row(1),
@@ -29,13 +32,14 @@ const ANALYSIS = {
   hour_weekday_hours: GRID, weekday_labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], punch_records: { '17-0': [{ employee_name: 'Jane Doe', hours: 3, reason: 'Burnet daily checks', date: local(-2) }] },
   possible_causes: [{ title: 'Recurring after-shift checks', description: 'The same task is logged as overtime every week.', severity: 'high' }],
   recommendations: [{ priority: 'immediate', action: 'Roster the daily checks into the shift', rationale: 'It recurs on most days', target: 'Mechanical section' }],
-  _records_analysed: 3, generated_at: new Date().toISOString(),
+  _records_analysed: 3, generated_at: '2026-12-20T08:00:00.000Z',
 };
 let failSave = false; let failAnalysis = false; let refuseFor = null; let takenLieu = null;
 
 const spec = {
   route: '/overtime',
   h1: 'Overtime',
+  clock: '2026-12-20T08:00:00',
   data: {
     '/api/overtime': request => (request.method() === 'POST'
       ? (refuseFor && request.postData()?.includes(refuseFor) ? { __status: 422, body: { detail: 'Position is required (fixture)' } } : { id: 99, ...request.postDataJSON() })
@@ -161,7 +165,7 @@ const spec = {
     ]);
     check(pdfDl.suggestedFilename().endsWith('.pdf') && pdfDl.suggestedFilename().includes('C2'), 'the NEC-cycle PDF downloads for Bo Ng', pdfDl.suggestedFilename());
     await monthly.getByRole('group', { name: 'Overtime cycle' }).getByRole('button', { name: /NEC/ }).click();
-    await monthly.getByLabel('Month').fill(`${new Date().getFullYear()}-${pad(new Date().getMonth() + 1)}`);
+    await monthly.getByLabel('Month').fill('2026-12');
     check(await monthly.getByText(/NEC cycle \(13th–12th\)|to the 12th|–/).first().isVisible(), 'the NEC cycle names its 13th-to-12th period');
     const [xlsDl] = await Promise.all([
       page.waitForEvent('download', { timeout: 15000 }),
