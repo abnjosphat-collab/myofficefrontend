@@ -159,6 +159,7 @@ export interface CmmsFilters {
   asset_types: string[];
   available_statuses: string[];
   departments: string[];
+  manufacturers: string[];
   criticalities: string[];
   assignment_statuses: string[];
 }

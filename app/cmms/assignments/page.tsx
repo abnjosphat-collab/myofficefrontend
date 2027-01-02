@@ -21,7 +21,7 @@ import {
 import { useConfirmDelete } from '@/lib/useConfirmDelete';
 import { dialogKey, useResetOnOpen } from '@/lib/useResetOnOpen';
 import {
-  cmmsFilters, createAssignment, deleteAssignment, getAssignment, listAssignments,
+  cmmsFilters, cmmsSummary, createAssignment, deleteAssignment, getAssignment, listAssignments,
   personName, updateAssignment,
   type CmmsAssignment, type CmmsAssignmentDetail,
   exportAssignmentsXlsx,
@@ -282,6 +282,8 @@ function AssignmentsContent() {
   const query = useSearchParams();
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState(ALL);
+  const [withoutAsset, setWithoutAsset] = useState(ALL);
+  const [withoutCount, setWithoutCount] = useState<number | null>(null);
   const [assetId, setAssetId] = useState<number | null>(() => {
     const id = Number(query.get('asset_id'));
     return Number.isInteger(id) && id > 0 ? id : null;
@@ -292,7 +294,7 @@ function AssignmentsContent() {
   });
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
-  const [view, setView] = useViewPreference('cmms-assignments', VIEW_CARDS_TABLE);
+  const [view, setView] = useViewPreference('cmms-assignments', VIEW_CARDS_TABLE, 'table');
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<CmmsAssignment | null>(null);
   const [viewingId, setViewingId] = useState<number | null>(() => {
@@ -304,25 +306,27 @@ function AssignmentsContent() {
   useEffect(() => {
     let live = true;
     void cmmsFilters().then(f => { if (live) setStatuses(f.assignment_statuses ?? []); }).catch(() => {});
+    void cmmsSummary().then(s => { if (live) setWithoutCount(s.assignments_without_asset); }).catch(() => {});
     return () => { live = false; };
   }, []);
 
   const params = useMemo(() => ({
     q: search,
     assignment_status: status === ALL ? undefined : status,
+    without_asset: withoutAsset === 'without' ? true : undefined,
     asset_id: assetId ?? undefined,
     contact_id: contactId ?? undefined,
     page,
     page_size: pageSize,
-  }), [search, status, assetId, contactId, page, pageSize]);
+  }), [search, status, withoutAsset, assetId, contactId, page, pageSize]);
   const list = useCmmsList<CmmsAssignment>(
     useCallback(signal => listAssignments(params, signal), [params]),
     JSON.stringify(params),
   );
 
   const linked = assetId !== null || contactId !== null;
-  const hasFilters = search !== '' || status !== ALL || linked;
-  const clear = () => { setSearch(''); setStatus(ALL); setAssetId(null); setContactId(null); setPage(1); };
+  const hasFilters = search !== '' || status !== ALL || withoutAsset !== ALL || linked;
+  const clear = () => { setSearch(''); setStatus(ALL); setWithoutAsset(ALL); setAssetId(null); setContactId(null); setPage(1); };
   const dataStatus = deriveDataStatus({
     loaded: list.loaded, loading: list.loading,
     error: list.error, errorStatus: list.errorStatus,
@@ -376,7 +380,7 @@ function AssignmentsContent() {
 
       <Toolbar
         filtered={hasFilters} onClear={clear}
-        activeCount={[status !== ALL, linked].filter(Boolean).length}
+        activeCount={[status !== ALL, withoutAsset !== ALL, linked].filter(Boolean).length}
         trailing={(
           <>
             <DownloadXlsxButton filenameBase="CMMS Assignments" noun="assignments" count={list.total} disabled={!list.loaded} load={() => exportAssignmentsXlsx(params)} />
@@ -384,7 +388,10 @@ function AssignmentsContent() {
           </>
         )}
         moreFilters={(
-          <FilterField label="Status"><Select aria-label="Filter by status" value={status} onValueChange={v => { setStatus(v); setPage(1); }} options={[{ value: ALL, label: 'All statuses' }, ...statuses.map(s => ({ value: s, label: s }))]} /></FilterField>
+          <>
+            <FilterField label="Status"><Select aria-label="Filter by status" value={status} onValueChange={v => { setStatus(v); setPage(1); }} options={[{ value: ALL, label: 'All statuses' }, ...statuses.map(s => ({ value: s, label: s }))]} /></FilterField>
+            <FilterField label="Asset match"><Select aria-label="Filter by asset match" value={withoutAsset} onValueChange={v => { setWithoutAsset(v); setPage(1); }} options={[{ value: ALL, label: 'All assignments' }, { value: 'without', label: withoutCount !== null ? `Without an asset (${withoutCount})` : 'Without an asset' }]} /></FilterField>
+          </>
         )}
       >
         <SearchField value={search} onValueChange={v => { setSearch(v); setPage(1); }} placeholder="Search work order, asset or person" wrapperClassName="min-w-56 max-w-md flex-1 max-md:max-w-none max-md:basis-full" />

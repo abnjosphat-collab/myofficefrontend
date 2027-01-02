@@ -68,12 +68,12 @@ describe('HomeSearch', () => {
 
   it('suggests quick actions with their destination module', async () => {
     const onValueChange = vi.fn();
-    const { user, field } = setup('new work order', onValueChange);
+    const { user, field } = setup('upload document', onValueChange);
     await user.click(field);
-    const option = await screen.findByRole('option', { name: /New Work Order/ });
+    const option = await screen.findByRole('option', { name: /Upload Document/ });
     expect(within(option).getByText('Action')).toBeInTheDocument();
     await user.click(option);
-    expect(push).toHaveBeenCalledWith('/maintenance');
+    expect(push).toHaveBeenCalledWith('/documents');
     expect(onValueChange).toHaveBeenCalledWith('');
   });
 

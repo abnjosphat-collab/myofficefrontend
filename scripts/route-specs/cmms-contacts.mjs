@@ -26,10 +26,10 @@ const spec = {
     '/api/employees': [EMPLOYEE],
   },
   async ready(page, calls, { check }) {
-    check(await page.getByText('Pam Moyo').first().isVisible(), 'contact cards render');
+    check(await page.getByText('Pam Moyo').first().isVisible(), 'contact rows render');
     check(await page.getByRole('button', { name: /download/i }).first().isVisible(), 'XLSX download button renders');
     check(await page.getByText('pam.moyo@dallaglio.co.zw').first().isVisible(), 'email comes from the register');
-    await page.getByRole('button', { name: 'View Pam Moyo' }).click();
+    await page.getByRole('table', { name: 'CMMS contacts' }).getByRole('row', { name: /Pam Moyo/ }).click();
     const drawer = page.getByRole('dialog', { name: /Pam Moyo/ });
     await drawer.waitFor({ timeout: 5000 }).catch(() => {});
     check(await drawer.getByText('Personnel record').isVisible(), 'detail shows personnel facts');

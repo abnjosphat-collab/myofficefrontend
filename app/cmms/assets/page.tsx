@@ -13,7 +13,7 @@ import { DownloadXlsxButton } from '@/components/cmms/DownloadXlsxButton';
 import { PartPicker } from '@/components/cmms/pickers';
 import {
   Button, DataRegion, DataTable, Drawer, EmptyState, Fact, FactList, FactSection,
-  Field, FilterField, FormDialog, Input, MetricGrid, MetricTile, MotionList,
+  Field, FilterField, FormDialog, Input, MotionList,
   MotionListItem, PageHeader, Pagination, RecordCard, RowActions, SearchField,
   Select, StatusBadge, Toolbar, UpdatedCaption, ViewToggle, VIEW_CARDS_TABLE,
   ZoomLink, deriveDataStatus, isTransientStatus, useViewPreference,
@@ -22,7 +22,7 @@ import {
 import { useConfirmDelete } from '@/lib/useConfirmDelete';
 import { dialogKey, useResetOnOpen } from '@/lib/useResetOnOpen';
 import {
-  cmmsFilters, cmmsSummary, createAsset, deleteAsset, fitPart, getAsset, listAssets, removeAssetPart, updateAsset,
+  cmmsFilters, createAsset, deleteAsset, fitPart, getAsset, listAssets, removeAssetPart, updateAsset,
   type CmmsAsset, type CmmsAssetDetail, type CmmsFilters,
   exportAssetsXlsx,
 } from '@/lib/cmms';
@@ -338,9 +338,9 @@ function AssetDetailDrawer({ assetId, onClose, onSwitch, onEdit, onDelete, onCha
               </div>
             </FactSection>
 
-            <FactSection title="Scheduled work orders">
+            <FactSection title="PM templates">
               {detail.scheduled_work_orders.length === 0 ? (
-                <p className="font-sans text-body-sm text-ink-muted">No scheduled work orders matched to this asset yet.</p>
+                <p className="font-sans text-body-sm text-ink-muted">No PM templates matched to this asset yet.</p>
               ) : (
                 <ul className="flex flex-col gap-1">
                   {detail.scheduled_work_orders.map(s => (
@@ -397,7 +397,7 @@ function AssetsContent() {
   const [sort, setSort] = useState<SortState>({ id: 'description', direction: 'asc' });
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
-  const [view, setView] = useViewPreference('cmms-assets', VIEW_CARDS_TABLE);
+  const [view, setView] = useViewPreference('cmms-assets', VIEW_CARDS_TABLE, 'table');
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<CmmsAsset | null>(null);
   const [viewingId, setViewingId] = useState<number | null>(() => {
@@ -405,12 +405,10 @@ function AssetsContent() {
     return Number.isInteger(id) && id > 0 ? id : null;
   });
   const [filters, setFilters] = useState<CmmsFilters | null>(null);
-  const [summary, setSummary] = useState<{ assets: number; assignments_without_asset: number } | null>(null);
 
   useEffect(() => {
     let live = true;
     void cmmsFilters().then(f => { if (live) setFilters(f); }).catch(() => {});
-    void cmmsSummary().then(s => { if (live) setSummary(s); }).catch(() => {});
     return () => { live = false; };
   }, []);
 
@@ -469,7 +467,11 @@ function AssetsContent() {
     { id: 'asset_type', header: 'Type', sortable: true, hideBelow: 'md', cell: a => a.asset_type || <span className="text-ink-muted">None</span> },
     { id: 'available_status', header: 'Status', sortable: true, cell: a => <StatusTag asset={a} /> },
     { id: 'department', header: 'Department', sortable: true, hideBelow: 'lg', cell: a => a.department || <span className="text-ink-muted">None</span> },
-    { id: 'manufacturer', header: 'Manufacturer', sortable: true, hideBelow: 'lg', cell: a => a.manufacturer || <span className="text-ink-muted">None</span> },
+    // Manufacturer earns its column only when it differentiates rows (more than one
+    // distinct maker in the whole register); a single maker repeated is noise.
+    ...(!filters || (filters.manufacturers?.length ?? 0) > 1
+      ? [{ id: 'manufacturer', header: 'Manufacturer', sortable: true, hideBelow: 'lg', cell: (a: CmmsAsset) => a.manufacturer || <span className="text-ink-muted">None</span> } satisfies Column<CmmsAsset>]
+      : []),
   ];
 
   const calmKey = JSON.stringify([params]);
@@ -485,12 +487,6 @@ function AssetsContent() {
           </ZoomLink>
         )}
       />
-
-      <MetricGrid compact>
-        <MetricTile compact label="Assets in CMMS" value={summary?.assets ?? list.total} />
-        <MetricTile compact label="Showing" value={list.total} />
-        <MetricTile compact label="Assignments without an asset" tone={summary && summary.assignments_without_asset > 0 ? 'warning' : 'default'} value={summary?.assignments_without_asset ?? '—'} />
-      </MetricGrid>
 
       <Toolbar
         filtered={hasFilters} onClear={clear}
@@ -530,7 +526,8 @@ function AssetsContent() {
                     status={<StatusTag asset={a} />}
                     facts={[
                       { label: 'Department', value: a.department || 'Not recorded' },
-                      { label: 'Manufacturer', value: [a.manufacturer, a.model_number].filter(Boolean).join(' ') || 'Not recorded' },
+                      ...(([a.manufacturer, a.model_number].filter(Boolean).join(' '))
+                        ? [{ label: 'Manufacturer', value: [a.manufacturer, a.model_number].filter(Boolean).join(' ') }] : []),
                       { label: 'Parent asset', value: a.parent_asset_text || 'Top level' },
                       ...(a.criticality ? [{ label: 'Criticality', value: <StatusBadge tone="warning" icon="critical">{a.criticality}</StatusBadge> }] : []),
                     ]}

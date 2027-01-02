@@ -14,7 +14,7 @@ import { DownloadXlsxButton } from '@/components/cmms/DownloadXlsxButton';
 import { AssetPicker } from '@/components/cmms/pickers';
 import {
   Button, DataRegion, DataTable, Drawer, EmptyState, Fact, FactList, FactSection,
-  Field, FilterField, FormDialog, Input, MetricGrid, MetricTile, MotionList,
+  Field, FilterField, FormDialog, Input, MotionList,
   MotionListItem, PageHeader, Pagination, RecordCard, RowActions, SearchField,
   Select, StatusBadge, Toolbar, UpdatedCaption, ViewToggle, VIEW_CARDS_TABLE,
   ZoomLink, deriveDataStatus, isTransientStatus, useViewPreference, type Column,
@@ -22,7 +22,7 @@ import {
 import { useConfirmDelete } from '@/lib/useConfirmDelete';
 import { dialogKey, useResetOnOpen } from '@/lib/useResetOnOpen';
 import {
-  cmmsSummary, createScheduledWorkOrder, deleteScheduledWorkOrder, getScheduledWorkOrder,
+  createScheduledWorkOrder, deleteScheduledWorkOrder, getScheduledWorkOrder,
   listScheduledWorkOrders, updateScheduledWorkOrder,
   type CmmsScheduledDetail, type CmmsScheduledWo,
   exportScheduledWorkOrdersXlsx,
@@ -150,15 +150,15 @@ function ScheduledWoFormDialog({ open, item, onOpenChange, onSave }: {
       align_based_on: optional(form.align_based_on),
       start_time: optional(form.start_time),
     });
-    toast.success(item ? 'Scheduled work order updated.' : 'Scheduled work order added.');
+    toast.success(item ? 'PM template updated.' : 'PM template added.');
   };
 
   return (
     <FormDialog
       open={open} onOpenChange={onOpenChange}
-      title={item ? 'Edit scheduled work order' : 'Add scheduled work order'}
+      title={item ? 'Edit PM template' : 'New PM template'}
       description={item ? `eMaint ${item.emaint_number}` : 'The eMaint number and description are required.'}
-      submitLabel={item ? 'Update work order' : 'Add work order'}
+      submitLabel={item ? 'Update template' : 'Add template'}
       onSubmit={submit} size="lg" zoomId={item ? undefined : 'cmms-swo:new'}
     >
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -231,7 +231,7 @@ function ScheduledDetailDrawer({ swoId, onClose, onEdit, onDelete }: {
   return (
     <Drawer
       open={swoId !== null} onOpenChange={o => { if (!o) onClose(); }}
-      title={wo?.description ?? 'Scheduled work order'}
+      title={wo?.description ?? 'PM template'}
       description={wo ? `eMaint ${wo.emaint_number}` : undefined}
       footer={wo ? (
         <div className="flex flex-wrap items-center gap-2">
@@ -318,20 +318,13 @@ function ScheduledContent() {
   });
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
-  const [view, setView] = useViewPreference('cmms-scheduled-work-orders', VIEW_CARDS_TABLE);
+  const [view, setView] = useViewPreference('cmms-scheduled-work-orders', VIEW_CARDS_TABLE, 'table');
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<CmmsScheduledWo | null>(null);
   const [viewingId, setViewingId] = useState<number | null>(() => {
     const id = Number(query.get('swo'));
     return Number.isInteger(id) && id > 0 ? id : null;
   });
-  const [summaryTotal, setSummaryTotal] = useState<number | null>(null);
-
-  useEffect(() => {
-    let live = true;
-    void cmmsSummary().then(s => { if (live) setSummaryTotal(s.scheduled_work_orders); }).catch(() => {});
-    return () => { live = false; };
-  }, []);
 
   const params = useMemo(() => ({
     q: search,
@@ -361,24 +354,24 @@ function ScheduledContent() {
       if (id === null) await createScheduledWorkOrder(body);
       else await updateScheduledWorkOrder(id, body);
     } catch (e) {
-      throw new Error(`The scheduled work order was not saved: ${(e as Error).message}`);
+      throw new Error(`The PM template was not saved: ${(e as Error).message}`);
     }
     await list.refetch();
   };
   const remove = (item: CmmsScheduledWo) => {
     void confirmDelete({
       title: `Delete ${item.description}?`,
-      message: 'The scheduled work order template leaves the register.',
+      message: 'The PM template leaves the register.',
       what: item.description,
       run: async () => { await deleteScheduledWorkOrder(item.id); setViewingId(null); },
-      done: 'Scheduled work order deleted.',
+      done: 'PM template deleted.',
       after: () => list.refetch(),
     });
   };
 
   const COLUMNS: Column<CmmsScheduledWo>[] = [
     {
-      id: 'description', header: 'Work order', sortable: true, sticky: true,
+      id: 'description', header: 'Template', sortable: true, sticky: true,
       cell: w => (<div><p className="font-medium text-ink">{w.description}</p><p className="font-mono text-caption text-ink-muted">eMaint {w.emaint_number}</p></div>),
     },
     { id: 'schedule_interval', header: 'Interval', hideBelow: 'md', cell: w => intervalText(w) },
@@ -391,26 +384,21 @@ function ScheduledContent() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        title="Scheduled Work Orders"
-        description="Planned preventive work and how often it repeats. Assets and assignments link in from here."
+        title="PM templates"
+        description="Planned preventive templates and how often they repeat. Assets and assignments link in from here."
         actions={(
           <ZoomLink zoomId="cmms-swo:new" className="inline-block">
-            <Button variant="primary" icon="plus" disabled={!list.loaded} onClick={() => openForm(null)}>Add work order</Button>
+            <Button variant="primary" icon="plus" disabled={!list.loaded} onClick={() => openForm(null)}>New PM template</Button>
           </ZoomLink>
         )}
       />
-
-      <MetricGrid compact>
-        <MetricTile compact label="Scheduled work orders" value={summaryTotal ?? list.total} />
-        <MetricTile compact label="Showing" value={list.total} />
-      </MetricGrid>
 
       <Toolbar
         filtered={hasFilters} onClear={clear}
         activeCount={[interval !== ALL, matched !== ALL, linked].filter(Boolean).length}
         trailing={(
           <>
-            <DownloadXlsxButton filenameBase="CMMS Scheduled Work Orders" noun="scheduled work orders" count={list.total} disabled={!list.loaded} load={() => exportScheduledWorkOrdersXlsx(params)} />
+            <DownloadXlsxButton filenameBase="CMMS PM Templates" noun="PM templates" count={list.total} disabled={!list.loaded} load={() => exportScheduledWorkOrdersXlsx(params)} />
             <ViewToggle value={view} onValueChange={setView} options={VIEW_CARDS_TABLE} />
           </>
         )}
@@ -425,12 +413,12 @@ function ScheduledContent() {
       </Toolbar>
 
       <DataRegion
-        status={dataStatus} subject="Scheduled work orders" error={list.error} onRetry={() => list.refetch()}
+        status={dataStatus} subject="PM templates" error={list.error} onRetry={() => list.refetch()}
         empty={hasFilters
-          ? <EmptyState icon="search" title="No scheduled work orders match" description="Try a different search or filter." action={<Button onClick={clear}>Clear filters</Button>} />
-          : <EmptyState icon="task" title="No scheduled work orders yet" description="Add the first planned work order." action={<ZoomLink zoomId="cmms-swo:new" className="inline-block"><Button variant="primary" icon="plus" onClick={() => openForm(null)}>Add work order</Button></ZoomLink>} />}
+          ? <EmptyState icon="search" title="No PM templates match" description="Try a different search or filter." action={<Button onClick={clear}>Clear filters</Button>} />
+          : <EmptyState icon="task" title="No PM templates yet" description="Add the first planned template." action={<ZoomLink zoomId="cmms-swo:new" className="inline-block"><Button variant="primary" icon="plus" onClick={() => openForm(null)}>New PM template</Button></ZoomLink>} />}
       >
-        <p className="font-sans text-caption text-ink-muted">{list.total} scheduled work orders{hasFilters ? ' (filtered)' : ''}<UpdatedCaption at={list.updatedAt} /></p>
+        <p className="font-sans text-caption text-ink-muted">{list.total} PM templates{hasFilters ? ' (filtered)' : ''}<UpdatedCaption at={list.updatedAt} /></p>
         {view === 'cards' ? (
           <MotionList calmKey={calmKey} className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
             {list.items.map(w => (
@@ -454,7 +442,7 @@ function ScheduledContent() {
           </MotionList>
         ) : (
           <DataTable
-            caption="Scheduled work orders" rows={list.items} columns={COLUMNS} getRowId={w => String(w.id)}
+            caption="PM templates" rows={list.items} columns={COLUMNS} getRowId={w => String(w.id)}
             stillKey={calmKey}
             onRowActivate={w => setViewingId(w.id)}
             rowActions={w => <RowActions subject={w.description} onEdit={() => openForm(w)} onDelete={() => remove(w)} />}

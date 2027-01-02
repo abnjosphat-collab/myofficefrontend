@@ -50,7 +50,7 @@ const MEASURES = {
 
 const spec = {
   route: '/maintenance',
-  h1: 'Maintenance',
+  h1: 'Work orders',
   data: {
     '/api/maintenance/work-orders': request => (request.method() === 'POST'
       ? (refuseMachine && request.postData()?.includes(refuseMachine) ? { __status: 422, body: { detail: 'Asset is locked (fixture)' } } : { id: 99, ...request.postDataJSON() })

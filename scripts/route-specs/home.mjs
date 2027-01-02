@@ -32,14 +32,21 @@ const spec = {
     check(await page.getByText(/Search here or from the sidebar to jump to any module or action/).isVisible(), 'tips open on request');
     await page.keyboard.press('Escape');
 
+    // CMMS cutover: legacy Maintenance/Equipment leave everyday navigation; routes stay.
+    check(await page.getByRole('navigation').getByRole('link', { name: 'Equipment', exact: true }).count() === 0, 'Equipment is out of the sidebar');
+    check(await page.getByRole('navigation').getByRole('link', { name: 'Maintenance', exact: true }).count() === 0, 'Maintenance is out of the sidebar');
+    check(await page.locator('#modules').getByRole('button', { name: 'More for Equipment', exact: true }).count() === 0, 'Equipment is out of the module directory');
+    check(await page.locator('#modules').getByRole('link', { name: 'Work orders' }).first().isVisible(), 'CMMS carries Work orders');
+    check(await page.locator('#modules').getByRole('link', { name: 'PM templates' }).first().isVisible(), 'CMMS carries PM templates');
+
     // favourites come from the module's own menu
-    const equipment = () => page.locator('#modules').getByRole('button', { name: 'More for Equipment', exact: true });
-    await equipment().click();
+    const inventory = () => page.locator('#modules').getByRole('button', { name: 'More for Inventory', exact: true });
+    await inventory().click();
     await page.getByRole('menuitem', { name: 'Add to favourites' }).click();
-    check((await page.evaluate(() => localStorage.getItem('oz_favorites') || '')).includes('/equipment'), 'the favourite is saved');
+    check((await page.evaluate(() => localStorage.getItem('oz_favorites') || '')).includes('/inventory'), 'the favourite is saved');
     await page.waitForTimeout(500);
-    check(await page.getByRole('navigation').getByRole('link', { name: 'Equipment', exact: true }).first().isVisible(), 'favourites appear in the sidebar');
-    await equipment().click();
+    check(await page.getByRole('navigation').getByRole('link', { name: 'Inventory', exact: true }).first().isVisible(), 'favourites appear in the sidebar');
+    await inventory().click();
     check(await page.getByRole('menuitem', { name: 'Remove from favourites' }).isVisible(), 'the menu says it is a favourite now');
     await page.keyboard.press('Escape');
 
@@ -70,7 +77,7 @@ const spec = {
     // select several modules and pin them together
     await page.getByRole('button', { name: 'More ways to work with modules' }).click();
     await page.getByRole('menuitem', { name: 'Select several to favourite' }).click();
-    await page.getByRole('button', { name: 'Maintenance', exact: true }).first().click();
+    await page.getByRole('button', { name: 'Work orders', exact: true }).first().click();
     await page.getByRole('button', { name: 'Breakdowns', exact: true }).first().click();
     check(await page.getByText('2 modules selected').isVisible(), 'the selection is counted');
     await page.getByRole('button', { name: 'Add to favourites' }).click();
