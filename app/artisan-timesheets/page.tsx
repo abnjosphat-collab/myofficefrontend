@@ -11,6 +11,7 @@ import {
   Button, Combobox, DataRegion, DataTable, EmptyState, EXPORT_CHECK_MS, Field, IconButton, Notice, PageHeader, Select, Tabs, TabsContent, TabsList, TabsTrigger, Toolbar, deriveDataStatus, isTransientStatus, useActionFeedback, useConfirm, type Column, FilterField
 } from '@/components/ui-system';
 import { fmtDate } from '@/components/shared/utils';
+import { TimesheetSwitcher } from '@/components/shared/TimesheetSwitcher';
 import { ArtisanEditor } from './ArtisanEditor';
 import { TimesheetLoading } from './TimesheetLoading';
 import { artisanKey, artisansOf, draftToPayload, isDirty, openMonth, periodLabel, previousMonth, problems, refreshedRows, snapshot } from './artisanLogic';
@@ -162,6 +163,7 @@ function ArtisanContent() {
         title="Artisan timesheets"
         description={scope ? `Formal monthly daily timesheets for salaried artisans — showing ${scope} only.` : 'Formal monthly daily timesheets for salaried artisans.'}
       />
+      <div><TimesheetSwitcher active="artisan" /></div>
 
       <DataRegion
         status={staffStatus} subject="artisans" error={staff.error} onRetry={() => staff.refetch()} loadingContent={<TimesheetLoading label="Loading artisans" detail={['Reading the employee register…', 'Finding the artisans…']} />}

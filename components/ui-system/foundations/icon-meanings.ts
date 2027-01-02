@@ -5,7 +5,7 @@
 import type { ElementType } from 'react';
 import {
   Archive, ArrowClockwise, ArrowCounterClockwise, ArrowDown, ArrowLeft, ArrowSquareOut, ArrowUUpLeft, ArrowUUpRight,
-  ArrowUp, ArrowsClockwise, ArrowsOutCardinal, ArrowsDownUp, ArrowsLeftRight, Bell, SpeakerHigh, SpeakerSlash, Briefcase, Buildings, CalendarBlank, Camera,
+  ArrowUp, ArrowsClockwise, ArrowsOutCardinal, ArrowsDownUp, ArrowsLeftRight, Bell, SpeakerHigh, SpeakerSlash, Briefcase, Buildings, CalendarBlank, Calculator, Camera,
   Car, CaretDown, CaretLeft, CaretRight, CaretUp, ChartLineUp, ChatCircleText, Check,
   CheckCircle, CheckSquare, CirclesFour, ClipboardText, Clock, ClockCounterClockwise, Columns, Copy,
   Cube, CurrencyCircleDollar, DotsSixVertical, DotsThree, DotsThreeVertical, DownloadSimple, EnvelopeSimple, Eye,
@@ -25,7 +25,7 @@ export const ICON_MEANINGS = [
   'grid-view', 'list-view', 'table-view', 'sheet-view',
   'search', 'filter', 'sort', 'edit', 'mail', 'phone', 'whatsapp', 'archive', 'analytics',
   'refresh', 'download', 'plus', 'close', 'warning', 'success', 'danger',
-  'clock', 'calendar', 'check', 'pending', 'active', 'inactive',
+  'clock', 'calendar', 'overtime', 'check', 'pending', 'active', 'inactive',
   'equipment', 'maintenance', 'breakdown', 'availability',
   'documents', 'storage', 'starred',
   'spares', 'value', 'out-of-stock', 'low-stock', 'categories',
@@ -166,6 +166,7 @@ export const ICON_BY_MEANING: Record<IconMeaning, ElementType> = {
   danger: Trash,
   clock: Clock,
   calendar: CalendarBlank,
+  overtime: Calculator,
   check: Check,
   pending: Clock,
   active: CheckCircle,
@@ -205,7 +206,8 @@ export const ICON_BY_MEANING: Record<IconMeaning, ElementType> = {
   service: Wrench,
   task: ClipboardText,
   overdue: Warning,
-  ppe: HardHat,
+  // Person with gear: a person kitted out in equipment — the PPE register icon (owner, 2 Jan 2027).
+  ppe: UserGear,
   contractor: Handshake,
   'admin-role': Users,
   eye: Eye,
