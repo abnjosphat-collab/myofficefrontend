@@ -8,7 +8,7 @@
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
-import { Icon, Skeleton, cn, type IconMeaning } from '@/components/ui-system';
+import { Icon, Skeleton, TYPE_CHAR_MS, TYPE_DELETE_MS, TYPE_GAP_MS, TYPE_HOLD_MS, TYPE_START_MS, cn, type IconMeaning } from '@/components/ui-system';
 import type { DashboardStats } from '@/components/app-shell';
 
 interface Item { label: string; icon: IconMeaning; href: string; value: string | null; hint?: string; attention?: boolean }
@@ -37,16 +37,16 @@ function useTypedLine(phrases: string[], enabled: boolean): string {
       if (!deleting) {
         char += 1;
         setText(full.slice(0, char));
-        if (char === full.length) { deleting = true; timer = setTimeout(step, 2800); return; }
-        timer = setTimeout(step, 26);
+        if (char === full.length) { deleting = true; timer = setTimeout(step, TYPE_HOLD_MS); return; }
+        timer = setTimeout(step, TYPE_CHAR_MS);
       } else {
         char -= 3;
-        if (char <= 0) { char = 0; deleting = false; phrase = (phrase + 1) % phrases.length; setText(''); timer = setTimeout(step, 350); return; }
+        if (char <= 0) { char = 0; deleting = false; phrase = (phrase + 1) % phrases.length; setText(''); timer = setTimeout(step, TYPE_GAP_MS); return; }
         setText(full.slice(0, char));
-        timer = setTimeout(step, 12);
+        timer = setTimeout(step, TYPE_DELETE_MS);
       }
     };
-    timer = setTimeout(step, 400);
+    timer = setTimeout(step, TYPE_START_MS);
     return () => clearTimeout(timer);
   }, [enabled, phrases, reduced]);
   return enabled && !reduced && phrases.length > 0 ? text : (phrases[0] ?? '');
