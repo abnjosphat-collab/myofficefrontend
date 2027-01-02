@@ -105,8 +105,17 @@ export function ModuleBrowser({ categories, view, actions, highlight }: { catego
   // category is open — a match must never sit hidden inside a folded section.
   const [collapsed, setCollapsed] = usePersistentState<Record<string, boolean>>('home-collapsed-categories', {}, recordOfBooleans);
   const searching = !!highlight?.length;
+  const allCollapsed = categories.length > 0 && categories.every(category => !!collapsed[category.id]);
+  const toggleAll = () => setCollapsed(allCollapsed ? {} : Object.fromEntries(categories.map(category => [category.id, true])));
   return (
     <div className="flex flex-col gap-8">
+      {!searching && categories.length > 1 && (
+        <div className="flex justify-end">
+          <button type="button" onClick={toggleAll} className="focus-ring inline-flex h-8 items-center rounded-control px-2 font-sans text-label font-medium text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink">
+            {allCollapsed ? 'Expand all' : 'Collapse all'}
+          </button>
+        </div>
+      )}
       {categories.map(category => (
         <CategorySection
           key={category.id}
