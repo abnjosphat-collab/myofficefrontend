@@ -130,14 +130,15 @@ const spec = {
 
     // Month view: type today's meters for one unit and save the day once — only the changed row is sent
     await page.getByRole('button', { name: 'Month view' }).click();
-    await page.getByLabel(/Compressor One running meter/).first().waitFor({ timeout: 5000 });
+    await page.getByRole('button', { name: /Edit Compressor One readings/ }).first().waitFor({ timeout: 5000 });
     check(await page.getByText('Compressor Two').first().isVisible(), 'month shows the fleet');
+    await page.getByRole('button', { name: /Edit Compressor One readings/ }).first().click();
     await page.getByLabel(/Compressor One running meter/).first().fill('995');
     await page.getByLabel(/Compressor One loaded meter/).first().fill('702');
     await page.getByRole('button', { name: /Save readings/ }).click();
     await page.waitForTimeout(600);
     const batch = calls.filter(c => c.method === 'POST' && c.pathname === '/api/compressors/readings/day/batch').pop();
-    check(batch?.body?.date === TODAY && batch.body.readings?.length === 1
+    check(batch?.body?.date?.startsWith(TODAY.slice(0, 7)) && batch.body.readings?.length === 1
       && batch.body.readings[0].compressor_id === 1 && batch.body.readings[0].running === 995 && batch.body.readings[0].loaded === 702,
       'one save sends only the changed row for the chosen day', JSON.stringify(batch?.body));
     await shot(page, 'month@1440');

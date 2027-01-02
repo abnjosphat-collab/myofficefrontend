@@ -76,8 +76,9 @@ const spec = {
     await page.keyboard.press('Escape');
     // Month view: type a kilometres-only reading for P09 and save the day once.
     await page.getByRole('button', { name: 'Month', exact: true }).click();
-    await page.getByLabel(/P09 odometer/).first().waitFor({ timeout: 5000 });
+    await page.getByRole('button', { name: /Edit P09 readings/ }).first().waitFor({ timeout: 5000 });
     check(await page.getByText('P09').first().isVisible(), 'month shows the fleet');
+    await page.getByRole('button', { name: /Edit P09 readings/ }).first().click();
     await page.getByLabel(/P09 odometer/).first().fill('11100');
     await page.getByRole('button', { name: /Save readings/ }).click();
     await page.waitForTimeout(500);
