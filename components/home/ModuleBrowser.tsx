@@ -6,7 +6,7 @@
 
 import Link from 'next/link';
 import { toast } from 'sonner';
-import { Button, Dialog, Glyph, Icon, IconButton, Menu, MenuContent, MenuItem, MenuTrigger, StatusBadge, Tag, cn } from '@/components/ui-system';
+import { Button, Dialog, Glyph, Icon, IconButton, Menu, MenuContent, MenuItem, MenuTrigger, StatusBadge, Tag, cn, usePersistentState } from '@/components/ui-system';
 import { trackModuleUsage, type Category, type Module } from '@/components/app-shell';
 import { splitHighlight } from '@/lib/moduleSearch';
 
@@ -65,22 +65,61 @@ export function ModuleTile({ module, row, actions, highlight }: { module: Module
   );
 }
 
-function CategorySection({ category, row, actions, highlight }: { category: Category; row: boolean; actions: ModuleActions; highlight?: string[] }) {
+function CategorySection({ category, row, actions, highlight, collapsed, onToggle }: { category: Category; row: boolean; actions: ModuleActions; highlight?: string[]; collapsed: boolean; onToggle: () => void }) {
   return (
     <section id={category.id} aria-labelledby={`cat-${category.id}`} className="flex scroll-mt-24 flex-col gap-3">
       <div className="flex items-baseline gap-x-3 gap-y-0.5 border-b border-line-subtle pb-2">
-        <h3 id={`cat-${category.id}`} className="shrink-0 font-display text-title font-semibold text-ink">{category.title}<span className="ml-2 font-sans text-caption font-normal text-ink-muted tabular">{category.modules.length}</span></h3>
+        <h3 id={`cat-${category.id}`} className="shrink-0 font-display text-title font-semibold text-ink">
+          <button
+            type="button"
+            aria-expanded={!collapsed}
+            aria-controls={`${category.id}-modules`}
+            onClick={onToggle}
+            className="focus-ring inline-flex items-center gap-1.5 rounded-xs text-left"
+          >
+            {category.title}
+            <span className="font-sans text-caption font-normal text-ink-muted tabular">{category.modules.length}</span>
+            <Icon name="chevron-down" size="sm" className={cn('text-ink-muted transition-transform duration-[var(--mo-duration-base)] motion-reduce:transition-none', collapsed && '-rotate-90')} />
+          </button>
+        </h3>
         <p className="min-w-0 flex-1 truncate font-sans text-body-sm text-ink-muted">{category.description}</p>
       </div>
-      <div className={row ? 'flex flex-col gap-2' : 'grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 min-[1700px]:grid-cols-4'}>
-        {category.modules.map(module => <ModuleTile key={module.href} module={module} row={row} actions={actions} highlight={highlight} />)}
-      </div>
+      {!collapsed && (
+        <div id={`${category.id}-modules`} className={row ? 'flex flex-col gap-2' : 'grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 min-[1700px]:grid-cols-4'}>
+          {category.modules.map(module => <ModuleTile key={module.href} module={module} row={row} actions={actions} highlight={highlight} />)}
+        </div>
+      )}
     </section>
   );
 }
 
+const recordOfBooleans = (raw: unknown): Record<string, boolean> | undefined => {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return undefined;
+  const clean: Record<string, boolean> = {};
+  for (const [k, v] of Object.entries(raw)) if (typeof v === 'boolean') clean[k] = v;
+  return clean;
+};
+
 export function ModuleBrowser({ categories, view, actions, highlight }: { categories: Category[]; view: 'grid' | 'list'; actions: ModuleActions; highlight?: string[] }) {
-  return <div className="flex flex-col gap-8">{categories.map(category => <CategorySection key={category.id} category={category} row={view === 'list'} actions={actions} highlight={highlight} />)}</div>;
+  // Folded categories remembered per device (owner, 2 Jan 2027). While searching every
+  // category is open — a match must never sit hidden inside a folded section.
+  const [collapsed, setCollapsed] = usePersistentState<Record<string, boolean>>('home-collapsed-categories', {}, recordOfBooleans);
+  const searching = !!highlight?.length;
+  return (
+    <div className="flex flex-col gap-8">
+      {categories.map(category => (
+        <CategorySection
+          key={category.id}
+          category={category}
+          row={view === 'list'}
+          actions={actions}
+          highlight={highlight}
+          collapsed={!searching && !!collapsed[category.id]}
+          onToggle={() => setCollapsed({ ...collapsed, [category.id]: !collapsed[category.id] })}
+        />
+      ))}
+    </div>
+  );
 }
 
 export function QuickViewDialog({ module, onClose }: { module: Module | null; onClose: () => void }) {
