@@ -85,7 +85,7 @@ export function HomeSearch({ value, onValueChange, visibleCategories }: {
   }, [allResults.length, onValueChange, router, value]);
 
   return (
-    <div className={cn('relative w-full transition-[max-width] duration-300 ease-out', value.trim() ? 'max-w-md' : 'max-w-xs focus-within:max-w-md')} onFocusCapture={refreshHistory}>
+    <div className={cn('relative w-full', value.trim() ? 'max-w-md' : 'max-w-xs focus-within:max-w-md')} onFocusCapture={refreshHistory}>
       <DestinationSearch
         label="Search MyOffice"
         placeholder="Search modules and actions — try “leave”"

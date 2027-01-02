@@ -5,7 +5,7 @@
 
 import { useMemo, useState } from 'react';
 import {
-  Button, Card, EmptyState, IconButton, Menu, MenuContent, MenuItem, MenuTrigger, Popover, PopoverContent, PopoverTrigger, PageHeader, VIEW_GRID_LIST, ViewToggle, useViewPreference,
+  Button, Card, EmptyState, IconButton, Menu, MenuContent, MenuItem, MenuTrigger, Popover, PopoverContent, PopoverTrigger, VIEW_GRID_LIST, ViewToggle, useViewPreference,
 } from '@/components/ui-system';
 import { AppShell, useAppShell, useDashboardData, type Module } from '@/components/app-shell';
 import { HomeSearch } from '@/components/home/HomeSearch';
@@ -61,7 +61,11 @@ function HomeContent() {
         </>
       ) : (
         <>
-          <PageHeader title="Home" description="Your modules and a live snapshot of operations." actions={<Tips />} />
+          {/* No visible "Home" word (owner, 2 Jan 2027): the brand and sidebar already say where you are.
+              The heading and tab title stay for assistive tech and the browser tab. */}
+          <title>Home | MyOffice</title>
+          <h1 className="sr-only">Home</h1>
+          <div className="flex justify-end"><Tips /></div>
           <Snapshot stats={stats} loading={statsLoading} />
         </>
       )}
