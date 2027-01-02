@@ -95,7 +95,9 @@ export function ShellSearch({ value, onValueChange, visibleCategories, focusSign
         hint="Searches modules, pages, actions, people, equipment and documents."
         value={value}
         onValueChange={onValueChange}
-        results={[...matches, ...entityMatches].slice(0, 14)}
+        // People first: a name typed here usually wants the person, not a module
+        // that happens to share a word. Server ranks people by relevance.
+        results={[...entityMatches.filter(r => r.kind === 'Person'), ...matches, ...entityMatches.filter(r => r.kind !== 'Person')].slice(0, 14)}
         loading={entityLoading && value.trim().length >= 2}
         idleResults={recent}
         onClearIdle={() => { clearSearchHistory(); refreshHistory(); }}

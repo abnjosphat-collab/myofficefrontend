@@ -63,7 +63,8 @@ export function HomeSearch({ value, onValueChange, visibleCategories }: {
     ...groups.equipment.map(e => ({ id: 'equipment:' + e.id, href: '/equipment?q=' + encodeURIComponent(e.label), kind: 'Equipment', title: e.label, subtitle: e.sublabel || undefined, icon: 'equipment' as const })),
     ...groups.documents.map(d => ({ id: 'document:' + d.id, href: '/documents?q=' + encodeURIComponent(d.label), kind: 'Document', title: d.label, subtitle: d.sublabel || undefined, icon: 'folder' as const })),
   ], [groups]);
-  const allResults = [...matches, ...entityMatches].slice(0, 14);
+  // People first (same rule as the sidebar search): a typed name wants the person.
+  const allResults = [...entityMatches.filter(r => r.kind === 'Person'), ...matches, ...entityMatches.filter(r => r.kind !== 'Person')].slice(0, 14);
 
   const recent = useMemo<HomeResult[]>(
     () => history.map(query => ({ id: `recent:${query}`, kind: 'Recent', title: query, icon: 'history' as const, recentQuery: query })),
