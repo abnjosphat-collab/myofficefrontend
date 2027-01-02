@@ -48,6 +48,33 @@ const asArray = <T,>(raw: unknown, what: string): T[] => {
 };
 
 export interface ReadingInput { running: number; loaded: number; pressure: number; temperature: number; notes: string }
+
+/** One unit of the Month payload: predecessor, in-month cumulative readings, completions. */
+export interface MonthPayloadUnit {
+  compressor_id: number;
+  name: string;
+  status: string;
+  initial_running?: number | null;
+  initial_loaded?: number | null;
+  predecessor?: { date: string; total_running_hours: number; total_loaded_hours: number } | null;
+  readings: { date: string; total_running_hours: number; total_loaded_hours: number; updated_at?: string | null }[];
+  completions: { at_hours?: number | null; service_type?: string | null }[];
+}
+
+export interface MonthPayload { month: string; days_in_month: number; milestones: number[]; units: MonthPayloadUnit[] }
+
+export type DayOutcomeStatus = 'saved' | 'needs_correction' | 'conflict' | 'error';
+
+export interface DayBatchOutcome {
+  compressor_id: number | string;
+  status: DayOutcomeStatus;
+  message?: string;
+  running?: number;
+  loaded?: number;
+  updated_at?: string;
+}
+
+export interface DayBatchRow { compressor_id: number; running: number; loaded: number; expected_updated_at?: string | null }
 export interface TrackingDetails { initial_total_running: number; initial_total_loaded: number }
 export interface NewCompressor { equipment_id: number; status: string; initial_total_running: number; initial_total_loaded: number }
 
@@ -119,6 +146,37 @@ export function useCompressorsData(date: string) {
     await refresh();
   };
 
+  /** One bounded fleet read for the Month grid. Throws on failure — an error is never an empty month. */
+  const loadMonth = useCallback(async (month: string): Promise<MonthPayload> => {
+    try {
+      const r = await api.get<MonthPayload>(`/api/compressors/readings/month?month=${month}`);
+      if (!r || !Array.isArray(r.units)) throw new Error('Month readings returned an unexpected response.');
+      return r;
+    } catch (e) { throw new Error(messageOf(e, 'Month readings could not be loaded.')); }
+  }, []);
+
+  /**
+   * One date for the whole fleet in a single save. Returns the server's per-row outcomes
+   * (saved / needs correction / conflict / not confirmed) instead of assuming success.
+   * Throws only when the request itself failed without known outcomes — the caller then
+   * reconciles against the saved rows before retrying, never blindly resubmitting.
+   */
+  const saveDayBatch = async (date: string, rows: DayBatchRow[]): Promise<DayBatchOutcome[]> => {
+    try {
+      const r = await api.post<{ outcomes?: DayBatchOutcome[] }>('/api/compressors/readings/day/batch', {
+        date,
+        readings: rows.map(row => ({
+          compressor_id: row.compressor_id,
+          running: row.running,
+          loaded: row.loaded,
+          ...(row.expected_updated_at != null ? { expected_updated_at: row.expected_updated_at } : {}),
+        })),
+      });
+      if (!Array.isArray(r?.outcomes)) throw new Error('The save returned an unexpected response.');
+      return r.outcomes;
+    } catch (e) { throw new Error(messageOf(e, 'Readings could not be saved.')); }
+  };
+
   const removeCompressor = async (id: number) => {
     try { await api.delete(`/api/compressors/compressors/${id}`); } catch (e) { throw new Error(messageOf(e, 'The compressor could not be removed.')); }
     await refresh();
@@ -127,5 +185,6 @@ export function useCompressorsData(date: string) {
   return {
     register, compressors, services, today, todayIds,
     refresh, loadHistory, saveReading, changeStatus, completeService, updateTracking, addCompressor, removeCompressor,
+    loadMonth, saveDayBatch,
   };
 }

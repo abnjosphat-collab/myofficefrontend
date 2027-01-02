@@ -22,6 +22,15 @@ const spec = {
     [`/api/compressors/readings/date/${TODAY}`]: { success: true, data: [{ compressor_id: 2, date: TODAY, total_running_hours: 2500, total_loaded_hours: 1800 }], count: 1 },
     '/api/compressors/service-due': [{ compressor_id: 1, compressor_name: 'Compressor One', service_interval: 1000, current_hours: 990, next_service_hours: 1000, hours_remaining: 10, days_remaining: 2, urgency: 'high' }],
     'POST /api/compressors/daily-entries/cumulative': { data: { total_running_hours: 995, total_loaded_hours: 702 } },
+    '/api/compressors/readings/month': {
+      month: TODAY.slice(0, 7), days_in_month: 31, milestones: [400, 800, 1000, 2000, 4000, 8000],
+      units: [
+        { compressor_id: 1, name: 'Compressor One', status: 'running', initial_running: 0, initial_loaded: 0, predecessor: { date: local(-1), total_running_hours: 980, total_loaded_hours: 695 }, readings: [], completions: [] },
+        { compressor_id: 2, name: 'Compressor Two', status: 'standby', initial_running: 0, initial_loaded: 0, predecessor: { date: local(-1), total_running_hours: 2485, total_loaded_hours: 1790 }, readings: [{ date: TODAY, total_running_hours: 2500, total_loaded_hours: 1800, updated_at: 'stamp-today' }], completions: [{ at_hours: 2000, service_type: '2000 Hour Service' }] },
+        { compressor_id: 3, name: 'Compressor Legacy', status: 'offline', initial_running: null, initial_loaded: null, predecessor: null, readings: [], completions: [] },
+      ],
+    },
+    'POST /api/compressors/readings/day/batch': () => ({ success: true, date: TODAY, outcomes: [{ compressor_id: 1, status: 'saved', running: 995, loaded: 702 }] }),
     'POST /api/compressors/service-records': {},
     'POST /api/compressors/compressors': c => ({ id: 9, name: 'Compressor Nine', ...JSON.parse(c.postData()) }),
     'DELETE /api/compressors/compressors/3': {},
@@ -118,6 +127,20 @@ const spec = {
     await confirm.getByRole('button', { name: /Remove|Delete/ }).first().click();
     await page.waitForTimeout(600);
     check(calls.some(c => c.method === 'DELETE' && c.pathname === '/api/compressors/compressors/3'), 'removing sends one DELETE for that compressor');
+
+    // Month view: type today's meters for one unit and save the day once — only the changed row is sent
+    await page.getByRole('button', { name: 'Month view' }).click();
+    await page.getByLabel(/Compressor One running meter/).first().waitFor({ timeout: 5000 });
+    check(await page.getByText('Compressor Two').first().isVisible(), 'month shows the fleet');
+    await page.getByLabel(/Compressor One running meter/).first().fill('995');
+    await page.getByLabel(/Compressor One loaded meter/).first().fill('702');
+    await page.getByRole('button', { name: /Save readings/ }).click();
+    await page.waitForTimeout(600);
+    const batch = calls.filter(c => c.method === 'POST' && c.pathname === '/api/compressors/readings/day/batch').pop();
+    check(batch?.body?.date === TODAY && batch.body.readings?.length === 1
+      && batch.body.readings[0].compressor_id === 1 && batch.body.readings[0].running === 995 && batch.body.readings[0].loaded === 702,
+      'one save sends only the changed row for the chosen day', JSON.stringify(batch?.body));
+    await shot(page, 'month@1440');
   },
 };
 export default spec;

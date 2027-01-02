@@ -12,7 +12,7 @@ import { AppShell } from '@/components/app-shell';
 import {
   Button, DataRegion, DataTable, EmptyState, Input, MotionList, MotionListItem, PageHeader,
   RecordCard, SearchField, Segmented, StatusBadge, Toolbar, UpdatedCaption, ViewToggle,
-  VIEW_CARDS_TABLE, ZoomLink, deriveDataStatus, isTransientStatus, useViewPreference, type Column,
+  VIEW_CARDS_TABLE, ZoomLink, deriveDataStatus, isTransientStatus, useViewPreference, type Column, type ViewOption,
 } from '@/components/ui-system';
 import { DownloadButton } from '@/components/shared/DownloadButton';
 import { useConfirmDelete } from '@/lib/useConfirmDelete';
@@ -20,6 +20,7 @@ import { exportFilename } from '@/lib/exportUtils';
 import { formatDate, formatWeekday } from '@/lib/format';
 import { AddCompressorDialog } from './AddCompressorDialog';
 import { CompressorDrawer } from './CompressorDrawer';
+import { MonthView } from './MonthView';
 import { localDateString } from './calcCompressors';
 import { REGISTER_COLUMNS, registerRows } from './exports';
 import { serviceLife } from './floorLogic';
@@ -28,6 +29,7 @@ import type { Compressor } from './types';
 import { useCompressorsData } from './useCompressorsData';
 
 const ALL = '__all__';
+const COMPRESSOR_VIEWS = [...VIEW_CARDS_TABLE, { value: 'month', label: 'Month view', icon: 'calendar' }] as const satisfies ReadonlyArray<ViewOption<string>>;
 const parseDay = (v: string) => { const [y, m, d] = v.split('-').map(Number); return new Date(y, m - 1, d); };
 const dayLabel = (v: string) => `${formatWeekday(parseDay(v))} ${formatDate(parseDay(v))}`;
 
@@ -42,7 +44,7 @@ function CompressorsRegister() {
   const { register, compressors, todayIds } = d;
   const [search, setSearch] = useState('');
   const [statusF, setStatusF] = useState(ALL);
-  const [view, setView] = useViewPreference('compressors', VIEW_CARDS_TABLE, 'table');
+  const [view, setView] = useViewPreference('compressors', COMPRESSOR_VIEWS, 'table');
   const [openId, setOpenId] = useState<number | null>(null);
   const [adding, setAdding] = useState(false);
   const confirmDelete = useConfirmDelete();
@@ -160,7 +162,7 @@ function CompressorsRegister() {
 
       <Toolbar
         filtered={filtered} onClear={clearFilters} activeCount={(tokens.length ? 1 : 0) + (statusF !== ALL ? 1 : 0)}
-        trailing={<ViewToggle value={view} onValueChange={setView} options={VIEW_CARDS_TABLE} />}
+        trailing={<ViewToggle value={view} onValueChange={setView} options={COMPRESSOR_VIEWS} />}
       >
         <SearchField value={search} onValueChange={setSearch} placeholder="Search compressors" wrapperClassName="min-w-48 max-w-sm flex-1 max-md:max-w-none max-md:basis-full" />
         <Segmented<string>
@@ -184,7 +186,15 @@ function CompressorsRegister() {
             <UpdatedCaption at={register.updatedAt} />
           </p>
         </div>
-        {view === 'cards' ? (
+        {view === 'month' ? (
+          <MonthView
+            compressorIds={new Set(shown.map(c => c.id))}
+            onOpenUnit={id => setOpenId(id)}
+            loadMonth={d.loadMonth}
+            saveDayBatch={d.saveDayBatch}
+            onSaved={() => void d.refresh()}
+          />
+        ) : view === 'cards' ? (
           <MotionList as="ul" calmKey={calmKey} className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-label="Compressors">
             {shown.map(c => <MotionListItem as="li" key={c.id} className="relative">{card(c)}</MotionListItem>)}
           </MotionList>

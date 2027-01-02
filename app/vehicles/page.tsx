@@ -10,7 +10,7 @@ import { toast } from 'sonner';
 import { AppShell } from '@/components/app-shell';
 import {
   Button, DataRegion, Dialog, EmptyState, Fact, FactList, FactSection, Field, FormDialog, IconButton, Input, MetricGrid, MetricTile,
-  MotionList, MotionListItem, PageHeader, RecordCard, SearchField, Select, StatusBadge, Textarea, Toolbar,
+  MotionList, MotionListItem, PageHeader, RecordCard, SearchField, Segmented, Select, StatusBadge, Textarea, Toolbar,
   UpdatedCaption, deriveDataStatus, isTransientStatus, useConfirm,
 } from '@/components/ui-system';
 import { getAllPages } from '@/lib/paged';
@@ -21,6 +21,7 @@ import {
   STATE_LABELS, STATE_TONES, barPct, countdownText, expiryText, expiryTone, formatHours, formatKm,
 } from './calcVehicles';
 import type { ServicePlan, ServiceState, Vehicle, VehicleForm, VehicleReading, VehicleService } from './types';
+import { VehicleMonthView } from './VehicleMonthView';
 import {
   createReading, createService, createVehicle, deleteVehicle, getReadings, getServicePlans, getServices,
   updateVehicle, upsertServicePlan, useVehiclesData,
@@ -397,6 +398,7 @@ function VehiclesContent() {
   const [serviceFor, setServiceFor] = useState<Vehicle | null>(null);
   const [detailFor, setDetailFor] = useState<Vehicle | null>(null);
   const [plansOpen, setPlansOpen] = useState(false);
+  const [surface, setSurface] = useState<'register' | 'month'>('register');
 
   const active = useMemo(() => vehicles.filter(v => v.status !== 'retired'), [vehicles]);
   const types = useMemo(() => [...new Set(vehicles.map(v => v.vehicle_type))].sort(), [vehicles]);
@@ -443,18 +445,22 @@ function VehiclesContent() {
         description="Fleet register and service countdowns."
         actions={(
           <>
+            <Segmented<string> label="Vehicles surface" value={surface} onValueChange={v => setSurface(v === 'month' ? 'month' : 'register')}
+              options={[{ value: 'register', label: 'Register' }, { value: 'month', label: 'Month' }]} />
             <Button variant="secondary" onClick={() => setPlansOpen(true)}>Service intervals</Button>
             <Button variant="primary" icon="plus" onClick={() => openEditor()}>Add vehicle</Button>
           </>
         )}
       />
 
+      {surface === 'register' && (
       <MetricGrid compact>
         {tile('all', 'Vehicles', counts.all, 'default')}
         {tile('due', 'Service due', counts.due, 'danger')}
         {tile('soon', 'Due soon', counts.soon, 'warning')}
         {tile('no_reading', 'No reading yet', counts.noReading, 'default')}
       </MetricGrid>
+      )}
 
       <Toolbar filtered={hasFilters}>
         <SearchField value={search} onValueChange={setSearch} placeholder="Search fleet number, plate or type" wrapperClassName="min-w-56 max-w-md flex-1" />
@@ -463,6 +469,13 @@ function VehiclesContent() {
           options={[{ value: ALL, label: 'All statuses' }, ...STATUS_OPTIONS.map(o => ({ value: o.value, label: o.label }))]} />
       </Toolbar>
 
+      {surface === 'month' ? (
+        <VehicleMonthView
+          vehicleIds={new Set(filtered.map(v => v.id))}
+          onOpenVehicle={id => { const v = vehicles.find(x => x.id === id); if (v) setDetailFor(v); }}
+          onSaved={() => void refresh()}
+        />
+      ) : (
       <DataRegion
         status={status}
         subject="vehicles"
@@ -519,6 +532,7 @@ function VehiclesContent() {
           })}
         </MotionList>
       </DataRegion>
+      )}
 
       <VehicleDialog vehicle={editing} open={vehicleOpen} onOpenChange={setVehicleOpen} onSaved={() => { setVehicleOpen(false); void refresh(); }} />
       <ReadingDialog vehicle={readingFor} open={!!readingFor} onOpenChange={o => { if (!o) setReadingFor(null); }} onSaved={() => { setReadingFor(null); setDetailFor(null); void refresh(); }} />

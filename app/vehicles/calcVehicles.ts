@@ -31,7 +31,12 @@ export function formatHours(value: number | null | undefined): string {
 
 /** "6,500 km to service" / "Due now by engine hours" — the worst dimension in words. */
 export function countdownText(s: ServiceStatus): string {
-  if (s.state === 'no_reading') return 'Record a reading to start the countdown';
+  if (s.state === 'no_reading') {
+    // The calendar reason can be known even with no meter reading yet.
+    return s.worst_dimension === 'months' && s.days_left !== null
+      ? `${s.days_left} ${s.days_left === 1 ? 'day' : 'days'} left on the calendar limit — record a reading`
+      : 'Record a reading to start the countdown';
+  }
   if (s.state === 'no_plan') return 'No service interval set for this type';
   const dim = s.worst_dimension;
   if (s.state === 'due') {
