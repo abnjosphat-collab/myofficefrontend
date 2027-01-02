@@ -254,6 +254,7 @@ export {
   NavigationArrow as Navigation,
   Graph as Network,
   Newspaper,
+  NotePencil,
   Octagon,
   XCircle as OctagonXIcon,
   Package,

@@ -4,7 +4,7 @@
 // glyph, not by colour.
 import {
   Users, ToolCase, Package, CalendarDays, Fan,
-  HardHat, Wrench, LineChart, Clock4, Megaphone,
+  HardHat, UserGear, NotePencil, Wrench, LineChart, Clock4, Megaphone,
   Layers, ShieldAlert, FileWarning, PackageOpen,
   Target, MessageSquareWarning, Upload, PackageMinus,
   Activity, FileCheck2, TrendingUp,
@@ -109,8 +109,7 @@ export const CATEGORIES: Category[] = [
     id: 'time', title: 'Time & Attendance', description: 'Time tracking and leave management',
     icon: Clock4,
     modules: [
-      { icon: Clock4,       title: 'NEC Timesheets', description: 'NEC cycle timesheets (13th–12th)',  href: '/timesheets', tags: ['Attendance'], badge: '42', metrics: [{ label: 'Today', value: '38' }, { label: 'On Leave', value: '4' }] },
-      { icon: HardHat,      title: 'Artisan Timesheets', description: 'Formal monthly daily timesheets for artisans', href: '/artisan-timesheets', tags: ['Attendance', 'Artisans', 'HR'] },
+      { icon: NotePencil,   title: 'Timesheets', description: 'NEC cycle (13th–12th) and artisan daily timesheets', href: '/timesheets', tags: ['Attendance', 'NEC', 'Artisans', 'HR'], badge: '42', metrics: [{ label: 'Today', value: '38' }, { label: 'On Leave', value: '4' }] },
       { icon: Calculator,   title: 'Overtime',   description: 'Overtime requests & approvals', href: '/overtime',   tags: ['Payroll'], badge: '6', featured: true, metrics: [{ label: 'Pending', value: '3' }, { label: 'Approved', value: '12' }] },
       { icon: CalendarDays, title: 'Leaves',     description: 'Leave applications & balances', href: '/leaves',     tags: ['HR'], badge: '18', featured: true, metrics: [{ label: 'Pending', value: '5' }, { label: 'Available', value: '87' }] },
       { icon: Sun,          title: 'Shifts',     description: 'Shift cycles & standby rosters', href: '/shifts',     tags: ['Scheduling'], badge: '9' },
@@ -123,7 +122,7 @@ export const CATEGORIES: Category[] = [
     id: 'safety', title: 'Safety & Compliance', description: 'Highest safety standards',
     icon: Shield,
     modules: [
-      { icon: HardHat,       title: 'PPE',              description: 'Protective equipment tracking',  href: '/ppe',             tags: ['Safety'], badge: '56', featured: true, metrics: [{ label: 'Issued', value: '234' }, { label: 'Due', value: '18' }] },
+      { icon: UserGear,      title: 'PPE',              description: 'Protective equipment tracking',  href: '/ppe',             tags: ['Safety'], badge: '56', featured: true, metrics: [{ label: 'Issued', value: '234' }, { label: 'Due', value: '18' }] },
       { icon: ClipboardList, title: 'SHEQ Inspections', description: 'Structured safety inspections', href: '/sheq_inspection', tags: ['Compliance'], badge: '12', metrics: [{ label: 'Due', value: '4' }, { label: 'Completed', value: '89' }] },
       { icon: FileWarning,   title: 'Near Miss',        description: 'Near miss reporting',            href: '/near_miss',       tags: ['Incidents'], badge: '3', metrics: [{ label: 'Open', value: '2' }, { label: 'Resolved', value: '47' }] },
       { icon: AlertOctagon,  title: 'Work Stoppage',    description: 'SHEQ hold points tracking',     href: '/work_stoppage',   tags: ['Safety'], badge: '1' },
@@ -194,7 +193,7 @@ export const SEARCH_PAGES: Module[] = [
 export const SEARCH_ACTIONS: Module[] = [
   { icon: Plus, title: 'New leave request', description: 'Apply for leave', href: '/leaves', parentHref: '/leaves', tags: ['new', 'apply', 'leave', 'request'] },
   { icon: Plus, title: 'New overtime request', description: 'Submit an overtime request', href: '/overtime', parentHref: '/overtime', tags: ['new', 'submit', 'overtime', 'request'] },
-  { icon: HardHat, title: 'Issue PPE', description: 'Issue protective equipment to an employee', href: '/ppe', parentHref: '/ppe', tags: ['issue', 'ppe', 'protective', 'equipment'] },
+  { icon: UserGear, title: 'Issue PPE', description: 'Issue protective equipment to an employee', href: '/ppe', parentHref: '/ppe', tags: ['issue', 'ppe', 'protective', 'equipment'] },
   { icon: Plus, title: 'New breakdown', description: 'Record a machine breakdown', href: '/breakdowns', parentHref: '/breakdowns', tags: ['new', 'breakdown', 'machine', 'fault'] },
   { icon: Plus, title: 'New requisition', description: 'Request spares through stores', href: '/spares', parentHref: '/spares', tags: ['new', 'requisition', 'spares', 'request'] },
   { icon: Gauge, title: 'Record a compressor reading', description: 'Capture running and loaded hours', href: '/compressors', parentHref: '/compressors', tags: ['compressor', 'reading', 'hours', 'record'] },

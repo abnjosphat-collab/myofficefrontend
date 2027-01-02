@@ -5,7 +5,8 @@
 // totals in their view, and download the result as Excel or PDF. Period notes live in their own dialog and stay in this browser;
 // the roster itself is exactly the register (NEC, not archived). The payroll rules (the 208 cap, overtime buckets, night
 // allowance) are in calcTotals and are unchanged.
-// Salaried artisans have their own module (artisan-timesheets); this page lists NEC employment types only.
+// Salaried artisans have their own register (artisan-timesheets) under the same Timesheets module;
+// this page lists NEC employment types only. TimesheetSwitcher moves between the two.
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -13,6 +14,7 @@ import { toast } from 'sonner';
 import { AppShell } from '@/components/app-shell';
 import { Button, Dialog, EmptyState, ExportButton, Field, IconButton, Notice, PageHeader, SearchField, Segmented, Select, Textarea, Toolbar, MoreMenu, LoadingPulse, asString, cn, useMediaQuery, usePersistentState } from '@/components/ui-system';
 import { formatFullDate } from '@/lib/format';
+import { TimesheetSwitcher } from '@/components/shared/TimesheetSwitcher';
 import { BulkAssignDialog } from './BulkAssignDialog';
 import { calcEmployeeTotals, buildNightExtensionByDate } from './calcTotals';
 import { findNextMissingDay } from './completion';
@@ -237,6 +239,7 @@ function TimesheetsContent() {
           </>
         )}
       />
+      <div><TimesheetSwitcher active="nec" /></div>
 
       {loading && <LoadingPulse label="Loading timesheets" />}
       {!loading && refreshing && retrying && <Notice tone="info" title="Waiting for the server">Retrying automatically.</Notice>}

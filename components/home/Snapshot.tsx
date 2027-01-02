@@ -14,11 +14,13 @@ interface Item { label: string; icon: IconMeaning; href: string; value: string |
 
 export function Snapshot({ stats, loading }: { stats: DashboardStats; loading: boolean }) {
   const approvals: Item[] = stats.approvalsAsked ? [
-    { label: 'Overtime waiting', icon: 'clock', href: '/overtime?status=pending', value: stats.pendingOvertime === null ? null : String(stats.pendingOvertime), hint: 'Waiting for approval', attention: (stats.pendingOvertime ?? 0) > 0 },
+    // 'overtime' is the calculator glyph — the same icon the sidebar and Home module card use for the module.
+    { label: 'Overtime waiting', icon: 'overtime', href: '/overtime?status=pending', value: stats.pendingOvertime === null ? null : String(stats.pendingOvertime), hint: 'Waiting for approval', attention: (stats.pendingOvertime ?? 0) > 0 },
     { label: 'Leave waiting', icon: 'calendar', href: '/leaves?status=pending', value: stats.pendingLeave === null ? null : String(stats.pendingLeave), hint: 'Waiting for approval', attention: (stats.pendingLeave ?? 0) > 0 },
   ] : [];
   // Both PPE figures live under one PPE card (owner, 31 Dec 2026): one helmet on the heading,
-  // then the two briefs side by side with plain status labels (no second icon per brief).
+  // then the two briefs side by side — number first, state below, the same pattern as the
+  // approval tiles (owner, 1 Jan 2027). No second icon per brief.
   const ppe: Item[] = [
     { label: 'Expired', icon: 'ppe', href: '/ppe?view=due&standing=overdue', value: stats.ppeDue === null ? null : String(stats.ppeDue), attention: (stats.ppeDue ?? 0) > 0 },
     { label: 'Expiring soon', icon: 'due-soon', href: '/ppe?view=due&standing=soon', value: stats.ppeNearDue === null ? null : String(stats.ppeNearDue), attention: (stats.ppeNearDue ?? 0) > 0 },
@@ -46,13 +48,13 @@ export function Snapshot({ stats, loading }: { stats: DashboardStats; loading: b
               {ppe.map(i => (
                 <li key={i.label} className="min-w-0 px-3 first:pl-0 last:pr-0">
                   <Link href={i.href} className="focus-ring group/stat flex h-full flex-col gap-2">
+                    {loading ? <Skeleton className="h-9 w-16" /> : i.value === null
+                      ? <span className="font-sans text-body font-medium text-warning">No data</span>
+                      : <span className={cn('font-display text-metric tabular', i.attention ? 'text-warning' : 'text-ink')}>{i.value}</span>}
                     <span className="flex items-center justify-between gap-2 font-sans text-label font-medium text-ink-muted">
                       <span>{i.label}</span>
                       <Icon name="chevron-right" size="xs" className="shrink-0 opacity-0 transition-opacity group-hover/stat:opacity-100 group-focus-visible/stat:opacity-100" />
                     </span>
-                    {loading ? <Skeleton className="h-9 w-16" /> : i.value === null
-                      ? <span className="font-sans text-body font-medium text-warning">No data</span>
-                      : <span className={cn('font-display text-metric tabular', i.attention ? 'text-warning' : 'text-ink')}>{i.value}</span>}
                   </Link>
                 </li>
               ))}
