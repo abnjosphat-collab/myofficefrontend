@@ -1,7 +1,8 @@
 // app/compressors/MonthView.tsx — one screen for a whole month of fleet readings:
-// every tracked compressor listed, the selected day's column carrying both cumulative
-// meter inputs, one Save for the changed rows, and a compact service status per row.
-// The same drafts and save path drive the phone layout (selected day as a list).
+// every tracked compressor listed against every date, any cell clickable to type
+// that unit's cumulative meters in place, one Save for every changed day, and a
+// compact service status per row. The phone layout keeps the selected-day list,
+// sharing the same drafts and save path.
 // All dated maths lives in calcMonth.ts; this component only wires state to it.
 'use client';
 
@@ -44,6 +45,8 @@ export function MonthView({ compressorIds, onOpenUnit, loadMonth, saveDayBatch, 
   const [drafts, setDrafts] = useState<Record<string, DayDraft>>({});
   const [messages, setMessages] = useState<Record<string, RowMessage>>({});
   const [saving, setSaving] = useState(false);
+  // Desktop: the cell currently open for typing (any day cell can be opened).
+  const [editingCell, setEditingCell] = useState<{ id: number; date: string } | null>(null);
   const loadSeq = useRef(0);
 
   const load = useCallback(async (m: string) => {
@@ -82,12 +85,12 @@ export function MonthView({ compressorIds, onOpenUnit, loadMonth, saveDayBatch, 
   };
   const goToday = () => { setMonth(todayStr.slice(0, 7)); setSelectedDate(todayStr); };
 
-  const setDraft = (id: number, field: 'running' | 'loaded', value: string) => {
-    const k = keyOf(selectedDate, id);
+  const setDraft = (id: number, date: string, field: 'running' | 'loaded', value: string) => {
+    const k = keyOf(date, id);
     setDrafts(prev => {
       const existing = prev[k];
       if (existing) return { ...prev, [k]: { ...existing, [field]: value } };
-      const saved = rows.find(r => r.unit.compressor_id === id)?.cells.find(c => c.date === selectedDate)?.reading;
+      const saved = rows.find(r => r.unit.compressor_id === id)?.cells.find(c => c.date === date)?.reading;
       const seeded: DayDraft = {
         running: saved ? String(saved.total_running_hours) : '',
         loaded: saved ? String(saved.total_loaded_hours) : '',
@@ -97,11 +100,29 @@ export function MonthView({ compressorIds, onOpenUnit, loadMonth, saveDayBatch, 
     setMessages(prev => { if (!prev[k]) return prev; const { [k]: _drop, ...rest } = prev; return rest; });
   };
 
-  const entries = useMemo(
-    () => rows.map(row => ({ row, date: selectedDate, draft: drafts[keyOf(selectedDate, row.unit.compressor_id)] })),
-    [rows, selectedDate, drafts],
+  // Every drafted cell across the whole month counts toward the one Save.
+  const draftedEntries = useMemo(
+    () => Object.entries(drafts).flatMap(([k, draft]) => {
+      const [date, idStr] = k.split(':');
+      const row = rows.find(r => r.unit.compressor_id === Number(idStr));
+      return row ? [{ row, date, draft }] : [];
+    }),
+    [rows, drafts],
   );
-  const changes = useMemo(() => dayChanges(entries), [entries]);
+  const changes = useMemo(() => {
+    const ready: ReturnType<typeof dayChanges>['ready'] = [];
+    const incomplete: number[] = [];
+    const invalid: ReturnType<typeof dayChanges>['invalid'] = [];
+    const readyByDate = new Map<string, ReturnType<typeof dayChanges>['ready']>();
+    for (const entry of draftedEntries) {
+      const one = dayChanges([entry]);
+      ready.push(...one.ready);
+      incomplete.push(...one.incomplete);
+      invalid.push(...one.invalid);
+      if (one.ready.length) readyByDate.set(entry.date, one.ready);
+    }
+    return { ready, incomplete, invalid, readyByDate };
+  }, [draftedEntries]);
   const readyCount = changes.ready.length;
 
   /** After a refetch: drafts whose numbers now match the saved meters were saved (lost response); clear them. */
@@ -142,60 +163,64 @@ export function MonthView({ compressorIds, onOpenUnit, loadMonth, saveDayBatch, 
   const save = async () => {
     if (!changes.ready.length || saving) return;
     setSaving(true);
-    const submitted = new Map(changes.ready.map(r => [r.compressor_id, r]));
-    try {
-      const outcomes = await saveDayBatch(selectedDate, changes.ready);
-      let savedCount = 0;
-      let needsAttention = 0;
-      for (const outcome of outcomes) {
-        const id = Number(outcome.compressor_id);
-        const k = keyOf(selectedDate, id);
-        if (outcome.status === 'saved') {
-          savedCount++;
-          setDrafts(prev => { const { [k]: _drop, ...rest } = prev; return rest; });
-          setMessages(prev => {
-            const next = { ...prev };
-            if (outcome.message) next[k] = { kind: 'note', text: outcome.message };
-            else delete next[k];
-            return next;
-          });
-        } else {
-          needsAttention++;
-          setMessages(prev => ({
-            ...prev,
-            [k]: {
-              kind: outcome.status === 'conflict' ? 'conflict' : outcome.status === 'error' ? 'unconfirmed' : 'correction',
-              text: outcome.message ?? 'This reading needs correction.',
-            },
-          }));
+    setEditingCell(null);
+    // One Save for the whole month: one bounded day batch per date that has changes.
+    const byDate = [...changes.readyByDate.entries()].sort(([a], [b]) => a.localeCompare(b));
+    const submitted = new Map<string, { id: number; date: string; running: number; loaded: number }>();
+    for (const [date, dayRows] of byDate) {
+      for (const r of dayRows) submitted.set(keyOf(date, r.compressor_id), { id: r.compressor_id, date, running: r.running, loaded: r.loaded });
+    }
+    let savedCount = 0;
+    let needsAttention = 0;
+    let unconfirmedDates = 0;
+    for (const [date, dayRows] of byDate) {
+      try {
+        const outcomes = await saveDayBatch(date, dayRows);
+        for (const outcome of outcomes) {
+          const id = Number(outcome.compressor_id);
+          const k = keyOf(date, id);
+          if (outcome.status === 'saved') {
+            savedCount++;
+            setDrafts(prev => { const { [k]: _drop, ...rest } = prev; return rest; });
+            setMessages(prev => {
+              const next = { ...prev };
+              if (outcome.message) next[k] = { kind: 'note', text: outcome.message };
+              else delete next[k];
+              return next;
+            });
+          } else {
+            needsAttention++;
+            setMessages(prev => ({
+              ...prev,
+              [k]: {
+                kind: outcome.status === 'conflict' ? 'conflict' : outcome.status === 'error' ? 'unconfirmed' : 'correction',
+                text: outcome.message ?? 'This reading needs correction.',
+              },
+            }));
+          }
         }
+      } catch {
+        // That date's request failed outright: nothing is known for it yet.
+        unconfirmedDates++;
+        setMessages(prev => {
+          const next = { ...prev };
+          for (const r of dayRows) {
+            next[keyOf(date, r.compressor_id)] = { kind: 'unconfirmed', text: 'This save was not confirmed. Checking what was saved…' };
+          }
+          return next;
+        });
       }
-      if (savedCount > 0) onSaved();
-      if (needsAttention > 0) {
-        toast.error(`${savedCount} saved · ${needsAttention} need${needsAttention === 1 ? 's' : ''} attention for ${dayLabel(selectedDate)}. Drafts are kept below.`);
-      } else {
-        toast.success(`${savedCount} reading${savedCount === 1 ? '' : 's'} saved for ${dayLabel(selectedDate)}.`);
-      }
-      void refetch();
-    } catch {
-      // The request itself failed: nothing is known. Reconcile against saved rows first.
-      setMessages(prev => {
-        const next = { ...prev };
-        for (const id of submitted.keys()) {
-          const k = keyOf(selectedDate, id);
-          next[k] = { kind: 'unconfirmed', text: 'This save was not confirmed. Checking what was saved…' };
-        }
-        return next;
-      });
+    }
+    if (savedCount > 0) onSaved();
+    const scope = byDate.length > 1 ? ` across ${byDate.length} days` : ` for ${dayLabel(byDate[0][0])}`;
+    if (unconfirmedDates > 0) {
       const fresh = await refetch();
       setMessages(prev => {
         const next = { ...prev };
-        for (const id of submitted.keys()) {
-          const k = keyOf(selectedDate, id);
-          if (!next[k]) continue;
-          const row = fresh?.find(r => r.unit.compressor_id === id) ?? rows.find(r => r.unit.compressor_id === id);
-          const saved = row?.cells.find(c => c.date === selectedDate)?.reading;
-          const sub = submitted.get(id)!;
+        for (const [k, sub] of submitted) {
+          if (!next[k] || next[k].kind !== 'unconfirmed') continue;
+          const row = fresh?.find(r => r.unit.compressor_id === sub.id) ?? rows.find(r => r.unit.compressor_id === sub.id);
+          const saved = row?.cells.find(c => c.date === sub.date)?.reading;
           if (saved && Math.abs(saved.total_running_hours - sub.running) < 1e-9 && Math.abs(saved.total_loaded_hours - sub.loaded) < 1e-9) {
             delete next[k];
           } else {
@@ -204,18 +229,23 @@ export function MonthView({ compressorIds, onOpenUnit, loadMonth, saveDayBatch, 
         }
         return next;
       });
-      toast.error('The save was not confirmed. Saved rows were reconciled; the rest kept as drafts.');
-    } finally {
-      setSaving(false);
+      toast.error(`Some saves were not confirmed${scope}. Saved rows were reconciled; the rest kept as drafts.`);
+    } else if (needsAttention > 0) {
+      toast.error(`${savedCount} saved · ${needsAttention} need${needsAttention === 1 ? 's' : ''} attention${scope}. Drafts are kept on their cells.`);
+      void refetch();
+    } else {
+      toast.success(`${savedCount} reading${savedCount === 1 ? '' : 's'} saved${scope}.`);
+      void refetch();
     }
+    setSaving(false);
   };
 
   const protocolColor = (kind: RowMessage['kind']) =>
     kind === 'correction' || kind === 'conflict' ? 'var(--mo-danger)'
     : kind === 'unconfirmed' ? 'var(--mo-warning)' : 'var(--mo-ink-muted)';
 
-  const draftFor = (id: number, saved?: { total_running_hours: number; total_loaded_hours: number }): DayDraft => {
-    const d = drafts[keyOf(selectedDate, id)];
+  const draftFor = (id: number, date: string, saved?: { total_running_hours: number; total_loaded_hours: number }): DayDraft => {
+    const d = drafts[keyOf(date, id)];
     if (d) return d;
     return {
       running: saved ? String(saved.total_running_hours) : '',
@@ -223,8 +253,8 @@ export function MonthView({ compressorIds, onOpenUnit, loadMonth, saveDayBatch, 
     };
   };
 
-  const prevCaption = (row: MonthRow): string => {
-    const prev = row.previousBefore(selectedDate);
+  const prevCaption = (row: MonthRow, date: string): string => {
+    const prev = row.previousBefore(date);
     if (!prev) return 'No previous reading on record';
     return `previous on ${formatDate(parseDay(prev.date))}: ${fmt(prev.total_running_hours)} run · ${fmt(prev.total_loaded_hours)} loaded`;
   };
@@ -234,32 +264,34 @@ export function MonthView({ compressorIds, onOpenUnit, loadMonth, saveDayBatch, 
 
   const days = Array.from({ length: daysInMonth(month) }, (_, i) => `${month}-${String(i + 1).padStart(2, '0')}`);
 
-  const meterInputs = (row: MonthRow, compact: boolean) => {
-    const cell = row.cells.find(c => c.date === selectedDate);
-    const draft = draftFor(row.unit.compressor_id, cell?.reading);
-    const msg = messages[keyOf(selectedDate, row.unit.compressor_id)];
+  const meterInputs = (row: MonthRow, date: string, compact: boolean) => {
+    const cell = row.cells.find(c => c.date === date);
+    const draft = draftFor(row.unit.compressor_id, date, cell?.reading);
+    const msg = messages[keyOf(date, row.unit.compressor_id)];
     const id = row.unit.compressor_id;
     return (
-      <div className="flex flex-col gap-1">
+      <div className="flex flex-col gap-1" onBlur={e => { if (!compact && !e.currentTarget.contains(e.relatedTarget as Node)) setEditingCell(null); }}>
         <div className="flex items-center gap-1.5">
           <Input
-            type="number" inputMode="decimal" step="0.1"
-            aria-label={`${row.unit.name} running meter for ${selectedDate}`}
-            title={`Running meter — ${prevCaption(row)}`}
+            type="number" inputMode="decimal" step="0.1" ref={el => { if (el && !compact && editingCell?.id === id && editingCell?.date === date) el.focus(); }}
+            aria-label={`${row.unit.name} running meter for ${date}`}
+            title={`Running meter — ${prevCaption(row, date)}`}
             className={compact ? 'w-full min-w-0' : 'w-24'}
             value={draft.running}
-            onChange={e => setDraft(id, 'running', e.target.value)}
+            onChange={e => setDraft(id, date, 'running', e.target.value)}
+            onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
           />
           <Input
             type="number" inputMode="decimal" step="0.1"
-            aria-label={`${row.unit.name} loaded meter for ${selectedDate}`}
-            title={`Loaded meter — ${prevCaption(row)}`}
+            aria-label={`${row.unit.name} loaded meter for ${date}`}
+            title={`Loaded meter — ${prevCaption(row, date)}`}
             className={compact ? 'w-full min-w-0' : 'w-24'}
             value={draft.loaded}
-            onChange={e => setDraft(id, 'loaded', e.target.value)}
+            onChange={e => setDraft(id, date, 'loaded', e.target.value)}
+            onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
           />
         </div>
-        {compact && <p className="font-sans text-caption text-ink-muted">{prevCaption(row)}</p>}
+        {compact && <p className="font-sans text-caption text-ink-muted">{prevCaption(row, date)}</p>}
         {msg && (
           <p className="font-sans text-caption" style={{ color: protocolColor(msg.kind) }} role="status">{msg.text}</p>
         )}
@@ -277,7 +309,7 @@ export function MonthView({ compressorIds, onOpenUnit, loadMonth, saveDayBatch, 
         </div>
         <Button size="sm" onClick={goToday} disabled={selectedDate === todayStr && month === todayStr.slice(0, 7)}>Today</Button>
         <span className="font-sans text-caption text-ink-muted">
-          Editing <span className="font-medium text-ink">{dayLabel(selectedDate)}</span> — type both cumulative meters, Tab through the fleet, then save once.
+          Click any day cell to type that compressor’s cumulative meters. One Save writes every changed day.
         </span>
         <span className="ml-auto" />
         <Button
@@ -309,10 +341,10 @@ export function MonthView({ compressorIds, onOpenUnit, loadMonth, saveDayBatch, 
             and a total marked <span className="text-ink">*</span> excludes a change whose interval crosses the month boundary.
           </p>
 
-          {/* Desktop: one scrollable month grid, selected day editable in place. */}
+          {/* Desktop: one scrollable month grid; click any cell to edit it in place. */}
           <div className="hidden overflow-auto rounded-card border border-line-subtle bg-surface-raised md:block" style={{ maxHeight: '72vh' }}>
             <table className="border-collapse font-sans text-body-sm">
-              <caption className="sr-only">Compressor readings for {monthLabel(month)}; {dayLabel(selectedDate)} is being edited</caption>
+              <caption className="sr-only">Compressor readings for {monthLabel(month)}; click a day cell to edit its meters</caption>
               <thead className="sticky top-0 z-10 bg-surface">
                 <tr>
                   <th scope="col" className="sticky left-0 z-20 min-w-44 bg-surface px-3 py-2 text-left font-medium text-ink">Compressor</th>
@@ -334,10 +366,10 @@ export function MonthView({ compressorIds, onOpenUnit, loadMonth, saveDayBatch, 
                   <th scope="col" className="min-w-44 px-3 py-2 text-left font-medium text-ink">Service</th>
                 </tr>
                 <tr aria-hidden="true">
-                  <th className="sticky left-0 bg-surface px-3 pb-2 font-normal" />
+                  <th className="sticky left-0 bg-surface px-3 pb-1 font-normal" />
                   {days.map(d => (
-                    <th key={d} className="px-1 pb-2 text-center font-normal">
-                      {d === selectedDate && <span className="font-sans text-caption font-medium text-ink">Running · Loaded</span>}
+                    <th key={d} className="px-1 pb-1 text-center font-normal">
+                      {editingCell?.date === d && <span className="font-sans text-caption font-medium text-ink">Running · Loaded</span>}
                     </th>
                   ))}
                   <th className="bg-surface" /><th className="bg-surface" />
@@ -353,22 +385,36 @@ export function MonthView({ compressorIds, onOpenUnit, loadMonth, saveDayBatch, 
                           {row.unit.name.trim()}
                         </button>
                       </th>
-                      {row.cells.map(cell => (
-                        <td key={cell.date} className="px-1 py-1 text-center tabular" style={cell.date === selectedDate ? { background: 'var(--mo-surface)' } : undefined}>
-                          {cell.date === selectedDate ? meterInputs(row, false) : (
-                            !cell.reading ? <span className="text-ink-muted">—</span>
-                            : cell.noBaseline ? <span title="First reading — no earlier meter to change against" className="text-ink-muted">{fmt(cell.reading.total_running_hours)}*</span>
-                            : cell.invalid ? <span title="Stored meters need review (backwards or loaded above running)" style={{ color: 'var(--mo-danger)' }}>review</span>
-                            : (
-                              <span title={cell.gapDays && cell.gapDays > 1 ? `Change since ${formatDate(parseDay(cell.date))} minus ${cell.gapDays - 1} missing day${cell.gapDays === 2 ? '' : 's'} (spans ${cell.gapDays} days)` : undefined}>
-                                {fmt(cell.runDelta ?? 0)}<span className="text-ink-muted"> / </span>{fmt(cell.loadDelta ?? 0)}
-                                {cell.crossesBoundary && <span className="text-ink-muted">*</span>}
-                                {cell.gapDays != null && cell.gapDays > 1 && <span className="text-ink-muted"> ·{cell.gapDays}d</span>}
-                              </span>
-                            )
+                      {row.cells.map(cell => {
+                        const isEditing = editingCell?.id === id && editingCell?.date === cell.date;
+                        const cellMsg = messages[keyOf(cell.date, id)];
+                        const hasDraft = !!drafts[keyOf(cell.date, id)] && (drafts[keyOf(cell.date, id)]!.running.trim() !== '' || drafts[keyOf(cell.date, id)]!.loaded.trim() !== '');
+                        return (
+                        <td key={cell.date} className="px-1 py-1 text-center tabular" style={isEditing ? { background: 'var(--mo-surface)' } : undefined}>
+                          {isEditing ? meterInputs(row, cell.date, false) : (
+                            <button
+                              type="button" disabled={future(cell.date)}
+                              aria-label={`Edit ${row.unit.name.trim()} readings for ${dayLabel(cell.date)}`}
+                              title={future(cell.date) ? 'Future date' : `Edit ${row.unit.name.trim()} for ${dayLabel(cell.date)}`}
+                              onClick={() => { setEditingCell({ id, date: cell.date }); setSelectedDate(cell.date); }}
+                              className="focus-ring min-w-10 rounded-sm px-1 py-1 disabled:cursor-not-allowed disabled:opacity-40"
+                            >
+                              {!cell.reading ? <span className="text-ink-muted">{hasDraft ? 'draft' : '—'}</span>
+                              : cell.noBaseline ? <span title="First reading — no earlier meter to change against" className="text-ink-muted">{fmt(cell.reading.total_running_hours)}*</span>
+                              : cell.invalid ? <span title="Stored meters need review (backwards or loaded above running)" style={{ color: 'var(--mo-danger)' }}>review</span>
+                              : (
+                                <span title={cell.gapDays && cell.gapDays > 1 ? `Change since ${formatDate(parseDay(cell.date))} minus ${cell.gapDays - 1} missing day${cell.gapDays === 2 ? '' : 's'} (spans ${cell.gapDays} days)` : undefined}>
+                                  {fmt(cell.runDelta ?? 0)}<span className="text-ink-muted"> / </span>{fmt(cell.loadDelta ?? 0)}
+                                  {cell.crossesBoundary && <span className="text-ink-muted">*</span>}
+                                  {cell.gapDays != null && cell.gapDays > 1 && <span className="text-ink-muted"> ·{cell.gapDays}d</span>}
+                                </span>
+                              )}
+                              {cellMsg && <span className="block font-sans text-caption" style={{ color: protocolColor(cellMsg.kind) }}>{cellMsg.kind === 'unconfirmed' ? 'not confirmed' : 'check'}</span>}
+                            </button>
                           )}
                         </td>
-                      ))}
+                        );
+                      })}
                       <td className="px-3 py-2 text-right tabular">
                         {fmt(row.totals.running)} run · {fmt(row.totals.loaded)} loaded
                         {!row.totals.complete && <span className="text-ink" aria-label="incomplete total">*</span>}
@@ -415,7 +461,7 @@ export function MonthView({ compressorIds, onOpenUnit, loadMonth, saveDayBatch, 
                   </button>
                   <StatusBadge tone={serviceTone(row.service.kind)}>{row.service.label}</StatusBadge>
                 </div>
-                <div className="mt-1.5">{meterInputs(row, true)}</div>
+                <div className="mt-1.5">{meterInputs(row, selectedDate, true)}</div>
               </div>
             ))}
             {rows.length === 0 && <p className="px-1 py-4 font-sans text-body-sm text-ink-muted">No tracked compressors to show.</p>}

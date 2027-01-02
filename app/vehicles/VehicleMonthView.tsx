@@ -1,8 +1,8 @@
 // app/vehicles/VehicleMonthView.tsx — one screen for a whole month of fleet
-// readings: every vehicle listed, the selected day carrying odometer/engine-hour
-// entry (either meter, both, or one), one Save for the changed rows, and the
-// server-computed service reason per row. The same drafts and save path drive the
-// phone layout. All dated maths lives in calcVehicleMonth.ts.
+// readings: every vehicle listed against every date, any cell clickable to enter
+// odometer kilometres, engine hours, or both in place, one Save for every changed
+// day, and the server-computed service reason per row. The phone layout keeps the
+// selected-day list on the same drafts and save path.
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -77,12 +77,14 @@ export function VehicleMonthView({ vehicleIds, onOpenVehicle, onSaved }: Vehicle
   };
   const goToday = () => { setMonth(today.slice(0, 7)); setSelectedDate(today); };
 
-  const setDraft = (id: number, field: 'km' | 'hours', value: string) => {
-    const k = keyOf(selectedDate, id);
+  const [editingCell, setEditingCell] = useState<{ id: number; date: string } | null>(null);
+
+  const setDraft = (id: number, date: string, field: 'km' | 'hours', value: string) => {
+    const k = keyOf(date, id);
     setDrafts(prev => {
       const existing = prev[k];
       if (existing) return { ...prev, [k]: { ...existing, [field]: value } };
-      const cp = rows.find(r => r.unit.vehicle.id === id)?.checkpoints.get(selectedDate);
+      const cp = rows.find(r => r.unit.vehicle.id === id)?.checkpoints.get(date);
       const seeded: VehicleDayDraft = {
         km: cp?.km != null ? String(cp.km) : '',
         hours: cp?.hours != null ? String(cp.hours) : '',
@@ -92,11 +94,27 @@ export function VehicleMonthView({ vehicleIds, onOpenVehicle, onSaved }: Vehicle
     setMessages(prev => { if (!prev[k]) return prev; const { [k]: _drop, ...rest } = prev; return rest; });
   };
 
-  const entries = useMemo(
-    () => rows.map(row => ({ row, date: selectedDate, draft: drafts[keyOf(selectedDate, row.unit.vehicle.id)] })),
-    [rows, selectedDate, drafts],
+  // Every drafted cell across the whole month counts toward the one Save.
+  const draftedEntries = useMemo(
+    () => Object.entries(drafts).flatMap(([k, draft]) => {
+      const [date, idStr] = k.split(':');
+      const row = rows.find(r => r.unit.vehicle.id === Number(idStr));
+      return row ? [{ row, date, draft }] : [];
+    }),
+    [rows, drafts],
   );
-  const changes = useMemo(() => vehicleDayChanges(entries), [entries]);
+  const changes = useMemo(() => {
+    const ready: ReturnType<typeof vehicleDayChanges>['ready'] = [];
+    const invalid: ReturnType<typeof vehicleDayChanges>['invalid'] = [];
+    const readyByDate = new Map<string, ReturnType<typeof vehicleDayChanges>['ready']>();
+    for (const entry of draftedEntries) {
+      const one = vehicleDayChanges([entry]);
+      ready.push(...one.ready);
+      invalid.push(...one.invalid);
+      if (one.ready.length) readyByDate.set(entry.date, one.ready);
+    }
+    return { ready, invalid, readyByDate };
+  }, [draftedEntries]);
   const readyCount = changes.ready.length;
 
   const refetch = useCallback(async (): Promise<VehicleMonthRow[] | null> => {
@@ -138,55 +156,62 @@ export function VehicleMonthView({ vehicleIds, onOpenVehicle, onSaved }: Vehicle
   const save = async () => {
     if (!changes.ready.length || saving) return;
     setSaving(true);
-    const submitted = new Map(changes.ready.map(r => [r.vehicle_id, r]));
-    try {
-      const outcomes = await saveVehicleDayBatch(selectedDate, changes.ready);
-      let savedCount = 0;
-      let needsAttention = 0;
-      for (const outcome of outcomes) {
-        const k = keyOf(selectedDate, outcome.vehicle_id);
-        if (outcome.status === 'saved') {
-          savedCount++;
-          setDrafts(prev => { const { [k]: _drop, ...rest } = prev; return rest; });
-          setMessages(prev => { if (!prev[k]) return prev; const { [k]: _drop, ...rest } = prev; return rest; });
-        } else {
-          needsAttention++;
-          setMessages(prev => ({
-            ...prev,
-            [k]: {
-              kind: outcome.status === 'conflict' ? 'conflict' : outcome.status === 'error' ? 'unconfirmed' : 'correction',
-              text: outcome.message ?? 'This reading needs correction.',
-            },
-          }));
-        }
+    setEditingCell(null);
+    // One Save for the whole month: one bounded day batch per date that has changes.
+    const byDate = [...changes.readyByDate.entries()].sort(([a], [b]) => a.localeCompare(b));
+    const submitted = new Map<string, { id: number; date: string; km?: number; hours?: number }>();
+    for (const [date, dayRows] of byDate) {
+      for (const r of dayRows) {
+        submitted.set(keyOf(date, r.vehicle_id), { id: r.vehicle_id, date, km: r.odometer_km, hours: r.engine_hours });
       }
-      if (savedCount > 0) onSaved();
-      if (needsAttention > 0) {
-        toast.error(`${savedCount} saved · ${needsAttention} need${needsAttention === 1 ? 's' : ''} attention for ${dayLabel(selectedDate)}. Drafts are kept below.`);
-      } else {
-        toast.success(`${savedCount} reading${savedCount === 1 ? '' : 's'} saved for ${dayLabel(selectedDate)}.`);
-      }
-      void refetch();
-    } catch {
-      setMessages(prev => {
-        const next = { ...prev };
-        for (const id of submitted.keys()) {
-          next[keyOf(selectedDate, id)] = { kind: 'unconfirmed', text: 'This save was not confirmed. Checking what was saved…' };
+    }
+    let savedCount = 0;
+    let needsAttention = 0;
+    let unconfirmedDates = 0;
+    for (const [date, dayRows] of byDate) {
+      try {
+        const outcomes = await saveVehicleDayBatch(date, dayRows);
+        for (const outcome of outcomes) {
+          const k = keyOf(date, outcome.vehicle_id);
+          if (outcome.status === 'saved') {
+            savedCount++;
+            setDrafts(prev => { const { [k]: _drop, ...rest } = prev; return rest; });
+            setMessages(prev => { if (!prev[k]) return prev; const { [k]: _drop, ...rest } = prev; return rest; });
+          } else {
+            needsAttention++;
+            setMessages(prev => ({
+              ...prev,
+              [k]: {
+                kind: outcome.status === 'conflict' ? 'conflict' : outcome.status === 'error' ? 'unconfirmed' : 'correction',
+                text: outcome.message ?? 'This reading needs correction.',
+              },
+            }));
+          }
         }
-        return next;
-      });
+      } catch {
+        unconfirmedDates++;
+        setMessages(prev => {
+          const next = { ...prev };
+          for (const r of dayRows) {
+            next[keyOf(date, r.vehicle_id)] = { kind: 'unconfirmed', text: 'This save was not confirmed. Checking what was saved…' };
+          }
+          return next;
+        });
+      }
+    }
+    if (savedCount > 0) onSaved();
+    const scope = byDate.length > 1 ? ` across ${byDate.length} days` : ` for ${dayLabel(byDate[0][0])}`;
+    if (unconfirmedDates > 0) {
       const fresh = await refetch();
       setMessages(prev => {
         const next = { ...prev };
-        for (const id of submitted.keys()) {
-          const k = keyOf(selectedDate, id);
-          if (!next[k]) continue; // reconciled as saved by the refetch
-          const row = fresh?.find(r => r.unit.vehicle.id === id);
-          const cp = row?.checkpoints.get(selectedDate);
-          const sub = submitted.get(id)!;
-          const kmOk = sub.odometer_km === undefined || (cp?.km != null && Math.abs(sub.odometer_km - cp.km) < 1e-9);
-          const hoursOk = sub.engine_hours === undefined || (cp?.hours != null && Math.abs(sub.engine_hours - cp.hours) < 1e-9);
-          if (kmOk && hoursOk && (sub.odometer_km !== undefined || sub.engine_hours !== undefined) && cp) {
+        for (const [k, sub] of submitted) {
+          if (!next[k] || next[k].kind !== 'unconfirmed') continue; // reconciled as saved by the refetch
+          const row = fresh?.find(r => r.unit.vehicle.id === sub.id);
+          const cp = row?.checkpoints.get(sub.date);
+          const kmOk = sub.km === undefined || (cp?.km != null && Math.abs(sub.km - cp.km) < 1e-9);
+          const hoursOk = sub.hours === undefined || (cp?.hours != null && Math.abs(sub.hours - cp.hours) < 1e-9);
+          if (kmOk && hoursOk && (sub.km !== undefined || sub.hours !== undefined) && cp) {
             delete next[k];
           } else {
             next[k] = { kind: 'unconfirmed', text: 'Not confirmed saved. Check the meter, then save again if needed.' };
@@ -194,10 +219,15 @@ export function VehicleMonthView({ vehicleIds, onOpenVehicle, onSaved }: Vehicle
         }
         return next;
       });
-      toast.error('The save was not confirmed. Saved rows were reconciled; the rest kept as drafts.');
-    } finally {
-      setSaving(false);
+      toast.error(`Some saves were not confirmed${scope}. Saved rows were reconciled; the rest kept as drafts.`);
+    } else if (needsAttention > 0) {
+      toast.error(`${savedCount} saved · ${needsAttention} need${needsAttention === 1 ? 's' : ''} attention${scope}. Drafts are kept on their cells.`);
+      void refetch();
+    } else {
+      toast.success(`${savedCount} reading${savedCount === 1 ? '' : 's'} saved${scope}.`);
+      void refetch();
     }
+    setSaving(false);
   };
 
   const msgColor = (kind: RowMessage['kind']) =>
@@ -205,49 +235,52 @@ export function VehicleMonthView({ vehicleIds, onOpenVehicle, onSaved }: Vehicle
   const days = Array.from({ length: daysInMonth(month) }, (_, i) => `${month}-${String(i + 1).padStart(2, '0')}`);
   const isRetired = (row: VehicleMonthRow) => row.unit.vehicle.status === 'retired';
 
-  const prevCaption = (row: VehicleMonthRow, meter: Meter): string => {
-    const prev = row.previousBefore(selectedDate, meter);
+  const prevCaption = (row: VehicleMonthRow, meter: Meter, date: string): string => {
+    const prev = row.previousBefore(date, meter);
     if (!prev) return 'No previous reading on record';
     return meter === 'km'
       ? `previous ${formatDate(parseDay(prev.date))}: ${formatKm(prev.value)} km`
       : `previous ${formatDate(parseDay(prev.date))}: ${formatHours(prev.value)}`;
   };
 
-  const draftFor = (row: VehicleMonthRow): VehicleDayDraft => {
-    const d = drafts[keyOf(selectedDate, row.unit.vehicle.id)];
+  const draftFor = (row: VehicleMonthRow, date: string): VehicleDayDraft => {
+    const d = drafts[keyOf(date, row.unit.vehicle.id)];
     if (d) return d;
-    const cp = row.checkpoints.get(selectedDate);
+    const cp = row.checkpoints.get(date);
     return { km: cp?.km != null ? String(cp.km) : '', hours: cp?.hours != null ? String(cp.hours) : '' };
   };
 
-  const meterInputs = (row: VehicleMonthRow, compact: boolean) => {
+  const meterInputs = (row: VehicleMonthRow, date: string, compact: boolean) => {
     const id = row.unit.vehicle.id;
-    const draft = draftFor(row);
-    const msg = messages[keyOf(selectedDate, id)];
+    const draft = draftFor(row, date);
+    const msg = messages[keyOf(date, id)];
     const retired = isRetired(row);
     return (
-      <div className="flex flex-col gap-1">
+      <div className="flex flex-col gap-1" onBlur={e => { if (!compact && !e.currentTarget.contains(e.relatedTarget as Node)) setEditingCell(null); }}>
         <div className="flex items-center gap-1.5">
           <Input
             type="number" inputMode="decimal" step="0.1" disabled={retired}
-            aria-label={`${row.unit.vehicle.fleet_number} odometer kilometres for ${selectedDate}`}
-            title={`Odometer — ${prevCaption(row, 'km')}`}
+            aria-label={`${row.unit.vehicle.fleet_number} odometer kilometres for ${date}`}
+            title={`Odometer — ${prevCaption(row, 'km', date)}`}
+            ref={el => { if (el && !compact && editingCell?.id === id && editingCell?.date === date) el.focus(); }}
             className={compact ? 'w-full min-w-0' : 'w-24'}
             value={draft.km}
-            onChange={e => setDraft(id, 'km', e.target.value)}
+            onChange={e => setDraft(id, date, 'km', e.target.value)}
+            onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
           />
           <Input
             type="number" inputMode="decimal" step="0.1" disabled={retired}
-            aria-label={`${row.unit.vehicle.fleet_number} engine hours for ${selectedDate}`}
-            title={`Engine hours — ${prevCaption(row, 'hours')}`}
+            aria-label={`${row.unit.vehicle.fleet_number} engine hours for ${date}`}
+            title={`Engine hours — ${prevCaption(row, 'hours', date)}`}
             className={compact ? 'w-full min-w-0' : 'w-24'}
             value={draft.hours}
-            onChange={e => setDraft(id, 'hours', e.target.value)}
+            onChange={e => setDraft(id, date, 'hours', e.target.value)}
+            onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
           />
         </div>
         {compact && (
           <p className="font-sans text-caption text-ink-muted">
-            {prevCaption(row, 'km')} · {prevCaption(row, 'hours')}
+            {prevCaption(row, 'km', date)} · {prevCaption(row, 'hours', date)}
             {retired ? ' · Retired — readings kept for history' : ''}
           </p>
         )}
@@ -311,7 +344,7 @@ export function VehicleMonthView({ vehicleIds, onOpenVehicle, onSaved }: Vehicle
         </div>
         <Button size="sm" onClick={goToday} disabled={selectedDate === today && month === today.slice(0, 7)}>Today</Button>
         <span className="font-sans text-caption text-ink-muted">
-          Editing <span className="font-medium text-ink">{dayLabel(selectedDate)}</span> — enter kilometres, engine hours, or both; Tab through the fleet, then save once.
+          Click any day cell to enter kilometres, engine hours, or both. One Save writes every changed day.
         </span>
         <span className="ml-auto" />
         <Button variant="primary" icon="save" pending={saving} disabled={!readyCount || saving} onClick={() => void save()}>
@@ -341,7 +374,7 @@ export function VehicleMonthView({ vehicleIds, onOpenVehicle, onSaved }: Vehicle
 
           <div className="hidden overflow-auto rounded-card border border-line-subtle bg-surface-raised md:block" style={{ maxHeight: '72vh' }}>
             <table className="border-collapse font-sans text-body-sm">
-              <caption className="sr-only">Vehicle readings for {monthLabel(month)}; {dayLabel(selectedDate)} is being edited</caption>
+              <caption className="sr-only">Vehicle readings for {monthLabel(month)}; click a day cell to edit its meters</caption>
               <thead className="sticky top-0 z-10 bg-surface">
                 <tr>
                   <th scope="col" className="sticky left-0 z-20 min-w-44 bg-surface px-3 py-2 text-left font-medium text-ink">Vehicle</th>
@@ -366,7 +399,7 @@ export function VehicleMonthView({ vehicleIds, onOpenVehicle, onSaved }: Vehicle
                   <th className="sticky left-0 bg-surface px-3 pb-2 font-normal" />
                   {days.map(d => (
                     <th key={d} className="px-1 pb-2 text-center font-normal">
-                      {d === selectedDate && <span className="font-sans text-caption font-medium text-ink">Km · Engine h</span>}
+                      {editingCell?.date === d && <span className="font-sans text-caption font-medium text-ink">Km · Engine h</span>}
                     </th>
                   ))}
                   <th className="bg-surface" /><th className="bg-surface" />
@@ -386,11 +419,27 @@ export function VehicleMonthView({ vehicleIds, onOpenVehicle, onSaved }: Vehicle
                           {isRetired(row) ? ' · Retired' : ''}
                         </span>
                       </th>
-                      {days.map((d, i) => (
-                        <td key={d} className="px-1 py-1 text-center tabular" style={d === selectedDate ? { background: 'var(--mo-surface)' } : undefined}>
-                          {d === selectedDate ? meterInputs(row, false) : cellText(row, i)}
+                      {days.map((d, i) => {
+                        const isEditing = editingCell?.id === id && editingCell?.date === d;
+                        const cellMsg = messages[keyOf(d, id)];
+                        const hasDraft = !!drafts[keyOf(d, id)] && (drafts[keyOf(d, id)]!.km.trim() !== '' || drafts[keyOf(d, id)]!.hours.trim() !== '');
+                        return (
+                        <td key={d} className="px-1 py-1 text-center tabular" style={isEditing ? { background: 'var(--mo-surface)' } : undefined}>
+                          {isEditing ? meterInputs(row, d, false) : (
+                            <button
+                              type="button" disabled={future(d) || isRetired(row)}
+                              aria-label={`Edit ${row.unit.vehicle.fleet_number} readings for ${dayLabel(d)}`}
+                              title={isRetired(row) ? 'Retired — readings kept for history' : future(d) ? 'Future date' : `Edit ${row.unit.vehicle.fleet_number} for ${dayLabel(d)}`}
+                              onClick={() => { setEditingCell({ id, date: d }); setSelectedDate(d); }}
+                              className="focus-ring min-w-10 rounded-sm px-1 py-1 disabled:cursor-not-allowed disabled:opacity-40"
+                            >
+                              {cellText(row, i) === '—' && hasDraft ? 'draft' : cellText(row, i)}
+                              {cellMsg && <span className="block font-sans text-caption" style={{ color: msgColor(cellMsg.kind) }}>{cellMsg.kind === 'unconfirmed' ? 'not confirmed' : 'check'}</span>}
+                            </button>
+                          )}
                         </td>
-                      ))}
+                        );
+                      })}
                       <td className="px-3 py-2 text-right tabular">{totalsText(row)}</td>
                       <td className="px-3 py-2">{serviceCell(row)}</td>
                     </tr>
@@ -427,7 +476,7 @@ export function VehicleMonthView({ vehicleIds, onOpenVehicle, onSaved }: Vehicle
                   </button>
                   {serviceCell(row)}
                 </div>
-                <div className="mt-1.5">{meterInputs(row, true)}</div>
+                <div className="mt-1.5">{meterInputs(row, selectedDate, true)}</div>
                 <p className="mt-1 font-sans text-caption text-ink-muted">Month use: {totalsText(row)}</p>
               </div>
             ))}
