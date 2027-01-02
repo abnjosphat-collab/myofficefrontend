@@ -41,6 +41,25 @@ describe('ModuleBrowser highlight', () => {
     expect(screen.getByText('Artisan Timesheets')).toBeInTheDocument();
   });
 
+  it('collapses and expands every category at once', async () => {
+    const user = userEvent.setup();
+    const two: Category[] = [
+      ...categories,
+      { id: 'ops', title: 'Operations', description: '', icon: StubIcon, modules: [{ icon: StubIcon, title: 'Equipment', description: '', href: '/equipment' }] },
+    ];
+    const { rerender } = render(<ModuleBrowser categories={two} view="grid" actions={actions} />);
+    await user.click(screen.getByRole('button', { name: 'Collapse all' }));
+    expect(screen.queryByText('Artisan Timesheets')).toBeNull();
+    expect(screen.queryByText('Equipment')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Expand all' }));
+    expect(screen.getByText('Artisan Timesheets')).toBeInTheDocument();
+    expect(screen.getByText('Equipment')).toBeInTheDocument();
+    // While searching the control steps aside (everything is forced open).
+    rerender(<ModuleBrowser categories={two} view="grid" actions={actions} highlight={['artisan']} />);
+    expect(screen.queryByRole('button', { name: 'Collapse all' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Expand all' })).toBeNull();
+  });
+
   it('remembers a folded category across remounts, but search reopens it', async () => {
     const user = userEvent.setup();
     const first = render(<ModuleBrowser categories={categories} view="grid" actions={actions} />);
