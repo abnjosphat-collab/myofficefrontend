@@ -16,6 +16,25 @@ export interface EntityHit {
   sublabel: string;
   /** Register department (people only): lets the hit link into the right register. */
   department?: string | null;
+  // Person quick-view fields (people only, when the register carries them).
+  employee_id?: string | null;
+  designation?: string | null;
+  section?: string | null;
+  phone?: string | null;
+  email?: string | null;
+}
+
+/** Labelled detail rows for a person hit's quick view (present fields only). */
+export function personDetails(hit: EntityHit): Array<{ label: string; value: string }> {
+  const rows: Array<[string, string | null | undefined]> = [
+    ['Mine number', hit.employee_id],
+    ['Job title', hit.designation],
+    ['Department', hit.department],
+    ['Section', hit.section],
+    ['Phone', hit.phone],
+    ['Email', hit.email],
+  ];
+  return rows.filter(([, value]) => !!value).map(([label, value]) => ({ label, value: value as string }));
 }
 
 export interface SearchGroups {
@@ -61,6 +80,7 @@ export function useGlobalSearch(value: string): { groups: SearchGroups; loading:
 /** The register link for a person hit: the right department register, with
  * the name as the search text (the register's own filter is tokenized). */
 export const personHref = (hit: EntityHit): string =>
+  // The mine number is unique, so it lands the register on exactly this person.
   hit.department
-    ? `/employees?department=${encodeURIComponent(hit.department)}&q=${encodeURIComponent(hit.label)}`
-    : `/employees?q=${encodeURIComponent(hit.label)}`;
+    ? `/employees?department=${encodeURIComponent(hit.department)}&q=${encodeURIComponent(hit.employee_id || hit.label)}`
+    : `/employees?q=${encodeURIComponent(hit.employee_id || hit.label)}`;

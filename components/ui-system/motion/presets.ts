@@ -134,3 +134,14 @@ export const LOAD_ROW_S = 1.1;
 export const LOAD_ROW_GAP_S = 0.9;
 export const LOAD_STAGGER_S = 0.14;
 export const LOAD_CYCLE_MS = 1800;
+
+/**
+ * Typewriter summary line (Snapshot "Operations today"): per-character type
+ * and delete cadence, the read hold on a finished phrase, the gap before the
+ * next phrase, and the lead-in before typing starts.
+ */
+export const TYPE_CHAR_MS = 26;
+export const TYPE_DELETE_MS = 12;
+export const TYPE_HOLD_MS = 2800;
+export const TYPE_GAP_MS = 350;
+export const TYPE_START_MS = 400;

@@ -28,7 +28,7 @@ beforeEach(() => { get.mockReset(); push.mockReset(); });
 describe('ShellSearch entities', () => {
   it('merges entity groups and routes a person to the register search', async () => {
     get.mockResolvedValue({
-      people: [{ id: 7, label: 'Pam Moyo', sublabel: 'C1001 · Fitter' }],
+      people: [{ id: 7, label: 'Pam Moyo', sublabel: 'C1001 · Fitter', employee_id: 'C1001', designation: 'Fitter', department: 'Engineering', phone: '0772111222' }],
       equipment: [{ id: 3, label: 'Crusher One', sublabel: 'EQ-01 · operational' }],
       documents: [{ id: 'd1', label: 'Crusher manual.pdf', sublabel: 'PDF' }],
     });
@@ -36,7 +36,10 @@ describe('ShellSearch entities', () => {
     expect(await screen.findByText('Pam Moyo')).toBeInTheDocument();
     expect(get).toHaveBeenCalledWith('/api/search?q=pam', expect.objectContaining({ signal: expect.any(AbortSignal) }));
     fireEvent.click(screen.getByText('Pam Moyo'));
-    expect(push).toHaveBeenCalledWith('/employees?q=Pam%20Moyo');
+    // First click expands the quick view; Open navigates to the register.
+    expect(await screen.findByText('0772111222')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Open employee page/ }));
+    expect(push).toHaveBeenCalledWith('/employees?department=Engineering&q=C1001');
   });
 
   it('does not call the entity endpoint under two characters', async () => {
@@ -52,6 +55,7 @@ describe('ShellSearch entities', () => {
     });
     renderSearch('miner');
     fireEvent.click(await screen.findByText('Pam Miner'));
+    fireEvent.click(await screen.findByRole('button', { name: /Open employee page/ }));
     expect(push).toHaveBeenCalledWith('/employees?department=Mining&q=Pam%20Miner');
   });
 

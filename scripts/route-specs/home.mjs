@@ -49,6 +49,8 @@ const spec = {
     await page.getByRole('button', { name: 'Grid view' }).click();
 
     // search via the sidebar scopes the page, ranks title matches first and marks the matched words
+    // (search fields rest as a lone icon now — open the field before filling it)
+    if ((await page.getByRole('combobox', { name: 'Search modules and pages' }).count()) === 0) await page.getByRole('button', { name: 'Search modules and pages' }).click();
     await page.getByRole('combobox', { name: 'Search modules and pages' }).fill('timesheet');
     // The Escape below means "dismiss the open suggestions": wait for that state instead of racing it.
     await page.getByRole('listbox', { name: 'Search results' }).first().waitFor({ state: 'visible', timeout: 5000 });
@@ -76,6 +78,7 @@ const spec = {
     check(favs.includes('/maintenance') && favs.includes('/breakdowns'), 'bulk pinning saves every selected module');
 
     // homepage search suggests as you type and navigates on choose
+    if ((await page.getByRole('combobox', { name: 'Search MyOffice' }).count()) === 0) await page.getByRole('button', { name: 'Search MyOffice' }).click();
     await page.getByRole('combobox', { name: 'Search MyOffice' }).fill('leave');
     const suggestion = page.getByRole('option', { name: /Leaves/ });
     await suggestion.waitFor({ timeout: 5000 });

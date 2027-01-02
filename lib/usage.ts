@@ -259,8 +259,35 @@ export function getSearchHistory(limit = 8): string[] {
   return out;
 }
 
+const SEARCH_BACKUP_KEY = 'myoffice:search-history-backup';
+
+/** Clears recent searches but keeps one restorable copy (owner, 2 Jan 2027: a clear
+ * used to be permanent with no way back). */
 export function clearSearchHistory() {
-  write(read().filter(e => e.type !== 'search'));
+  const events = read();
+  const cleared = events.filter(e => e.type === 'search');
+  if (cleared.length > 0) {
+    try { localStorage.setItem(SEARCH_BACKUP_KEY, JSON.stringify(cleared)); } catch { /* storage unavailable: clear still applies */ }
+  }
+  write(events.filter(e => e.type !== 'search'));
+}
+
+export function hasSearchBackup(): boolean {
+  try { return (localStorage.getItem(SEARCH_BACKUP_KEY)?.length ?? 0) > 2; } catch { return false; }
+}
+
+/** Puts the last cleared searches back (once). Returns how many were restored. */
+export function restoreSearchHistory(): number {
+  try {
+    const raw = localStorage.getItem(SEARCH_BACKUP_KEY);
+    if (!raw) return 0;
+    const parsed = JSON.parse(raw) as UsageEvent[];
+    const events = (Array.isArray(parsed) ? parsed : []).filter(e => e && e.type === 'search' && typeof e.query === 'string');
+    if (events.length === 0) return 0;
+    write([...read(), ...events]);
+    localStorage.removeItem(SEARCH_BACKUP_KEY);
+    return events.length;
+  } catch { return 0; }
 }
 
 // ─── Derivations for the analyzer ─────────────────────────────────────────────

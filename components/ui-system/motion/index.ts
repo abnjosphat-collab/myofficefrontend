@@ -9,7 +9,7 @@
  * preserve velocity on retarget. See the UI system README's "Motion"
  * section for the rules and the effect-meaning matrix.
  */
-export { CHART_DRAW_MS, CHART_STILL_AFTER_MS, EXPORT_CHECK_MS, FADE, FADE_S, FEEDBACK_CLOSE_MS, HIGHLIGHT_WASH_S, JUST_SAVED_MS, LOAD_BAR_S, LOAD_CYCLE_MS, LOAD_ROW_GAP_S, LOAD_ROW_S, LOAD_STAGGER_S, SAVE_CHECK_MS, SIGNATURE_HOLD_MS, SPIN, SPRING, TOAST_MS, TOAST_WARNING_MS } from './presets';
+export { CHART_DRAW_MS, CHART_STILL_AFTER_MS, EXPORT_CHECK_MS, FADE, FADE_S, FEEDBACK_CLOSE_MS, HIGHLIGHT_WASH_S, JUST_SAVED_MS, LOAD_BAR_S, LOAD_CYCLE_MS, LOAD_ROW_GAP_S, LOAD_ROW_S, LOAD_STAGGER_S, SAVE_CHECK_MS, SIGNATURE_HOLD_MS, SPIN, SPRING, TOAST_MS, TOAST_WARNING_MS, TYPE_CHAR_MS, TYPE_DELETE_MS, TYPE_GAP_MS, TYPE_HOLD_MS, TYPE_START_MS } from './presets';
 export type { SpringName, SpringPreset } from './presets';
 export { MotionProvider } from './MotionProvider';
 export { RouteFade } from './RouteFade';

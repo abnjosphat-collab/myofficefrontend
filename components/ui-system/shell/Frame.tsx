@@ -1,7 +1,6 @@
 'use client';
 
 import { useRef, type ReactNode } from 'react';
-import { SlidingIndicator, useSlidingIndicator } from '../motion';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { cn } from '../foundations/cn';
 import { IconButton } from '../primitives/Button';
@@ -61,19 +60,15 @@ export function SidebarFrame({ open, onOpenChange, collapsed, onToggleCollapsed,
   const opener = useRef<HTMLElement | null>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const stripRef = useRef<HTMLDivElement>(null);
-  // The active destination's marker slides between rows on the smooth spring
-  // (instant under reduced motion). First aria-current wins; the rest keep
-  // their static fill (Recent and category lists can mark the same href).
-  const navBar = useSlidingIndicator(panelRef, { selector: '[aria-current="page"]' });
-  const stripBar = useSlidingIndicator(stripRef, { selector: '[aria-current="page"]' });
+  // One active cue everywhere (owner, 2 Jan 2027): the row fill alone marks the current
+  // destination — panel, rail and mobile strip alike. A sliding edge bar beside the fill
+  // read as a stray tick, so it is gone.
 
   const panel = (
     <nav aria-label={label} className={cn('flex min-h-0 flex-col overflow-hidden rounded-panel border border-line bg-surface', rail && 'border-0 bg-transparent')}>
       {/* The panel hugs its content (as in Tools) and only scrolls when the viewport is shorter than the list. */}
       {search && !(collapsed && desktop) && <div className="shrink-0 border-b border-line-subtle p-2">{search}</div>}
       <div ref={panelRef} className={cn('relative flex min-h-0 flex-col gap-1 overflow-y-auto overflow-x-hidden p-2', rail && 'px-1 py-1')}>
-        {/* The rail marks the current tile with its fill alone; a sliding edge bar there reads as a stray tick beside the tile. */}
-        {!rail && <SlidingIndicator rect={navBar} variant="bar" orientation="vertical" className="bg-action" testId="nav-indicator" />}
         {children}
       </div>
       {footer && <div className="shrink-0 border-t border-line">{footer}</div>}
@@ -118,7 +113,6 @@ export function SidebarFrame({ open, onOpenChange, collapsed, onToggleCollapsed,
         className="sticky top-0 z-sidebar flex items-center gap-1.5 overflow-x-auto border-b border-line bg-surface pt-[var(--mo-safe-top)]"
         style={{ height: STRIP_HEIGHT, paddingLeft: 'max(0.75rem, var(--mo-safe-left))', paddingRight: 'max(0.75rem, var(--mo-safe-right))' }}
       >
-        <SlidingIndicator rect={stripBar} variant="bar" orientation="horizontal" className="bg-action" testId="strip-indicator" />
         {strip}
       </div>
       <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
