@@ -39,6 +39,20 @@ const spec = {
     ],
     '/api/drivers': [],
     '/api/vehicles/service-plans': [],
+    '/api/vehicles/readings/month': {
+      month: '2026-12', days_in_month: 31,
+      units: VEHICLES.map(v => ({
+        vehicle: v,
+        readings: v.id === 1 ? [{ id: 21, vehicle_id: 1, reading_date: '2026-12-10', odometer_km: 11000, engine_hours: null, recorded_by: 'Clerk', notes: null }] : [],
+        predecessor_km: v.id === 1 ? { date: '2026-12-09', value: 10900 } : null,
+        predecessor_hours: v.id === 1 ? { date: '2026-12-09', value: 410 } : null,
+        plan: null, service: v.service,
+      })),
+    },
+    'POST /api/vehicles/readings/day/batch': () => ({
+      success: true, date: '2026-12-15',
+      outcomes: [{ vehicle_id: 1, status: 'saved', odometer_km: 11100, engine_hours: 420 }],
+    }),
   },
   async ready(page, calls, { check, shot }) {
     check(await page.getByRole('button', { name: 'Open P09' }).isVisible(), 'vehicle cards render');
@@ -60,6 +74,18 @@ const spec = {
     await page.waitForTimeout(700);
     await shot(page, 'ready@1440');
     await page.keyboard.press('Escape');
+    // Month view: type a kilometres-only reading for P09 and save the day once.
+    await page.getByRole('button', { name: 'Month', exact: true }).click();
+    await page.getByLabel(/P09 odometer/).first().waitFor({ timeout: 5000 });
+    check(await page.getByText('P09').first().isVisible(), 'month shows the fleet');
+    await page.getByLabel(/P09 odometer/).first().fill('11100');
+    await page.getByRole('button', { name: /Save readings/ }).click();
+    await page.waitForTimeout(500);
+    const batch = calls.find(c => c.method === 'POST' && c.pathname === '/api/vehicles/readings/day/batch');
+    check(batch?.body?.readings?.[0]?.vehicle_id === 1 && batch?.body?.readings?.[0]?.odometer_km === 11100
+      && batch?.body?.readings?.[0]?.engine_hours === undefined,
+      'saving sends only the entered kilometres (hours untouched)', JSON.stringify(batch?.body));
+    await shot(page, 'month@1440');
   },
   create: {
     open: 'Add vehicle', dialog: 'Add vehicle', path: '/api/vehicles', submit: 'Add vehicle',
