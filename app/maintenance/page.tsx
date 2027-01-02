@@ -149,7 +149,7 @@ function MaintenanceContent() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        title="Maintenance"
+        title="Work orders"
         description={scope ? `Raise a job, follow it to completion, and plan the recurring ones. — showing ${scope} only.` : 'Raise a job, follow it to completion, and plan the recurring ones.'}
         actions={(
           <>

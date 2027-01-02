@@ -245,7 +245,7 @@ function PartsContent() {
   const [sort, setSort] = useState<SortState>({ id: 'description', direction: 'asc' });
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
-  const [view, setView] = useViewPreference('cmms-parts', VIEW_CARDS_TABLE);
+  const [view, setView] = useViewPreference('cmms-parts', VIEW_CARDS_TABLE, 'table');
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<CmmsPart | null>(null);
   const [viewingId, setViewingId] = useState<number | null>(null);

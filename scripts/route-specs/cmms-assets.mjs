@@ -32,13 +32,13 @@ const spec = {
   data: {
     '/api/cmms/assets': request => (request.method() === 'POST' ? { id: 99 } : paged(ASSETS)),
     '/api/cmms/assets/1': request => (request.method() === 'GET' ? DETAIL : {}),
-    '/api/cmms/filters': { asset_types: ['CRU', 'MOT'], available_statuses: ['Available'], departments: ['Engineering'], criticalities: ['1'], assignment_statuses: ['Assigned'] },
-    '/api/cmms/summary': { assets: 2, parts: 1, contacts: 1, assignments: 1, assignments_without_asset: 0 },
+    '/api/cmms/filters': { asset_types: ['CRU', 'MOT'], available_statuses: ['Available'], departments: ['Engineering'], manufacturers: [], criticalities: ['1'], assignment_statuses: ['Assigned'] },
   },
   async ready(page, calls, { check }) {
-    check(await page.getByText('Primary Crusher').first().isVisible(), 'asset cards render');
+    check(await page.getByText('Primary Crusher').first().isVisible(), 'asset rows render');
     check(await page.getByRole('button', { name: /download/i }).first().isVisible(), 'XLSX download button renders');
-    await page.getByRole('button', { name: 'View Primary Crusher' }).click();
+    check(await page.getByRole('columnheader', { name: 'Manufacturer' }).count() === 0, 'manufacturer column hides when no maker differentiates rows');
+    await page.getByRole('table', { name: 'CMMS assets' }).getByRole('row', { name: /Primary Crusher/ }).click();
     const drawer = page.getByRole('dialog', { name: /Primary Crusher/ });
     await drawer.waitFor({ timeout: 5000 }).catch(() => {});
     check(await drawer.getByText('Crusher Drive Motor').isVisible(), 'detail shows child assets');
@@ -50,6 +50,7 @@ const spec = {
   failing: {
     paths: ['/api/cmms/assets'], text: 'CMMS assets could not be loaded', notShown: ['No CMMS assets yet'],
     async recovered(page, { check }) { check(await page.getByText('Primary Crusher').first().isVisible(), 'Try again loads the register'); },
+    // (table is the default view; cards stay available via the view toggle)
   },
 };
 export default spec;

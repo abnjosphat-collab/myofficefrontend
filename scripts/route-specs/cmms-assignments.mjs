@@ -33,17 +33,26 @@ const spec = {
   data: {
     '/api/cmms/assignments': request => (request.method() === 'POST' ? { id: 99 } : paged(ASSIGNMENTS)),
     '/api/cmms/assignments/1': DETAIL,
-    '/api/cmms/filters': { asset_types: [], available_statuses: [], departments: [], criticalities: [], assignment_statuses: ['Assigned'] },
+    '/api/cmms/filters': { asset_types: [], available_statuses: [], departments: [], manufacturers: [], criticalities: [], assignment_statuses: ['Assigned'] },
+    '/api/cmms/summary': { assets: 2, parts: 1, contacts: 1, assignments: 1, scheduled_work_orders: 2, assignments_without_asset: 1 },
   },
   async ready(page, calls, { check }) {
-    check(await page.getByText(/Weekly PM - Fitter/).first().isVisible(), 'assignment cards render');
+    check(await page.getByText(/Weekly PM - Fitter/).first().isVisible(), 'assignment rows render');
     check(await page.getByRole('button', { name: /download/i }).first().isVisible(), 'XLSX download button renders');
-    await page.getByRole('button', { name: 'View assignment 54' }).click();
+    await page.getByRole('table', { name: 'CMMS assignments' }).getByRole('row', { name: /Weekly PM/ }).click();
     const drawer = page.getByRole('dialog', { name: /Weekly PM/ });
     await drawer.waitFor({ timeout: 5000 }).catch(() => {});
     check(await drawer.getByText('Pam Moyo').isVisible(), 'detail shows the person');
     check(await drawer.getByText('Open the CMMS asset').isVisible(), 'detail links the asset');
     await page.keyboard.press('Escape');
+    // the without-an-asset filter (moved here from the old assets summary strip)
+    const filtersBtn = page.getByRole('button', { name: /filters/i }).first();
+    if ((await filtersBtn.count()) > 0) await filtersBtn.click().catch(() => {});
+    const assetMatch = page.getByLabel('Filter by asset match');
+    check((await assetMatch.count()) > 0 && (await assetMatch.innerText()).includes('Without an asset (1)'), 'without-an-asset filter shows its count');
+    await assetMatch.selectOption('without');
+    await page.waitForTimeout(500);
+    check(calls.some(c => c.method === 'GET' && c.pathname === '/api/cmms/assignments' && String(c.search || '').includes('without_asset=true')), 'the filter asks the server for assignments without an asset');
   },
   empty: { data: { '/api/cmms/assignments': paged([]) }, text: 'No CMMS assignments yet' },
   failing: {

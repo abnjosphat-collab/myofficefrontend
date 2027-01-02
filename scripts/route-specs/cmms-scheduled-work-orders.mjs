@@ -1,4 +1,4 @@
-// /cmms/scheduled-work-orders: planned PM templates with asset and assignment links.
+// /cmms/scheduled-work-orders: PM templates (display name; legacy URL kept) with asset/assignment links.
 const WOS = [
   {
     id: 1, emaint_number: 380, description: 'Primary Crusher - Weekly PM - Fitter',
@@ -34,25 +34,25 @@ const DETAIL = {
 
 const spec = {
   route: '/cmms/scheduled-work-orders',
-  h1: 'Scheduled Work Orders',
+  h1: 'PM templates',
   data: {
     '/api/cmms/scheduled-work-orders': request => (request.method() === 'POST' ? { id: 99 } : paged(WOS)),
     '/api/cmms/scheduled-work-orders/1': DETAIL,
-    '/api/cmms/summary': { assets: 2, parts: 1, contacts: 1, assignments: 1, scheduled_work_orders: 2, assignments_without_asset: 0 },
   },
   async ready(page, calls, { check }) {
-    check(await page.getByText('Primary Crusher - Weekly PM - Fitter').first().isVisible(), 'scheduled work order cards render');
+    check(await page.getByText('Primary Crusher - Weekly PM - Fitter').first().isVisible(), 'PM template rows render');
     check(await page.getByRole('button', { name: /download/i }).first().isVisible(), 'XLSX download button renders');
-    await page.getByRole('button', { name: 'View Primary Crusher - Weekly PM - Fitter' }).click();
+    check(await page.getByRole('button', { name: 'New PM template' }).isVisible(), 'create action is named for templates');
+    await page.getByRole('table', { name: 'PM templates' }).getByRole('row', { name: /Primary Crusher - Weekly PM/ }).click();
     const drawer = page.getByRole('dialog', { name: /Primary Crusher - Weekly PM - Fitter/ });
     await drawer.waitFor({ timeout: 5000 }).catch(() => {});
     check(await drawer.getByText('Open the CMMS asset').isVisible(), 'detail links the matched asset');
     check(await drawer.getByText('Assignments for this work').isVisible(), 'detail shows assignments for this work');
     await page.keyboard.press('Escape');
   },
-  empty: { data: { '/api/cmms/scheduled-work-orders': paged([]) }, text: 'No scheduled work orders yet' },
+  empty: { data: { '/api/cmms/scheduled-work-orders': paged([]) }, text: 'No PM templates yet' },
   failing: {
-    paths: ['/api/cmms/scheduled-work-orders'], text: 'Scheduled work orders could not be loaded', notShown: ['No scheduled work orders yet'],
+    paths: ['/api/cmms/scheduled-work-orders'], text: 'PM templates could not be loaded', notShown: ['No PM templates yet'],
     async recovered(page, { check }) { check(await page.getByText('Primary Crusher - Weekly PM - Fitter').first().isVisible(), 'Try again loads the register'); },
   },
 };

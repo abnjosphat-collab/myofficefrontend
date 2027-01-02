@@ -28,6 +28,10 @@ export interface Module {
   parentHref?: string;
   /** One-line note under the sidebar row. */
   hint?: string;
+  /** Cutover-hidden: kept out of everyday navigation (sidebar, Home, search destinations,
+   * favorites, recents, quick actions) while the route, deep links and search-parent
+   * resolution keep working. Reads/preferences are untouched — visibility only. */
+  hidden?: boolean;
   tags?: string[];
   badge?: string;
   featured?: boolean;
@@ -62,7 +66,7 @@ export const CATEGORIES: Category[] = [
     icon: Layers,
     modules: [
       { icon: Users,    title: 'Personnel',  description: 'Employee profiles & team structure', href: '/employees',  tags: ['HR', 'People'], badge: '12', featured: true, metrics: [{ label: 'Active', value: '48' }, { label: 'Departments', value: '6' }] },
-      { icon: ToolCase, title: 'Equipment', description: 'Track equipment across your site',  href: '/equipment',  tags: ['Equipment'], badge: '48', metrics: [{ label: 'Total', value: '234' }, { label: 'In Use', value: '189' }] },
+      { icon: ToolCase, title: 'Equipment', description: 'Track equipment across your site',  href: '/equipment',  tags: ['Equipment'], badge: '48', hidden: true, metrics: [{ label: 'Total', value: '234' }, { label: 'In Use', value: '189' }] },
       { icon: Package,  title: 'Inventory',  description: 'Manage stock levels & reorder points', href: '/inventory',  tags: ['Stock'], badge: '156', metrics: [{ label: 'Items', value: '1.2k' }, { label: 'Low Stock', value: '8' }] },
       { icon: Folder,   title: 'Documents',  description: 'Centralised document repository', href: '/documents',  tags: ['Files'], badge: '234', metrics: [{ label: 'Total', value: '2.4k' }, { label: 'Recent', value: '34' }] },
       { icon: BookOpen, title: 'SOP Library', description: 'Living, versioned standard operating procedures', href: '/sop-library', tags: ['SOPs', 'Governance'] },
@@ -95,7 +99,7 @@ export const CATEGORIES: Category[] = [
     id: 'operations', title: 'Operations & Maintenance', description: 'Keep operations running smoothly',
     icon: Wrench,
     modules: [
-      { icon: ClipboardCheck, title: 'Maintenance',  description: 'Work orders & PM schedules',  href: '/maintenance',  tags: ['Work Orders'], badge: '23', metrics: [{ label: 'Open', value: '12' }, { label: 'Completed', value: '156' }] },
+      { icon: ClipboardCheck, title: 'Maintenance',  description: 'Work orders & PM schedules',  href: '/maintenance',  tags: ['Work Orders'], badge: '23', hidden: true, metrics: [{ label: 'Open', value: '12' }, { label: 'Completed', value: '156' }] },
       { icon: AlertTriangle,  title: 'Breakdowns',   description: 'Log equipment breakdowns',    href: '/breakdowns',   tags: ['Failures'], badge: '4', metrics: [{ label: 'Critical', value: '2' }, { label: 'MTTR', value: '4.2h' }] },
       { icon: PackageOpen,    title: 'Spares',       description: 'Spare parts inventory',       href: '/spares',       tags: ['Parts'], badge: '89', metrics: [{ label: 'Available', value: '342' }, { label: 'On Order', value: '56' }] },
       { icon: Fan,            title: 'Compressors',  description: 'Monitor compressor health',  href: '/compressors',  tags: ['Equipment'], badge: '6', metrics: [{ label: 'Running', value: '4' }, { label: 'Efficiency', value: '87%' }] },
@@ -157,20 +161,20 @@ export const CATEGORIES: Category[] = [
     ],
   },
   {
-    id: 'cmms', title: 'CMMS', description: 'Computerised maintenance management — assets, parts, contacts, assignments',
+    id: 'cmms', title: 'CMMS', description: 'Computerised maintenance management — assets, work orders, PM templates, parts, contacts, assignments',
     icon: Gauge,
     modules: [
-      { icon: Wrench, title: 'CMMS Assets', description: 'Every asset in the CMMS register', href: '/cmms/assets', tags: ['CMMS', 'Assets', 'eMaint'] },
-      { icon: Package, title: 'CMMS Parts', description: 'The parts catalogue, linked to spares stock', href: '/cmms/parts', tags: ['CMMS', 'Parts', 'Catalogue'] },
-      { icon: Users, title: 'CMMS Contacts', description: 'Personnel-register people linked to CMMS', href: '/cmms/contacts', tags: ['CMMS', 'Contacts', 'People'] },
-      { icon: ClipboardList, title: 'CMMS Assignments', description: 'Who is assigned to which work, and when', href: '/cmms/assignments', tags: ['CMMS', 'Assignments', 'Work'] },
-      { icon: CalendarDays, title: 'Scheduled WOs', description: 'Planned preventive work orders and their intervals', href: '/cmms/scheduled-work-orders', tags: ['CMMS', 'Scheduled', 'PM', 'Work Orders'] },
+      { icon: Wrench, title: 'Assets', description: 'Every asset in the CMMS register', href: '/cmms/assets', tags: ['CMMS', 'Assets', 'eMaint'] },
+      { icon: ClipboardCheck, title: 'Work orders', description: 'Operational work orders (the maintenance register)', href: '/maintenance', tags: ['CMMS', 'Work Orders', 'Maintenance'] },
+      { icon: CalendarDays, title: 'PM templates', description: 'Planned preventive templates and their intervals', href: '/cmms/scheduled-work-orders', tags: ['CMMS', 'Scheduled', 'PM', 'Templates', 'Work Orders'] },
+      { icon: Package, title: 'Parts', description: 'The parts catalogue, linked to spares stock', href: '/cmms/parts', tags: ['CMMS', 'Parts', 'Catalogue'] },
+      { icon: Users, title: 'Contacts', description: 'Personnel-register people linked to CMMS', href: '/cmms/contacts', tags: ['CMMS', 'Contacts', 'People'] },
+      { icon: ClipboardList, title: 'Assignments', description: 'Who is assigned to which work, and when', href: '/cmms/assignments', tags: ['CMMS', 'Assignments', 'Work'] },
     ],
   },
 ];
 
 export const QUICK_ACTIONS: QuickAction[] = [
-  { id: 'new-wo',  icon: Plus,     label: 'New Work Order',   href: '/maintenance', builtin: true, removable: true },
   { id: 'upload',  icon: Upload,   label: 'Upload Document',  href: '/documents', builtin: true, removable: true },
   { id: 'add-emp', icon: User,     label: 'Add Employee',     href: '/employees', builtin: true, removable: true },
 ];
@@ -199,7 +203,7 @@ export const SEARCH_ACTIONS: Module[] = [
   { icon: Gauge, title: 'Record a compressor reading', description: 'Capture running and loaded hours', href: '/compressors', parentHref: '/compressors', tags: ['compressor', 'reading', 'hours', 'record'] },
 ];
 
-export const TOTAL_MODULES = CATEGORIES.reduce((sum, c) => sum + c.modules.length, 0);
+export const TOTAL_MODULES = CATEGORIES.reduce((sum, c) => sum + c.modules.filter(m => !m.hidden).length, 0);
 export const TOTAL_CATEGORIES = CATEGORIES.length;
 
 export const ALL_MODULES_BY_HREF = new Map<string, { module: Module }>(

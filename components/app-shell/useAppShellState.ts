@@ -22,9 +22,11 @@ import {
 
 /** The favorites merge applied to any incoming set (localStorage load or the
  * account copy): drop suspended/removed pins ('/portable-tools', and Tools —
- * the owner removed its sidebar links). Nothing is auto-seeded. */
+ * the owner removed its sidebar links; Maintenance and Equipment pins drop the
+ * same way at the CMMS cutover — their routes stay reachable, everyday pins go).
+ * Nothing is auto-seeded. */
 export function mergeFavoriteHrefs(saved: string[]): string[] {
-  return saved.filter(href => href !== '/portable-tools' && href !== '/tools');
+  return saved.filter(href => href !== '/portable-tools' && href !== '/tools' && href !== '/maintenance' && href !== '/equipment');
 }
 
 export function useAppShellState() {
@@ -38,7 +40,7 @@ export function useAppShellState() {
     // experimental prototypes that study the same register/timesheets. (The Employee dashboard
     // and the Employees+Status preview were removed 19 Dec 2026 — each module holds its own records.)
     const allowed = modules ? new Set(modules.flatMap(href => (href === '/employees' ? [href, '/experimental/employees', '/experimental/nec-timesheets'] : [href]))) : null;
-    return CATEGORIES.filter(c => !c.minRole || isAtLeast(c.minRole)).map(c => (allowed ? { ...c, modules: c.modules.filter(m => allowed.has(m.href)) } : c)).filter(c => c.modules.length > 0);
+    return CATEGORIES.filter(c => !c.minRole || isAtLeast(c.minRole)).map(c => (allowed ? { ...c, modules: c.modules.filter(m => allowed.has(m.href) && !m.hidden) } : { ...c, modules: c.modules.filter(m => !m.hidden) })).filter(c => c.modules.length > 0);
   }, [isAtLeast, modules]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsedState] = useState(false);
@@ -364,7 +366,8 @@ export function useAppShellState() {
         count >= FREQUENT_THRESHOLD &&
         !quickActionHrefs.has(href) &&
         !dismissedAutoHrefs.has(href) &&
-        ALL_MODULES_BY_HREF.has(href)
+        ALL_MODULES_BY_HREF.has(href) &&
+        !ALL_MODULES_BY_HREF.get(href)!.module.hidden
       )
       .sort(([, a], [, b]) => b - a)
       .slice(0, FREQUENT_LIMIT)

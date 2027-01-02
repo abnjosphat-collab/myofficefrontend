@@ -49,6 +49,33 @@ describe('ShellSidebar Tools removal (owner, 16 Dec 2026; links removed 20 Dec 2
   });
 });
 
+describe('CMMS cutover navigation (legacy Maintenance/Equipment hidden, routes kept)', () => {
+  it('flags Maintenance and Equipment hidden while keeping their catalogue entries', () => {
+    const all = CATEGORIES.flatMap(c => c.modules);
+    const maintenance = all.find(m => m.href === '/maintenance' && m.title === 'Maintenance');
+    const equipment = all.find(m => m.href === '/equipment');
+    expect(maintenance?.hidden).toBe(true);
+    expect(equipment?.hidden).toBe(true);
+  });
+
+  it('carries Work orders and PM templates once each in the visible CMMS group', () => {
+    const cmms = CATEGORIES.find(c => c.id === 'cmms');
+    const visible = (cmms?.modules ?? []).filter(m => !m.hidden);
+    expect(visible.map(m => m.href)).toEqual([
+      '/cmms/assets', '/maintenance', '/cmms/scheduled-work-orders',
+      '/cmms/parts', '/cmms/contacts', '/cmms/assignments',
+    ]);
+    expect(visible.map(m => m.title)).toEqual(['Assets', 'Work orders', 'PM templates', 'Parts', 'Contacts', 'Assignments']);
+    const maintenanceHrefs = CATEGORIES.flatMap(c => c.modules).filter(m => m.href === '/maintenance' && !m.hidden);
+    expect(maintenanceHrefs).toHaveLength(1);
+  });
+
+  it('saved favourites lose the Maintenance and Equipment pins', () => {
+    expect(mergeFavoriteHrefs(['/maintenance', '/employees', '/equipment', '/ppe']))
+      .toEqual(['/employees', '/ppe']);
+  });
+});
+
 describe('ShellSidebar', () => {
   it('stands Standby next to Shifts under Time & Attendance', () => {
     pathname = '/standby';
