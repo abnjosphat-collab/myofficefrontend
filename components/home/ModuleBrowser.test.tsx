@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ModuleBrowser } from './ModuleBrowser';
 import type { Category } from '@/components/app-shell/modules';
 
@@ -14,6 +15,7 @@ const categories: Category[] = [{
 }];
 
 describe('ModuleBrowser highlight', () => {
+  beforeEach(() => localStorage.clear());
   it('marks matched words in titles and descriptions', () => {
     render(<ModuleBrowser categories={categories} view="grid" actions={actions} highlight={['artisan', 'timesheets']} />);
     const marks = screen.getAllByText((_, el) => el?.tagName === 'MARK');
@@ -24,5 +26,30 @@ describe('ModuleBrowser highlight', () => {
     const { container } = render(<ModuleBrowser categories={categories} view="grid" actions={actions} />);
     expect(container.querySelector('mark')).toBeNull();
     expect(screen.getByText('Artisan Timesheets')).toBeInTheDocument();
+  });
+
+  it('folds a category from its heading and unfolds it again', async () => {
+    const user = userEvent.setup();
+    render(<ModuleBrowser categories={categories} view="list" actions={actions} />);
+    const toggle = screen.getByRole('button', { name: /HR/ });
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText('Artisan Timesheets')).toBeNull();
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('Artisan Timesheets')).toBeInTheDocument();
+  });
+
+  it('remembers a folded category across remounts, but search reopens it', async () => {
+    const user = userEvent.setup();
+    const first = render(<ModuleBrowser categories={categories} view="grid" actions={actions} />);
+    await user.click(screen.getByRole('button', { name: /HR/ }));
+    expect(screen.queryByText('Artisan Timesheets')).toBeNull();
+    first.unmount();
+    const second = render(<ModuleBrowser categories={categories} view="grid" actions={actions} />);
+    expect(screen.queryByText('Artisan Timesheets')).toBeNull();
+    second.rerender(<ModuleBrowser categories={categories} view="grid" actions={actions} highlight={['artisan']} />);
+    expect(screen.getByRole('link', { name: /ArtisanTimesheets/ })).toBeInTheDocument();
   });
 });
