@@ -72,7 +72,8 @@ export function SidebarFrame({ open, onOpenChange, collapsed, onToggleCollapsed,
       {/* The panel hugs its content (as in Tools) and only scrolls when the viewport is shorter than the list. */}
       {search && !(collapsed && desktop) && <div className="shrink-0 border-b border-line-subtle p-2">{search}</div>}
       <div ref={panelRef} className={cn('relative flex min-h-0 flex-col gap-1 overflow-y-auto overflow-x-hidden p-2', rail && 'px-1 py-1')}>
-        <SlidingIndicator rect={navBar} variant="bar" orientation="vertical" className="bg-action" testId="nav-indicator" />
+        {/* The rail marks the current tile with its fill alone; a sliding edge bar there reads as a stray tick beside the tile. */}
+        {!rail && <SlidingIndicator rect={navBar} variant="bar" orientation="vertical" className="bg-action" testId="nav-indicator" />}
         {children}
       </div>
       {footer && <div className="shrink-0 border-t border-line">{footer}</div>}
