@@ -11,9 +11,9 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { DestinationSearch, cn, type DestinationResult } from '@/components/ui-system';
-import { clearSearchHistory, getSearchHistory, trackSearch } from '@/lib/usage';
+import { clearSearchHistory, getSearchHistory, hasSearchBackup, restoreSearchHistory, trackSearch } from '@/lib/usage';
 import { rankModules, rankQuickActions, searchWords } from '@/lib/moduleSearch';
-import { personHref, useGlobalSearch } from '@/lib/useGlobalSearch';
+import { personDetails, personHref, useGlobalSearch } from '@/lib/useGlobalSearch';
 import { ALL_MODULES_BY_HREF, QUICK_ACTIONS, type Category, type Module, type QuickAction } from '@/components/app-shell/modules';
 
 type HomeResult = DestinationResult & { href?: string; recentQuery?: string };
@@ -45,6 +45,7 @@ export function HomeSearch({ value, onValueChange, visibleCategories }: {
 }) {
   const router = useRouter();
   const [history, setHistory] = useState<string[]>([]);
+  const [canRestore, setCanRestore] = useState(false);
 
   const matches = useMemo<HomeResult[]>(() => {
     if (searchWords(value).length === 0) return [];
@@ -60,19 +61,23 @@ export function HomeSearch({ value, onValueChange, visibleCategories }: {
   // the sidebar dropdown.
   const { groups, loading } = useGlobalSearch(value);
   const entityMatches = useMemo<HomeResult[]>(() => [
-    ...groups.people.map(p => ({ id: 'person:' + p.id, href: personHref(p), kind: 'Person', title: p.label, subtitle: p.sublabel || undefined, icon: 'user' as const })),
+    ...groups.people.map(p => ({ id: 'person:' + p.id, href: personHref(p), kind: 'Person', title: p.label, subtitle: [p.sublabel, p.department].filter(Boolean).join(' · ') || undefined, icon: 'user' as const, details: personDetails(p), openLabel: 'Open employee page' })),
     ...groups.equipment.map(e => ({ id: 'equipment:' + e.id, href: '/equipment?q=' + encodeURIComponent(e.label), kind: 'Equipment', title: e.label, subtitle: e.sublabel || undefined, icon: 'equipment' as const })),
     ...groups.documents.map(d => ({ id: 'document:' + d.id, href: '/documents?q=' + encodeURIComponent(d.label), kind: 'Document', title: d.label, subtitle: d.sublabel || undefined, icon: 'folder' as const })),
   ], [groups]);
   // People first (same rule as the sidebar search): a typed name wants the person.
-  const allResults = [...entityMatches.filter(r => r.kind === 'Person'), ...matches, ...entityMatches.filter(r => r.kind !== 'Person')].slice(0, 14);
+  // Deduped by id: module and page entries can share an href.
+  const allResults = [...new Map(
+    [...entityMatches.filter(r => r.kind === 'Person'), ...matches, ...entityMatches.filter(r => r.kind !== 'Person')]
+      .map(r => [r.id, r] as const),
+  ).values()].slice(0, 14);
 
   const recent = useMemo<HomeResult[]>(
     () => history.map(query => ({ id: `recent:${query}`, kind: 'Recent', title: query, icon: 'history' as const, recentQuery: query })),
     [history],
   );
 
-  const refreshHistory = useCallback(() => setHistory(getSearchHistory(6)), []);
+  const refreshHistory = useCallback(() => { setHistory(getSearchHistory(6)); setCanRestore(hasSearchBackup()); }, []);
 
   const choose = useCallback((result: HomeResult) => {
     if (result.recentQuery) {
@@ -85,7 +90,8 @@ export function HomeSearch({ value, onValueChange, visibleCategories }: {
   }, [allResults.length, onValueChange, router, value]);
 
   return (
-    <div className={cn('relative w-full', value.trim() ? 'max-w-md' : 'max-w-xs focus-within:max-w-md')} onFocusCapture={refreshHistory}>
+    <div className={cn('relative w-full max-w-md')} onFocusCapture={refreshHistory}>
+      {/* Rests as a lone search icon; expands on click (owner, 2 Jan 2027). */}
       <DestinationSearch
         label="Search MyOffice"
         placeholder="Search modules and actions — try “leave”"
@@ -96,6 +102,8 @@ export function HomeSearch({ value, onValueChange, visibleCategories }: {
         results={allResults}
         idleResults={recent}
         onClearIdle={() => { clearSearchHistory(); refreshHistory(); }}
+        onRestoreIdle={canRestore && history.length === 0 ? () => { restoreSearchHistory(); refreshHistory(); } : undefined}
+        startCollapsed
         onChoose={choose}
       />
     </div>

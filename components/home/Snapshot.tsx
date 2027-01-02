@@ -6,11 +6,51 @@
 // here is invented.
 'use client';
 
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { Icon, Skeleton, cn, type IconMeaning } from '@/components/ui-system';
 import type { DashboardStats } from '@/components/app-shell';
 
 interface Item { label: string; icon: IconMeaning; href: string; value: string | null; hint?: string; attention?: boolean }
+
+const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
+const subscribeReducedMotion = (onChange: () => void) => {
+  const mq = window.matchMedia?.(REDUCED_MOTION_QUERY);
+  mq?.addEventListener?.('change', onChange);
+  return () => mq?.removeEventListener?.('change', onChange);
+};
+const isReducedMotion = () => typeof window !== 'undefined' && !!window.matchMedia?.(REDUCED_MOTION_QUERY).matches;
+
+/** Types the live summary phrases one at a time under the heading (owner, 2 Jan 2027).
+ * Reduced-motion and empty states show the first phrase, untyped. */
+function useTypedLine(phrases: string[], enabled: boolean): string {
+  const [text, setText] = useState(() => phrases[0] ?? '');
+  const reduced = useSyncExternalStore(subscribeReducedMotion, isReducedMotion, () => false);
+  useEffect(() => {
+    if (!enabled || reduced || phrases.length === 0) return;
+    let phrase = 0;
+    let char = 0;
+    let deleting = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const step = () => {
+      const full = phrases[phrase];
+      if (!deleting) {
+        char += 1;
+        setText(full.slice(0, char));
+        if (char === full.length) { deleting = true; timer = setTimeout(step, 2800); return; }
+        timer = setTimeout(step, 26);
+      } else {
+        char -= 3;
+        if (char <= 0) { char = 0; deleting = false; phrase = (phrase + 1) % phrases.length; setText(''); timer = setTimeout(step, 350); return; }
+        setText(full.slice(0, char));
+        timer = setTimeout(step, 12);
+      }
+    };
+    timer = setTimeout(step, 400);
+    return () => clearTimeout(timer);
+  }, [enabled, phrases, reduced]);
+  return enabled && !reduced && phrases.length > 0 ? text : (phrases[0] ?? '');
+}
 
 export function Snapshot({ stats, loading }: { stats: DashboardStats; loading: boolean }) {
   const approvals: Item[] = stats.approvalsAsked ? [
@@ -34,9 +74,26 @@ export function Snapshot({ stats, loading }: { stats: DashboardStats; loading: b
       <span className="flex items-center justify-between gap-2 font-sans text-caption text-ink-muted"><span>{i.hint ?? ' '}</span><Icon name="chevron-right" size="xs" className="shrink-0 opacity-0 transition-opacity group-hover/stat:opacity-100 group-focus-visible/stat:opacity-100" /></span>
     </Link>
   );
+  const summaryPhrases = useMemo(() => [
+    stats.ppeDue ? `${stats.ppeDue} PPE items have expired` : null,
+    stats.ppeNearDue ? `${stats.ppeNearDue} more PPE items expire soon` : null,
+    stats.approvalsAsked && stats.pendingOvertime ? `${stats.pendingOvertime} overtime ${stats.pendingOvertime === 1 ? 'request awaits' : 'requests await'} approval` : null,
+    stats.approvalsAsked && stats.pendingLeave ? `${stats.pendingLeave} leave ${stats.pendingLeave === 1 ? 'request awaits' : 'requests await'} approval` : null,
+  ].filter((p): p is string => !!p), [stats.ppeDue, stats.ppeNearDue, stats.approvalsAsked, stats.pendingOvertime, stats.pendingLeave]);
+  const typedSummary = useTypedLine(summaryPhrases, !loading);
   return (
     <section aria-labelledby="snapshot-heading" className="flex flex-col gap-3">
-      <div><h2 id="snapshot-heading" className="font-display text-section font-semibold text-ink">Operations today</h2><p className="font-sans text-body-sm text-ink-muted">Live from the records. Choose a figure to open it.</p></div>
+      <div>
+        <h2 id="snapshot-heading" className="font-display text-section font-semibold text-ink">Operations today</h2>
+        {summaryPhrases.length > 0 ? (
+          <>
+            <span className="sr-only">{summaryPhrases.join('. ')}. Choose a figure to open it.</span>
+            <p aria-hidden="true" className="font-sans text-body-sm text-ink-muted">{typedSummary}<span className="ml-0.5 inline-block h-3.5 w-px translate-y-0.5 animate-pulse bg-ink-muted" /></p>
+          </>
+        ) : (
+          <p className="font-sans text-body-sm text-ink-muted">Live from the records. Choose a figure to open it.</p>
+        )}
+      </div>
       <ul className={`grid grid-cols-2 gap-px overflow-hidden rounded-card border border-line bg-line shadow-card ${approvals.length ? 'lg:grid-cols-4' : 'lg:grid-cols-2'}`}>
         {approvals.map(i => (
           <li key={i.label} className="bg-surface">{cell(i)}</li>

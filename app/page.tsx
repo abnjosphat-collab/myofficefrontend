@@ -22,7 +22,7 @@ function Tips() {
         <ul className="mt-2 flex list-disc flex-col gap-1.5 pl-4 font-sans text-body-sm text-ink-muted">
           <li>Search here or from the sidebar to jump to any module or action. Several words narrow it down.</li>
           <li>Open a module&apos;s menu to pin it to Favourites in the sidebar.</li>
-          <li>Feedback, notifications and settings are in the top bar.</li>
+          <li>Notifications and settings are in the top bar.</li>
         </ul>
       </PopoverContent>
     </Popover>

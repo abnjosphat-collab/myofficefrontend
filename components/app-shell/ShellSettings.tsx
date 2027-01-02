@@ -29,7 +29,6 @@ import {
 } from '@/lib/prefs';
 import { toast } from 'sonner';
 import { disablePush, enablePush, getPushState, type PushState } from '@/lib/pushNotify';
-import { refreshReportTargets, saveReportTargets, REPORT_TARGET_FIELDS, type ReportTargets } from '@/lib/reportTargets';
 import { playSound, setMuted, setVoice, useSoundPrefs, VOICES, VOICE_KEYS, type SoundVoice } from '@/lib/notificationSound';
 import { SecurityPanel } from './mfa-ui';
 
@@ -230,67 +229,6 @@ function PushAlertsSection() {
   );
 }
 
-/** The engineering report targets (admin only): the numbers the monthly
- * report judges itself against. Saved to the server, so every account
- * sees the same targets; blank/invalid values are refused with the reason. */
-function ReportTargetsSection() {
-  const [values, setValues] = useState<Partial<Record<keyof ReportTargets, string>>>({});
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-
-  useEffect(() => {
-    let live = true;
-    void refreshReportTargets().then(current => {
-      if (!live) return;
-      setValues(Object.fromEntries(Object.entries(current).map(([k, v]) => [k, String(v)])) as Partial<Record<keyof ReportTargets, string>>);
-    });
-    return () => { live = false; };
-  }, []);
-
-  const save = async () => {
-    setError('');
-    const parsed = {} as ReportTargets;
-    for (const field of REPORT_TARGET_FIELDS) {
-      const raw = values[field.key] ?? '';
-      const number = Number(raw);
-      if (raw.trim() === '' || !Number.isFinite(number) || number < 0) {
-        setError(`${field.label} needs a number.`);
-        return;
-      }
-      parsed[field.key] = number;
-    }
-    setBusy(true);
-    try {
-      await saveReportTargets(parsed);
-      toast.success('Report targets saved.');
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not save the report targets.');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <>
-      {REPORT_TARGET_FIELDS.map(field => (
-        <Field key={field.key} label={field.label} description={field.hint}>
-          <Input
-            type="number"
-            inputMode="decimal"
-            min={0}
-            value={values[field.key] ?? ''}
-            onChange={event => setValues(v => ({ ...v, [field.key]: event.target.value }))}
-          />
-        </Field>
-      ))}
-      {error && <Notice tone="danger" title="Report targets not saved">{error}</Notice>}
-      <div>
-        <Button pending={busy} disabled={busy} onClick={save}>Save report targets</Button>
-      </div>
-    </>
-  );
-}
-
 export function ShellSettings({
   open, onOpenChange, sidebarCollapsed, onSidebarCollapsedChange, onResetCustomizations,
 }: {
@@ -381,12 +319,6 @@ export function ShellSettings({
           <Checkbox label="Mute notification sounds" checked={sound.muted} onChange={event => setMuted(event.target.checked)} />
           <PushAlertsSection />
         </Section>
-
-        {isAtLeast('admin') && (
-          <Section title="Report targets">
-            <ReportTargetsSection />
-          </Section>
-        )}
 
         {user && (
           <Section title="Security">

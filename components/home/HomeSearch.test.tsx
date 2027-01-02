@@ -16,6 +16,8 @@ vi.mock('@/lib/usage', () => ({
   trackSearch: (...args: unknown[]) => trackSearch(...args),
   getSearchHistory: () => ['overtime'],
   clearSearchHistory: vi.fn(),
+  hasSearchBackup: () => false,
+  restoreSearchHistory: vi.fn(() => 0),
 }));
 
 // Imported after the mocks above so the module picks them up.
@@ -46,8 +48,8 @@ describe('HomeSearch', () => {
       return <HomeSearch value={value} onValueChange={setValue} visibleCategories={categories} />;
     };
     render(<Wrapper />);
+    await user.click(screen.getByRole('button', { name: 'Search MyOffice' }));
     const field = screen.getByRole('combobox', { name: 'Search MyOffice' });
-    await user.click(field);
     await user.type(field, 'overtime');
     await screen.findByRole('option', { name: /Overtime/ });
   });
@@ -86,7 +88,10 @@ describe('HomeSearch', () => {
 
   it('shows recent searches when idle and refills the query on choose', async () => {
     const onValueChange = vi.fn();
-    const { user, field } = setup('', onValueChange);
+    const user = userEvent.setup();
+    render(<HomeSearch value="" onValueChange={onValueChange} visibleCategories={categories} />);
+    await user.click(screen.getByRole('button', { name: 'Search MyOffice' }));
+    const field = screen.getByRole('combobox', { name: 'Search MyOffice' });
     await user.click(field);
     const option = await screen.findByRole('option', { name: /overtime/ });
     await user.click(option);
@@ -94,15 +99,18 @@ describe('HomeSearch', () => {
     expect(push).not.toHaveBeenCalled();
   });
 
-  it('carries one static example in the empty field, with no typing animation', () => {
+  it('carries one static example in the empty field, with no typing animation', async () => {
+    const user = userEvent.setup();
     const { container } = render(<HomeSearch value="" onValueChange={() => {}} visibleCategories={categories} />);
+    // Rests as a lone search icon; the field (and its example) appears on click.
+    await user.click(screen.getByRole('button', { name: 'Search MyOffice' }));
     expect(screen.getByPlaceholderText(/Search modules and actions/)).toBeInTheDocument();
     expect(container.querySelector('.typewriter-caret')).toBeNull();
   });
 
   it('shows people from the entity search and navigates to the register', async () => {
     get.mockResolvedValue({
-      people: [{ id: 4, label: 'Josphat Dandira', sublabel: 'C1165 · Clerk', department: 'Engineering' }],
+      people: [{ id: 4, label: 'Josphat Dandira', sublabel: 'C1165 · Clerk', department: 'Engineering', employee_id: 'C1165', designation: 'Clerk', phone: '0772000000' }],
       equipment: [], documents: [],
     });
     const onValueChange = vi.fn();
@@ -110,7 +118,10 @@ describe('HomeSearch', () => {
     await user.click(field);
     const option = await screen.findByRole('option', { name: /Josphat Dandira/ });
     await user.click(option);
-    expect(push).toHaveBeenCalledWith('/employees?department=Engineering&q=Josphat%20Dandira');
+    // First click opens the quick view; the Open action navigates.
+    expect(await screen.findByText('0772000000')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Open employee page/ }));
+    expect(push).toHaveBeenCalledWith('/employees?department=Engineering&q=C1165');
   });
 
   it('adds no animated guide text while typing', () => {

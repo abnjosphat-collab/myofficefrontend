@@ -147,7 +147,7 @@ describe('ShellSettings sections', () => {
   });
 });
 
-describe('ShellSettings signing hint, push alerts and report targets', () => {
+describe('ShellSettings signing hint and push alerts', () => {
   beforeEach(() => {
     authState.signedIn = true;
     authState.features = [];
@@ -207,35 +207,6 @@ describe('ShellSettings signing hint, push alerts and report targets', () => {
     expect(screen.getByText(/Alerts were blocked/)).toBeInTheDocument();
   });
 
-  it('shows report targets only to admins and refuses a blank value', async () => {
-    const user = userEvent.setup();
-    authState.admin = false;
-    const first = renderSettings();
-    await screen.findByText('Notification sound');
-    expect(screen.queryByText('Report targets')).not.toBeInTheDocument();
-    first.unmount();
-
-    authState.admin = true;
-    renderSettings();
-    expect(await screen.findByText('Report targets')).toBeInTheDocument();
-    const inputs = screen.getAllByRole('spinbutton');
-    await user.clear(inputs[1]); // Mean time to repair
-    await user.click(screen.getByRole('button', { name: 'Save report targets' }));
-    expect(await screen.findByText(/needs a number/)).toBeInTheDocument();
-    expect(savedTargets).not.toHaveBeenCalled();
-  });
-
-  it('saves edited report targets as numbers', async () => {
-    const user = userEvent.setup();
-    authState.admin = true;
-    savedTargets.mockResolvedValue({ breakdownsPerMonth: 20, mttrHours: 6, workOrderCompletionPct: 90, recoveryPct: 92, tonnesPerDay: 1900 });
-    renderSettings();
-    const inputs = await screen.findAllByRole('spinbutton');
-    await user.clear(inputs[1]);
-    await user.type(inputs[1], '6');
-    await user.click(screen.getByRole('button', { name: 'Save report targets' }));
-    expect(savedTargets).toHaveBeenCalledWith(expect.objectContaining({ mttrHours: 6 }));
-  });
 });
 
 describe('ToolsCustomize appearance gating', () => {

@@ -5,8 +5,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { DestinationSearch, type DestinationResult } from '@/components/ui-system';
-import { clearSearchHistory, getSearchHistory, trackSearch } from '@/lib/usage';
-import { personHref, useGlobalSearch } from '@/lib/useGlobalSearch';
+import { clearSearchHistory, getSearchHistory, hasSearchBackup, restoreSearchHistory, trackSearch } from '@/lib/usage';
+import { personDetails, personHref, useGlobalSearch } from '@/lib/useGlobalSearch';
 import { scoreModule, searchWords } from '@/lib/moduleSearch';
 import { QUICK_ACTIONS, SEARCH_ACTIONS, SEARCH_PAGES, type Category, type Module } from './modules';
 
@@ -33,6 +33,7 @@ export function ShellSearch({ value, onValueChange, visibleCategories, focusSign
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [history, setHistory] = useState<string[]>([]);
+  const [canRestore, setCanRestore] = useState(false);
   useEffect(() => { if (focusSignal > 0) inputRef.current?.focus(); }, [focusSignal]);
 
   // Entity groups (phase 2): the shared hook debounces, aborts on change and
@@ -63,7 +64,7 @@ export function ShellSearch({ value, onValueChange, visibleCategories, focusSign
 
   const activeGroups = value.trim().length < 2 ? EMPTY_GROUPS : entities;
   const entityMatches = useMemo<ModuleResult[]>(() => [
-    ...activeGroups.people.map(p => ({ id: 'person:' + p.id, href: personHref(p), kind: 'Person', title: p.label, subtitle: p.sublabel || undefined, icon: 'user' as const })),
+    ...activeGroups.people.map(p => ({ id: 'person:' + p.id, href: personHref(p), kind: 'Person', title: p.label, subtitle: [p.sublabel, p.department].filter(Boolean).join(' · ') || undefined, icon: 'user' as const, details: personDetails(p), openLabel: 'Open employee page' })),
     ...activeGroups.equipment.map(e => ({ id: 'equipment:' + e.id, href: '/equipment?q=' + encodeURIComponent(e.label), kind: 'Equipment', title: e.label, subtitle: e.sublabel || undefined, icon: 'equipment' as const })),
     ...activeGroups.documents.map(d => ({ id: 'document:' + d.id, href: '/documents?q=' + encodeURIComponent(d.label), kind: 'Document', title: d.label, subtitle: d.sublabel || undefined, icon: 'folder' as const })),
   ], [activeGroups]);
@@ -73,7 +74,7 @@ export function ShellSearch({ value, onValueChange, visibleCategories, focusSign
     [history],
   );
 
-  const refreshHistory = useCallback(() => setHistory(getSearchHistory(6)), []);
+  const refreshHistory = useCallback(() => { setHistory(getSearchHistory(6)); setCanRestore(hasSearchBackup()); }, []);
 
   const choose = useCallback((result: ModuleResult) => {
     if (result.recentQuery) {
@@ -97,10 +98,16 @@ export function ShellSearch({ value, onValueChange, visibleCategories, focusSign
         onValueChange={onValueChange}
         // People first: a name typed here usually wants the person, not a module
         // that happens to share a word. Server ranks people by relevance.
-        results={[...entityMatches.filter(r => r.kind === 'Person'), ...matches, ...entityMatches.filter(r => r.kind !== 'Person')].slice(0, 14)}
+        results={[...new Map(
+          [...entityMatches.filter(r => r.kind === 'Person'), ...matches, ...entityMatches.filter(r => r.kind !== 'Person')]
+            .map(r => [r.id, r] as const),
+        ).values()].slice(0, 14)}
         loading={entityLoading && value.trim().length >= 2}
         idleResults={recent}
         onClearIdle={() => { clearSearchHistory(); refreshHistory(); }}
+        onRestoreIdle={canRestore && history.length === 0 ? () => { restoreSearchHistory(); refreshHistory(); } : undefined}
+        startCollapsed
+        expandSignal={focusSignal}
         onChoose={choose}
       />
     </div>
