@@ -1,6 +1,7 @@
 // components/home/HomeSearch.tsx — the homepage search: the same module catalogue
-// ranking as the sidebar search, plus quick actions, in one centered field with
-// typeahead suggestions that navigate. Wired to the shared shell query so typing
+// ranking as the sidebar search, plus quick actions, in one left-aligned field with
+// typeahead suggestions that navigate. The field rests short and left (owner, 2 Jan 2027)
+// and widens while focused or holding a query. Wired to the shared shell query so typing
 // here also filters the module grid below; choosing a result navigates and clears.
 // The empty field carries one static example line (no typing animation — motion
 // on a standing field only distracts); recent searches still open on focus.
@@ -8,7 +9,7 @@
 
 import { useCallback, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { DestinationSearch, type DestinationResult } from '@/components/ui-system';
+import { DestinationSearch, cn, type DestinationResult } from '@/components/ui-system';
 import { clearSearchHistory, getSearchHistory, trackSearch } from '@/lib/usage';
 import { rankModules, rankQuickActions, searchWords } from '@/lib/moduleSearch';
 import { personHref, useGlobalSearch } from '@/lib/useGlobalSearch';
@@ -82,7 +83,7 @@ export function HomeSearch({ value, onValueChange, visibleCategories }: {
   }, [allResults.length, onValueChange, router, value]);
 
   return (
-    <div className="relative mx-auto w-full max-w-2xl" onFocusCapture={refreshHistory}>
+    <div className={cn('relative w-full transition-[max-width] duration-300 ease-out', value.trim() ? 'max-w-2xl' : 'max-w-sm focus-within:max-w-2xl')} onFocusCapture={refreshHistory}>
       <DestinationSearch
         label="Search MyOffice"
         placeholder="Search modules and actions — try “leave”"

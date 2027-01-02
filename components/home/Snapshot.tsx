@@ -51,7 +51,7 @@ export function Snapshot({ stats, loading }: { stats: DashboardStats; loading: b
                     {loading ? <Skeleton className="h-9 w-16" /> : i.value === null
                       ? <span className="font-sans text-body font-medium text-warning">No data</span>
                       : <span className={cn('font-display text-metric tabular', i.attention ? 'text-warning' : 'text-ink')}>{i.value}</span>}
-                    <span className="flex items-center justify-between gap-2 font-sans text-label font-medium text-ink-muted">
+                    <span className="flex items-center justify-between gap-2 font-sans text-caption text-ink-muted">
                       <span>{i.label}</span>
                       <Icon name="chevron-right" size="xs" className="shrink-0 opacity-0 transition-opacity group-hover/stat:opacity-100 group-focus-visible/stat:opacity-100" />
                     </span>
