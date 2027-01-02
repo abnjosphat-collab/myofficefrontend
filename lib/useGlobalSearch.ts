@@ -37,7 +37,15 @@ export function useGlobalSearch(value: string): { groups: SearchGroups; loading:
     const timer = setTimeout(() => {
       setLoading(true);
       api.get<SearchGroups>('/api/search?q=' + encodeURIComponent(q), { signal: controller.signal })
-        .then(found => setGroups(found ?? EMPTY_SEARCH_GROUPS))
+        // Normalise: a partial or non-object answer (empty-list fallback, trimmed
+        // proxy) must not leave a group undefined for consumers to .map over.
+        .then(found => setGroups(found && typeof found === 'object' && !Array.isArray(found)
+          ? {
+              people: Array.isArray(found.people) ? found.people : [],
+              equipment: Array.isArray(found.equipment) ? found.equipment : [],
+              documents: Array.isArray(found.documents) ? found.documents : [],
+            }
+          : EMPTY_SEARCH_GROUPS))
         .catch(() => setGroups(EMPTY_SEARCH_GROUPS))
         .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     }, 300);
