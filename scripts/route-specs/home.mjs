@@ -55,11 +55,12 @@ const spec = {
     await page.getByRole('combobox', { name: 'Search modules and pages' }).press('Escape');
     check(await page.getByText(/modules? match/).first().isVisible(), 'searching shows a result count');
     check(await page.locator('#modules mark').count() > 0, 'matched words are highlighted in the results');
-    // several words narrow it down (AND): "artisan timesheets" keeps Artisan Timesheets but drops NEC Timesheets
+    // several words narrow it down (AND): "artisan timesheets" keeps the one Timesheets module
+    // (merged NEC + Artisan, 2 Jan 2027) and no separate NEC Timesheets card remains
     await page.getByRole('combobox', { name: 'Search modules and pages' }).fill('artisan timesheets');
     await page.getByRole('listbox', { name: 'Search results' }).first().waitFor({ state: 'visible', timeout: 5000 });
     await page.getByRole('combobox', { name: 'Search modules and pages' }).press('Escape');
-    check(await page.locator('#modules').getByRole('link', { name: 'Artisan Timesheets' }).isVisible(), 'multi-word search keeps the full match');
+    check(await page.locator('#modules').getByText('Timesheets', { exact: true }).isVisible(), 'multi-word search keeps the full match');
     check(await page.locator('#modules').getByRole('link', { name: 'NEC Timesheets' }).count() === 0, 'multi-word search drops the partial match');
     await page.getByRole('button', { name: 'Clear search' }).first().click();
     check(await page.getByRole('heading', { level: 1, name: 'Home' }).isVisible(), 'clearing search restores the page');
