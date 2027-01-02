@@ -1,7 +1,8 @@
 // components/home/HomeSearch.tsx — the homepage search: the same module catalogue
 // ranking as the sidebar search, plus quick actions, in one left-aligned field with
 // typeahead suggestions that navigate. The field rests short and left (owner, 2 Jan 2027)
-// and widens while focused or holding a query. Wired to the shared shell query so typing
+// and widens only a little while focused or holding a query — never awkwardly large.
+// Wired to the shared shell query so typing
 // here also filters the module grid below; choosing a result navigates and clears.
 // The empty field carries one static example line (no typing animation — motion
 // on a standing field only distracts); recent searches still open on focus.
@@ -84,7 +85,7 @@ export function HomeSearch({ value, onValueChange, visibleCategories }: {
   }, [allResults.length, onValueChange, router, value]);
 
   return (
-    <div className={cn('relative w-full transition-[max-width] duration-300 ease-out', value.trim() ? 'max-w-2xl' : 'max-w-sm focus-within:max-w-2xl')} onFocusCapture={refreshHistory}>
+    <div className={cn('relative w-full transition-[max-width] duration-300 ease-out', value.trim() ? 'max-w-md' : 'max-w-xs focus-within:max-w-md')} onFocusCapture={refreshHistory}>
       <DestinationSearch
         label="Search MyOffice"
         placeholder="Search modules and actions — try “leave”"

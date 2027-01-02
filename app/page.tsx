@@ -3,7 +3,7 @@
 // Every figure on this page comes from real records or from the module list itself; nothing is invented.
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Button, Card, EmptyState, IconButton, Menu, MenuContent, MenuItem, MenuTrigger, Popover, PopoverContent, PopoverTrigger, PageHeader, VIEW_GRID_LIST, ViewToggle, useViewPreference,
 } from '@/components/ui-system';
@@ -11,16 +11,7 @@ import { AppShell, useAppShell, useDashboardData, type Module } from '@/componen
 import { HomeSearch } from '@/components/home/HomeSearch';
 import { ModuleBrowser, QuickViewDialog } from '@/components/home/ModuleBrowser';
 import { Snapshot } from '@/components/home/Snapshot';
-import { formatTime, formatFullDate } from '@/lib/format';
 import { rankCategories, searchWords } from '@/lib/moduleSearch';
-
-/** The current date and time, shown quietly under the title. */
-function Clock() {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => { const id = setInterval(() => setNow(new Date()), 30_000); return () => clearInterval(id); }, []);
-  // The server and the browser disagree on "now"; the text is correct once the browser renders it.
-  return <time suppressHydrationWarning dateTime={now.toISOString()}>{formatFullDate(now)}, {formatTime(now)}</time>;
-}
 
 function Tips() {
   return (
@@ -70,7 +61,7 @@ function HomeContent() {
         </>
       ) : (
         <>
-          <PageHeader title="Home" description="Your modules and a live snapshot of operations." meta={<Clock />} actions={<Tips />} />
+          <PageHeader title="Home" description="Your modules and a live snapshot of operations." actions={<Tips />} />
           <Snapshot stats={stats} loading={statsLoading} />
         </>
       )}
