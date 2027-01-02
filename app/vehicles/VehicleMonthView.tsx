@@ -256,7 +256,7 @@ export function VehicleMonthView({ vehicleIds, onOpenVehicle, onSaved }: Vehicle
     const msg = messages[keyOf(date, id)];
     const retired = isRetired(row);
     return (
-      <div className="flex flex-col gap-1">
+      <div className="flex flex-col gap-1" onBlur={e => { if (!compact && !e.currentTarget.contains(e.relatedTarget as Node)) setEditingCell(null); }}>
         <div className="flex items-center gap-1.5">
           <Input
             type="number" inputMode="decimal" step="0.1" disabled={retired}
@@ -266,7 +266,6 @@ export function VehicleMonthView({ vehicleIds, onOpenVehicle, onSaved }: Vehicle
             className={compact ? 'w-full min-w-0' : 'w-24'}
             value={draft.km}
             onChange={e => setDraft(id, date, 'km', e.target.value)}
-            onBlur={() => { if (!compact) setEditingCell(null); }}
             onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
           />
           <Input
@@ -276,7 +275,6 @@ export function VehicleMonthView({ vehicleIds, onOpenVehicle, onSaved }: Vehicle
             className={compact ? 'w-full min-w-0' : 'w-24'}
             value={draft.hours}
             onChange={e => setDraft(id, date, 'hours', e.target.value)}
-            onBlur={() => { if (!compact) setEditingCell(null); }}
             onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
           />
         </div>

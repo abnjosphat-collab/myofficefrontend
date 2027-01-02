@@ -270,7 +270,7 @@ export function MonthView({ compressorIds, onOpenUnit, loadMonth, saveDayBatch, 
     const msg = messages[keyOf(date, row.unit.compressor_id)];
     const id = row.unit.compressor_id;
     return (
-      <div className="flex flex-col gap-1">
+      <div className="flex flex-col gap-1" onBlur={e => { if (!compact && !e.currentTarget.contains(e.relatedTarget as Node)) setEditingCell(null); }}>
         <div className="flex items-center gap-1.5">
           <Input
             type="number" inputMode="decimal" step="0.1" ref={el => { if (el && !compact && editingCell?.id === id && editingCell?.date === date) el.focus(); }}
@@ -279,7 +279,6 @@ export function MonthView({ compressorIds, onOpenUnit, loadMonth, saveDayBatch, 
             className={compact ? 'w-full min-w-0' : 'w-24'}
             value={draft.running}
             onChange={e => setDraft(id, date, 'running', e.target.value)}
-            onBlur={() => { if (!compact) setEditingCell(null); }}
             onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
           />
           <Input
@@ -289,7 +288,6 @@ export function MonthView({ compressorIds, onOpenUnit, loadMonth, saveDayBatch, 
             className={compact ? 'w-full min-w-0' : 'w-24'}
             value={draft.loaded}
             onChange={e => setDraft(id, date, 'loaded', e.target.value)}
-            onBlur={() => { if (!compact) setEditingCell(null); }}
             onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
           />
         </div>
